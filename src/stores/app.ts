@@ -169,11 +169,18 @@ export function panelTarget(state: State): GitTarget | null {
   return state.activeProject ? { projectId: state.activeProject } : null;
 }
 
-/** Whether some session of the project is working, or open in the CLI view. */
-export function anotherActive(state: State, projectId: string): boolean {
-  return (state.sessions[projectId] ?? []).some(
-    (s) => s.status === "running" || s.status === "idle" || state.running[`cli:${s.id}`],
+/** Whether a session has a live CLI: chatting (running or idle) or in the CLI view. */
+export function isBusy(state: State, session: Session): boolean {
+  return (
+    session.status === "running" ||
+    session.status === "idle" ||
+    !!state.running[`cli:${session.id}`]
   );
+}
+
+/** Whether some session of the project (other than `except`) has a live CLI. */
+export function anotherActive(state: State, projectId: string, except?: string): boolean {
+  return (state.sessions[projectId] ?? []).some((s) => s.id !== except && isBusy(state, s));
 }
 
 /** A new session gets a worktree by default when another one is active and

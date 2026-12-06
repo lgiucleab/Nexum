@@ -1,10 +1,11 @@
 /**
- * The main window: title strip (macOS), account rail, sidebar, and the main
- * area with the error bar above whatever `main` shows.
+ * The main window: title strip (macOS), account rail, sidebar, the main
+ * area with the error bar above whatever `main` shows, and the right panel.
  */
 import type { ReactNode } from "react";
 import { isMac } from "../../lib/platform";
 import { Rail } from "../accounts/Rail";
+import { RightPanel } from "../changes/RightPanel";
 import { useGitRefresh } from "../changes/useGitRefresh";
 import { Sidebar } from "../sidebar/Sidebar";
 import { ErrorBar } from "./ErrorBar";
@@ -23,6 +24,7 @@ export function Shell({ main }: { main: ReactNode }) {
           <ErrorBar />
           {main}
         </main>
+        <RightPanel />
       </div>
     </div>
   );

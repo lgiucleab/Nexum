@@ -182,5 +182,48 @@
       "two": "2",
       "grid": "2×2"
     }
+  },
+  "changes": {
+    "agent": "Agente",
+    "changes": "Cambios",
+    "files": "Archivos",
+    "soon": "Llegará en una versión posterior.",
+    "notRepo": "Esta carpeta no es un repositorio git, así que las sesiones no pueden tener su propio worktree. Las sesiones compartirán la carpeta.",
+    "init": "Inicializar git",
+    "detached": "HEAD separado",
+    "message": "Mensaje de commit",
+    "commit": "Commit",
+    "write": "Escribir con {{name}}",
+    "writing": "Escribiendo…",
+    "changeCount": "Cambios {{count}}",
+    "noChanges": "Sin cambios.",
+    "upToDate": "Al día",
+    "toPush": "↑ {{count}} por subir",
+    "toPull": "↓ {{count}} por bajar",
+    "noUpstream": "Aún no se ha subido",
+    "pull": "Pull",
+    "push": "Push",
+    "dismiss": "Descartar",
+    "loading": "Leyendo el estado de git…",
+    "worktreeTitle": "Worktree",
+    "worktreeBefore": "Esta sesión trabaja en su propia copia en",
+    "worktreeAfter": ". Se conserva cuando la sesión termina.",
+    "deleteWorktree": "Eliminar worktree…",
+    "stopFirst": "Detén la sesión primero.",
+    "sharedTitle": "Misma carpeta",
+    "sharedText": "Otra sesión está trabajando en esta carpeta. Ambas editarán los mismos archivos.",
+    "deleteTitle": "¿Eliminar este worktree?",
+    "deleteText": "Se eliminan la carpeta y la rama {{branch}}, con todo el trabajo sin commit o sin subir que tengan. La conversación no se podrá reanudar después.",
+    "delete": "Eliminar",
+    "cancel": "Cancelar",
+    "togglePanel": "Mostrar u ocultar el panel derecho",
+    "status": {
+      "M": "Modificado",
+      "A": "Añadido",
+      "D": "Eliminado",
+      "R": "Renombrado",
+      "U": "Conflicto",
+      "?": "Sin seguimiento"
+    }
   }
 }

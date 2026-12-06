@@ -1,0 +1,40 @@
+/**
+ * The changed files list in the Changes tab: file name, its folder in faint
+ * text, and git's status letter in its color.
+ */
+import { useTranslation } from "react-i18next";
+import type { ChangedFile } from "../../lib/api";
+import { cn } from "../../lib/cn";
+
+/** Text color per status letter: additions green, deletions red, the rest amber. */
+const COLOR: Record<string, string> = { A: "text-green", "?": "text-green", D: "text-red" };
+
+/** One row per file. Paths use `/` on every OS (git's own separator). */
+export function ChangedFiles({ files }: { files: ChangedFile[] }) {
+  const { t } = useTranslation();
+  return (
+    <ul className="flex flex-col">
+      {files.map((f) => {
+        const cut = f.path.lastIndexOf("/");
+        return (
+          <li
+            key={f.path}
+            className="flex items-center gap-2 px-3.5 py-1 text-[12.5px]"
+            title={f.path}
+          >
+            <span className="truncate">{f.path.slice(cut + 1)}</span>
+            {cut > 0 && (
+              <span className="truncate text-[11.5px] text-faint">{f.path.slice(0, cut)}</span>
+            )}
+            <span
+              aria-label={t(`changes.status.${f.code}`)}
+              className={cn("ml-auto font-mono text-[11px]", COLOR[f.code] ?? "text-amber")}
+            >
+              {f.code}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

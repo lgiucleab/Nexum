@@ -1,0 +1,115 @@
+/** Tests for the Changes tab: init offer, commit, Write with Claude, file rows. */
+import { fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+import type { GitStatus, Session } from "../../lib/api";
+
+vi.mock("../terminals/registry", () => ({
+  terminals: { subscribe: () => () => {}, isRunning: () => false },
+}));
+const { useApp, initialState } = await import("../../stores/app");
+const { TooltipProvider } = await import("../../components/ui/tooltip");
+const { ChangesTab } = await import("./ChangesTab");
+const { ChangedFiles } = await import("./ChangedFiles");
+
+const render = (ui: React.ReactElement) => rtlRender(<TooltipProvider>{ui}</TooltipProvider>);
+const status = (extra: Partial<GitStatus> = {}): GitStatus => ({
+  branch: "main",
+  upstream: "origin/main",
+  ahead: 0,
+  behind: 0,
+  hasCommits: true,
+  files: [],
+  ...extra,
+});
+const session: Session = {
+  id: "s1",
+  projectId: "p1",
+  accountId: "a1",
+  client: "claude",
+  title: "t",
+  model: null,
+  mode: "chat",
+  worktreePath: null,
+  branch: null,
+  cliSessionId: null,
+  status: "stopped",
+  createdAt: 1,
+  effort: null,
+  permissionMode: null,
+};
+let calls: unknown[][] = [];
+
+beforeEach(() => {
+  calls = [];
+  useApp.setState({
+    ...initialState,
+    refreshGit: async () => {},
+    activeProject: "p1",
+    sessions: { p1: [session] },
+    initGit: async (id) => void calls.push(["init", id]),
+    commit: async (target, message) => {
+      calls.push(["commit", target, message]);
+      return true;
+    },
+    writeMessage: async (id) => {
+      calls.push(["write", id]);
+      return "feat: add rows\n\nBody";
+    },
+  });
+});
+
+/** Focuses a pane showing session s1. */
+const focusSession = () =>
+  useApp.setState({
+    layouts: {
+      p1: { kind: "single", focus: 0, panes: [{ kind: "session", id: "s1", view: "chat" }] },
+    },
+  });
+
+test("not a repo shows the init offer", () => {
+  useApp.setState({ git: { "p:p1": null } });
+  render(<ChangesTab />);
+  expect(screen.getByText(/isn't a git repository/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Initialize git" }));
+  expect(calls).toEqual([["init", "p1"]]);
+});
+
+test("commit is disabled without a message or without changes", () => {
+  useApp.setState({ git: { "p:p1": status() } });
+  const { unmount } = render(<ChangesTab />);
+  const box = () => screen.getByLabelText("Commit message");
+  const button = () => screen.getByRole("button", { name: "Commit" });
+  fireEvent.change(box(), { target: { value: "feat: x" } });
+  expect(button()).toBeDisabled(); // no changes
+  unmount();
+  useApp.setState({ git: { "p:p1": status({ files: [{ path: "a.rs", code: "M" }] }) } });
+  render(<ChangesTab />);
+  expect(button()).toBeDisabled(); // no message
+  fireEvent.change(box(), { target: { value: "feat: x" } });
+  fireEvent.click(button());
+  expect(calls).toEqual([["commit", { projectId: "p1" }, "feat: x"]]);
+});
+
+test("write with Claude fills the message", async () => {
+  focusSession();
+  useApp.setState({ git: { "s:s1": status({ files: [{ path: "a.rs", code: "M" }] }) } });
+  render(<ChangesTab />);
+  fireEvent.click(screen.getByRole("button", { name: /Write with Claude/ }));
+  expect(await screen.findByDisplayValue(/feat: add rows/)).toBeInTheDocument();
+  expect(calls).toEqual([["write", "s1"]]);
+});
+
+test("files show name, folder and status letter", () => {
+  render(
+    <ChangedFiles
+      files={[
+        { path: "src/a b/é.ts", code: "M" },
+        { path: "top.md", code: "?" },
+      ]}
+    />,
+  );
+  expect(screen.getByText("é.ts")).toBeInTheDocument();
+  expect(screen.getByText("src/a b")).toBeInTheDocument();
+  expect(screen.getByText("M")).toHaveClass("text-amber");
+  expect(screen.getByText("?")).toHaveClass("text-green");
+});

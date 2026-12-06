@@ -7,6 +7,7 @@ import { cn } from "../../lib/cn";
 import { isMac } from "../../lib/platform";
 import { activeLayout, useApp } from "../../stores/app";
 import { Empty } from "../chat/ChatView";
+import { PanelToggle } from "../changes/RightPanel";
 import { LayoutSwitch } from "./LayoutSwitch";
 import { Pane } from "./Pane";
 
@@ -29,8 +30,9 @@ export function PaneGrid() {
     <div className="flex min-h-0 flex-1 flex-col">
       {/* No title strip outside macOS, so the switch gets its own bar. */}
       {!isMac && (
-        <div className="flex h-8 flex-none items-center justify-end border-b border-line px-2">
+        <div className="flex h-8 flex-none items-center justify-end gap-2 border-b border-line px-2">
           <LayoutSwitch />
+          <PanelToggle />
         </div>
       )}
       <div className={cn("grid min-h-0 flex-1 gap-px bg-line", COLUMNS[layout.kind])}>

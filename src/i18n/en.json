@@ -182,5 +182,48 @@
       "two": "2",
       "grid": "2×2"
     }
+  },
+  "changes": {
+    "agent": "Agent",
+    "changes": "Changes",
+    "files": "Files",
+    "soon": "Coming in a later version.",
+    "notRepo": "This folder isn't a git repository, so sessions can't get their own worktree. Sessions will share the folder.",
+    "init": "Initialize git",
+    "detached": "Detached HEAD",
+    "message": "Commit message",
+    "commit": "Commit",
+    "write": "Write with {{name}}",
+    "writing": "Writing…",
+    "changeCount": "Changes {{count}}",
+    "noChanges": "No changes.",
+    "upToDate": "Up to date",
+    "toPush": "↑ {{count}} to push",
+    "toPull": "↓ {{count}} to pull",
+    "noUpstream": "Not pushed yet",
+    "pull": "Pull",
+    "push": "Push",
+    "dismiss": "Dismiss",
+    "loading": "Reading git status…",
+    "worktreeTitle": "Worktree",
+    "worktreeBefore": "This session works in its own checkout on",
+    "worktreeAfter": ". It stays after the session ends.",
+    "deleteWorktree": "Delete worktree…",
+    "stopFirst": "Stop the session first.",
+    "sharedTitle": "Same folder",
+    "sharedText": "Another session is working in this folder. Both will edit the same files.",
+    "deleteTitle": "Delete this worktree?",
+    "deleteText": "The folder and the branch {{branch}} are deleted, with any uncommitted or unpushed work in them. The conversation can't be resumed afterwards.",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "togglePanel": "Toggle the right panel",
+    "status": {
+      "M": "Modified",
+      "A": "Added",
+      "D": "Deleted",
+      "R": "Renamed",
+      "U": "Conflict",
+      "?": "Untracked"
+    }
   }
 }
