@@ -134,6 +134,80 @@ export type UsageSnapshot = {
 export type StoredMessage = { seq: number; role: string; event: AgentEvent; createdAt: number };
 
 /** A message on a terminal channel (base64 bytes, or the exit code). */
+/** Marketplace section (`market::Section`). */
+export type Section = "all" | "plugins" | "skills" | "connectors";
+/** Discover (what can be installed) or Installed (`market::View`). */
+export type View = "discover" | "installed";
+/** A button an item offers (`market::Verb`). */
+export type Verb =
+  "install" | "uninstall" | "enable" | "disable" | "update" | "setup" | "remove" | "openFolder";
+/** How popular a catalog entry is (`market::Popularity`). */
+export type Popularity =
+  | { kind: "stars"; value: number }
+  | { kind: "weeklyDownloads"; value: number }
+  | { kind: "installs"; value: number };
+/** One marketplace row (`market::Item`). All text is plain, untrusted text. */
+export type MarketItem = {
+  id: string;
+  name: string;
+  description: string;
+  kinds: { plugin: boolean; skill: boolean; connector: boolean };
+  source: string;
+  version: string | null;
+  author: string | null;
+  hooks: boolean;
+  setup: boolean;
+  popularity: Popularity | null;
+  updated: string | null;
+  url: string | null;
+  installed: boolean;
+  enabled: boolean | null;
+  verbs: Verb[];
+};
+/** Where a public catalog came from (`market::catalog::CatalogInfo`). */
+export type CatalogInfo = {
+  source: string;
+  fetchedAt: string | null;
+  stale: boolean;
+  error: string | null;
+};
+/** One page of a marketplace list (`market::service::ItemsPage`). */
+export type ItemsPage = {
+  items: MarketItem[];
+  total: number;
+  catalog: CatalogInfo | null;
+  cliMissing: boolean;
+};
+/** How an install asks for consent (`market::InstallFlow`). */
+export type InstallFlow = "direct" | "terminal" | "warn";
+/** The detail panel's data (`market::service::Details`). */
+export type MarketDetails = { item: MarketItem; installFlow: InstallFlow };
+/** A configured marketplace source (`market::Marketplace`). */
+export type Marketplace = { name: string; source: string; updated: string | null };
+/** A write to run in one or more accounts (`market::Action`). */
+export type MarketAction =
+  | { kind: "install"; id: string; accept: string | null }
+  | { kind: "uninstall"; id: string }
+  | { kind: "enable"; id: string }
+  | { kind: "disable"; id: string }
+  | { kind: "update"; id: string; accept: string | null }
+  | { kind: "marketplaceAdd"; source: string }
+  | { kind: "marketplaceRemove"; name: string }
+  | { kind: "marketplaceUpdate"; name: string }
+  | { kind: "connectorRemove"; name: string };
+/** A declared command the CLI wants confirmed (`market::ShownCommand`). */
+export type ShownCommand = { command: string; mode: string | null; sha256: string };
+/** One account's result of an action (`market::RunResult`). */
+export type RunResult = {
+  accountId: string;
+  ok: boolean;
+  message: string;
+  shownCommand: ShownCommand | null;
+};
+/** A run in the built-in terminal (`market::service::TerminalAction`). */
+export type TerminalAction =
+  { kind: "install"; id: string } | { kind: "setup"; id: string } | { kind: "addConnector" };
+
 export type PtyMessage = { kind: "data"; data: string } | { kind: "exit"; code: number | null };
 
 /** Turns any rejection into an `ApiError`. */
@@ -278,3 +352,32 @@ export const ptyWrite = (id: string, data: string) => call<void>("pty_write", { 
 export const ptyResize = (id: string, cols: number, rows: number) =>
   call<void>("pty_resize", { id, cols, rows });
 export const ptyKill = (id: string) => call<void>("pty_kill", { id });
+
+export const marketItems = (
+  accountId: string,
+  view: View,
+  section: Section,
+  search: string,
+  refresh: boolean,
+) => call<ItemsPage>("market_items", { accountId, view, section, search, refresh });
+export const marketDetails = (accountId: string, id: string) =>
+  call<MarketDetails>("market_details", { accountId, id });
+export const marketMarketplaces = (accountId: string) =>
+  call<Marketplace[]>("market_marketplaces", { accountId });
+/** Runs `action` once per account, one after another; one result each. */
+export const marketRun = (accountIds: string[], action: MarketAction) =>
+  call<RunResult[]>("market_run", { accountIds, action });
+/** Starts a marketplace terminal run; returns the PTY id. */
+export const marketTerminal = (
+  accountId: string,
+  action: TerminalAction,
+  cols: number,
+  rows: number,
+  onOutput: Channel<PtyMessage>,
+) => call<string>("market_terminal", { accountId, action, cols, rows, onOutput });
+export const marketOpenFolder = (accountId: string, id: string) =>
+  call<void>("market_open_folder", { accountId, id });
+export const marketOpenOpencodeConfig = (accountId: string) =>
+  call<void>("market_open_opencode_config", { accountId });
+export const marketForget = (accountId: string, packageName: string) =>
+  call<void>("market_forget", { accountId, package: packageName });

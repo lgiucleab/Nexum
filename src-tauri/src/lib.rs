@@ -9,6 +9,7 @@ pub mod events;
 pub mod git;
 pub mod layouts;
 pub mod market;
+pub mod market_commands;
 pub mod process;
 pub mod projects;
 pub mod sessions;
@@ -24,7 +25,10 @@ pub fn run() {
     tauri::Builder::default()
         // Only Rust calls it (`projects_pick_folder`); no JS permission is granted.
         .plugin(tauri_plugin_dialog::init())
+        // Only Rust calls it (open a skill folder or OpenCode's config); no JS permission.
+        .plugin(tauri_plugin_opener::init())
         .manage(adapters::pty::PtyService::default())
+        .manage(market::service::MarketState::default())
         .setup(|app| {
             use tauri::Manager;
             let data_dir = app.path().app_data_dir()?;
@@ -33,6 +37,14 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_status,
+            market_commands::market_items,
+            market_commands::market_details,
+            market_commands::market_marketplaces,
+            market_commands::market_run,
+            market_commands::market_terminal,
+            market_commands::market_open_folder,
+            market_commands::market_open_opencode_config,
+            market_commands::market_forget,
             commands::pty_open_shell,
             commands::pty_write,
             commands::pty_resize,

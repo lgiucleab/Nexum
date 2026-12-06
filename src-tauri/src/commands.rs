@@ -144,7 +144,7 @@ impl AppState {
     }
 
     /// The open state, or the startup error.
-    fn ready(&self) -> Result<&Ready, ApiError> {
+    pub(crate) fn ready(&self) -> Result<&Ready, ApiError> {
         self.0.as_ref().map_err(Clone::clone)
     }
 }
@@ -188,7 +188,7 @@ pub enum PtyMessage {
 
 /// The user's default shell: `$SHELL` on macOS/Linux, `%COMSPEC%` on Windows.
 /// Never assumes bash (rule 4).
-fn default_shell() -> PathBuf {
+pub(crate) fn default_shell() -> PathBuf {
     let var = if cfg!(windows) { "COMSPEC" } else { "SHELL" };
     std::env::var_os(var)
         .map(PathBuf::from)
@@ -196,7 +196,7 @@ fn default_shell() -> PathBuf {
 }
 
 /// The user's home folder, used as the terminal's starting folder.
-fn home_dir() -> PathBuf {
+pub(crate) fn home_dir() -> PathBuf {
     std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
@@ -205,7 +205,7 @@ fn home_dir() -> PathBuf {
 /// Starts `program` in a PTY and streams its output to `on_output`.
 /// `on_exit` runs once the program ends, after the frontend is told.
 #[allow(clippy::too_many_arguments)]
-fn open_pty(
+pub(crate) fn open_pty(
     pty: &PtyService,
     program: &Path,
     args: &[OsString],
@@ -344,7 +344,7 @@ pub fn accounts_remove(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiEr
 }
 
 /// Looks up an account or fails with `session.not_found`-style code.
-fn account(r: &Ready, id: Uuid) -> Result<Account, ApiError> {
+pub(crate) fn account(r: &Ready, id: Uuid) -> Result<Account, ApiError> {
     accounts::get(&r.db, id)?.ok_or_else(|| ServiceError::NotFound(id).into())
 }
 

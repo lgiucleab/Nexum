@@ -18,6 +18,8 @@ pub mod opencode;
 #[cfg(test)]
 mod opencode_tests;
 pub mod runner;
+pub mod service;
+pub mod skills;
 
 use crate::adapters::AdapterError;
 use serde::{Deserialize, Serialize};
