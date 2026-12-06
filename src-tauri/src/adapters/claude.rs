@@ -443,6 +443,34 @@ mod tests {
     }
 
     #[test]
+    fn parses_rate_limits() {
+        let usage = parse_all(MULTI_TURN)
+            .into_iter()
+            .find_map(|e| match e {
+                AgentEvent::Usage(u) => Some(u),
+                _ => None,
+            })
+            .expect("a Usage event");
+        assert!((usage.five_hour_pct.unwrap() - 11.0).abs() < 1e-9);
+        assert!((usage.seven_day_pct.unwrap() - 51.0).abs() < 1e-9);
+        assert_eq!(
+            usage.five_hour_resets_at.unwrap().timestamp(),
+            1_796_568_600
+        );
+        assert_eq!(
+            usage.seven_day_resets_at.unwrap().timestamp(),
+            1_796_986_800
+        );
+    }
+
+    #[test]
+    fn rate_limits_tolerate_missing_windows() {
+        let events =
+            parse_line(r#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}"#);
+        assert_eq!(events, vec![AgentEvent::Usage(UsageInfo::default())]);
+    }
+
+    #[test]
     fn parse_line_tolerates_unknown_and_garbage() {
         assert!(matches!(
             parse_line("not json").as_slice(),

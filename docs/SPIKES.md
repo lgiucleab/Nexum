@@ -24,3 +24,20 @@ Test machine: macOS 27.2 (arm64). Windows and Linux: CI (`.github/workflows/ci.y
 - Child processes inherit Nexum's environment. When the CLI runs inside another Claude Code session (as during this spike), it reports that session's entrypoint. Nexum (phase 1) should pass a curated environment instead of inheriting everything.
 
 **Fallback:** not needed. If a future CLI version breaks stream-json, the session can switch to terminal mode (`claude --resume <id>` in the PTY, spike 5).
+
+## 2. Usage limits (five-hour and seven-day windows)
+
+**Tested with:** Claude Code 2.1.330 on a subscription account. Code: `usage_from_rate_limit` in `src-tauri/src/adapters/claude.rs`; tests `parses_rate_limits`, `rate_limits_tolerate_missing_windows`.
+
+| Question | Result |
+|---|---|
+| Does limits data arrive in stream-json mode? | **Yes.** A `rate_limit_event` arrives after each turn, with `rate_limit_info.unifiedWindows.five_hour` and `.seven_day`, each with `utilization` (0–1) and `resetsAt` (Unix seconds). The adapter maps them to `UsageInfo` (percent + UTC time) and caches the latest value per session. |
+| Does it need credentials? | **No.** It is part of the CLI's normal output. |
+| Extra fields | `status` (`allowed`, `allowed_warning`, …), `rateLimitType` (which window triggered the warning) and overage flags. Not used yet; useful for the phase 4 limits screen and the phase 7 queue ("limit reached"). |
+
+**Limits of this route**
+
+- The event only arrives when a turn runs. An idle account has no fresh data; Nexum shows the last snapshot with its age (stored in `usage_snapshots`, phase 1).
+- Verified on a subscription login only. Accounts that use other billing may not send the event (the parser accepts missing windows).
+
+**Fallback (not needed now, not built):** a per-account statusline command passed with `--settings` (so the account's settings file is never edited) that writes the JSON the CLI pipes to it into a file Nexum watches. It only runs in interactive (terminal) mode, so it would serve terminal sessions if a future CLI version drops `rate_limit_event`.
