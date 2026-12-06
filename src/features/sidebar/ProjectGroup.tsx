@@ -1,12 +1,13 @@
 /**
- * One project in the sidebar: a collapsible heading, "New session", and the
- * project's session rows.
+ * One project in the sidebar: a collapsible heading with the folder's diff
+ * counts, "New session", and the project's session rows.
  */
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronIcon, PlusIcon } from "../../components/icons";
 import type { Project } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { useApp } from "../../stores/app";
 
 /** Props: the project, whether its draft is selected, and its rows as children. */
 type Props = { project: Project; drafting: boolean; onNewSession: () => void; children: ReactNode };
@@ -26,6 +27,7 @@ export function ProjectGroup({ project, drafting, onNewSession, children }: Prop
       >
         <ChevronIcon className={cn("text-faint transition-transform", open && "rotate-90")} />
         <span className="truncate">{project.name}</span>
+        <Counts projectId={project.id} />
       </button>
       {open && (
         <>
@@ -44,5 +46,23 @@ export function ProjectGroup({ project, drafting, onNewSession, children }: Prop
         </>
       )}
     </section>
+  );
+}
+
+/** `+A −R` against HEAD, "clean", or nothing (not a repository, or not read yet). */
+function Counts({ projectId }: { projectId: string }) {
+  const { t } = useTranslation();
+  const c = useApp((s) => s.counts[projectId]);
+  if (!c) return null;
+  if (c.added === 0 && c.removed === 0 && c.untracked === 0)
+    return <span className="ml-auto text-[11px] font-normal text-faint">{t("changes.clean")}</span>;
+  return (
+    <span
+      className="ml-auto flex gap-1.5 font-mono text-[11px] font-normal"
+      title={t("sidebar.untracked", { count: c.untracked })}
+    >
+      <span className="text-green">{t("sidebar.added", { count: c.added })}</span>
+      <span className="text-red">{t("sidebar.removed", { count: c.removed })}</span>
+    </span>
   );
 }

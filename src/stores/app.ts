@@ -183,11 +183,16 @@ export function anotherActive(state: State, projectId: string, except?: string):
   return (state.sessions[projectId] ?? []).some((s) => s.id !== except && isBusy(state, s));
 }
 
-/** A new session gets a worktree by default when another one is active and
- * the project is a repository with a commit to branch from. */
-export function worktreeDefault(state: State, projectId: string): boolean {
+/** Whether the project is a repository with a commit to branch a worktree from. */
+export function canWorktree(state: State, projectId: string): boolean {
   const st = state.git[`p:${projectId}`];
-  return anotherActive(state, projectId) && typeof st === "object" && !!st?.hasCommits;
+  return typeof st === "object" && !!st?.hasCommits;
+}
+
+/** A new session gets a worktree by default when another one is active and
+ * the project can have worktrees. */
+export function worktreeDefault(state: State, projectId: string): boolean {
+  return anotherActive(state, projectId) && canWorktree(state, projectId);
 }
 
 /** A session found in any project. */
@@ -346,7 +351,9 @@ export const useApp = create<State & Actions>()((set, get) => {
         model: draft.model,
         effort: draft.effort,
         permissionMode: draft.permissionMode,
-        useWorktree: draft.useWorktree ?? worktreeDefault(get(), projectId),
+        // The draft is shared by every project: a choice made elsewhere can't force one here.
+        useWorktree:
+          canWorktree(get(), projectId) && (draft.useWorktree ?? worktreeDefault(get(), projectId)),
       }),
     );
     if (!session) return undefined;

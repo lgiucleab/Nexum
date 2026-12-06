@@ -92,7 +92,11 @@
     "addCommandHint": "It runs in the project's folder, in your shell.",
     "command": "Command",
     "commandPlaceholder": "bun run tauri dev",
-    "saveCommand": "Save"
+    "saveCommand": "Save",
+    "added": "+{{count}}",
+    "removed": "−{{count}}",
+    "untracked_one": "{{count}} untracked file",
+    "untracked_other": "{{count}} untracked files"
   },
   "shell": {
     "startupFailed": "Nexum could not start",
@@ -163,7 +167,11 @@
       "ok": "Change",
       "cancel": "Cancel"
     },
-    "cliDivider": "Continued in the CLI view"
+    "cliDivider": "Continued in the CLI view",
+    "worktreeOn": "New worktree",
+    "worktreeOff": "Same folder",
+    "worktreeNeedsCommit": "Worktrees need a git repository with at least one commit.",
+    "sharedWarning": "⚠ Another session is working in this folder. Both will edit the same files."
   },
   "panes": {
     "dropHere": "Drop a session, terminal or command here",
@@ -224,6 +232,7 @@
       "R": "Renamed",
       "U": "Conflict",
       "?": "Untracked"
-    }
+    },
+    "clean": "clean"
   }
 }

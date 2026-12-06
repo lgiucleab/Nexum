@@ -2,10 +2,10 @@
  * One session's chat (or its CLI view), or a new-session draft. Wires the
  * store to the header, transcript and composer.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { findSession, useApp } from "../../stores/app";
+import { anotherActive, canWorktree, findSession, useApp, worktreeDefault } from "../../stores/app";
 import { ViewSwitch } from "../panes/ViewSwitch";
 import { TerminalView } from "../terminals/TerminalView";
 import { ChatHeader } from "./ChatHeader";
@@ -39,6 +39,36 @@ export function Empty({
   );
 }
 
+/** Whether the draft for `projectId` will get a worktree. */
+function worktreeOn(state: ReturnType<typeof useApp.getState>, projectId: string): boolean {
+  return (
+    canWorktree(state, projectId) && (state.draft.useWorktree ?? worktreeDefault(state, projectId))
+  );
+}
+
+/** Above a draft's composer: the shared-folder warning, or the init offer
+ * when the project is not a git repository. */
+function WorktreeNotice({ projectId }: { projectId: string }) {
+  const { t } = useTranslation();
+  const state = useApp();
+  const st = state.git[`p:${projectId}`];
+  if (st === null)
+    return (
+      <div className="mx-[18px] my-2.5 flex items-center gap-2.5 rounded-[10px] border border-dashed border-line2 px-3 py-2.5 text-[12px] text-dim">
+        <span className="flex-1">{t("changes.notRepo")}</span>
+        <button
+          type="button"
+          onClick={() => void state.initGit(projectId)}
+          className="rounded-[7px] border border-line2 bg-panel2 px-2.5 py-1 text-[12px] text-text"
+        >
+          {t("changes.init")}
+        </button>
+      </div>
+    );
+  if (worktreeOn(state, projectId) || !anotherActive(state, projectId)) return null;
+  return <p className="mx-[18px] mb-2 text-[11.5px] text-amber">{t("chat.sharedWarning")}</p>;
+}
+
 /** Props: the session or draft to show, and whether it sits in a smaller pane. */
 type Props = {
   content:
@@ -58,6 +88,12 @@ export function ChatView({ content, compact }: Props) {
   const context = useMemo(() => contextUse(sessionEvents ?? []), [sessionEvents]);
   // Option changes on a running session wait here for the user's OK (they stop the reply).
   const [pending, setPending] = useState<Partial<Options> | null>(null);
+  const draftProject = content.kind === "draft" ? content.projectId : null;
+  const refreshGit = state.refreshGit;
+  // The worktree choice depends on the project's git state; read it now.
+  useEffect(() => {
+    if (draftProject) void refreshGit({ projectId: draftProject });
+  }, [draftProject, refreshGit]);
 
   if (content.kind === "session" && !session) return <Empty text={t("chat.emptyPick")} />;
 
@@ -95,6 +131,7 @@ export function ChatView({ content, compact }: Props) {
           onAnswer={(id, d) => session && void answer(session.id, id, d)}
         />
       )}
+      {draftProject && <WorktreeNotice projectId={draftProject} />}
       {!cli && (
         <Composer
           key={content.kind === "session" ? content.id : content.projectId}
@@ -115,6 +152,16 @@ export function ChatView({ content, compact }: Props) {
           onStop={() => session && void stop(session.id)}
           onOptions={(p) => (running ? setPending(p) : void setOptions(session?.id ?? null, p))}
           onAccount={(accountId) => void setOptions(null, { accountId })}
+          worktree={
+            draftProject && state.git[`p:${draftProject}`] !== null
+              ? {
+                  on: worktreeOn(state, draftProject),
+                  disabled: !canWorktree(state, draftProject),
+                  onToggle: () =>
+                    void setOptions(null, { useWorktree: !worktreeOn(state, draftProject) }),
+                }
+              : undefined
+          }
         />
       )}
       <Dialog open={pending !== null} onOpenChange={(o) => !o && setPending(null)}>

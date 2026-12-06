@@ -1,11 +1,13 @@
 /**
  * The message box: Enter sends, Shift+Enter adds a line. Pills choose the
- * account (new sessions only), model, effort and permission mode; the right
+ * account and worktree (new sessions only), model, effort and permission mode; the right
  * side shows context use and Send, or Stop while a reply is running.
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUpIcon, StopIcon } from "../../components/icons";
+import { ArrowUpIcon, BranchIcon, StopIcon } from "../../components/icons";
+import { Tip } from "../../components/ui/tooltip";
+import { cn } from "../../lib/cn";
 import type { Account } from "../../lib/api";
 import { OptionPill, type Choice } from "./OptionPill";
 
@@ -30,6 +32,8 @@ export type ComposerProps = {
   onStop: () => void;
   onOptions: (p: Partial<Options>) => void;
   onAccount: (id: string) => void;
+  /** New sessions in a git repository: whether to work in a new worktree. */
+  worktree?: { on: boolean; disabled: boolean; onToggle: () => void };
 };
 
 /** Model aliases the Claude CLI accepts; null = its default. */
@@ -106,6 +110,7 @@ export function Composer(p: ComposerProps) {
           choices={choices(MODES, modeLabel)}
           onPick={(permissionMode) => p.onOptions({ permissionMode })}
         />
+        {p.worktree && <WorktreePill {...p.worktree} />}
         <span className="ml-auto flex items-center gap-2">
           {p.context !== null && (
             <span className="font-mono text-[11px] text-faint">
@@ -135,5 +140,32 @@ export function Composer(p: ComposerProps) {
         </span>
       </div>
     </div>
+  );
+}
+
+/** `⑂ New worktree` (amber) or `⑂ Same folder`; a click toggles it. */
+function WorktreePill({ on, disabled, onToggle }: NonNullable<ComposerProps["worktree"]>) {
+  const { t } = useTranslation();
+  const pill = (
+    <button
+      type="button"
+      aria-pressed={on}
+      disabled={disabled}
+      onClick={onToggle}
+      className={cn(
+        "flex items-center gap-1 rounded-md px-2 py-0.5 text-[11.5px] disabled:opacity-50",
+        on ? "bg-amber-bg text-amber" : "bg-panel2 text-dim hover:text-text",
+      )}
+    >
+      <BranchIcon width={12} height={12} />
+      {t(on ? "chat.worktreeOn" : "chat.worktreeOff")}
+    </button>
+  );
+  if (!disabled) return pill;
+  return (
+    <Tip label={t("chat.worktreeNeedsCommit")}>
+      {/* A disabled button gets no hover events, so the tip sits on a wrapper. */}
+      <span className="inline-flex">{pill}</span>
+    </Tip>
   );
 }
