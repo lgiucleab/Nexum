@@ -30,6 +30,8 @@ base64 = "0.23.1"
 process-wrap = { version = "11.0.0", features = ["tokio1"] }
 rusqlite = { version = "0.43.0", features = ["bundled-sqlcipher-vendored-openssl"] }
 hex = "0.4.3"
+getrandom = "0.4.3"
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
 
 
 # Smaller, faster release binaries (https://tauri.app/concept/size/).

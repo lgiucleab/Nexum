@@ -1,6 +1,7 @@
 //! Nexum's own encrypted database (SQLCipher). Holds accounts, projects,
 //! sessions, chat history, rules and usage; never any CLI credential.
 
+pub mod key;
 pub mod migrations;
 
 use rusqlite::Connection;

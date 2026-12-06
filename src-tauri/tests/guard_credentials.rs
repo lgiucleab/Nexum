@@ -16,6 +16,13 @@ const FORBIDDEN: &[&str] = &[
     "keyring",
 ];
 
+/// (file, word) pairs that are allowed: only Nexum's own database-key file
+/// may use the OS secret store. CLI credential file names stay forbidden there.
+const ALLOWED: &[(&str, &str)] = &[
+    ("storage/key.rs", "keyring"),
+    ("storage/key.rs", "keychain"),
+];
+
 /// Recursively collects source files under `dir`.
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(dir) else {
@@ -34,26 +41,52 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-#[test]
-fn no_credential_paths_in_source() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+/// Every forbidden mention in the source files under `roots`.
+fn hits(roots: &[PathBuf]) -> (usize, Vec<String>) {
     let mut files = Vec::new();
-    sources(&root.join("src"), &mut files);
-    sources(&root.join("..").join("src"), &mut files);
-    sources(&root.join("..").join("scripts"), &mut files);
-    assert!(!files.is_empty(), "no source files found");
+    for r in roots {
+        sources(r, &mut files);
+    }
     let mut hits = Vec::new();
-    for f in files {
-        let text = fs::read_to_string(&f).unwrap_or_default().to_lowercase();
+    for f in &files {
+        let path = f.to_string_lossy().replace('\\', "/");
+        let text = fs::read_to_string(f).unwrap_or_default().to_lowercase();
         for word in FORBIDDEN {
-            if text.contains(&word.to_lowercase()) {
+            let allowed = ALLOWED
+                .iter()
+                .any(|(file, w)| w == word && path.ends_with(file));
+            if !allowed && text.contains(&word.to_lowercase()) {
                 hits.push(format!("{} mentions {word:?}", f.display()));
             }
         }
     }
+    (files.len(), hits)
+}
+
+#[test]
+fn no_credential_paths_in_source() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let (count, hits) = hits(&[
+        root.join("src"),
+        root.join("..").join("src"),
+        root.join("..").join("scripts"),
+    ]);
+    assert!(count > 0, "no source files found");
     assert!(
         hits.is_empty(),
         "credential references found:\n{}",
         hits.join("\n")
     );
+}
+
+#[test]
+fn guard_allows_keyring_only_in_key_rs() {
+    let d = tempfile::tempdir().unwrap();
+    fs::create_dir_all(d.path().join("storage")).unwrap();
+    fs::write(d.path().join("storage").join("key.rs"), "use keyring;").unwrap();
+    fs::write(d.path().join("other.rs"), "use keyring;").unwrap();
+    fs::write(d.path().join("storage").join("bad.rs"), "\"auth.json\"").unwrap();
+    let (_, hits) = hits(&[d.path().to_path_buf()]);
+    assert_eq!(hits.len(), 2, "{hits:?}");
+    assert!(hits.iter().all(|h| !h.contains("key.rs")));
 }
