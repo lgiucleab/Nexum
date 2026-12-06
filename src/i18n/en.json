@@ -32,6 +32,7 @@
       "invalid_id": "That name can't be used.",
       "unsupported": "This CLI can't do that.",
       "command_changed": "This plugin's command changed since you reviewed it. Review it again.",
+      "needs_confirmation": "This install runs a command on your computer. Review it first.",
       "mixed_providers": "Those accounts belong to different CLIs.",
       "catalog_failed": "The catalog couldn't be loaded.",
       "cli_failed": "The CLI reported an error."

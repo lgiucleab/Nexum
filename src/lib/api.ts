@@ -28,6 +28,7 @@ export const ERROR_CODES = [
   "market.invalid_id",
   "market.unsupported",
   "market.command_changed",
+  "market.needs_confirmation",
   "market.mixed_providers",
   "market.catalog_failed",
   "market.cli_failed",

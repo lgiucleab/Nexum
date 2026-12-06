@@ -1,0 +1,22 @@
+[
+  {
+    "id": "code-review@claude-plugins-official",
+    "version": "1.0.1",
+    "scope": "user",
+    "enabled": false,
+    "installPath": "/redacted/claude/plugins/cache/claude-plugins-official/code-review/1.0.1",
+    "installedAt": "2026-12-06T18:46:33.090Z",
+    "lastUpdated": "2026-12-06T18:46:33.090Z",
+    "projectEnabled": false
+  },
+  {
+    "id": "security-guidance@claude-plugins-official",
+    "version": "2.0.23",
+    "scope": "user",
+    "enabled": true,
+    "installPath": "/redacted/claude/plugins/cache/claude-plugins-official/security-guidance/2.0.23",
+    "installedAt": "2026-12-06T18:46:32.728Z",
+    "lastUpdated": "2026-12-06T18:46:32.728Z",
+    "projectEnabled": false
+  }
+]

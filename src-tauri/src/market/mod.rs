@@ -4,6 +4,9 @@
 //! provider shares; `filter` searches them and `runner` calls the CLIs.
 
 pub mod catalog;
+pub mod claude;
+#[cfg(test)]
+mod claude_tests;
 pub mod filter;
 pub mod runner;
 
@@ -38,13 +41,14 @@ pub struct Kinds {
     pub connector: bool,
 }
 
-/// How popular a catalog entry is: GitHub stars (Gemini) or weekly npm
-/// downloads (OpenCode).
+/// How popular a catalog entry is: GitHub stars (Gemini), weekly npm
+/// downloads (OpenCode) or installs (Claude Code marketplaces).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "value", rename_all = "camelCase")]
 pub enum Popularity {
     Stars(u64),
     WeeklyDownloads(u64),
+    Installs(u64),
 }
 
 /// A button an item offers. The backend decides them, per provider.
@@ -107,7 +111,8 @@ pub struct Marketplace {
     rename_all_fields = "camelCase"
 )]
 pub enum Action {
-    /// `accept` is the declared command the user saw and confirmed.
+    /// `accept` is the `sha256` the CLI reported with the declared command
+    /// the user saw and confirmed (`ShownCommand`).
     Install {
         id: String,
         accept: Option<String>,
@@ -123,6 +128,7 @@ pub enum Action {
     },
     Update {
         id: String,
+        accept: Option<String>,
     },
     MarketplaceAdd {
         source: String,
@@ -138,6 +144,17 @@ pub enum Action {
     },
 }
 
+/// A command a marketplace declares for an install, which the CLI refused to
+/// run until a person confirms it. `sha256` is the CLI's own fingerprint of
+/// it (command, mode and catalog revision), passed back to accept it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownCommand {
+    pub command: String,
+    pub mode: Option<String>,
+    pub sha256: String,
+}
+
 /// How one account's run of an action went.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -146,6 +163,8 @@ pub struct RunResult {
     pub ok: bool,
     /// The CLI's message when it failed (empty when it worked).
     pub message: String,
+    /// Set when the CLI refused because a declared command needs consent.
+    pub shown_command: Option<ShownCommand>,
 }
 
 /// Why a marketplace call failed.
@@ -157,6 +176,8 @@ pub enum MarketError {
     Unsupported,
     #[error("the plugin's command changed since you reviewed it")]
     CommandChanged,
+    #[error("this install runs a command that needs your confirmation")]
+    NeedsConfirmation(ShownCommand),
     #[error("these accounts belong to different CLIs")]
     MixedProviders,
     #[error("{0}")]
@@ -174,6 +195,7 @@ impl MarketError {
             Self::InvalidId(_) => "market.invalid_id",
             Self::Unsupported => "market.unsupported",
             Self::CommandChanged => "market.command_changed",
+            Self::NeedsConfirmation(_) => "market.needs_confirmation",
             Self::MixedProviders => "market.mixed_providers",
             Self::Catalog(_) => "market.catalog_failed",
             Self::Cli(_) => "market.cli_failed",

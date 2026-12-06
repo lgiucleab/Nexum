@@ -1,0 +1,13 @@
+security-guidance 2.0.23
+  Description: Security review for Claude-generated code. Pattern-based warnings on edits, LLM-powered diff review on Stop, and an agentic commit reviewer that catches injection, XSS, SSRF, hardcoded secrets, and 25+ other vulnerability classes.
+  Source: security-guidance@claude-plugins-official
+
+Component inventory
+  Skills (0)
+  Agents (0)
+  Hooks (4)  SessionStart, UserPromptSubmit, PostToolUse, Stop  (harness-only — no model context cost)
+  MCP servers (0)
+  LSP servers (0)
+
+Projected token cost
+  Always-on:   ~0 tok   added to every session

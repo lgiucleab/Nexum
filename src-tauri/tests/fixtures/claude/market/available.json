@@ -1,0 +1,215 @@
+{
+  "installed": [],
+  "available": [
+    {
+      "pluginId": "42crunch-api-security-testing@claude-plugins-official",
+      "name": "42crunch-api-security-testing",
+      "description": "Automate API security directly in Claude Code with 42Crunch - automatically audit OpenAPI specs, detect vulnerabilities aligned with OWASP API Security risks (including BOLA/BFLA), and apply AI-powered fixes. Designed for AI-assisted development workflows, it provides continuous guardrails through an audit->scan->remediate->validate loop, ensuring APIs meet enterprise security standards before deployment.",
+      "marketplaceName": "claude-plugins-official",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/42Crunch-AI/claude-plugins.git",
+        "path": "plugins/api-security-testing",
+        "ref": "v1.5.5",
+        "sha": "faf5305385de8afed9468904e8639be737aff39e"
+      },
+      "installCount": 3583
+    },
+    {
+      "pluginId": "code-review@claude-plugins-official",
+      "name": "code-review",
+      "description": "Automated code review for pull requests using multiple specialized agents with confidence-based scoring to filter false positives",
+      "marketplaceName": "claude-plugins-official",
+      "source": "./plugins/code-review",
+      "installCount": 482465
+    },
+    {
+      "pluginId": "github@claude-plugins-official",
+      "name": "github",
+      "description": "Official GitHub MCP server for repository management. Create issues, manage pull requests, review code, search repositories, and interact with GitHub's full API directly from Claude Code.",
+      "marketplaceName": "claude-plugins-official",
+      "source": "./external_plugins/github",
+      "installCount": 347412
+    },
+    {
+      "pluginId": "security-guidance@claude-plugins-official",
+      "name": "security-guidance",
+      "description": "Security review for Claude-generated code. Pattern-based warnings on edits, LLM-powered diff review on Stop, and an agentic commit reviewer that catches injection, XSS, SSRF, hardcoded secrets, and 25+ other vulnerability classes.",
+      "marketplaceName": "claude-plugins-official",
+      "version": "2.0.23",
+      "source": "./plugins/security-guidance",
+      "installCount": 275067
+    },
+    {
+      "pluginId": "xcode@claude-plugins-official",
+      "name": "xcode",
+      "description": "Work with Xcode projects from Claude Code: build, run, and test schemes, render SwiftUI previews, drive simulators and devices, read build logs and diagnostics, and search Apple developer documentation.",
+      "marketplaceName": "claude-plugins-official",
+      "source": {
+        "source": "command",
+        "command": "xcrun agent plugin path --plugin-format claude",
+        "mode": "link"
+      }
+    },
+    {
+      "pluginId": "github@anthropic-plugin-directory",
+      "name": "github",
+      "description": "Official GitHub MCP server for repository management. Create issues, manage pull requests, review code, search repositories, and interact with GitHub's full API directly from Claude Code.",
+      "marketplaceName": "anthropic-plugin-directory",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/anthropics/claude-plugins-official",
+        "path": "external_plugins/github",
+        "sha": "669039194fe272fe458c3c112cb6441b6dcc25a2"
+      }
+    },
+    {
+      "pluginId": "42crunch-api-security-testing@anthropic-plugin-directory",
+      "name": "42crunch-api-security-testing",
+      "description": "Catch API security issues during development: audit, scan, remediate, validate with AI guardrails in Claude Code.",
+      "marketplaceName": "anthropic-plugin-directory",
+      "version": "1.15.0",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/42crunch-ai/claude-plugins",
+        "path": "plugins/api-security-testing",
+        "sha": "30287f5e3f122a646d1ac5ca3ab96e130c52a3ad"
+      }
+    },
+    {
+      "pluginId": "security-guidance@anthropic-plugin-directory",
+      "name": "security-guidance",
+      "description": "Security review for Claude-generated code. Pattern-based warnings on edits, LLM-powered diff review on Stop, and an agentic commit reviewer that catches injection, XSS, SSRF, hardcoded secrets, and 25+ other vulnerability classes.",
+      "marketplaceName": "anthropic-plugin-directory",
+      "version": "2.0.23",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/anthropics/claude-plugins-official",
+        "path": "plugins/security-guidance",
+        "sha": "669039194fe272fe458c3c112cb6441b6dcc25a2"
+      }
+    },
+    {
+      "pluginId": "shopify-ai-toolkit@anthropic-plugin-directory",
+      "name": "shopify-ai-toolkit",
+      "marketplaceName": "anthropic-plugin-directory",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/shopify/shopify-ai-toolkit.git",
+        "sha": "c6a219bf99fc5aa2576843f3c8a005f9da863383"
+      }
+    },
+    {
+      "pluginId": "dominodatalab@claude-plugins-official",
+      "name": "dominodatalab",
+      "description": "Full Domino Data Lab platform support — workspaces, jobs, model deployment, experiment tracking, GenAI tracing, Spark/Ray/Dask, and app deployment for data science teams",
+      "marketplaceName": "claude-plugins-official",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/dominodatalab/domino-claude-plugin.git",
+        "sha": "7949e3ac470cf2f3b1c97a790c571032c844a5a3"
+      },
+      "installCount": 582
+    },
+    {
+      "pluginId": "dropbox@claude-plugins-official",
+      "name": "dropbox",
+      "description": "The Dropbox plugin for Claude connects your Dropbox files directly to Claude, so you can search, organize, save generated content, and create sharing links without switching tools. It respects your existing Dropbox permissions, and Claude only works with files you already have access to.",
+      "marketplaceName": "claude-plugins-official",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/dropbox/dropbox-ai-plugins.git",
+        "path": "claude",
+        "ref": "main",
+        "sha": "078f0ca36df40f054829b58731a5f86a561d9668"
+      },
+      "installCount": 564
+    },
+    {
+      "pluginId": "duckdb-skills@claude-plugins-official",
+      "name": "duckdb-skills",
+      "description": "DuckDB-powered skills for Claude Code: read any data file, attach and query DuckDB databases, search DuckDB/DuckLake docs, search past session logs, and install/update DuckDB extensions.",
+      "marketplaceName": "claude-plugins-official",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/duckdb/duckdb-skills.git",
+        "sha": "7feda8e01e22bc0886c86123f3884947e36d8c69"
+      },
+      "installCount": 2342
+    },
+    {
+      "pluginId": "duende-skills@claude-plugins-official",
+      "name": "duende-skills",
+      "description": "Duende development skills and agents for Claude Code — covering OAuth/OIDC protocols, IdentityServer, token management, ASP.NET Core authentication/authorization, BFF patterns, and secure identity architecture",
+      "marketplaceName": "claude-plugins-official",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/DuendeSoftware/duende-skills.git",
+        "sha": "fb32edc51982bf1c600e21ba91df32c903098a9c"
+      },
+      "installCount": 703
+    },
+    {
+      "pluginId": "exa@claude-plugins-official",
+      "name": "exa",
+      "description": "Exa AI web search, deep research, and content extraction. Provides MCP tools and research skills for comprehensive web search, people discovery, company research, academic papers, and more.",
+      "marketplaceName": "claude-plugins-official",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/exa-labs/exa-mcp-server.git",
+        "sha": "15ffb50519e719dc791cdc750ce5ed1934c0a1ed"
+      },
+      "installCount": 7467
+    },
+    {
+      "pluginId": "explanatory-output-style@claude-plugins-official",
+      "name": "explanatory-output-style",
+      "description": "Adds educational insights about implementation choices and codebase patterns (mimics the deprecated Explanatory output style)",
+      "marketplaceName": "claude-plugins-official",
+      "source": "./plugins/explanatory-output-style",
+      "installCount": 67102
+    },
+    {
+      "pluginId": "expo@claude-plugins-official",
+      "name": "expo",
+      "description": "Official Expo skills for building, deploying, upgrading, and debugging React Native apps with Expo. Covers UI development with Expo Router, SwiftUI and Jetpack Compose components, Tailwind CSS setup, API routes, data fetching, CI/CD workflows, App Store and Play Store deployment, SDK upgrades, DOM components, and dev client distribution.",
+      "marketplaceName": "claude-plugins-official",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/expo/skills.git",
+        "path": "plugins/expo",
+        "ref": "main",
+        "sha": "d4f484024fec15196bfd3c272e953e3f983972cf"
+      },
+      "installCount": 22407
+    },
+    {
+      "pluginId": "fakechat@claude-plugins-official",
+      "name": "fakechat",
+      "description": "Localhost web chat for testing the channel notification flow. No tokens, no access control, no third-party service.",
+      "marketplaceName": "claude-plugins-official",
+      "source": "./external_plugins/fakechat",
+      "installCount": 8794
+    },
+    {
+      "pluginId": "fastly-agent-toolkit@claude-plugins-official",
+      "name": "fastly-agent-toolkit",
+      "description": "Fastly development tools and platform skills",
+      "marketplaceName": "claude-plugins-official",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/fastly/fastly-agent-toolkit.git",
+        "sha": "6db70eaf54ba885d56091861224987d6cf06c429"
+      },
+      "installCount": 3626
+    },
+    {
+      "pluginId": "feature-dev@claude-plugins-official",
+      "name": "feature-dev",
+      "description": "Comprehensive feature development workflow with specialized agents for codebase exploration, architecture design, and quality review",
+      "marketplaceName": "claude-plugins-official",
+      "source": "./plugins/feature-dev",
+      "installCount": 271072
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+Checking MCP server health…
+
+plugin:github:github: https://api.githubcopilot.com/mcp/ (HTTP) - ✘ Failed to connect — HTTP 400: Error POSTing to endpoint: bad request: Authorization header is badly formatted
+test-http: https://example.invalid/mcp (HTTP) - ✘ Failed to connect — ENOTFOUND: getaddrinfo ENOTFOUND example.invalid
+test-stdio: /usr/bin/true  - ✘ Failed to connect — CONNECTION_CLOSED: Connection closed
+test-args: npx some-server --api-key dummysecret  - ✓ Connected

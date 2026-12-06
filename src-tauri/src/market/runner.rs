@@ -8,7 +8,6 @@ use crate::accounts::Account;
 use crate::adapters::discovery::account_env;
 use crate::adapters::{AccountRef, ClientKind};
 use crate::process::{RunError, output_within};
-use sha2::{Digest, Sha256};
 use std::ffi::OsString;
 use std::future::Future;
 use std::path::Path;
@@ -30,11 +29,6 @@ pub fn validate_id(s: &str) -> Result<(), MarketError> {
         ));
     }
     Ok(())
-}
-
-/// Lowercase hex SHA-256 of a declared command, for `--accept-command`.
-pub fn accept_hash(command: &str) -> String {
-    hex::encode(Sha256::digest(command.as_bytes()))
 }
 
 /// Runs `cli args` for `account` and returns its stdout. A non-zero exit
@@ -81,10 +75,15 @@ where
     let mut results = Vec::with_capacity(accounts.len());
     for a in accounts {
         let r = f(a).await;
+        let shown_command = match &r {
+            Err(MarketError::NeedsConfirmation(c)) => Some(c.clone()),
+            _ => None,
+        };
         results.push(RunResult {
             account_id: a.id,
             ok: r.is_ok(),
             message: r.err().map(|e| e.to_string()).unwrap_or_default(),
+            shown_command,
         });
     }
     results
@@ -119,14 +118,6 @@ mod tests {
         ] {
             assert!(validate_id(ok).is_ok(), "{ok:?}");
         }
-    }
-
-    #[test]
-    fn accept_hash_is_sha256_hex() {
-        assert_eq!(
-            accept_hash("abc"),
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        );
     }
 
     #[tokio::test]
