@@ -5,7 +5,7 @@
 //! which the Tauri layer turns into events and tests turn into channels.
 
 use super::AdapterError;
-use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
+use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::{Read, Write};
@@ -36,8 +36,13 @@ pub struct PtyService {
 struct PtyHandle {
     master: Box<dyn MasterPty + Send>,
     writer: Box<dyn Write + Send>,
-    killer: Box<dyn ChildKiller + Send + Sync>,
+    // Shared with the waiter thread. A cloned killer handle is not used
+    // because killing through it fails on Windows ("The handle is invalid").
+    child: SharedChild,
 }
+
+/// The child process, shared between the waiter thread and `kill`.
+type SharedChild = Arc<Mutex<Box<dyn Child + Send + Sync>>>;
 
 /// Turns any displayable error into an adapter error.
 fn pty_err(e: impl std::fmt::Display) -> AdapterError {
@@ -71,20 +76,20 @@ impl PtyService {
         for (k, v) in env {
             cmd.env(k, v);
         }
-        let mut child = pair.slave.spawn_command(cmd).map_err(pty_err)?;
+        let child: SharedChild =
+            Arc::new(Mutex::new(pair.slave.spawn_command(cmd).map_err(pty_err)?));
         // The child holds its own copy of the slave side; keeping ours open
         // would stop the reader from ever seeing end-of-file on Unix.
         drop(pair.slave);
         let mut reader = pair.master.try_clone_reader().map_err(pty_err)?;
         let writer = pair.master.take_writer().map_err(pty_err)?;
-        let killer = child.clone_killer();
         let id = uuid::Uuid::now_v7().to_string();
         self.ptys.lock().unwrap().insert(
             id.clone(),
             PtyHandle {
                 master: pair.master,
                 writer,
-                killer,
+                child: child.clone(),
             },
         );
 
@@ -94,7 +99,15 @@ impl PtyService {
         let (code_tx, code_rx) = mpsc::channel();
         let (ptys, waiter_id) = (self.ptys.clone(), id.clone());
         std::thread::spawn(move || {
-            let code = child.wait().ok().map(|s| s.exit_code());
+            // Poll instead of a blocking wait so `kill` can lock the child meanwhile.
+            let code = loop {
+                match child.lock().unwrap().try_wait() {
+                    Ok(Some(status)) => break Some(status.exit_code()),
+                    Ok(None) => {}
+                    Err(_) => break None,
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            };
             let _ = code_tx.send(code);
             if cfg!(windows) {
                 std::thread::sleep(Duration::from_millis(250));
@@ -157,14 +170,19 @@ impl PtyService {
 
     /// Kills the program; the sink then receives `Exit`.
     pub fn kill(&self, id: &str) -> Result<(), AdapterError> {
-        let mut handle = self
+        let handle = self
             .ptys
             .lock()
             .unwrap()
             .remove(id)
             .ok_or_else(|| AdapterError::Protocol(format!("no PTY {id}")))?;
-        handle.killer.kill()?;
-        Ok(())
+        let mut child = handle.child.lock().unwrap();
+        match child.kill() {
+            Ok(()) => Ok(()),
+            // Already exited on its own: nothing left to kill.
+            Err(_) if matches!(child.try_wait(), Ok(Some(_))) => Ok(()),
+            Err(e) => Err(e.into()),
+        }
     }
 }
 
@@ -197,12 +215,24 @@ mod tests {
     }
 
     /// Collects output until `Exit` or the timeout; returns (text, exited).
-    fn drain(rx: &mpsc::Receiver<PtyEvent>, timeout: Duration) -> (String, bool) {
+    /// Like xterm.js does in the app, it answers the cursor-position query
+    /// (`ESC[6n`) that Windows ConPTY sends before it releases any output.
+    fn drain(
+        svc: &PtyService,
+        id: &str,
+        rx: &mpsc::Receiver<PtyEvent>,
+        timeout: Duration,
+    ) -> (String, bool) {
         let deadline = std::time::Instant::now() + timeout;
         let mut out = Vec::new();
         while let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) {
             match rx.recv_timeout(left) {
-                Ok(PtyEvent::Data(d)) => out.extend(d),
+                Ok(PtyEvent::Data(d)) => {
+                    if d.windows(4).any(|w| w == b"\x1b[6n") {
+                        let _ = svc.write(id, b"\x1b[1;1R");
+                    }
+                    out.extend(d)
+                }
                 Ok(PtyEvent::Exit(_)) => return (String::from_utf8_lossy(&out).into(), true),
                 Err(_) => break,
             }
@@ -231,8 +261,8 @@ mod tests {
     #[test]
     fn pty_echo_round_trip() {
         let (prog, args) = echo_hi();
-        let (_svc, _id, rx) = open(prog, &args);
-        let (text, exited) = drain(&rx, Duration::from_secs(10));
+        let (svc, id, rx) = open(prog, &args);
+        let (text, exited) = drain(&svc, &id, &rx, Duration::from_secs(10));
         assert!(text.contains("hi"), "output was {text:?}");
         assert!(exited);
     }
@@ -255,18 +285,16 @@ mod tests {
             ("/bin/cat", vec![])
         };
         let (svc, id, rx) = open(prog, &args);
-        svc.write(
-            &id,
-            if cfg!(windows) {
-                b"echo typed\r\n"
-            } else {
-                b"typed\n"
-            },
-        )
-        .unwrap();
-        std::thread::sleep(Duration::from_millis(800));
+        // Let the program start (and answer ConPTY's startup query) before typing.
+        let (mut text, _) = drain(&svc, &id, &rx, Duration::from_millis(1500));
+        let typed: &[u8] = if cfg!(windows) {
+            b"echo typed\r\n"
+        } else {
+            b"typed\n"
+        };
+        svc.write(&id, typed).unwrap();
+        text += &drain(&svc, &id, &rx, Duration::from_millis(1500)).0;
         svc.kill(&id).unwrap();
-        let (text, _) = drain(&rx, Duration::from_secs(5));
         assert!(text.contains("typed"), "output was {text:?}");
     }
 
@@ -276,7 +304,7 @@ mod tests {
         let (svc, id, rx) = open(prog, &args);
         let start = std::time::Instant::now();
         svc.kill(&id).unwrap();
-        let (_, exited) = drain(&rx, Duration::from_secs(3));
+        let (_, exited) = drain(&svc, &id, &rx, Duration::from_secs(3));
         assert!(exited, "no Exit event within 3 s");
         assert!(start.elapsed() < Duration::from_secs(3));
         assert!(
