@@ -166,8 +166,24 @@ fn each_synced_write_enqueues_once() {
     accounts::remove(&db, b.id).unwrap();
     expect_one(&db, b.id, "account", true);
 
+    // Removing a project queues a deletion marker for it and every synced
+    // child, whose ids the cascade would otherwise destroy.
+    let c2 = projects::commands::add(&db, p.id, "ls").unwrap();
+    let message_id: String = db
+        .with(|c| c.query_row("SELECT id FROM messages", [], |r| r.get(0)))
+        .unwrap();
+    drain(&db);
     projects::remove(&db, p.id).unwrap();
-    expect_one(&db, p.id, "project", true);
+    let mut want = vec![
+        (p.id.to_string(), "project".to_string(), true),
+        (s.id.to_string(), "session".to_string(), true),
+        (message_id, "message".to_string(), true),
+        (c2.id.to_string(), "command".to_string(), true),
+        (layout_id.to_string(), "layout".to_string(), true),
+    ];
+    want.sort();
+    assert_eq!(queued(&db), want);
+    drain(&db);
 
     // Removing something already gone queues nothing.
     projects::remove(&db, p.id).unwrap();
