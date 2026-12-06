@@ -2,12 +2,17 @@
 //! post-quantum primitives every other sync piece builds on; `keys` holds the
 //! per-epoch sync keys, the signed device trust list and key handouts;
 //! `outbox` captures local changes waiting to be pushed; `records` turns
-//! local rows into record bodies and applies remote records locally.
+//! local rows into record bodies and applies remote records locally;
+//! `transport` is the server interface and its Supabase client, and
+//! `fake_server` (tests and the `fake-sync` feature) the same rules in memory.
 
 pub mod crypto;
+#[cfg(any(test, feature = "fake-sync"))]
+pub mod fake_server;
 pub mod keys;
 pub mod outbox;
 pub mod records;
+pub mod transport;
 
 use crate::storage::StorageError;
 use uuid::Uuid;
@@ -25,6 +30,22 @@ pub enum SyncError {
     /// The local row behind an outbox entry no longer exists.
     #[error("record {0} not found")]
     Missing(Uuid),
+    /// The server couldn't be reached (or the reply was cut off).
+    #[error("network error: {0}")]
+    Network(String),
+    /// The server refused or failed a call for a reason other than below.
+    #[error("server error: {0}")]
+    Server(String),
+    /// A compare-and-swap or state check lost (trust list version, epoch,
+    /// pairing state): re-read and retry.
+    #[error("conflict: {0}")]
+    Conflict(String),
+    /// The session token was missing, expired or refused.
+    #[error("not signed in to sync")]
+    Unauthorized,
+    /// The build has no Clerk/Supabase identifiers (`sync.toml` is empty).
+    #[error("sync is not configured in this build")]
+    NotConfigured,
 }
 
 impl From<rusqlite::Error> for SyncError {

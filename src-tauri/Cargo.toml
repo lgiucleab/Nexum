@@ -51,5 +51,13 @@ opt-level = 3
 panic = "abort"
 strip = true
 
+[features]
+# Builds the in-memory sync server (`sync::fake_server`) into the library, for
+# integration tests and later end-to-end tests of the sync engine.
+fake-sync = []
+
 [dev-dependencies]
 tempfile = "3.27.0"
+# Turns `fake-sync` on for this crate's own tests, so a plain `cargo test`
+# runs tests/sync_contract.rs.
+nexum = { path = ".", features = ["fake-sync"] }

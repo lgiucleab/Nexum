@@ -2652,6 +2652,7 @@ dependencies = [
  "keyring",
  "ml-dsa",
  "ml-kem",
+ "nexum",
  "portable-pty",
  "process-wrap",
  "reqwest",

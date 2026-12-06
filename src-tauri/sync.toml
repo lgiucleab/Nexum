@@ -1,0 +1,7 @@
+# Public identifiers of the owner's Clerk and Supabase projects, built into
+# the app at compile time (see SyncConfig in src/sync/transport.rs). They are
+# public by design, never secrets. Empty values turn sync off ("not configured").
+clerk_frontend_api = ""
+clerk_client_id = ""
+supabase_url = ""
+supabase_anon_key = ""

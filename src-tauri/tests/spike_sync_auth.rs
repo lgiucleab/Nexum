@@ -7,7 +7,8 @@
 //! Optional, for token kind (b): `NEXUM_SYNC_TEST_CLERK_SESSION_ID` and
 //! `NEXUM_SYNC_TEST_CLERK_CLIENT_JWT` (a Native API client token).
 //! Run: `cargo test --test spike_sync_auth -- --ignored --nocapture`
-//! The table comes from `supabase/migrations/0001_spike.sql`.
+//! It uses the sync schema from `supabase/migrations/0002_sync.sql`. Careful:
+//! `sync_wipe` deletes the test user's synced rows (use a throwaway user).
 
 use aws_lc_rs::digest;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -27,13 +28,13 @@ fn random_b64(n: usize) -> String {
     URL_SAFE_NO_PAD.encode(b)
 }
 
-/// Selects from the spike table with a bearer token and prints status and body.
+/// Selects the caller's `users_state` rows (RLS) with a bearer token and prints status and body.
 /// Returns the HTTP status.
 async fn supabase_select(http: &reqwest::Client, kind: &str, token: &str) -> u16 {
     let base = var("NEXUM_SYNC_TEST_SUPABASE_URL").unwrap();
     let anon = var("NEXUM_SYNC_TEST_SUPABASE_ANON_KEY").unwrap();
     let url = format!(
-        "{}/rest/v1/spike_notes?select=*",
+        "{}/rest/v1/users_state?select=*",
         base.trim_end_matches('/')
     );
     let res = http
@@ -51,24 +52,25 @@ async fn supabase_select(http: &reqwest::Client, kind: &str, token: &str) -> u16
     status
 }
 
-/// Inserts a row as the token's owner, then selects. A 201 insert followed by a
-/// 200 select that returns the row shows RLS accepted the `sub` claim.
+/// Writes as the token's owner (`sync_wipe` creates the user's `users_state`
+/// row from the `sub` claim), then selects. A 2xx write followed by a 200
+/// select that returns only that row shows RLS accepted the `sub` claim.
 async fn try_token(http: &reqwest::Client, kind: &str, token: &str) {
     let base = var("NEXUM_SYNC_TEST_SUPABASE_URL").unwrap();
     let anon = var("NEXUM_SYNC_TEST_SUPABASE_ANON_KEY").unwrap();
     let res = http
         .post(format!(
-            "{}/rest/v1/spike_notes",
+            "{}/rest/v1/rpc/sync_wipe",
             base.trim_end_matches('/')
         ))
         .header("apikey", &anon)
         .header("content-type", "application/json")
         .bearer_auth(token)
-        .body(format!(r#"{{"body":"spike {kind}"}}"#))
+        .body("{}")
         .send()
         .await
         .expect("supabase reachable");
-    println!("[{kind}] insert -> HTTP {}", res.status());
+    println!("[{kind}] sync_wipe -> HTTP {}", res.status());
     supabase_select(http, kind, token).await;
 }
 
