@@ -116,8 +116,19 @@ pub fn update(db: &Db, id: Uuid, name: &str, color: &str) -> Result<(), StorageE
 }
 
 /// Forgets an account. Its config folder (and the login inside) stays on
-/// disk: deleting it is a separate, explicit user action.
+/// disk: deleting it is a separate, explicit user action. An account that
+/// still has sessions is refused (`account.in_use`): their history needs it.
 pub fn remove(db: &Db, id: Uuid) -> Result<(), StorageError> {
+    let used: bool = db.with(|c| {
+        c.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sessions WHERE account_id = ?1)",
+            [id.to_string()],
+            |r| r.get(0),
+        )
+    })?;
+    if used {
+        return Err(StorageError::InUse("account.in_use"));
+    }
     db.with(|c| c.execute("DELETE FROM accounts WHERE id = ?1", [id.to_string()]))?;
     Ok(())
 }
@@ -149,5 +160,14 @@ mod tests {
         assert_eq!(get(&db, second.id).unwrap().unwrap().name, "Home");
         remove(&db, default.id).unwrap();
         assert_eq!(list(&db).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn remove_refuses_account_with_sessions() {
+        let (_d, db) = test_db();
+        let s = crate::sessions::fixture::session(&db);
+        let err = remove(&db, s.account_id).unwrap_err();
+        assert_eq!(err.code(), "account.in_use");
+        assert!(get(&db, s.account_id).unwrap().is_some());
     }
 }

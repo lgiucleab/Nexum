@@ -52,6 +52,9 @@
       "missing": "La CLI no está instalada o Nexum no la encuentra.",
       "failed": "La CLI no pudo iniciarse o se detuvo inesperadamente."
     },
-    "unknown": "Algo ha fallado."
+    "unknown": "Algo ha fallado.",
+    "account": {
+      "in_use": "Esta cuenta aún tiene sesiones. Elimínalas primero."
+    }
   }
 }

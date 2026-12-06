@@ -24,6 +24,9 @@
 //! repeats), so one test can script several CLI runs. The entry `hang`
 //! switches that run to `hang` mode.
 //!
+//! `FAKE_CLI_START_DELAY_MS` delays the first reply of a `replay` run, to
+//! widen race windows in tests.
+//!
 //! In every mode, if `FAKE_CLI_ARGV_LOG` is set, one line with the arguments
 //! and the `CLAUDE_CONFIG_DIR` value is appended to it on startup.
 
@@ -93,8 +96,14 @@ fn main() {
             .open(p)
             .expect("stdin log")
     });
+    let mut delay: Option<u64> = std::env::var("FAKE_CLI_START_DELAY_MS")
+        .ok()
+        .and_then(|d| d.parse().ok());
     for input in std::io::stdin().lock().lines() {
         let Ok(input) = input else { break };
+        if let Some(ms) = delay.take() {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
         if mode == "crash" {
             writeln!(out, "{}", lines.next().unwrap_or_default()).unwrap();
             out.flush().unwrap();

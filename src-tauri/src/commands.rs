@@ -77,6 +77,7 @@ pub const ERROR_CODES: &[&str] = &[
     "storage.wrong_key",
     "storage.sql",
     "storage.io",
+    "account.in_use",
     "session.not_found",
     "cli.missing",
     "cli.failed",

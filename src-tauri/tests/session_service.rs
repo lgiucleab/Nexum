@@ -26,26 +26,36 @@ struct Env {
 
 /// `fixtures` are the per-spawn fixture names (or `hang`).
 fn env(fixtures: &[&str]) -> Env {
+    env_with(fixtures, &[])
+}
+
+/// Like [`env`], with extra environment for the fake CLI.
+fn env_with(fixtures: &[&str], more: &[(&str, &str)]) -> Env {
     let dir = tempfile::tempdir().unwrap();
     let db = Arc::new(Db::open(&dir.path().join("n.db"), &[7; 32]).unwrap());
     let argv = dir.path().join("argv.log");
     let stdin = dir.path().join("stdin.log");
     let list: Vec<String> = fixtures
         .iter()
-        .map(|f| {
-            if *f == "hang" {
-                "hang".into()
-            } else {
-                common::claude_fixture(f).display().to_string()
-            }
+        .map(|f| match f.strip_prefix('@') {
+            // `@name`: a fixture the test writes into its own temp folder.
+            Some(own) => dir.path().join(own).display().to_string(),
+            None if *f == "hang" => "hang".into(),
+            None => common::claude_fixture(f).display().to_string(),
         })
         .collect();
-    let extra: Vec<(OsString, OsString)> = vec![
+    let extra: Vec<(OsString, OsString)> = [
         ("FAKE_CLI_FIXTURE".into(), list.join(";").into()),
         ("FAKE_CLI_COUNTER".into(), dir.path().join("count").into()),
         ("FAKE_CLI_ARGV_LOG".into(), argv.clone().into()),
         ("FAKE_CLI_STDIN_LOG".into(), stdin.clone().into()),
-    ];
+    ]
+    .into_iter()
+    .chain(
+        more.iter()
+            .map(|(k, v)| (OsString::from(k), OsString::from(v))),
+    )
+    .collect();
     let factory = Arc::new(move |_client: ClientKind| {
         Ok(Box::new(ClaudeAdapter {
             cli_override: Some(common::fake_cli()),
@@ -209,12 +219,25 @@ async fn send_after_exit_resumes() {
 
 #[tokio::test]
 async fn always_allow_rule_auto_answers() {
-    let e = env(&["perm_allow.jsonl"]);
+    let e = env(&["@perm.jsonl"]);
     let s = e.session();
+    // The recording writes /PROJECT/perm.txt: point it inside this project.
+    let folder = projects::get(&e.db, s.project_id).unwrap().unwrap().path;
+    let inside = serde_json::to_string(&folder.join("perm.txt")).unwrap();
+    let fixture = std::fs::read_to_string(common::claude_fixture("perm_allow.jsonl")).unwrap();
+    std::fs::write(
+        e._dir.path().join("perm.jsonl"),
+        fixture.replace("\"/PROJECT/perm.txt\"", &inside),
+    )
+    .unwrap();
     rules::add(&e.db, s.project_id, ClientKind::Claude, "Write", "*").unwrap();
     let (sink, got) = collector();
     e.svc.send(s.id, "write perm.txt", sink).await.unwrap();
-    assert!(wait_for(&got, 10, turn_ended(1)).await);
+    assert!(
+        wait_for(&got, 10, turn_ended(1)).await,
+        "{:?}",
+        got.lock().unwrap()
+    );
     let events = got.lock().unwrap().clone();
     assert!(
         !events
@@ -319,4 +342,96 @@ async fn shutdown_all_stops_every_session() {
             sessions::SessionStatus::Stopped
         );
     }
+}
+
+#[tokio::test]
+async fn stop_then_send_keeps_the_new_turn() {
+    // The resumed run answers late, so the stopped process's exit is handled
+    // while the new turn is starting.
+    let e = env_with(
+        &["multi_turn.jsonl", "resume.jsonl", "multi_turn.jsonl"],
+        &[("FAKE_CLI_START_DELAY_MS", "300")],
+    );
+    let s = e.session();
+    let (sink, got) = collector();
+    e.svc.send(s.id, "hi", sink).await.unwrap();
+    assert!(wait_for(&got, 10, turn_ended(1)).await);
+    e.svc.stop(s.id).await.unwrap();
+    let (sink2, got2) = collector();
+    e.svc.send(s.id, "continue", sink2.clone()).await.unwrap();
+    assert!(
+        wait_for(&got2, 10, turn_ended(1)).await,
+        "new turn never ended"
+    );
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(
+        !got2
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|e| matches!(e, AgentEvent::Exited { .. })),
+        "old exit leaked into the new turn"
+    );
+    assert_eq!(
+        sessions::get(&e.db, s.id).unwrap().unwrap().status,
+        sessions::SessionStatus::Idle
+    );
+    // The new process is still the session's: another message reuses it.
+    e.svc.send(s.id, "more", sink2).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(
+        std::fs::read_to_string(&e.argv).unwrap().lines().count(),
+        2,
+        "a third process was started"
+    );
+}
+
+#[tokio::test]
+async fn streamed_text_is_stored_without_a_turn_end() {
+    // The CLI streams part of a reply and then goes quiet (Nexum could be
+    // killed now): the text must already be in the history.
+    let e = env(&["partial_reply.jsonl"]);
+    let s = e.session();
+    let (sink, got) = collector();
+    e.svc.send(s.id, "hi", sink).await.unwrap();
+    assert!(
+        wait_for(&got, 5, |es| es
+            .iter()
+            .any(|e| matches!(e, AgentEvent::TextDelta { .. })))
+        .await
+    );
+    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    loop {
+        let stored = messages::list(&e.db, s.id).unwrap();
+        if stored
+            .iter()
+            .any(|m| matches!(m.event, AgentEvent::TextDelta { .. }))
+        {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "streamed text never stored"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    e.svc.shutdown_all().await;
+}
+
+#[tokio::test]
+async fn always_allow_rule_skips_files_outside_the_project() {
+    // The recording writes /PROJECT/perm.txt, which is outside this project.
+    let e = env(&["perm_allow.jsonl"]);
+    let s = e.session();
+    rules::add(&e.db, s.project_id, ClientKind::Claude, "Write", "*").unwrap();
+    let (sink, got) = collector();
+    e.svc.send(s.id, "write perm.txt", sink).await.unwrap();
+    assert!(
+        wait_for(&got, 10, |es| es
+            .iter()
+            .any(|e| matches!(e, AgentEvent::PermissionRequest { .. })))
+        .await,
+        "an outside write must still ask"
+    );
+    e.svc.shutdown_all().await;
 }

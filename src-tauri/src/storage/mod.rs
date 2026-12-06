@@ -15,6 +15,8 @@ pub enum StorageError {
     KeyUnavailable(String),
     #[error("database key does not match")]
     WrongKey,
+    #[error("still in use: {0}")]
+    InUse(&'static str),
     #[error(transparent)]
     Sql(#[from] rusqlite::Error),
     #[error(transparent)]
@@ -27,6 +29,7 @@ impl StorageError {
         match self {
             Self::KeyUnavailable(_) => "storage.key_unavailable",
             Self::WrongKey => "storage.wrong_key",
+            Self::InUse(what) => what,
             Self::Sql(_) => "storage.sql",
             Self::Io(_) => "storage.io",
         }

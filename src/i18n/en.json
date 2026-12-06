@@ -52,6 +52,9 @@
       "missing": "The CLI isn't installed, or Nexum can't find it.",
       "failed": "The CLI couldn't start or stopped unexpectedly."
     },
-    "unknown": "Something went wrong."
+    "unknown": "Something went wrong.",
+    "account": {
+      "in_use": "This account still has sessions. Delete them first."
+    }
   }
 }

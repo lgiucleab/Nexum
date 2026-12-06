@@ -11,7 +11,8 @@ use crate::storage::{Db, StorageError};
 use crate::{accounts, projects, sessions, usage};
 use serde_json::Value;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 use uuid::Uuid;
@@ -46,7 +47,7 @@ impl ServiceError {
     }
 }
 
-/// One session's live state, shared between calls and its event pump.
+/// One session's live state, shared between calls and its event pumps.
 #[derive(Default)]
 struct Live {
     /// The running CLI, if any. Locked per session, so a slow CLI never
@@ -56,8 +57,14 @@ struct Live {
     sink: StdMutex<Option<EventSink>>,
     /// Permission requests waiting for an answer: request id -> (tool, input).
     pending: StdMutex<HashMap<String, (String, Value)>>,
-    /// Bumped on every start, so a stale pump never touches a newer process.
+    /// Bumped by every stop and every new process. A pump whose generation is
+    /// not current belongs to an old process: it may still store history,
+    /// but never changes the status, the sink or the process.
     generation: AtomicU64,
+    /// Messages sent whose turn has not ended yet.
+    turns: AtomicUsize,
+    /// The event pumps still running, so shutdown can wait for their last writes.
+    pumps: StdMutex<Vec<tokio::task::JoinHandle<()>>>,
 }
 
 impl Live {
@@ -66,6 +73,11 @@ impl Live {
         if let Some(sink) = self.sink.lock().unwrap().clone() {
             sink(e);
         }
+    }
+
+    /// Starts a new generation and returns it.
+    fn next_generation(&self) -> u64 {
+        self.generation.fetch_add(1, Ordering::SeqCst) + 1
     }
 }
 
@@ -108,27 +120,35 @@ impl SessionService {
         live.emit(&user);
         sessions::set_status(&self.db, session_id, SessionStatus::Running)?;
         if let Some(p) = process.as_mut() {
+            live.turns.fetch_add(1, Ordering::SeqCst);
             p.send_message(text, &[]).await?;
             return Ok(());
         }
-        let started = self.start(&session, &live, text).await;
-        let (proc_, rx, early) = match started {
+        // A new process: any pump still draining an old one is now stale.
+        let generation = live.next_generation();
+        live.turns.store(1, Ordering::SeqCst);
+        let root = self.work_dir(&session)?;
+        let (proc_, rx, early) = match self.start(&session, &live, text).await {
             Ok(v) => v,
             Err(e) => {
+                live.turns.store(0, Ordering::SeqCst);
                 sessions::set_status(&self.db, session_id, SessionStatus::Error)?;
                 return Err(e);
             }
         };
         *process = Some(proc_);
-        let generation = live.generation.fetch_add(1, Ordering::SeqCst) + 1;
         let pump = Pump {
             db: self.db.clone(),
             session,
             live: live.clone(),
             generation,
+            root,
             text: String::new(),
         };
-        tokio::spawn(pump.run(rx, early));
+        let handle = tokio::spawn(pump.run(rx, early));
+        let mut pumps = live.pumps.lock().unwrap();
+        pumps.retain(|h| !h.is_finished());
+        pumps.push(handle);
         Ok(())
     }
 
@@ -179,9 +199,7 @@ impl SessionService {
     ) -> Result<Spawned, ServiceError> {
         let account = accounts::get(&self.db, session.account_id)?
             .ok_or(ServiceError::NotFound(session.account_id))?;
-        let project = projects::get(&self.db, session.project_id)?
-            .ok_or(ServiceError::NotFound(session.project_id))?;
-        let dir = session.worktree_path.clone().unwrap_or(project.path);
+        let dir = self.work_dir(session)?;
         let options = SpawnOptions {
             model: session.model.clone(),
             resume,
@@ -189,6 +207,16 @@ impl SessionService {
         };
         let adapter = (self.adapters)(session.client)?;
         Ok(adapter.spawn(&account.to_ref(), &dir, options).await?)
+    }
+
+    /// The folder a session's CLI runs in: its worktree, else the project.
+    fn work_dir(&self, session: &Session) -> Result<PathBuf, ServiceError> {
+        if let Some(w) = &session.worktree_path {
+            return Ok(w.clone());
+        }
+        let project = projects::get(&self.db, session.project_id)?
+            .ok_or(ServiceError::NotFound(session.project_id))?;
+        Ok(project.path)
     }
 
     /// Answers a pending permission request; `AlwaysAllow` also stores a rule.
@@ -237,18 +265,11 @@ impl SessionService {
     /// Ends a session's CLI process; the next message resumes it.
     pub async fn stop(&self, session_id: Uuid) -> Result<(), ServiceError> {
         sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
-        // Stopped first, so the pump does not mark the exit as a crash.
-        sessions::set_status(&self.db, session_id, SessionStatus::Stopped)?;
-        let live = self.live(session_id);
-        let taken = live.process.lock().await.take();
-        if let Some(mut p) = taken {
-            p.shutdown().await?;
-        }
-        sessions::set_status(&self.db, session_id, SessionStatus::Stopped)?;
-        Ok(())
+        stop_live(&self.db, session_id, &self.live(session_id)).await
     }
 
-    /// Ends every CLI process (app quit), in parallel.
+    /// Ends every CLI process (app quit), in parallel, and waits until their
+    /// events are stored.
     pub async fn shutdown_all(&self) {
         let all: Vec<(Uuid, Arc<Live>)> = self
             .live
@@ -261,15 +282,30 @@ impl SessionService {
         for (id, live) in all {
             let db = self.db.clone();
             tasks.spawn(async move {
-                let _ = sessions::set_status(&db, id, SessionStatus::Stopped);
-                let taken = live.process.lock().await.take();
-                if let Some(mut p) = taken {
-                    let _ = p.shutdown().await;
+                let _ = stop_live(&db, id, &live).await;
+                let pumps: Vec<_> = live.pumps.lock().unwrap().drain(..).collect();
+                for pump in pumps {
+                    // A pump ends at the process's exit; don't let one hang the quit.
+                    let _ = tokio::time::timeout(PUMP_DRAIN, pump).await;
                 }
             });
         }
         tasks.join_all().await;
     }
+}
+
+/// Stops one session's process: a new generation first, so its pump treats
+/// the coming exit (and the turn end the interrupt causes) as stale.
+async fn stop_live(db: &Db, id: Uuid, live: &Live) -> Result<(), ServiceError> {
+    live.next_generation();
+    live.turns.store(0, Ordering::SeqCst);
+    live.pending.lock().unwrap().clear();
+    sessions::set_status(db, id, SessionStatus::Stopped)?;
+    let taken = live.process.lock().await.take();
+    if let Some(mut p) = taken {
+        p.shutdown().await?;
+    }
+    Ok(())
 }
 
 /// What `start` hands back: the process, its events, and events already read.
@@ -285,13 +321,22 @@ const RESUME_CHECK: Duration = Duration::from_secs(30);
 /// Claude's message when `--resume` names a conversation it does not have.
 const MISSING_CONVERSATION: &str = "No conversation found";
 
+/// Streamed text is stored once the CLI has been quiet this long, so a reply
+/// survives Nexum being killed mid-turn.
+const TEXT_FLUSH: Duration = Duration::from_millis(500);
+
+/// How long quitting waits for a pump to store its last events.
+const PUMP_DRAIN: Duration = Duration::from_secs(3);
+
 /// Reads one process's events: stores, applies rules, forwards.
 struct Pump {
     db: Arc<Db>,
     session: Session,
     live: Arc<Live>,
     generation: u64,
-    /// Streamed text not stored yet; stored as one row when something else arrives.
+    /// The folder the session works in; "always allow" file rules stop at it.
+    root: PathBuf,
+    /// Streamed text not stored yet.
     text: String,
 }
 
@@ -305,12 +350,30 @@ impl Pump {
         for e in early {
             self.handle(e).await;
         }
-        while let Some(e) = rx.recv().await {
-            if !self.handle(e).await {
-                break;
+        loop {
+            match tokio::time::timeout(TEXT_FLUSH, rx.recv()).await {
+                Ok(Some(e)) => {
+                    if !self.handle(e).await {
+                        break;
+                    }
+                }
+                Ok(None) => break,
+                Err(_) => self.flush_text(), // quiet: store what streamed so far
             }
         }
         self.flush_text();
+    }
+
+    /// Whether this pump's process is still the session's current one.
+    fn current(&self) -> bool {
+        self.live.generation.load(Ordering::SeqCst) == self.generation
+    }
+
+    /// Forwards `e` to the UI, unless this pump is stale.
+    fn emit(&self, e: &AgentEvent) {
+        if self.current() {
+            self.live.emit(e);
+        }
     }
 
     /// Stores the pending text as one `TextDelta` row.
@@ -328,7 +391,7 @@ impl Pump {
         let id = self.session.id;
         if let AgentEvent::TextDelta { text } = &e {
             self.text.push_str(text);
-            self.live.emit(&e);
+            self.emit(&e);
             return true;
         }
         self.flush_text();
@@ -343,13 +406,14 @@ impl Pump {
                 id: req,
                 tool,
                 input,
-            } => {
+            } if self.current() => {
                 let allowed = rules::matches(
                     &self.db,
                     self.session.project_id,
                     self.session.client,
                     tool,
                     input,
+                    &self.root,
                 )
                 .unwrap_or(false);
                 if allowed {
@@ -363,7 +427,7 @@ impl Pump {
                     };
                     store(&e, "assistant");
                     store(&answered, "system");
-                    self.live.emit(&answered);
+                    self.emit(&answered);
                     return true;
                 }
                 self.live
@@ -375,37 +439,40 @@ impl Pump {
             AgentEvent::Usage(u) => {
                 let _ = usage::record(&self.db, self.session.account_id, u, None, None);
             }
-            AgentEvent::TurnEnd { .. } => {
-                // Only a running turn becomes idle: a turn that ends because
-                // `stop` interrupted it stays stopped.
-                let running = sessions::get(&self.db, id).ok().flatten().map(|s| s.status)
-                    == Some(SessionStatus::Running);
-                if running {
+            AgentEvent::TurnEnd { .. } if self.current() => {
+                // Idle only when every message sent has had its turn.
+                // Only this pump decrements, so load-then-sub cannot go below zero.
+                let left = match self.live.turns.load(Ordering::SeqCst) {
+                    0 => 0,
+                    _ => self.live.turns.fetch_sub(1, Ordering::SeqCst) - 1,
+                };
+                if left == 0 {
                     let _ = sessions::set_status(&self.db, id, SessionStatus::Idle);
                 }
             }
             AgentEvent::Exited { .. } => {
                 store(&e, "system");
-                let crashed = sessions::get(&self.db, id).ok().flatten().map(|s| s.status)
-                    == Some(SessionStatus::Running);
-                let status = if crashed {
-                    SessionStatus::Error
-                } else {
-                    SessionStatus::Stopped
-                };
-                let _ = sessions::set_status(&self.db, id, status);
-                // Only forget the process if it is still ours (not a newer start).
-                if self.live.generation.load(Ordering::SeqCst) == self.generation {
-                    self.live.process.lock().await.take();
+                let mut process = self.live.process.lock().await;
+                // Checked under the lock: a newer process may have started meanwhile.
+                if self.current() {
+                    let crashed = self.live.turns.swap(0, Ordering::SeqCst) > 0;
+                    let status = if crashed {
+                        SessionStatus::Error
+                    } else {
+                        SessionStatus::Stopped
+                    };
+                    let _ = sessions::set_status(&self.db, id, status);
+                    process.take();
                     self.live.pending.lock().unwrap().clear();
+                    drop(process);
+                    self.live.emit(&e);
                 }
-                self.live.emit(&e);
                 return false;
             }
             _ => {}
         }
         store(&e, "assistant");
-        self.live.emit(&e);
+        self.emit(&e);
         true
     }
 }
