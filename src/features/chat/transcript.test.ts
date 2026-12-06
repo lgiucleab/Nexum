@@ -196,3 +196,20 @@ test("contextUse reads the last turn_end", () => {
   ).toBeNull();
   expect(contextUse(timed(user("hi")))).toBeNull();
 });
+
+test("cli_view events become a divider", () => {
+  const started: AgentEvent = { type: "session_started", cli_session_id: "c", model: "opus" };
+  const items = buildTranscript(
+    timed(
+      started,
+      request("p1", "Bash"),
+      { type: "exited", code: null },
+      { type: "cli_view" },
+      user("back"),
+      started,
+    ),
+  );
+  // One divider for the switch; resuming after it is not a second "resumed" one.
+  expect(items.map((i) => i.kind)).toEqual(["permission", "cliView", "user"]);
+  expect(items[0]).toMatchObject({ state: "expired" });
+});

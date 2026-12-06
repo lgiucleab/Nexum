@@ -58,6 +58,12 @@ function Entry({ item, client, onAnswer }: { item: Item } & Omit<Props, "items">
           {item.model ? t("chat.resumedModel", { model: item.model }) : t("chat.resumed")}
         </div>
       );
+    case "cliView":
+      return (
+        <div className="flex items-center gap-2.5 text-[12px] text-dim before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+          {t("chat.cliDivider")}
+        </div>
+      );
   }
 }
 

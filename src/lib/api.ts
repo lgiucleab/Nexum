@@ -103,6 +103,7 @@ export type AgentEvent =
   | { type: "error"; message: string }
   | { type: "user_message"; text: string }
   | { type: "permission_answered"; id: string; decision: PermissionDecision; automatic: boolean }
+  | { type: "cli_view" }
   | { type: "unknown"; raw: string };
 
 /** An account's latest usage reading (`usage::UsageSnapshot`). */
@@ -187,9 +188,44 @@ export const usageLatest = (accountId: string) =>
 /** Opens the OS folder picker; null when cancelled. */
 export const projectsPickFolder = () => call<string | null>("projects_pick_folder");
 
-/** Opens the user's shell in a terminal; returns the PTY id. */
-export const ptyOpenShell = (cols: number, rows: number, onOutput: Channel<PtyMessage>) =>
-  call<string>("pty_open_shell", { cols, rows, onOutput });
+/** Opens the user's shell in a terminal, in the project's folder (else home); returns the PTY id. */
+export const ptyOpenShell = (
+  projectId: string | null,
+  cols: number,
+  rows: number,
+  onOutput: Channel<PtyMessage>,
+) => call<string>("pty_open_shell", { projectId, cols, rows, onOutput });
+
+/** Opens the session in the CLI view (the interactive CLI in a PTY); returns the PTY id. */
+export const sessionsOpenCli = (
+  id: string,
+  cols: number,
+  rows: number,
+  onOutput: Channel<PtyMessage>,
+) => call<string>("sessions_open_cli", { id, cols, rows, onOutput });
+/** Marks the CLI view closed so the chat can send again. */
+export const sessionsCloseCli = (id: string) => call<void>("sessions_close_cli", { id });
+
+/** A command line saved in a project. */
+export type SavedCommand = { id: string; projectId: string; command: string; createdAt: number };
+export const commandsList = (projectId: string) =>
+  call<SavedCommand[]>("commands_list", { projectId });
+export const commandsAdd = (projectId: string, command: string) =>
+  call<SavedCommand>("commands_add", { projectId, command });
+export const commandsRemove = (id: string) => call<void>("commands_remove", { id });
+/** Runs a saved command through the user's shell; returns the PTY id. */
+export const commandsRun = (
+  id: string,
+  cols: number,
+  rows: number,
+  onOutput: Channel<PtyMessage>,
+) => call<string>("commands_run", { id, cols, rows, onOutput });
+
+/** A project's split grid as stored; `panes` is the frontend's own JSON. */
+export type StoredLayout = { projectId: string; kind: string; panes: unknown };
+export const layoutsGet = (projectId: string) =>
+  call<StoredLayout | null>("layouts_get", { projectId });
+export const layoutsSave = (layout: StoredLayout) => call<void>("layouts_save", { layout });
 export const ptyWrite = (id: string, data: string) => call<void>("pty_write", { id, data });
 export const ptyResize = (id: string, cols: number, rows: number) =>
   call<void>("pty_resize", { id, cols, rows });

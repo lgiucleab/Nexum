@@ -7,9 +7,11 @@ use crate::accounts::claude::{AccountStatus, auth_status, login_command, new_acc
 use crate::accounts::{self, Account};
 use crate::adapters::claude::ClaudeAdapter;
 use crate::adapters::discovery::find_cli;
-use crate::adapters::pty::{PtyEvent, PtyService};
+use crate::adapters::pty::{PtyEvent, PtyService, shell_args};
 use crate::adapters::{AdapterError, AgentAdapter, ClientKind};
 use crate::events::{AgentEvent, PermissionDecision};
+use crate::layouts::{self, Layout};
+use crate::projects::commands::{self as saved, SavedCommand};
 use crate::projects::{self, Project};
 use crate::sessions::messages::{self, StoredMessage};
 use crate::sessions::service::{ServiceError, SessionService};
@@ -173,14 +175,18 @@ fn home_dir() -> PathBuf {
 }
 
 /// Starts `program` in a PTY and streams its output to `on_output`.
+/// `on_exit` runs once the program ends, after the frontend is told.
+#[allow(clippy::too_many_arguments)]
 fn open_pty(
     pty: &PtyService,
     program: &Path,
     args: &[OsString],
     env: &[(OsString, OsString)],
+    cwd: &Path,
     cols: u16,
     rows: u16,
     on_output: Channel<PtyMessage>,
+    on_exit: Option<Box<dyn Fn() + Send + Sync>>,
 ) -> Result<String, ApiError> {
     // Tell the program it is talking to a capable terminal (xterm.js).
     let mut env = env.to_vec();
@@ -188,11 +194,12 @@ fn open_pty(
     pty.open(
         program,
         args,
-        &home_dir(),
+        cwd,
         &env,
         cols,
         rows,
         Box::new(move |event| {
+            let exited = matches!(event, PtyEvent::Exit(_));
             let msg = match event {
                 PtyEvent::Data(d) => PtyMessage::Data {
                     data: base64::engine::general_purpose::STANDARD.encode(d),
@@ -200,6 +207,9 @@ fn open_pty(
                 PtyEvent::Exit(code) => PtyMessage::Exit { code },
             };
             let _ = on_output.send(msg);
+            if exited && let Some(f) = &on_exit {
+                f();
+            }
         }),
     )
     .map_err(ApiError::from)
@@ -211,15 +221,39 @@ pub fn app_status(state: State<'_, AppState>) -> Result<(), ApiError> {
     state.ready().map(|_| ())
 }
 
-/// Opens the user's shell in a PTY.
+/// The folder a project's terminals start in.
+fn project_dir(ready: &Ready, id: Uuid) -> Result<PathBuf, ApiError> {
+    Ok(projects::get(&ready.db, id)?
+        .ok_or(ServiceError::NotFound(id))?
+        .path)
+}
+
+/// Opens the user's shell in a PTY, in the project's folder when one is
+/// given, else in the home folder.
 #[tauri::command]
 pub fn pty_open_shell(
+    state: State<'_, AppState>,
     pty: State<'_, PtyService>,
+    project_id: Option<Uuid>,
     cols: u16,
     rows: u16,
     on_output: Channel<PtyMessage>,
 ) -> Result<String, ApiError> {
-    open_pty(&pty, &default_shell(), &[], &[], cols, rows, on_output)
+    let cwd = match project_id {
+        Some(id) => project_dir(state.ready()?, id)?,
+        None => home_dir(),
+    };
+    open_pty(
+        &pty,
+        &default_shell(),
+        &[],
+        &[],
+        &cwd,
+        cols,
+        rows,
+        on_output,
+        None,
+    )
 }
 
 /// Sends typed input to a PTY.
@@ -315,9 +349,11 @@ pub fn accounts_login(
         &spec.program,
         &spec.args,
         &spec.env,
+        &home_dir(),
         cols,
         rows,
         on_output,
+        None,
     )
 }
 
@@ -414,6 +450,123 @@ pub async fn sessions_answer_permission(
 #[tauri::command]
 pub async fn sessions_stop(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
     Ok(state.ready()?.sessions.stop(id).await?)
+}
+
+/// Opens a session in the CLI view: the real CLI, interactive, in a PTY,
+/// resuming the chat's conversation. When it exits the chat may send again.
+#[tauri::command]
+pub async fn sessions_open_cli(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    pty: State<'_, PtyService>,
+    id: Uuid,
+    cols: u16,
+    rows: u16,
+    on_output: Channel<PtyMessage>,
+) -> Result<String, ApiError> {
+    let sessions = &state.ready()?.sessions;
+    let launch = sessions.open_cli(id).await?;
+    let on_exit = Box::new(move || {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            use tauri::Manager;
+            if let Ok(ready) = &app.state::<AppState>().0 {
+                let _ = ready.sessions.close_cli(id).await;
+            }
+        });
+    });
+    let opened = open_pty(
+        &pty,
+        &launch.spec.program,
+        &launch.spec.args,
+        &launch.spec.env,
+        &launch.cwd,
+        cols,
+        rows,
+        on_output,
+        Some(on_exit),
+    );
+    if opened.is_err() {
+        // No terminal means no CLI view: don't leave the chat blocked.
+        sessions.close_cli(id).await?;
+    }
+    opened
+}
+
+/// Marks the CLI view closed (the frontend killed its terminal).
+#[tauri::command]
+pub async fn sessions_close_cli(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
+    Ok(state.ready()?.sessions.close_cli(id).await?)
+}
+
+/// A project's saved commands.
+#[tauri::command]
+pub fn commands_list(
+    state: State<'_, AppState>,
+    project_id: Uuid,
+) -> Result<Vec<SavedCommand>, ApiError> {
+    Ok(saved::list(&state.ready()?.db, project_id)?)
+}
+
+/// Saves a command line in a project.
+#[tauri::command]
+pub fn commands_add(
+    state: State<'_, AppState>,
+    project_id: Uuid,
+    command: String,
+) -> Result<SavedCommand, ApiError> {
+    let command = command.trim();
+    if command.is_empty() {
+        return Err(ApiError::new("command.empty", "empty command"));
+    }
+    Ok(saved::add(&state.ready()?.db, project_id, command)?)
+}
+
+/// Forgets a saved command.
+#[tauri::command]
+pub fn commands_remove(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
+    Ok(saved::remove(&state.ready()?.db, id)?)
+}
+
+/// Runs a saved command through the user's shell, in its project's folder.
+#[tauri::command]
+pub fn commands_run(
+    state: State<'_, AppState>,
+    pty: State<'_, PtyService>,
+    id: Uuid,
+    cols: u16,
+    rows: u16,
+    on_output: Channel<PtyMessage>,
+) -> Result<String, ApiError> {
+    let ready = state.ready()?;
+    let c = saved::get(&ready.db, id)?.ok_or(ServiceError::NotFound(id))?;
+    let shell = default_shell();
+    open_pty(
+        &pty,
+        &shell,
+        &shell_args(&shell, &c.command),
+        &[],
+        &project_dir(ready, c.project_id)?,
+        cols,
+        rows,
+        on_output,
+        None,
+    )
+}
+
+/// A project's saved split-grid layout, if any.
+#[tauri::command]
+pub fn layouts_get(
+    state: State<'_, AppState>,
+    project_id: Uuid,
+) -> Result<Option<Layout>, ApiError> {
+    Ok(layouts::get(&state.ready()?.db, project_id)?)
+}
+
+/// Saves a project's split-grid layout.
+#[tauri::command]
+pub fn layouts_save(state: State<'_, AppState>, layout: Layout) -> Result<(), ApiError> {
+    Ok(layouts::save(&state.ready()?.db, &layout)?)
 }
 
 /// Changes a session's model, effort and permission mode (stops a running CLI;

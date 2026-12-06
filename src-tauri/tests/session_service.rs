@@ -484,3 +484,72 @@ async fn stop_tells_the_ui_the_cli_exited() {
         got.lock().unwrap()
     );
 }
+
+#[tokio::test]
+async fn open_cli_stops_chat_and_records_id() {
+    let e = env(&["multi_turn.jsonl"]);
+    let s = e.session();
+    let (sink, got) = collector();
+    e.svc.send(s.id, "hi", sink).await.unwrap();
+    assert!(wait_for(&got, 10, turn_ended(1)).await);
+    let launch = e.svc.open_cli(s.id).await.unwrap();
+    let after = sessions::get(&e.db, s.id).unwrap().unwrap();
+    assert_eq!(after.mode, sessions::SessionMode::Cli);
+    assert_eq!(
+        after.status,
+        sessions::SessionStatus::Stopped,
+        "chat process not stopped"
+    );
+    let id = after.cli_session_id.expect("cli id kept");
+    let args: Vec<String> = launch
+        .spec
+        .args
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(&args[..2], ["--resume", id.as_str()]);
+    assert!(
+        kinds(&e.db, &s).iter().any(|k| k == "cli_view"),
+        "{:?}",
+        kinds(&e.db, &s)
+    );
+}
+
+#[tokio::test]
+async fn open_cli_on_a_new_session_records_a_session_id() {
+    let e = env(&[]);
+    let s = e.session();
+    let launch = e.svc.open_cli(s.id).await.unwrap();
+    let id = sessions::get(&e.db, s.id)
+        .unwrap()
+        .unwrap()
+        .cli_session_id
+        .expect("id recorded");
+    let args: Vec<String> = launch
+        .spec
+        .args
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(&args[..2], ["--session-id", id.as_str()]);
+    assert!(uuid::Uuid::parse_str(&id).is_ok());
+}
+
+#[tokio::test]
+async fn chat_send_is_refused_while_cli_view_is_open() {
+    let e = env(&["resume.jsonl"]);
+    let s = e.session();
+    e.svc.open_cli(s.id).await.unwrap();
+    let (sink, got) = collector();
+    let err = e.svc.send(s.id, "hi", sink.clone()).await.unwrap_err();
+    assert_eq!(err.code(), "session.in_cli_view");
+    e.svc.close_cli(s.id).await.unwrap();
+    assert_eq!(
+        sessions::get(&e.db, s.id).unwrap().unwrap().mode,
+        sessions::SessionMode::Chat
+    );
+    e.svc.send(s.id, "hi", sink).await.unwrap();
+    assert!(wait_for(&got, 10, turn_ended(1)).await);
+    let argv = std::fs::read_to_string(&e.argv).unwrap();
+    assert!(argv.contains("--resume"), "{argv}");
+}

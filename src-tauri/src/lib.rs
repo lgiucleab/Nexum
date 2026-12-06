@@ -6,6 +6,7 @@ pub mod accounts;
 pub mod adapters;
 pub mod commands;
 pub mod events;
+pub mod layouts;
 pub mod projects;
 pub mod sessions;
 pub mod storage;
@@ -51,6 +52,14 @@ pub fn run() {
             commands::sessions_set_options,
             commands::usage_latest,
             commands::projects_pick_folder,
+            commands::sessions_open_cli,
+            commands::sessions_close_cli,
+            commands::commands_list,
+            commands::commands_add,
+            commands::commands_remove,
+            commands::commands_run,
+            commands::layouts_get,
+            commands::layouts_save,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

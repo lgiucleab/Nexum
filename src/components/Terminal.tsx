@@ -19,11 +19,14 @@ export type OpenPty = (
   onOutput: Channel<PtyMessage>,
 ) => Promise<string>;
 
+/** The user's shell in the home folder. */
+const openHomeShell: OpenPty = (cols, rows, onOutput) => ptyOpenShell(null, cols, rows, onOutput);
+
 /**
  * Shows an interactive terminal: the user's shell, or whatever `open` starts
  * (e.g. an account's sign-in). The PTY is killed when the pane unmounts.
  */
-export function Terminal({ open = ptyOpenShell }: { open?: OpenPty }) {
+export function Terminal({ open = openHomeShell }: { open?: OpenPty }) {
   const { t } = useTranslation();
   const host = useRef<HTMLDivElement>(null);
 

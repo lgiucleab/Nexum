@@ -1,5 +1,7 @@
 //! Projects: folders the user works on. One row per folder.
 
+pub mod commands;
+
 use crate::storage::{Db, StorageError, now_ms, path_text, uuid_from};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};

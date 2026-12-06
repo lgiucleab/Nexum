@@ -168,6 +168,11 @@ pub fn set_cli_session_id(db: &Db, id: Uuid, cli_id: Option<&str>) -> Result<(),
     set(db, id, "cli_session_id", cli_id.map(str::to_string))
 }
 
+/// Records whether the session is shown as a chat or in the CLI view.
+pub fn set_mode(db: &Db, id: Uuid, mode: SessionMode) -> Result<(), StorageError> {
+    set(db, id, "mode", Some(enum_text(&mode)))
+}
+
 /// Records the session's status.
 pub fn set_status(db: &Db, id: Uuid, status: SessionStatus) -> Result<(), StorageError> {
     set(db, id, "status", Some(enum_text(&status)))

@@ -93,6 +93,14 @@ pub trait AgentAdapter: Send + Sync {
         project_dir: &Path,
         options: SpawnOptions,
     ) -> Result<Spawned, AdapterError>;
+    /// The command that runs the CLI interactively (the CLI view) for
+    /// `account`, with the same options; `new_id` names a new conversation.
+    fn interactive(
+        &self,
+        account: &AccountRef,
+        options: &SpawnOptions,
+        new_id: Option<&str>,
+    ) -> Result<crate::accounts::claude::LaunchSpec, AdapterError>;
 }
 
 /// Controls one running CLI process.

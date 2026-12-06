@@ -47,7 +47,8 @@ export type Item =
       isError: boolean;
     }
   | { kind: "notice"; key: string; text: string }
-  | { kind: "resumed"; key: string; model: string | null };
+  | { kind: "resumed"; key: string; model: string | null }
+  | { kind: "cliView"; key: string };
 
 /** Stored history in the reducer's input shape. */
 export function fromStored(messages: StoredMessage[]): TimedEvent[] {
@@ -162,6 +163,12 @@ export function buildTranscript(events: TimedEvent[]): Item[] {
         // The CLI is gone: nobody can answer what it asked anymore.
         for (const p of permissions.values()) if (p.state === "open") p.state = "expired";
         exited = true;
+        break;
+      case "cli_view":
+        // The conversation goes on in the CLI; its turns are not redrawn here.
+        for (const p of permissions.values()) if (p.state === "open") p.state = "expired";
+        items.push({ kind: "cliView", key });
+        exited = false;
         break;
       case "session_started":
         if (exited) items.push({ kind: "resumed", key, model: e.model });

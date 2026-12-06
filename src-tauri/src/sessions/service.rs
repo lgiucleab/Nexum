@@ -10,7 +10,7 @@ use crate::events::{AgentEvent, PermissionDecision};
 use crate::storage::{Db, StorageError};
 use crate::{accounts, projects, sessions, usage};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
@@ -33,6 +33,8 @@ pub enum ServiceError {
     Adapter(#[from] AdapterError),
     #[error(transparent)]
     Storage(#[from] StorageError),
+    #[error("session {0} is open in the CLI view")]
+    InCliView(Uuid),
 }
 
 impl ServiceError {
@@ -40,6 +42,7 @@ impl ServiceError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::NotFound(_) => "session.not_found",
+            Self::InCliView(_) => "session.in_cli_view",
             Self::Adapter(AdapterError::CliNotFound(_)) => "cli.missing",
             Self::Adapter(_) => "cli.failed",
             Self::Storage(e) => e.code(),
@@ -81,11 +84,21 @@ impl Live {
     }
 }
 
+/// What the frontend needs to run a session in the CLI view's terminal.
+#[derive(Debug, Clone)]
+pub struct CliLaunch {
+    pub spec: crate::accounts::claude::LaunchSpec,
+    pub cwd: PathBuf,
+}
+
 /// Owns every live CLI process.
 pub struct SessionService {
     db: Arc<Db>,
     adapters: AdapterFactory,
     live: StdMutex<HashMap<Uuid, Arc<Live>>>,
+    /// Sessions whose CLI view is open. In memory only: after a restart no
+    /// terminal is running, so nothing may stay blocked.
+    in_cli: StdMutex<HashSet<Uuid>>,
 }
 
 impl SessionService {
@@ -95,6 +108,7 @@ impl SessionService {
             db,
             adapters,
             live: StdMutex::new(HashMap::new()),
+            in_cli: StdMutex::new(HashSet::new()),
         }
     }
 
@@ -112,6 +126,10 @@ impl SessionService {
     ) -> Result<(), ServiceError> {
         let session =
             sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+        // The CLI view owns the conversation: two CLIs on one id would fork it.
+        if self.in_cli.lock().unwrap().contains(&session_id) {
+            return Err(ServiceError::InCliView(session_id));
+        }
         let live = self.live(session_id);
         *live.sink.lock().unwrap() = Some(on_event);
         let mut process = live.process.lock().await;
@@ -261,6 +279,54 @@ impl SessionService {
         };
         messages::append(&self.db, session_id, "user", &answered)?;
         live.emit(&answered);
+        Ok(())
+    }
+
+    /// Hands the session to the CLI view: stops the chat's process, makes
+    /// sure the conversation has an id the chat can resume later, records
+    /// the switch in the history and returns the command for the terminal.
+    pub async fn open_cli(&self, session_id: Uuid) -> Result<CliLaunch, ServiceError> {
+        let session =
+            sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+        let account = accounts::get(&self.db, session.account_id)?
+            .ok_or(ServiceError::NotFound(session.account_id))?;
+        let cwd = self.work_dir(&session)?;
+        let new_id = match session.cli_session_id {
+            Some(_) => None,
+            None => Some(Uuid::now_v7().to_string()),
+        };
+        let options = SpawnOptions {
+            model: session.model.clone(),
+            resume: session.cli_session_id.clone(),
+            effort: session.effort.clone(),
+            permission_mode: session.permission_mode.clone(),
+            ..Default::default()
+        };
+        // Built before anything changes, so a missing CLI leaves the chat as it was.
+        let spec = (self.adapters)(session.client)?.interactive(
+            &account.to_ref(),
+            &options,
+            new_id.as_deref(),
+        )?;
+        let live = self.live(session_id);
+        stop_live(&self.db, session_id, &live).await?;
+        if let Some(id) = &new_id {
+            sessions::set_cli_session_id(&self.db, session_id, Some(id))?;
+        }
+        sessions::set_mode(&self.db, session_id, sessions::SessionMode::Cli)?;
+        self.in_cli.lock().unwrap().insert(session_id);
+        let e = AgentEvent::CliView;
+        messages::append(&self.db, session_id, "system", &e)?;
+        live.emit(&e);
+        Ok(CliLaunch { spec, cwd })
+    }
+
+    /// The CLI view closed (its terminal exited or the user switched back):
+    /// the chat may send again, resuming the same conversation.
+    pub async fn close_cli(&self, session_id: Uuid) -> Result<(), ServiceError> {
+        sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+        self.in_cli.lock().unwrap().remove(&session_id);
+        sessions::set_mode(&self.db, session_id, sessions::SessionMode::Chat)?;
         Ok(())
     }
 

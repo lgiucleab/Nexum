@@ -60,6 +60,23 @@ impl AgentAdapter for ClaudeAdapter {
         }
     }
 
+    fn interactive(
+        &self,
+        account: &AccountRef,
+        options: &SpawnOptions,
+        new_id: Option<&str>,
+    ) -> Result<crate::accounts::claude::LaunchSpec, AdapterError> {
+        let cli = discovery::find_cli(ClientKind::Claude, self.cli_override.as_deref())
+            .ok_or(AdapterError::CliNotFound(ClientKind::Claude))?;
+        let mut env = child_env(&cli, account);
+        env.extend(self.extra_env.iter().cloned());
+        Ok(crate::accounts::claude::LaunchSpec {
+            args: interactive_args(options, new_id),
+            program: cli,
+            env,
+        })
+    }
+
     async fn spawn(
         &self,
         account: &AccountRef,
@@ -333,6 +350,28 @@ pub fn build_args(opts: &SpawnOptions) -> Vec<OsString> {
     flag("--model", &opts.model);
     flag("--permission-mode", &opts.permission_mode);
     flag("--effort", &opts.effort);
+    args.extend(opts.extra_args.iter().map(OsString::from));
+    args
+}
+
+/// Arguments for the interactive CLI (the CLI view, in a PTY): no print
+/// mode or JSON streams. A chat that already has a CLI id resumes it; a new
+/// one starts under `new_id` so the chat can resume it afterwards.
+pub fn interactive_args(opts: &SpawnOptions, new_id: Option<&str>) -> Vec<OsString> {
+    let mut args = Vec::new();
+    let mut flag = |name: &str, value: Option<&str>| {
+        if let Some(v) = value {
+            args.push(OsString::from(name));
+            args.push(OsString::from(v));
+        }
+    };
+    match &opts.resume {
+        Some(id) => flag("--resume", Some(id)),
+        None => flag("--session-id", new_id),
+    }
+    flag("--model", opts.model.as_deref());
+    flag("--effort", opts.effort.as_deref());
+    flag("--permission-mode", opts.permission_mode.as_deref());
     args.extend(opts.extra_args.iter().map(OsString::from));
     args
 }
@@ -863,6 +902,37 @@ mod tests {
         let pair = |flag: &str, v: &str| args.windows(2).any(|w| w[0] == flag && w[1] == v);
         assert!(pair("--effort", "high"), "{args:?}");
         assert!(pair("--permission-mode", "plan"), "{args:?}");
+    }
+
+    #[test]
+    fn cli_launch_uses_session_id_when_new() {
+        let text = |v: Vec<OsString>| -> Vec<String> {
+            v.iter().map(|a| a.to_string_lossy().into_owned()).collect()
+        };
+        assert_eq!(
+            text(interactive_args(&SpawnOptions::default(), Some("u-1"))),
+            ["--session-id", "u-1"]
+        );
+        let opts = SpawnOptions {
+            resume: Some("c-9".into()),
+            model: Some("opus".into()),
+            effort: Some("high".into()),
+            permission_mode: Some("plan".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            text(interactive_args(&opts, Some("ignored"))),
+            [
+                "--resume",
+                "c-9",
+                "--model",
+                "opus",
+                "--effort",
+                "high",
+                "--permission-mode",
+                "plan"
+            ]
+        );
     }
 
     #[test]

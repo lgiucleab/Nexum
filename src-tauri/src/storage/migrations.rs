@@ -84,6 +84,17 @@ pub const MIGRATIONS: &[&str] = &[
     ALTER TABLE sessions ADD COLUMN effort TEXT;
     ALTER TABLE sessions ADD COLUMN permission_mode TEXT;
     "#,
+    // 3: saved commands per project, and one layout per project.
+    r#"
+    CREATE TABLE commands (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        command TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+    );
+    CREATE INDEX commands_by_project ON commands (project_id, created_at);
+    CREATE UNIQUE INDEX layouts_by_project ON layouts (project_id);
+    "#,
 ];
 
 /// The schema version a fully migrated database has.

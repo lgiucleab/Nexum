@@ -13,7 +13,8 @@
       "io": "Nexum couldn't open a file or folder it needs."
     },
     "session": {
-      "not_found": "That item no longer exists."
+      "not_found": "That item no longer exists.",
+      "in_cli_view": "That session is open in the CLI view. Close it to chat again."
     },
     "cli": {
       "missing": "The CLI isn't installed, or Nexum can't find it.",
@@ -22,6 +23,9 @@
     "unknown": "Something went wrong.",
     "account": {
       "in_use": "This account still has sessions. Delete them first."
+    },
+    "command": {
+      "empty": "The command is empty."
     }
   },
   "clients": {
@@ -134,6 +138,7 @@
       "body": "This stops the current reply. The next message resumes the same conversation with the new setting.",
       "ok": "Change",
       "cancel": "Cancel"
-    }
+    },
+    "cliDivider": "Continued in the CLI view"
   }
 }

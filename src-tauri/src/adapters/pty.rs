@@ -207,8 +207,41 @@ impl PtyService {
     }
 }
 
+/// Arguments that make `shell` run one command line and exit: `/C` for
+/// cmd.exe, `-Command` for PowerShell, `-c` for every POSIX-style shell.
+pub fn shell_args(shell: &Path, command: &str) -> Vec<OsString> {
+    // Split on both separators: a Windows path must parse on any host (tests).
+    let text = shell.to_string_lossy().to_lowercase();
+    let name = text.rsplit(['/', '\\']).next().unwrap_or("");
+    let name = name.strip_suffix(".exe").unwrap_or(name);
+    let flags: &[&str] = match name {
+        "cmd" => &["/C"],
+        "powershell" | "pwsh" => &["-NoLogo", "-Command"],
+        _ => &["-c"],
+    };
+    flags
+        .iter()
+        .map(OsString::from)
+        .chain([command.into()])
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn shell_args_per_shell() {
+        let text = |shell: &str| -> Vec<String> {
+            shell_args(std::path::Path::new(shell), "echo 'a b'")
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect()
+        };
+        assert_eq!(text("/bin/zsh"), ["-c", "echo 'a b'"]);
+        assert_eq!(text("C:\\Windows\\System32\\cmd.exe"), ["/C", "echo 'a b'"]);
+        assert_eq!(text("pwsh.exe"), ["-NoLogo", "-Command", "echo 'a b'"]);
+        assert_eq!(text("powershell"), ["-NoLogo", "-Command", "echo 'a b'"]);
+    }
     use super::*;
     use std::path::PathBuf;
     use std::sync::mpsc;

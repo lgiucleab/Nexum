@@ -71,6 +71,10 @@ pub enum AgentEvent {
         decision: PermissionDecision,
         automatic: bool,
     },
+    /// The session was opened in the CLI view: from here the conversation
+    /// goes on in the real CLI, so the chat shows a divider instead of turns.
+    /// Produced by Nexum, stored in the history.
+    CliView,
     /// A line the adapter does not understand yet. Kept instead of dropped so a
     /// CLI upgrade that adds new event types never breaks a session.
     Unknown { raw: String },
