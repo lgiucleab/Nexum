@@ -1,0 +1,51 @@
+# Nexum: instructions for Claude
+
+Nexum is an AGPL-3.0 Tauri 2 desktop app that launches the official AI coding CLIs (Claude Code, Codex CLI, Gemini CLI, OpenCode) as child processes and shows them as a chat, an IDE or a terminal, with several accounts at once. Full design: `docs/DESIGN.md`. Spike results: `docs/SPIKES.md`. Current plan: `docs/superpowers/plans/`.
+
+## Rules that are never broken
+
+1. No provider APIs and no API keys. Only the official CLIs the user has installed.
+2. Never read, copy, move or send credentials or tokens. Sign-in is always done by the official CLI, in the built-in terminal. No code may open, stat or parse a CLI credential file or keychain entry (`src-tauri/tests/guard_credentials.rs` enforces this).
+3. Switching accounts is always manual. No automatic account rotation when a limit is reached.
+4. macOS, Windows and Linux from the first commit: paths through `std::path`, nothing that assumes bash, CI that builds on all three.
+5. English and Spanish interface from the first component: no hard-coded strings, everything in `src/i18n/en.json` and `src/i18n/es.json` (ESLint enforces it).
+6. Everything in the repository is in English: code, comments, commits, README, docs, templates. Only `src/i18n/es.json` and `README.es.md` are in Spanish.
+
+## Stack
+
+- Backend: Tauri 2, Rust (tokio, serde, portable-pty, git2, notify, rusqlite with SQLCipher from phase 1).
+- Frontend: React + TypeScript + Vite, Tailwind, shadcn/ui, Zustand, Monaco, xterm.js, react-i18next.
+- Package manager: **bun**. Tests: `cargo test`, Vitest.
+
+## Layout
+
+- `src-tauri/src/`: `adapters/` (AgentAdapter trait + one file per CLI, `pty.rs`), `permissions/`, `events.rs`, later `accounts/`, `projects/`, `sessions/`, `git/`, `usage/`, `storage/`.
+- `src-tauri/tests/`: integration tests; `spike_*.rs` are `#[ignore]` live tests; `fixtures/` holds redacted CLI recordings.
+- `src/`: `features/`, `components/`, `stores/`, `i18n/`.
+
+## Commands
+
+```bash
+bun install
+bun run tauri dev            # run the app
+bun run lint                 # ESLint + Prettier check
+bun run test                 # Vitest
+cd src-tauri
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo test -- --ignored spike_   # live spikes: use real CLIs and real accounts (costs usage)
+```
+
+## Code comments
+
+- A header comment in every file explaining its purpose.
+- Doc comments on every function, struct, component and hook (`///` in Rust, TSDoc in TypeScript).
+- Inline comments on non-obvious logic. Explain why, not only what. English only.
+
+## Commits and workflow
+
+- Conventional Commits, small commits.
+- Adapters get tests against recorded CLI output. Recordings are redacted (no emails, home paths, account ids).
+- Ask the owner before design, architecture, library or interface decisions with several reasonable options (UI component libraries are the exception: Claude may choose them). Show a mockup before building each screen.
+- Never commit secrets. Signing keys live in GitHub Secrets.

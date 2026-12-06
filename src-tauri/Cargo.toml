@@ -1,0 +1,30 @@
+[package]
+name = "nexum"
+version = "0.1.0"
+description = "Desktop app for coding with several AI CLIs and accounts at once"
+authors = ["Nexum contributors"]
+license = "AGPL-3.0-only"
+repository = "https://github.com/lgiucleab/Nexum"
+edition = "2024"
+
+[lib]
+# The `_lib` suffix keeps the lib name distinct from the bin name (a Windows linker issue, rust-lang/cargo#8519).
+name = "nexum_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+
+# Smaller, faster release binaries (https://tauri.app/concept/size/).
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

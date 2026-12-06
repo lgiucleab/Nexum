@@ -1,0 +1,10 @@
+/* Global styles: Tailwind plus the dark-by-default base colors. */
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-neutral-950 text-neutral-100 antialiased;
+}

@@ -1,0 +1,41 @@
+# Nexum
+
+[English](README.md)
+
+Nexum es una aplicación de escritorio de código abierto para programar con varios clientes de IA y varias cuentas a la vez, desde una sola interfaz.
+
+No habla con ningún proveedor de modelos por su cuenta. Lanza las CLI oficiales que ya tienes instaladas (Claude Code, Codex CLI, Gemini CLI, OpenCode) y las muestra como un chat, un IDE o una terminal. Cada cuenta vive en su propia carpeta de configuración, así que dos cuentas pueden trabajar a la vez, en proyectos distintos o en el mismo (cada sesión tiene su propio git worktree).
+
+> **Estado:** fase 0 (prototipos de validación). Todavía no se puede usar. Consulta [docs/DESIGN.md](docs/DESIGN.md) y [docs/SPIKES.md](docs/SPIKES.md) (en inglés).
+
+## Principios
+
+1. Sin APIs de proveedores ni claves de API. Solo las CLI oficiales.
+2. Nexum nunca lee, copia, mueve ni envía tus credenciales. El inicio de sesión lo hace siempre la CLI oficial, en la terminal integrada.
+3. El cambio de cuenta es siempre manual.
+4. macOS, Windows y Linux.
+5. Interfaz en inglés y español.
+
+## Compilar desde el código
+
+Requisitos: [Rust](https://rustup.rs) (stable), [bun](https://bun.sh) y los [requisitos de Tauri 2](https://tauri.app/start/prerequisites/) de tu sistema.
+
+```bash
+bun install
+bun run tauri dev
+```
+
+Comprobaciones:
+
+```bash
+bun run lint && bun run test
+cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+```
+
+## Contribuir
+
+Consulta [CONTRIBUTING.md](CONTRIBUTING.md) (en inglés). Para contribuir hay que firmar el [CLA](CLA.md).
+
+## Licencia
+
+[AGPL-3.0](LICENSE).

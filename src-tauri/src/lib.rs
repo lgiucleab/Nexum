@@ -1,0 +1,12 @@
+//! Nexum core library: builds the Tauri application and registers the
+//! commands the frontend can call. Feature modules (adapters, permissions,
+//! PTY, ...) are added here as the phases progress.
+
+/// Builds and runs the Tauri application. Called from `main.rs`, and as the
+/// mobile entry point (unused today, kept because Tauri expects it).
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
