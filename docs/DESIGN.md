@@ -177,7 +177,9 @@ Features:
 
 Built as several plans in order: (1) storage, accounts, projects and sessions in the backend; (2) the window shell and chat; (3) CLI view, terminals and the split grid; (4) worktrees and the git panel.
 
-Status: plans 1a (backend) and 1b (window shell and chat) are built. In 1b the composer also sets the session's effort (`--effort`) and permission mode (Ask before edits, Accept edits, Plan only; the modes that skip prompts are not offered). Changing them stops a running CLI, and the next message resumes the conversation with the new flags. The right panel, diff counts and the CLI half of the Chat/CLI switch arrive with plans 1c and 1d.
+Status: plans 1a (backend), 1b (window shell and chat) and 1c (CLI view, terminals and split grid) are built. In 1b the composer also sets the session's effort (`--effort`) and permission mode (Ask before edits, Accept edits, Plan only; the modes that skip prompts are not offered). Changing them stops a running CLI, and the next message resumes the conversation with the new flags.
+
+In 1c the Chat/CLI switch opens the session's real interactive CLI in a terminal, on the same conversation (`--resume`, or a `--session-id` Nexum records for a session that has none yet). While the CLI view is open the chat cannot send, so two CLIs never write to one conversation. The chat does not redraw the turns made in the CLI: it shows a "Continued in the CLI view" divider (owner's decision), and sending from the chat again resumes the conversation with everything the CLI did. Saved commands are kept per project (owner's decision) and run in the project's folder through the user's shell; shells and commands run in the built-in terminal and keep running while they move between panes. Each project keeps its own layout (1, 2 or 2×2 panes); CLI views and terminals are not restored after a restart. The right panel and diff counts arrive with plan 1d.
 
 Every screen gets a mockup and the owner's OK before it is built; every visible feature gets a dev-mode run and screenshot.
 
