@@ -5,6 +5,7 @@
 pub mod adapters;
 pub mod commands;
 pub mod events;
+pub mod storage;
 
 /// Builds and runs the Tauri application. Called from `main.rs`, and as the
 /// mobile entry point (unused today, kept because Tauri expects it).

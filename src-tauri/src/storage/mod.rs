@@ -1,0 +1,175 @@
+//! Nexum's own encrypted database (SQLCipher). Holds accounts, projects,
+//! sessions, chat history, rules and usage; never any CLI credential.
+
+pub mod migrations;
+
+use rusqlite::Connection;
+use std::path::Path;
+use std::sync::Mutex;
+
+/// Errors from the database layer. `code()` is what the UI translates.
+#[derive(Debug, thiserror::Error)]
+pub enum StorageError {
+    #[error("database key unavailable: {0}")]
+    KeyUnavailable(String),
+    #[error("database key does not match")]
+    WrongKey,
+    #[error(transparent)]
+    Sql(#[from] rusqlite::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+}
+
+impl StorageError {
+    /// Stable code for the frontend's translated error text.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::KeyUnavailable(_) => "storage.key_unavailable",
+            Self::WrongKey => "storage.wrong_key",
+            Self::Sql(_) => "storage.sql",
+            Self::Io(_) => "storage.io",
+        }
+    }
+}
+
+/// An open, migrated database. One connection behind a mutex: Nexum's writes
+/// are small and few, and SQLite serializes writers anyway.
+pub struct Db {
+    conn: Mutex<Connection>,
+}
+
+impl Db {
+    /// Opens (or creates) the database at `path` with `key` and migrates it.
+    pub fn open(path: &Path, key: &[u8; 32]) -> Result<Db, StorageError> {
+        let mut conn = Connection::open(path)?;
+        // Raw-key form: the key is already 32 random bytes, so SQLCipher's
+        // password KDF is skipped.
+        conn.execute_batch(&format!("PRAGMA key = \"x'{}'\";", hex::encode(key)))?;
+        // The first real read is where a wrong key shows up (SQLITE_NOTADB).
+        if let Err(e) = conn.query_row("SELECT count(*) FROM sqlite_master", [], |r| {
+            r.get::<_, i64>(0)
+        }) {
+            return Err(match e.sqlite_error_code() {
+                Some(rusqlite::ErrorCode::NotADatabase) => StorageError::WrongKey,
+                _ => e.into(),
+            });
+        }
+        conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;")?;
+        migrate(&mut conn)?;
+        Ok(Db {
+            conn: Mutex::new(conn),
+        })
+    }
+
+    /// Runs `f` with the connection.
+    pub fn with<T>(
+        &self,
+        f: impl FnOnce(&Connection) -> rusqlite::Result<T>,
+    ) -> Result<T, StorageError> {
+        let conn = self.conn.lock().unwrap_or_else(|p| p.into_inner());
+        Ok(f(&conn)?)
+    }
+}
+
+/// Applies every migration newer than the database's `user_version`, each in
+/// its own transaction.
+fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
+    let current: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    for (i, sql) in migrations::MIGRATIONS
+        .iter()
+        .enumerate()
+        .skip(current as usize)
+    {
+        let tx = conn.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", i as i64 + 1)?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const KEY: [u8; 32] = [7; 32];
+
+    fn tables(db: &Db) -> Vec<String> {
+        db.with(|c| {
+            let mut st =
+                c.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")?;
+            st.query_map([], |r| r.get(0))?.collect()
+        })
+        .unwrap()
+    }
+
+    fn version(db: &Db) -> i64 {
+        db.with(|c| c.query_row("PRAGMA user_version", [], |r| r.get(0)))
+            .unwrap()
+    }
+
+    #[test]
+    fn open_creates_schema() {
+        let d = tempfile::tempdir().unwrap();
+        let db = Db::open(&d.path().join("n.db"), &KEY).unwrap();
+        for t in [
+            "accounts",
+            "layouts",
+            "messages",
+            "permission_rules",
+            "projects",
+            "queue_items",
+            "sessions",
+            "usage_snapshots",
+        ] {
+            assert!(tables(&db).contains(&t.to_string()), "missing {t}");
+        }
+        assert_eq!(version(&db), migrations::LATEST);
+    }
+
+    #[test]
+    fn reopen_is_idempotent() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("n.db");
+        drop(Db::open(&p, &KEY).unwrap());
+        let db = Db::open(&p, &KEY).unwrap();
+        assert_eq!(version(&db), migrations::LATEST);
+    }
+
+    #[test]
+    fn file_is_encrypted() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("n.db");
+        drop(Db::open(&p, &KEY).unwrap());
+        let bytes = std::fs::read(&p).unwrap();
+        assert!(bytes.len() >= 16);
+        assert_ne!(&bytes[..16], b"SQLite format 3\0");
+    }
+
+    #[test]
+    fn wrong_key_is_reported() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("n.db");
+        drop(Db::open(&p, &KEY).unwrap());
+        assert!(matches!(
+            Db::open(&p, &[8; 32]),
+            Err(StorageError::WrongKey)
+        ));
+    }
+
+    #[test]
+    fn messages_seq_is_unique_per_session() {
+        let d = tempfile::tempdir().unwrap();
+        let db = Db::open(&d.path().join("n.db"), &KEY).unwrap();
+        let r = db.with(|c| {
+            c.execute_batch(
+                "INSERT INTO projects VALUES ('p','p','/p',0);
+                 INSERT INTO accounts VALUES ('a','claude','a','#fff',NULL,0);
+                 INSERT INTO sessions VALUES ('s','p','a','claude','t',NULL,'chat',NULL,NULL,NULL,'idle',0);
+                 INSERT INTO messages VALUES ('m1','s',1,'assistant','text','{}',0);",
+            )?;
+            c.execute("INSERT INTO messages VALUES ('m2','s',1,'assistant','text','{}',0)", [])
+        });
+        assert!(r.is_err(), "duplicate seq accepted");
+    }
+}
