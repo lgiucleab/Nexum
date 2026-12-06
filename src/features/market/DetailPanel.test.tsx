@@ -5,6 +5,8 @@ import type { Account, InstallFlow, MarketItem, RunResult, Session } from "../..
 
 /** Every marketRun call, and what the next ones return (first in, first out). */
 const runs: unknown[][] = [];
+/** Every marketDetails call. */
+const details: unknown[][] = [];
 let replies: RunResult[][] = [];
 vi.mock("../../lib/api", () => ({
   marketRun: async (...args: unknown[]) => {
@@ -12,7 +14,10 @@ vi.mock("../../lib/api", () => ({
     return replies.shift() ?? [];
   },
   marketItems: async () => ({ items: [], total: 0, catalog: null, cliMissing: false }),
-  marketDetails: async () => ({ item, installFlow: "direct" }),
+  marketDetails: async (...args: unknown[]) => {
+    details.push(args);
+    return { item, installFlow: "direct" };
+  },
 }));
 
 await import("../../i18n");
@@ -78,6 +83,7 @@ function show(flow: InstallFlow = "direct", sessions: Session[] = [], all = fals
 
 beforeEach(() => {
   runs.length = 0;
+  details.length = 0;
   replies = [];
 });
 
@@ -144,4 +150,29 @@ test("command changed error shows the review message", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Run and install" }));
   expect(await screen.findByText(/command changed since you reviewed it/)).toBeInTheDocument();
   expect(screen.getByText("npm run other")).toBeInTheDocument();
+});
+
+test("gemini asks for details again by the extension's url after a run", async () => {
+  const ext = {
+    ...item,
+    id: "cloud-run",
+    url: "https://github.com/x/cloud-run",
+    verbs: ["uninstall" as const],
+  };
+  replies = [[ok("a1")]];
+  useApp.setState({
+    ...initialState,
+    ready: "ok",
+    accounts: [{ ...accounts[0], client: "gemini" }],
+  });
+  useMarket.setState({
+    ...initialMarket,
+    client: "gemini",
+    accountByClient: { gemini: "a1" },
+    selected: { item: ext, installFlow: "terminal" },
+  });
+  render(<DetailPanel onTerminal={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: "Uninstall" }));
+  await vi.waitFor(() => expect(details).toHaveLength(1));
+  expect(details[0][1]).toBe("https://github.com/x/cloud-run");
 });

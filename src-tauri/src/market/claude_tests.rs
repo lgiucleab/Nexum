@@ -119,7 +119,7 @@ fn connectors_never_contain_env_values() {
     let args = items.iter().find(|i| i.name == "test-args").unwrap();
     assert_eq!(args.description, "stdio · npx");
     let http = items.iter().find(|i| i.name == "test-http").unwrap();
-    assert_eq!(http.description, "HTTP · https://example.invalid/mcp");
+    assert_eq!(http.description, "HTTP · https://example.invalid");
     // A plugin's own server is removed with its plugin, not here.
     assert!(items[0].verbs.is_empty());
     assert_eq!(http.verbs, vec![Verb::Remove]);
@@ -171,7 +171,10 @@ fn other_action_args() {
         a(Action::ConnectorRemove { name: "srv".into() }),
         ["mcp", "remove", "srv"]
     );
-    assert_eq!(strs(setup_args("p@m")), ["plugin", "configure", "p@m"]);
+    assert_eq!(
+        strs(setup_args("p@m")),
+        ["plugin", "configure", "p@m", "--values-stdin"]
+    );
 }
 
 #[test]

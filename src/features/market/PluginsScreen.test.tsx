@@ -80,3 +80,10 @@ test("showing N of total line", () => {
   show({ items: [item("p1"), item("p2")], total: 900 });
   expect(screen.getByText("Showing 2 of 900, refine your search")).toBeInTheDocument();
 });
+
+test("stale catalog shows the error text", () => {
+  show({
+    catalog: { source: "geminicli.com", fetchedAt: null, stale: true, error: "connection refused" },
+  });
+  expect(screen.getByText(/connection refused/)).toBeInTheDocument();
+});

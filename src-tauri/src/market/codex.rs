@@ -119,7 +119,7 @@ pub fn parse_connectors(json: &str) -> Result<Vec<Item>, MarketError> {
             let place = s
                 .transport
                 .url
-                .map(|u| u.split(['?', '#']).next().unwrap_or_default().to_string())
+                .map(|u| super::url_origin(&u))
                 .or(s.transport.command)
                 .unwrap_or_default();
             Item {

@@ -213,10 +213,9 @@ pub fn parse_connectors(text: &str) -> Vec<Item> {
             }
             let target = rest.rsplit_once(" - ").map_or(rest, |(t, _)| t).trim();
             let (transport, place) = match target.rsplit_once(" (") {
-                Some((url, t)) if t.ends_with(')') => (
-                    t.trim_end_matches(')').to_string(),
-                    url.split(['?', '#']).next().unwrap_or(url).to_string(),
-                ),
+                Some((url, t)) if t.ends_with(')') => {
+                    (t.trim_end_matches(')').to_string(), super::url_origin(url))
+                }
                 _ => (
                     "stdio".to_string(),
                     target.split_whitespace().next().unwrap_or("").to_string(),
@@ -283,10 +282,10 @@ pub fn action_args(action: &Action) -> Result<Vec<OsString>, MarketError> {
     }
 }
 
-/// `plugin configure <id>`, typed into a terminal for the user to run: the
-/// plugin's options and secrets go to the CLI, never through Nexum.
+/// `plugin configure <id> --values-stdin`, run in the built-in terminal: the
+/// user types the values as JSON straight into the CLI, never through Nexum.
 pub fn setup_args(id: &str) -> Vec<OsString> {
-    ["plugin", "configure", id]
+    ["plugin", "configure", id, "--values-stdin"]
         .into_iter()
         .map(OsString::from)
         .collect()

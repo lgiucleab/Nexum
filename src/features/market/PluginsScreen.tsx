@@ -46,6 +46,7 @@ function SourceLine({ catalog, onRefresh }: { catalog: CatalogInfo; onRefresh: (
     <span className={cn("ml-auto text-[11.5px]", catalog.stale ? "text-amber" : "text-faint")}>
       {text}
       {catalog.stale && ` · ${t("market.stale")}`}
+      {catalog.stale && catalog.error && ` (${catalog.error})`}
       <button
         type="button"
         aria-label={t("market.refresh")}
@@ -247,12 +248,16 @@ export function PluginsScreen() {
           intro={
             terminal.kind === "install" ? t("market.geminiIntro", { url: terminal.id }) : undefined
           }
-          hint={terminal.kind === "setup" ? t("market.setupHint") : undefined}
+          hint={
+            terminal.kind !== "setup"
+              ? undefined
+              : t(m.client === "claude" ? "market.setupHint" : "market.setupHintAsk")
+          }
           onDone={(results) => {
             if (terminal.kind === "install") m.recordResults(results);
             setTerminal(null);
             void load(true);
-            if (m.selected) void m.select(m.selected.item.id);
+            if (m.selected) void m.select(m.selected.item.url ?? m.selected.item.id, true);
           }}
         />
       )}

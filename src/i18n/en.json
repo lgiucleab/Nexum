@@ -319,7 +319,7 @@
     "terminalHint": "Answer the CLI's questions in the terminal. Close this when it finishes.",
     "addConnector": "Add connector",
     "connectorHint": "Finish the command in the terminal; keys and secrets stay in the CLI.",
-    "setupHint": "Finish the setup in the terminal; keys and secrets stay in the CLI.",
+    "setupHint": "Type the values as one JSON object, for example {\"API_KEY\": \"…\"}, then press Ctrl-D (on Windows Ctrl-Z, then Enter). Values go straight to the CLI and stay out of shell history.",
     "marketplaceSource": "Marketplace source",
     "marketplacePlaceholder": "owner/repo, git URL or path",
     "addMarketplace": "Add marketplace",
@@ -334,6 +334,7 @@
     "ocUninstallBody": "OpenCode has no uninstall command. Remove this package from the plugin list in your OpenCode config file, then confirm here:",
     "openConfig": "Open config file",
     "iRemovedIt": "I removed it",
-    "disabledPill": "Disabled"
+    "disabledPill": "Disabled",
+    "setupHintAsk": "Answer the questions in the terminal; keys and secrets stay in the CLI."
   }
 }

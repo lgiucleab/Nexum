@@ -512,3 +512,11 @@ test("screen switch", () => {
   useApp.getState().setScreen("plugins");
   expect(useApp.getState().screen).toBe("plugins");
 });
+
+test("a missing CLI leaves the account status unknown without an error", async () => {
+  impl.accountsStatus = () => Promise.reject({ code: "cli.missing", message: "" });
+  useApp.setState({ accounts: [{ ...account, client: "codex" }], error: null });
+  await useApp.getState().refreshAccount("a1");
+  expect(useApp.getState().status.a1).toBe("unknown");
+  expect(useApp.getState().error).toBeNull();
+});

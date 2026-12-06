@@ -90,10 +90,7 @@ pub fn parse_connectors(text: &str) -> Vec<Item> {
     let finish = |items: &mut Vec<Item>, target: &mut Option<String>| {
         if let (Some(item), Some(t)) = (items.last_mut(), target.take()) {
             let (kind, place) = if t.contains("://") {
-                (
-                    "remote",
-                    t.split(['?', '#']).next().unwrap_or("").to_string(),
-                )
+                ("remote", super::url_origin(&t))
             } else {
                 (
                     "local",

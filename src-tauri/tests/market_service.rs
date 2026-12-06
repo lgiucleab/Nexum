@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use nexum_lib::accounts::Account;
 use nexum_lib::adapters::ClientKind;
 use nexum_lib::market::catalog::Fetcher;
-use nexum_lib::market::service::{Ctx, MarketState, items};
+use nexum_lib::market::service::{Ctx, MarketState, TerminalAction, details, items, terminal_spec};
 use nexum_lib::market::{Section, Verb, View};
 use nexum_lib::storage::Db;
 use std::ffi::OsString;
@@ -173,4 +173,129 @@ async fn installed_list_is_cached_until_invalidated() {
         .await
         .unwrap();
     assert_eq!(runs(d.path()), 2);
+}
+
+#[tokio::test]
+async fn search_reuses_cached_lists() {
+    let d = tempfile::tempdir().unwrap();
+    let db = Db::open(&d.path().join("n.db"), &[7; 32]).unwrap();
+    let acc = account(ClientKind::Codex);
+    let f = |n: &str| common::fixture("codex", &format!("market/{n}"));
+    let ctx = Ctx {
+        account: &acc,
+        cli: Some(common::fake_cli()),
+        db: &db,
+        data_dir: d.path(),
+        home: d.path(),
+        fetcher: &Gallery,
+        now: chrono::Utc::now(),
+        extra_env: fake_env(d.path(), &[f("installed.json"), f("mcp_list.json")]),
+    };
+    let state = MarketState::default();
+    items(
+        &ctx,
+        &state,
+        View::Installed,
+        Section::Connectors,
+        "",
+        false,
+    )
+    .await
+    .unwrap();
+    let before = runs(d.path());
+    // Typing a search must not start the CLI (and every MCP server) again.
+    items(
+        &ctx,
+        &state,
+        View::Installed,
+        Section::Connectors,
+        "te",
+        false,
+    )
+    .await
+    .unwrap();
+    assert_eq!(runs(d.path()), before);
+}
+
+#[tokio::test]
+async fn gemini_details_find_an_installed_extension_by_its_url() {
+    let d = tempfile::tempdir().unwrap();
+    let db = Db::open(&d.path().join("n.db"), &[7; 32]).unwrap();
+    let acc = account(ClientKind::Gemini);
+    let ctx = Ctx {
+        account: &acc,
+        cli: Some(common::fake_cli()),
+        db: &db,
+        data_dir: d.path(),
+        home: d.path(),
+        fetcher: &Gallery,
+        now: chrono::Utc::now(),
+        extra_env: fake_env(d.path(), &[common::fixture("gemini", "market/list.json")]),
+    };
+    // After an install from a gallery card the panel asks again by the card's id, the URL.
+    let found = details(
+        &ctx,
+        &MarketState::default(),
+        "https://github.com/upstash/context7",
+    )
+    .await
+    .unwrap();
+    assert!(found.item.installed);
+    assert_eq!(found.item.name, "context7");
+}
+
+#[tokio::test]
+async fn gemini_details_without_cli_use_the_catalog() {
+    let d = tempfile::tempdir().unwrap();
+    let db = Db::open(&d.path().join("n.db"), &[7; 32]).unwrap();
+    let acc = account(ClientKind::Gemini);
+    let ctx = Ctx {
+        account: &acc,
+        cli: None,
+        db: &db,
+        data_dir: d.path(),
+        home: d.path(),
+        fetcher: &Gallery,
+        now: chrono::Utc::now(),
+        extra_env: vec![],
+    };
+    let state = MarketState::default();
+    let page = items(&ctx, &state, View::Discover, Section::All, "", false)
+        .await
+        .unwrap();
+    let id = page.items[0].id.clone();
+    let found = details(&ctx, &state, &id).await.unwrap();
+    assert!(!found.item.installed);
+}
+
+#[tokio::test]
+async fn claude_setup_runs_the_cli_directly_with_values_on_stdin() {
+    let d = tempfile::tempdir().unwrap();
+    let db = Db::open(&d.path().join("n.db"), &[7; 32]).unwrap();
+    let acc = account(ClientKind::Claude);
+    let ctx = Ctx {
+        account: &acc,
+        cli: Some(common::fake_cli()),
+        db: &db,
+        data_dir: d.path(),
+        home: d.path(),
+        fetcher: &Gallery,
+        now: chrono::Utc::now(),
+        extra_env: vec![],
+    };
+    let id = "tool@market".to_string();
+    let spec = terminal_spec(&ctx, &TerminalAction::Setup { id }, Path::new("/bin/sh")).unwrap();
+    // No shell, so values typed for the plugin never land in shell history.
+    assert_eq!(spec.spec.program, common::fake_cli());
+    assert_eq!(spec.prefill, None);
+    let args: Vec<String> = spec
+        .spec
+        .args
+        .iter()
+        .map(|a| a.to_string_lossy().into())
+        .collect();
+    assert_eq!(
+        args,
+        ["plugin", "configure", "tool@market", "--values-stdin"]
+    );
 }

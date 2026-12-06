@@ -228,3 +228,29 @@ impl MarketError {
         }
     }
 }
+
+/// `scheme://host[:port]` of a connector URL. User info, path, query and
+/// fragment are dropped: any of them can hold a key. Empty when `s` is not a URL.
+pub fn url_origin(s: &str) -> String {
+    let Some((scheme, rest)) = s.split_once("://") else {
+        return String::new();
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    format!("{scheme}://{host}")
+}
+
+#[cfg(test)]
+mod url_tests {
+    use super::url_origin;
+
+    #[test]
+    fn connector_urls_keep_only_scheme_and_host() {
+        assert_eq!(
+            url_origin("https://user:token@mcp.example.com:8443/mcp/SECRETKEY/sse?key=1#x"),
+            "https://mcp.example.com:8443"
+        );
+        assert_eq!(url_origin("http://host/path"), "http://host");
+        assert_eq!(url_origin("not a url"), "");
+    }
+}

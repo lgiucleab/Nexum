@@ -4,7 +4,9 @@
 //! are thin wrappers around this.
 
 use super::catalog::{self, CatalogId, CatalogInfo, Fetcher};
-use super::runner::{CHANGE_TIMEOUT, INSTALL_TIMEOUT, LIST_TIMEOUT, run_cli, validate_id};
+use super::runner::{
+    CHANGE_TIMEOUT, INSTALL_TIMEOUT, LIST_TIMEOUT, run_cli, shell_safe, validate_id,
+};
 use super::{
     Action, InstallFlow, Item, MarketError, Marketplace, Section, Verb, View, claude, codex,
     filter, gemini, opencode, skills,
@@ -18,6 +20,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::ffi::OsString;
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -68,18 +71,54 @@ pub struct TerminalSpec {
     pub prefill: Option<String>,
 }
 
+/// The lists Nexum keeps per account for `INSTALLED_TTL`, so typing a
+/// search does not start the CLI (and, for connectors, every MCP server) again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum List {
+    Installed,
+    Available,
+    Connectors,
+    Skills,
+}
+
+/// A list's items and the public catalog they came from, if any.
+type Listing = (Vec<Item>, Option<CatalogInfo>);
+
 /// Backend state the marketplace keeps between calls.
 #[derive(Default)]
 pub struct MarketState {
-    /// Each account's installed plugins, with when they were read.
-    installed: Mutex<HashMap<Uuid, (Instant, Vec<Item>)>>,
+    /// Each account's lists, with when they were read.
+    lists: Mutex<HashMap<(Uuid, List), (Instant, Listing)>>,
 }
 
 impl MarketState {
-    /// Forgets `account`'s installed list (after a change).
+    /// Forgets every list of `account` (after a change).
     pub fn invalidate(&self, account: Uuid) {
-        self.installed.lock().unwrap().remove(&account);
+        self.lists.lock().unwrap().retain(|(a, _), _| *a != account);
     }
+}
+
+/// `account`'s `list` from the cache, else from `load` (always with `refresh`).
+async fn cached(
+    state: &MarketState,
+    account: Uuid,
+    list: List,
+    refresh: bool,
+    load: impl Future<Output = Result<Listing, MarketError>>,
+) -> Result<Listing, MarketError> {
+    if !refresh
+        && let Some((at, l)) = state.lists.lock().unwrap().get(&(account, list))
+        && at.elapsed() < INSTALLED_TTL
+    {
+        return Ok(l.clone());
+    }
+    let l = load.await?;
+    state
+        .lists
+        .lock()
+        .unwrap()
+        .insert((account, list), (Instant::now(), l.clone()));
+    Ok(l)
 }
 
 /// Everything a marketplace call works with.
@@ -144,28 +183,37 @@ pub fn install_flow(client: ClientKind) -> InstallFlow {
     }
 }
 
-/// The account's installed plugins (cached for `INSTALLED_TTL` unless
-/// `refresh`). Claude plugins also get their hooks, skills and connector
-/// flags from `plugin details`, asked for all of them at once.
+/// The account's installed plugins (cached for `INSTALLED_TTL` unless `refresh`).
 async fn installed(
     ctx: &Ctx<'_>,
     state: &MarketState,
     refresh: bool,
 ) -> Result<Vec<Item>, MarketError> {
+    let load = async { Ok((load_installed(ctx).await?, None)) };
+    Ok(
+        cached(state, ctx.account.id, List::Installed, refresh, load)
+            .await?
+            .0,
+    )
+}
+
+/// How many `plugin details` runs go at once.
+const DETAILS_AT_ONCE: usize = 4;
+
+/// Reads the installed plugins from the CLI. Claude plugins also get their
+/// hooks, skills and connector flags from `plugin details`.
+async fn load_installed(ctx: &Ctx<'_>) -> Result<Vec<Item>, MarketError> {
     let id = ctx.account.id;
-    if !refresh
-        && let Some((at, items)) = state.installed.lock().unwrap().get(&id)
-        && at.elapsed() < INSTALLED_TTL
-    {
-        return Ok(items.clone());
-    }
     let items = match ctx.account.client {
         ClientKind::Claude => {
             let mut items = claude::parse_installed(
                 &ctx.run(&["plugin", "list", "--json"], LIST_TIMEOUT).await?,
             )?;
             let mut set = tokio::task::JoinSet::new();
+            let slots = std::sync::Arc::new(tokio::sync::Semaphore::new(DETAILS_AT_ONCE));
             for (i, item) in items.iter().enumerate() {
+                validate_id(&item.id)?;
+                let slots = slots.clone();
                 let (cli, account, env) = (
                     ctx.cli()?.to_path_buf(),
                     ctx.account.to_ref(),
@@ -176,6 +224,7 @@ async fn installed(
                     .map(OsString::from)
                     .collect();
                 set.spawn(async move {
+                    let _slot = slots.acquire_owned().await;
                     let out = run_cli(
                         ClientKind::Claude,
                         &cli,
@@ -188,9 +237,9 @@ async fn installed(
                     (i, out.map(|t| claude::parse_details(&t)))
                 });
             }
-            while let Some(Ok((i, inv))) = set.join_next().await {
+            while let Some(joined) = set.join_next().await {
                 // A plugin whose details fail still shows, without flags.
-                if let Ok(inv) = inv {
+                if let Ok((i, Ok(inv))) = joined {
                     items[i].hooks = inv.hooks;
                     items[i].kinds.skill = inv.skill;
                     items[i].kinds.connector = inv.connector;
@@ -212,19 +261,27 @@ async fn installed(
             opencode::installed_items(ctx.db, id).map_err(|e| MarketError::Cli(e.to_string()))?
         }
     };
-    state
-        .installed
-        .lock()
-        .unwrap()
-        .insert(id, (Instant::now(), items.clone()));
     Ok(items)
 }
 
 /// What the provider offers, and the catalog it came from (if public).
 async fn available(
     ctx: &Ctx<'_>,
+    state: &MarketState,
     refresh: bool,
-) -> Result<(Vec<Item>, Option<CatalogInfo>), MarketError> {
+) -> Result<Listing, MarketError> {
+    cached(
+        state,
+        ctx.account.id,
+        List::Available,
+        refresh,
+        load_available(ctx, refresh),
+    )
+    .await
+}
+
+/// Reads what the provider offers (a public catalog keeps its own 24 h cache).
+async fn load_available(ctx: &Ctx<'_>, refresh: bool) -> Result<Listing, MarketError> {
     match ctx.account.client {
         ClientKind::Claude => Ok((
             claude::parse_available(
@@ -297,8 +354,22 @@ fn merge(client: ClientKind, discover: Vec<Item>, installed: &[Item]) -> Vec<Ite
         .collect()
 }
 
-/// The account's connectors (MCP servers), through `<cli> mcp list`.
-async fn connectors(ctx: &Ctx<'_>) -> Result<Vec<Item>, MarketError> {
+/// The account's connectors (MCP servers), cached like the installed list.
+async fn connectors(
+    ctx: &Ctx<'_>,
+    state: &MarketState,
+    refresh: bool,
+) -> Result<Vec<Item>, MarketError> {
+    let load = async { Ok((load_connectors(ctx).await?, None)) };
+    Ok(
+        cached(state, ctx.account.id, List::Connectors, refresh, load)
+            .await?
+            .0,
+    )
+}
+
+/// Reads the connectors through `<cli> mcp list` (which starts every server).
+async fn load_connectors(ctx: &Ctx<'_>) -> Result<Vec<Item>, MarketError> {
     Ok(match ctx.account.client {
         ClientKind::Claude => {
             claude::parse_connectors(&ctx.run(&["mcp", "list"], LIST_TIMEOUT).await?)
@@ -315,8 +386,20 @@ async fn connectors(ctx: &Ctx<'_>) -> Result<Vec<Item>, MarketError> {
     })
 }
 
-/// The account's skills: standalone folders, plus a Gemini extension's own.
-async fn account_skills(ctx: &Ctx<'_>) -> Result<Vec<Item>, MarketError> {
+/// The account's skills, cached like the installed list.
+async fn account_skills(
+    ctx: &Ctx<'_>,
+    state: &MarketState,
+    refresh: bool,
+) -> Result<Vec<Item>, MarketError> {
+    let load = async { Ok((load_skills(ctx).await?, None)) };
+    Ok(cached(state, ctx.account.id, List::Skills, refresh, load)
+        .await?
+        .0)
+}
+
+/// Reads the skills: standalone folders, plus a Gemini extension's own.
+async fn load_skills(ctx: &Ctx<'_>) -> Result<Vec<Item>, MarketError> {
     let mut items: Vec<Item> = skills::list(&ctx.account.to_ref(), ctx.home)
         .into_iter()
         .map(|s| s.item)
@@ -343,7 +426,7 @@ pub async fn items(
     let cli_missing = ctx.cli.is_none();
     let (list, catalog) = match view {
         View::Discover => {
-            let (found, info) = available(ctx, refresh).await?;
+            let (found, info) = available(ctx, state, refresh).await?;
             let list = if cli_missing && ctx.account.client != ClientKind::OpenCode {
                 found
             } else {
@@ -369,11 +452,11 @@ pub async fn items(
                             .map(|s| s.item),
                     );
                 } else {
-                    list.extend(account_skills(ctx).await?);
+                    list.extend(account_skills(ctx, state, refresh).await?);
                 }
             }
             if matches!(section, Section::All | Section::Connectors) && !cli_missing {
-                list.extend(connectors(ctx).await?);
+                list.extend(connectors(ctx, state, refresh).await?);
             }
             (list, None)
         }
@@ -391,14 +474,26 @@ pub async fn items(
 /// what the provider offers. A Claude plugin offers Set up only when it has
 /// options (`plugin configure --json`).
 pub async fn details(ctx: &Ctx<'_>, state: &MarketState, id: &str) -> Result<Details, MarketError> {
-    let installed = installed(ctx, state, false).await?;
-    let mut item = match installed.iter().find(|i| i.id == id) {
+    let client = ctx.account.client;
+    // Without the CLI, Discover's catalog rows are all there is (as in `items`).
+    let installed = if ctx.cli.is_none() && client != ClientKind::OpenCode {
+        Vec::new()
+    } else {
+        installed(ctx, state, false).await?
+    };
+    // A Gemini row is asked for by its gallery URL before an install and by
+    // its name after; match the URL against the installed extension's source.
+    let key = gemini::normalize_source(id);
+    let is = |i: &Item, inst: bool| {
+        i.id == id || (client == ClientKind::Gemini && match_key(client, i, inst) == key)
+    };
+    let mut item = match installed.iter().find(|i| is(i, true)) {
         Some(i) => i.clone(),
         None => {
-            let (found, _) = available(ctx, false).await?;
-            merge(ctx.account.client, found, &installed)
+            let (found, _) = available(ctx, state, false).await?;
+            merge(client, found, &installed)
                 .into_iter()
-                .find(|i| i.id == id)
+                .find(|i| is(i, i.installed))
                 .ok_or_else(|| MarketError::InvalidId(id.into()))?
         }
     };
@@ -478,20 +573,6 @@ pub async fn run(ctx: &Ctx<'_>, action: &Action) -> Result<(), MarketError> {
     }
 }
 
-/// Characters an id may have when it is typed into a shell (it is never
-/// run by Nexum, but the user sees and runs it).
-fn shell_safe(id: &str) -> Result<(), MarketError> {
-    validate_id(id)?;
-    if id
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || "@._/:-".contains(c))
-    {
-        Ok(())
-    } else {
-        Err(MarketError::InvalidId(id.into()))
-    }
-}
-
 /// What a terminal run starts. `shell` is the user's default shell.
 pub fn terminal_spec(
     ctx: &Ctx<'_>,
@@ -524,12 +605,13 @@ pub fn terminal_spec(
             Ok(direct(gemini::install_terminal_args(id)?))
         }
         (ClientKind::Gemini, TerminalAction::Setup { id }) => {
-            validate_id(id)?;
+            shell_safe(id)?;
             Ok(direct(gemini::setup_args(id)))
         }
+        // The CLI itself, not a shell: values typed for it never reach shell history.
         (ClientKind::Claude, TerminalAction::Setup { id }) => {
             shell_safe(id)?;
-            Ok(typed(format!("{name} plugin configure {id}")))
+            Ok(direct(claude::setup_args(id)))
         }
         (_, TerminalAction::AddConnector) => Ok(typed(format!("{name} mcp add "))),
         _ => Err(MarketError::Unsupported),

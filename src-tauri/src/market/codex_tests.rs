@@ -59,7 +59,7 @@ fn connectors_never_contain_env_values() {
     let http = items.iter().find(|i| i.name == "test-http").unwrap();
     assert_eq!(
         http.description,
-        "streamable_http · https://example.invalid/mcp"
+        "streamable_http · https://example.invalid"
     );
     let stdio = items.iter().find(|i| i.name == "test-stdio").unwrap();
     assert_eq!(stdio.description, "stdio · /usr/bin/true");

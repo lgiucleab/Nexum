@@ -42,8 +42,9 @@ export function DetailPanel({ onTerminal }: { onTerminal: (action: TerminalActio
       results = [...before.filter((r) => !accountIds.includes(r.accountId)), ...results];
       m.recordResults(results);
     }
-    // Installed, enabled and the allowed verbs changed; read them again.
-    await m.select(item.id);
+    // Installed, enabled and the allowed verbs changed; read them again. A
+    // Gemini row is found by its URL both before and after an install.
+    await m.select(m.client === "gemini" ? (item.url ?? item.id) : item.id, true);
     const asking = results.filter((r) => r.shownCommand);
     const shown = asking[0]?.shownCommand;
     setPending(
@@ -162,7 +163,7 @@ export function DetailPanel({ onTerminal }: { onTerminal: (action: TerminalActio
           onClose={() => {
             setOcUninstall(false);
             void m.load(true);
-            void m.select(item.id);
+            void m.select(item.id, true);
           }}
         />
       )}

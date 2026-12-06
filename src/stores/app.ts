@@ -695,7 +695,11 @@ export const useApp = create<State & Actions>()((set, get) => {
       // Usage comes from Claude sessions only; other providers have none yet.
       const claude = get().accounts.find((a) => a.id === id)?.client === "claude";
       const [status, usage] = await Promise.all([
-        attempt(() => api.accountsStatus(id)),
+        // A provider whose CLI isn't installed has an unknown status, not an error at every launch.
+        api.accountsStatus(id).catch((e: ApiError) => {
+          if (e?.code !== "cli.missing") set({ error: e });
+          return undefined;
+        }),
         claude ? attempt(() => api.usageLatest(id)) : null,
       ]);
       set((s) => ({

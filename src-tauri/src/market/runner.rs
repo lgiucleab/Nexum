@@ -31,6 +31,21 @@ pub fn validate_id(s: &str) -> Result<(), MarketError> {
     Ok(())
 }
 
+/// Characters an id may have when it reaches a terminal: typed into a shell,
+/// or as an argument of a PTY-started CLI, which on Windows is often a `.cmd`
+/// shim that cmd.exe reads (so `&`, `%`, `^` or `|` must never get through).
+pub fn shell_safe(id: &str) -> Result<(), MarketError> {
+    validate_id(id)?;
+    if id
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "@._/:-".contains(c))
+    {
+        Ok(())
+    } else {
+        Err(MarketError::InvalidId(id.into()))
+    }
+}
+
 /// Runs `cli args` for `account` and returns its stdout (its stderr when
 /// stdout is empty). A non-zero exit
 /// becomes `MarketError::Cli` with the CLI's message (stderr, else stdout).

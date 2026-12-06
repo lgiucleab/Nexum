@@ -51,8 +51,11 @@ export type MarketActions = {
   /** Loads the page for the current filters; `refresh` skips the caches. */
   load(refresh?: boolean): Promise<void>;
   loadMarketplaces(): Promise<void>;
-  /** Opens an item's details; null closes them. */
-  select(id: string | null): Promise<void>;
+  /**
+   * Opens an item's details; null closes them. `quiet` (a re-read after a
+   * run) closes the panel instead of reporting an item that is gone.
+   */
+  select(id: string | null, quiet?: boolean): Promise<void>;
   /**
    * Runs `action` in the target accounts (or only `accountIds`, for a re-run
    * after consent), keeps the results and reloads.
@@ -114,7 +117,12 @@ export const useMarket = create<MarketState & MarketActions>()((set, get) => {
       });
     },
     setAccount(accountId) {
-      set({ accountByClient: { ...get().accountByClient, [get().client]: accountId } });
+      // The panel and results belonged to the other account.
+      set({
+        accountByClient: { ...get().accountByClient, [get().client]: accountId },
+        selected: null,
+        results: null,
+      });
     },
     setAllAccounts(allAccounts) {
       set({ allAccounts });
@@ -159,7 +167,7 @@ export const useMarket = create<MarketState & MarketActions>()((set, get) => {
       }
     },
 
-    async select(id) {
+    async select(id, quiet = false) {
       const accountId = current();
       if (!id || !accountId) {
         set({ selected: null });
@@ -168,7 +176,8 @@ export const useMarket = create<MarketState & MarketActions>()((set, get) => {
       try {
         set({ selected: await api.marketDetails(accountId, id) });
       } catch (e) {
-        fail(e);
+        if (quiet && (e as ApiError)?.code === "market.invalid_id") set({ selected: null });
+        else fail(e);
       }
     },
 

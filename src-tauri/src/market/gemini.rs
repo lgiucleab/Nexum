@@ -165,9 +165,9 @@ pub fn parse_connectors(text: &str) -> Vec<Item> {
                 .rsplit_once(" (")
                 .map_or((target, "stdio"), |(p, t)| (p, t.trim_end_matches(')')));
             let place = if place.contains("://") {
-                place.split(['?', '#']).next().unwrap_or(place)
+                super::url_origin(place)
             } else {
-                place.split_whitespace().next().unwrap_or("")
+                place.split_whitespace().next().unwrap_or("").to_string()
             };
             Some(Item {
                 id: name.into(),
@@ -220,6 +220,7 @@ pub fn action_args(action: &Action) -> Result<Vec<OsString>, MarketError> {
 
 /// `extensions install <url>`, run in the built-in terminal.
 pub fn install_terminal_args(url: &str) -> Result<Vec<OsString>, MarketError> {
+    super::runner::shell_safe(url)?;
     words(&["extensions", "install"], url, &[])
 }
 

@@ -76,7 +76,11 @@ export function TerminalQueueDialog({
   const last = index === accounts.length - 1;
   return (
     <Dialog open onOpenChange={(o) => !o && finish()}>
-      <DialogContent className="w-[720px]">
+      <DialogContent
+        className="w-[720px]"
+        // Esc typed into the terminal must not close the dialog and kill a running install.
+        onEscapeKeyDown={(e) => started && !exited && e.preventDefault()}
+      >
         <DialogTitle>
           {t("market.terminalTitle", { client: t(`clients.${account.client}`) })}
           {accounts.length > 1 && ` · ${account.name}`}

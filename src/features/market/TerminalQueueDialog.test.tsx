@@ -91,3 +91,17 @@ test("closing the queue early records the rest as not run", async () => {
     ["g2", false, "Not run"],
   ]);
 });
+
+test("escape does not close a queue while a run is going", async () => {
+  let done: RunResult[] | null = null;
+  render(
+    <TerminalQueueDialog
+      accounts={accounts}
+      action={{ kind: "install", id: "https://example.com/ext" }}
+      onDone={(r) => (done = r)}
+    />,
+  );
+  await vi.waitFor(() => expect(opened).toHaveLength(1));
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  expect(done).toBeNull();
+});

@@ -79,7 +79,7 @@ fn connectors_never_contain_env_values() {
     let names: Vec<&str> = items.iter().map(|i| i.name.as_str()).collect();
     assert_eq!(names, ["test-stdio", "test-http", "off"]);
     assert_eq!(items[0].description, "local · /usr/bin/true");
-    assert_eq!(items[1].description, "remote · https://example.invalid/mcp");
+    assert_eq!(items[1].description, "remote · https://example.invalid");
     assert_eq!(items[2].enabled, Some(false));
     assert_eq!(items[0].enabled, Some(true));
     // OpenCode has no command to remove a server.

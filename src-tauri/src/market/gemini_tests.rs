@@ -70,7 +70,7 @@ fn connectors_never_contain_env_values() {
     let names: Vec<&str> = items.iter().map(|i| i.name.as_str()).collect();
     assert_eq!(names, ["test-stdio", "test-http", "context7"]);
     assert_eq!(items[0].description, "stdio · /usr/bin/true");
-    assert_eq!(items[1].description, "http · https://example.invalid/mcp");
+    assert_eq!(items[1].description, "http · https://example.invalid");
     assert_eq!(items[0].verbs, vec![Verb::Remove]);
     // An extension's own server goes with its extension.
     assert!(items[2].verbs.is_empty());
@@ -135,4 +135,12 @@ fn ids_that_look_like_flags_are_refused() {
         action_args(&Action::Uninstall { id: "--all".into() }),
         Err(MarketError::InvalidId(_))
     ));
+}
+
+#[test]
+fn terminal_ids_refuse_cmd_metacharacters() {
+    // On Windows `gemini` is a .cmd shim, so `&`, `%` or `^` in an argument would reach cmd.exe.
+    assert!(install_terminal_args("https://github.com/owner/ext").is_ok());
+    assert!(install_terminal_args("https://host/x&calc").is_err());
+    assert!(install_terminal_args("https://host/%PATH%").is_err());
 }
