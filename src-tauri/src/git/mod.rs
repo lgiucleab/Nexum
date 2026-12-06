@@ -29,6 +29,8 @@ pub enum GitError {
     Failed(String),
     #[error("git took too long")]
     Timeout,
+    #[error("nothing to commit")]
+    NoChanges,
 }
 
 impl GitError {
@@ -39,6 +41,7 @@ impl GitError {
             Self::NotRepo => "git.not_repo",
             Self::Failed(_) => "git.failed",
             Self::Timeout => "git.timeout",
+            Self::NoChanges => "git.no_changes",
         }
     }
 }
@@ -213,6 +216,43 @@ pub async fn diff_counts(dir: &Path) -> Result<Option<DiffCounts>, GitError> {
     Ok(Some(c))
 }
 
+/// The most diff text a commit message prompt gets.
+const MAX_DIFF: usize = 60_000;
+
+/// Every change as one text for the commit message prompt: the diff
+/// against HEAD, then the untracked paths, cut to `MAX_DIFF` bytes.
+/// Empty when there is nothing to commit.
+pub async fn diff_for_message(dir: &Path) -> Result<String, GitError> {
+    let st = status(dir).await?.ok_or(GitError::NotRepo)?;
+    if st.files.is_empty() {
+        return Ok(String::new());
+    }
+    let mut text = if st.has_commits {
+        run(dir, &["diff", "HEAD"], READ_TIMEOUT).await?
+    } else {
+        run(dir, &["diff", "--cached"], READ_TIMEOUT).await?
+            + &run(dir, &["diff"], READ_TIMEOUT).await?
+    };
+    let untracked: Vec<&str> = st
+        .files
+        .iter()
+        .filter(|f| f.code == '?')
+        .map(|f| f.path.as_str())
+        .collect();
+    if !untracked.is_empty() {
+        text += &format!("\nUntracked files:\n{}\n", untracked.join("\n"));
+    }
+    if text.len() > MAX_DIFF {
+        let mut cut = MAX_DIFF;
+        while !text.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        text.truncate(cut);
+        text += "\n[diff truncated]\n";
+    }
+    Ok(text)
+}
+
 /// Stages everything and commits it; the message goes through stdin so
 /// newlines and quotes reach git untouched.
 pub async fn commit_all(dir: &Path, message: &str) -> Result<(), GitError> {
@@ -310,6 +350,30 @@ mod tests {
         assert_eq!(status(d.path()).await.unwrap(), None);
         assert_eq!(diff_counts(d.path()).await.unwrap(), None);
         assert!(!is_repo(d.path()).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn diff_for_message_is_truncated() {
+        let d = repo_with_commit();
+        std::fs::write(d.path().join("a.txt"), "x".repeat(70_000)).unwrap();
+        std::fs::write(d.path().join("new.txt"), "n").unwrap();
+        let text = diff_for_message(d.path()).await.unwrap();
+        assert!(
+            text.len() <= 60_000 + "\n[diff truncated]\n".len(),
+            "{}",
+            text.len()
+        );
+        assert!(text.trim_end().ends_with("[diff truncated]"));
+        // Small changes are whole and list untracked files.
+        std::fs::write(d.path().join("a.txt"), "a\n").unwrap();
+        let text = diff_for_message(d.path()).await.unwrap();
+        assert!(
+            text.contains("-b") && text.contains("Untracked files:\nnew.txt"),
+            "{text}"
+        );
+        // A clean tree gives nothing.
+        commit_all(d.path(), "c").await.unwrap();
+        assert_eq!(diff_for_message(d.path()).await.unwrap(), "");
     }
 
     #[tokio::test]

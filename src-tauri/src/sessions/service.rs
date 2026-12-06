@@ -100,6 +100,9 @@ pub struct CliLaunch {
     pub token: u64,
 }
 
+/// The instruction for "Write with Claude"; the changes arrive on stdin.
+pub const COMMIT_PROMPT: &str = "Write a git commit message for the changes on stdin. Use the Conventional Commits format: a subject line of at most 72 characters, a blank line, then a short body if useful. Reply with the message only.";
+
 /// Owns every live CLI process.
 pub struct SessionService {
     db: Arc<Db>,
@@ -173,6 +176,24 @@ impl SessionService {
                 Err(e.into())
             }
         }
+    }
+
+    /// Asks the session's CLI, in a separate one-shot run on the same
+    /// account and folder, for a commit message for the folder's changes.
+    pub async fn write_commit_message(&self, session_id: Uuid) -> Result<String, ServiceError> {
+        let session =
+            sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+        let account = accounts::get(&self.db, session.account_id)?
+            .ok_or(ServiceError::NotFound(session.account_id))?;
+        let dir = self.work_dir(&session)?;
+        let diff = git::diff_for_message(&dir).await?;
+        if diff.is_empty() {
+            return Err(git::GitError::NoChanges.into());
+        }
+        let adapter = (self.adapters)(session.client)?;
+        Ok(adapter
+            .one_shot(&account.to_ref(), &dir, COMMIT_PROMPT, &diff)
+            .await?)
     }
 
     /// Removes a session's worktree and branch, uncommitted work included.

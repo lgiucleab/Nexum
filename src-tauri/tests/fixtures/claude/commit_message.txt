@@ -1,0 +1,3 @@
+Fix PATH lookup when launched from Finder
+
+Read the login shell's PATH at startup.

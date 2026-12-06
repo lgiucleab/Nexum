@@ -77,6 +77,47 @@ impl AgentAdapter for ClaudeAdapter {
         })
     }
 
+    async fn one_shot(
+        &self,
+        account: &AccountRef,
+        dir: &Path,
+        prompt: &str,
+        stdin: &str,
+    ) -> Result<String, AdapterError> {
+        use tokio::io::AsyncWriteExt;
+        let cli = discovery::find_cli(ClientKind::Claude, self.cli_override.as_deref())
+            .ok_or(AdapterError::CliNotFound(ClientKind::Claude))?;
+        let mut cmd = tokio::process::Command::new(&cli);
+        cmd.args(one_shot_args(prompt))
+            .current_dir(dir)
+            .envs(child_env(&cli, account))
+            .envs(self.extra_env.iter().map(|(k, v)| (k, v)))
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .kill_on_drop(true);
+        #[cfg(windows)]
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| AdapterError::Spawn(e.to_string()))?;
+        let mut pipe = child.stdin.take().expect("stdin is piped");
+        let input = stdin.to_string();
+        // Written alongside the wait, so a CLI that fills stdout first can't deadlock us.
+        let writer = tokio::spawn(async move {
+            let _ = pipe.write_all(input.as_bytes()).await;
+        });
+        let out = tokio::time::timeout(ONE_SHOT_TIMEOUT, child.wait_with_output())
+            .await
+            .map_err(|_| AdapterError::Spawn("the CLI took too long".into()))??;
+        let _ = writer.await;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            return Err(AdapterError::Spawn(err));
+        }
+        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    }
+
     async fn spawn(
         &self,
         account: &AccountRef,
@@ -319,6 +360,16 @@ impl AgentSession for ClaudeSession {
         let _ = exited;
         Ok(())
     }
+}
+
+/// How long a one-shot run may take.
+const ONE_SHOT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// Arguments for a one-shot run: print mode, plain text reply.
+pub fn one_shot_args(prompt: &str) -> Vec<OsString> {
+    ["-p", prompt, "--output-format", "text"]
+        .map(OsString::from)
+        .to_vec()
 }
 
 /// Arguments that put Claude Code in multi-turn stream-json mode.
@@ -932,6 +983,14 @@ mod tests {
                 "--permission-mode",
                 "plan"
             ]
+        );
+    }
+
+    #[test]
+    fn one_shot_args_use_print_mode_and_text() {
+        assert_eq!(
+            one_shot_args("Write it"),
+            ["-p", "Write it", "--output-format", "text"].map(OsString::from)
         );
     }
 

@@ -7,6 +7,8 @@
 //!   fixture in `FAKE_CLI_FIXTURE` (a turn ends after a `"type":"result"` line).
 //!   If `FAKE_CLI_STDIN_LOG` is set, every stdin line is appended to that file
 //!   so tests can check what the adapter sent.
+//! - A one-shot run (`--output-format text` in the arguments, any mode but
+//!   `hang`): reads all of stdin into `FAKE_CLI_STDIN_LOG`, prints the fixture.
 //! - `hang`: prints one line, then ignores stdin and sleeps forever, to test
 //!   that shutdown kills a CLI that does not exit on its own.
 //! - `spawn-child`: starts a copy of itself in `hang` mode (like an agent
@@ -91,6 +93,20 @@ fn main() {
             .and_then(|c| c.parse().ok())
             .unwrap_or(0);
         std::process::exit(code);
+    }
+    // A one-shot run (`-p <prompt> --output-format text`): log stdin, print the fixture.
+    if std::env::args()
+        .collect::<Vec<_>>()
+        .windows(2)
+        .any(|w| w[0] == "--output-format" && w[1] == "text")
+    {
+        let mut input = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).unwrap();
+        if let Some(p) = std::env::var_os("FAKE_CLI_STDIN_LOG") {
+            std::fs::write(p, input).unwrap();
+        }
+        out.write_all(fixture.as_bytes()).unwrap();
+        return;
     }
     let mut lines = fixture.lines();
     let mut log = std::env::var_os("FAKE_CLI_STDIN_LOG").map(|p| {

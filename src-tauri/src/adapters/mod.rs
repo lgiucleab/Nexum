@@ -101,6 +101,15 @@ pub trait AgentAdapter: Send + Sync {
         options: &SpawnOptions,
         new_id: Option<&str>,
     ) -> Result<crate::accounts::claude::LaunchSpec, AdapterError>;
+    /// Runs the CLI once, non-interactively, in `dir`: `prompt` as the
+    /// instruction, `stdin` as its input. Returns the reply text, trimmed.
+    async fn one_shot(
+        &self,
+        account: &AccountRef,
+        dir: &Path,
+        prompt: &str,
+        stdin: &str,
+    ) -> Result<String, AdapterError>;
 }
 
 /// Controls one running CLI process.

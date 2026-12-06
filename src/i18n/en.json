@@ -33,7 +33,8 @@
       "not_repo": "This folder isn't a git repository.",
       "failed": "Git couldn't do that. Details are in the Changes panel.",
       "timeout": "Git took too long and was stopped.",
-      "empty_message": "Write a commit message first."
+      "empty_message": "Write a commit message first.",
+      "no_changes": "There are no changes to commit."
     }
   },
   "clients": {

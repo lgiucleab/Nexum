@@ -24,6 +24,7 @@ export const ERROR_CODES = [
   "git.failed",
   "git.timeout",
   "git.empty_message",
+  "git.no_changes",
 ] as const;
 
 /** Which official CLI. */
@@ -261,6 +262,9 @@ export const gitCommit = (target: GitTarget, message: string) =>
   call<void>("git_commit", { ...target, message });
 export const gitPull = (target: GitTarget) => call<void>("git_pull", target);
 export const gitPush = (target: GitTarget) => call<void>("git_push", target);
+/** A commit message for the session's changes, from a one-shot CLI run. */
+export const gitWriteMessage = (sessionId: string) =>
+  call<string>("git_write_message", { sessionId });
 export const gitInit = (projectId: string) => call<void>("git_init", { projectId });
 export const ptyWrite = (id: string, data: string) => call<void>("pty_write", { id, data });
 export const ptyResize = (id: string, cols: number, rows: number) =>

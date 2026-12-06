@@ -97,6 +97,7 @@ pub const ERROR_CODES: &[&str] = &[
     "git.failed",
     "git.timeout",
     "git.empty_message",
+    "git.no_changes",
 ];
 
 /// What the commands work with once the database is open.
@@ -598,6 +599,19 @@ pub async fn git_push(
 ) -> Result<(), ApiError> {
     let dir = git_dir(state.ready()?, session_id, project_id)?;
     Ok(git::push(&dir).await?)
+}
+
+/// A commit message for a session's changes, written by its CLI.
+#[tauri::command]
+pub async fn git_write_message(
+    state: State<'_, AppState>,
+    session_id: Uuid,
+) -> Result<String, ApiError> {
+    Ok(state
+        .ready()?
+        .sessions
+        .write_commit_message(session_id)
+        .await?)
 }
 
 /// Makes a project's folder a git repository.

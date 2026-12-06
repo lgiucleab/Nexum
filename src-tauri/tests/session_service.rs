@@ -712,3 +712,36 @@ async fn delete_worktree_clears_session_fields() {
     );
     assert!(!wt.exists());
 }
+
+#[tokio::test]
+async fn write_commit_message_returns_cli_text() {
+    let e = env(&["commit_message.txt"]);
+    let s = e
+        .svc
+        .create(e.worktree_request(false), e._dir.path())
+        .await
+        .unwrap();
+    std::fs::write(s.worktree_path.as_ref().unwrap().join("a.txt"), "changed\n").unwrap();
+    let msg = e.svc.write_commit_message(s.id).await.unwrap();
+    assert_eq!(
+        msg,
+        "Fix PATH lookup when launched from Finder\n\nRead the login shell's PATH at startup."
+    );
+    let stdin = std::fs::read_to_string(&e.stdin).unwrap();
+    assert!(stdin.contains("+changed"), "{stdin}");
+    let argv = std::fs::read_to_string(&e.argv).unwrap();
+    assert!(argv.contains("--output-format text"), "{argv}");
+}
+
+#[tokio::test]
+async fn write_commit_message_without_changes() {
+    let e = env(&["commit_message.txt"]);
+    let s = e
+        .svc
+        .create(e.worktree_request(false), e._dir.path())
+        .await
+        .unwrap();
+    let err = e.svc.write_commit_message(s.id).await.unwrap_err();
+    assert_eq!(err.code(), "git.no_changes");
+    assert!(!e._dir.path().join("count").exists(), "the CLI ran");
+}
