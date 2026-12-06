@@ -43,6 +43,9 @@ pub enum KeyError {
     /// The trust list is older than the version this device has pinned.
     #[error("trust list is older than the pinned version")]
     Rollback,
+    /// The trust list does not extend the pinned history (a swapped fork).
+    #[error("trust list does not extend the pinned history")]
+    Forked,
     /// The list is empty, its version is wrong, or an entry breaks the rules
     /// (a duplicate device, removing an unknown device, a bad recovery entry).
     #[error("trust list is malformed")]
@@ -155,25 +158,33 @@ fn entry_hash(msg: &[u8], sig: &Signature) -> [u8; 32] {
         .expect("SHA-256 is 32 bytes")
 }
 
-/// The state a list describes once all its entries are applied.
-#[derive(Default)]
-struct Replay {
+/// A trust list that passed `TrustList::verify`: the only form handouts and
+/// rotation accept, so an unverified list from the server can't be used by
+/// mistake. Built only by `verify`, so its fields stay private.
+#[derive(Clone, Debug)]
+pub struct VerifiedTrust {
     /// Devices currently trusted (recovery excluded).
     active: Vec<DevicePublic>,
     /// Devices removed so far.
     removed: Vec<DevicePublic>,
-    /// The recovery entry's publics.
-    recovery: Option<DevicePublic>,
-    /// Hash of the last entry, the `prev` for the next append.
-    head: [u8; 32],
+    /// The recovery entry's publics (its sign key is the root).
+    recovery: DevicePublic,
 }
 
-impl Replay {
-    /// Classifies a signer: Ok if it is an active device or the recovery key.
+impl VerifiedTrust {
+    /// Devices currently trusted, recovery excluded.
+    pub fn active(&self) -> &[DevicePublic] {
+        &self.active
+    }
+
+    /// The recovery publics, used to wrap epoch keys for recovery.
+    pub fn recovery(&self) -> &DevicePublic {
+        &self.recovery
+    }
+
+    /// Classifies a signer: Ok if it is an active device or the root.
     fn check_signer(&self, signer: &SignPublic) -> Result<(), KeyError> {
-        if self.active.iter().any(|d| &d.sign == signer)
-            || self.recovery.as_ref().is_some_and(|r| &r.sign == signer)
-        {
+        if self.active.iter().any(|d| &d.sign == signer) || &self.recovery.sign == signer {
             Ok(())
         } else if self.removed.iter().any(|d| &d.sign == signer) {
             Err(KeyError::Removed)
@@ -181,6 +192,16 @@ impl Replay {
             Err(KeyError::Untrusted)
         }
     }
+}
+
+/// What a device remembers about the last list it accepted: its length and
+/// the hash of its last entry. A later list must extend exactly that history.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrustPin {
+    /// Entry count of the accepted list.
+    pub version: u64,
+    /// Chain hash of its last entry (zeros for an empty list).
+    pub head: [u8; 32],
 }
 
 impl TrustList {
@@ -204,7 +225,7 @@ impl TrustList {
     /// Signs and appends an entry. It does not check that `signer` is trusted;
     /// `verify` on the receiving devices does.
     pub fn append(&mut self, device: DevicePublic, state: EntryState, signer: &SignKeyPair) {
-        let prev = self.head();
+        let prev = self.pin().head;
         let msg = entry_message(self.version, &prev, &device, &signer.public, state);
         self.entries.push(TrustEntry {
             device,
@@ -215,94 +236,106 @@ impl TrustList {
         self.version += 1;
     }
 
-    /// Hash of the last entry (zeros when empty).
-    fn head(&self) -> [u8; 32] {
+    /// Chain hash of every entry, in order.
+    fn hashes(&self) -> Vec<[u8; 32]> {
         let mut prev = [0; 32];
+        let mut out = Vec::with_capacity(self.entries.len());
         for (i, e) in self.entries.iter().enumerate() {
             let msg = entry_message(i as u64, &prev, &e.device, &e.added_by, e.state);
             prev = entry_hash(&msg, &e.sig);
+            out.push(prev);
         }
-        prev
+        out
+    }
+
+    /// The pin to store after accepting this (verified) list.
+    pub fn pin(&self) -> TrustPin {
+        TrustPin {
+            version: self.version,
+            head: self.hashes().last().copied().unwrap_or([0; 32]),
+        }
+    }
+
+    /// Refuses a list that does not extend the pinned history: shorter is a
+    /// rollback (it could undo a removal), a different entry at the pinned
+    /// position is a fork the server swapped in.
+    pub fn check_extends(&self, pinned: &TrustPin) -> Result<(), KeyError> {
+        if self.version < pinned.version {
+            return Err(KeyError::Rollback);
+        }
+        let Some(at) = pinned.version.checked_sub(1) else {
+            return Ok(());
+        };
+        match self.hashes().get(at as usize) {
+            Some(h) if h == &pinned.head => Ok(()),
+            _ => Err(KeyError::Forked),
+        }
     }
 
     /// Checks the whole chain against the pinned recovery signing key `root`:
     /// the genesis device is signed by the root, each later entry by the root
-    /// or a device active at that point, and one recovery entry carries the
-    /// root's keys.
-    pub fn verify(&self, root: &SignPublic) -> Result<(), KeyError> {
-        self.replay(Some(root)).map(|_| ())
-    }
-
-    /// Refuses a list older than the version this device last accepted, so
-    /// the server can't undo a removal by serving an earlier copy.
-    pub fn check_not_older(&self, pinned_version: u64) -> Result<(), KeyError> {
-        if self.version < pinned_version {
-            Err(KeyError::Rollback)
-        } else {
-            Ok(())
-        }
-    }
-
-    /// Applies every entry in order. With `root`, also checks who signed each
-    /// entry and the signatures; without it, the list must already be verified.
-    fn replay(&self, root: Option<&SignPublic>) -> Result<Replay, KeyError> {
+    /// or a device active at that point, and one recovery entry, signed by the
+    /// root, carries the root's keys. Returns the verified state.
+    pub fn verify(&self, root: &SignPublic) -> Result<VerifiedTrust, KeyError> {
         if self.entries.is_empty() || self.version != self.entries.len() as u64 {
             return Err(KeyError::BadChain);
         }
-        let mut r = Replay::default();
+        let mut active: Vec<DevicePublic> = Vec::new();
+        let mut removed: Vec<DevicePublic> = Vec::new();
+        let mut recovery: Option<DevicePublic> = None;
+        let mut head = [0; 32];
         for (i, e) in self.entries.iter().enumerate() {
-            let msg = entry_message(i as u64, &r.head, &e.device, &e.added_by, e.state);
-            if let Some(root) = root {
-                let by_root = &e.added_by == root;
-                if !by_root {
-                    // The genesis device can only be vouched for by the root.
-                    if i == 0 {
-                        return Err(KeyError::Untrusted);
-                    }
-                    if !r.active.iter().any(|d| d.sign == e.added_by) {
-                        let removed = r.removed.iter().any(|d| d.sign == e.added_by);
-                        return Err(if removed {
-                            KeyError::Removed
-                        } else {
-                            KeyError::Untrusted
-                        });
-                    }
+            let msg = entry_message(i as u64, &head, &e.device, &e.added_by, e.state);
+            let by_root = &e.added_by == root;
+            if !by_root {
+                // The genesis device can only be vouched for by the root.
+                if i == 0 {
+                    return Err(KeyError::Untrusted);
                 }
-                verify(&e.added_by, &msg, &e.sig)?;
+                if !active.iter().any(|d| d.sign == e.added_by) {
+                    let was_removed = removed.iter().any(|d| d.sign == e.added_by);
+                    return Err(if was_removed {
+                        KeyError::Removed
+                    } else {
+                        KeyError::Untrusted
+                    });
+                }
             }
+            verify(&e.added_by, &msg, &e.sig)?;
             let id = e.device.id;
             let known = |l: &[DevicePublic]| l.iter().any(|d| d.id == id);
             match e.state {
-                // The recovery entry: once, never first, self-signed by the
-                // root key (so with `root` checked above, its sign key is root).
+                // The recovery entry: once, never first, and both signed by and
+                // carrying the root key, so no device can claim the slot (it
+                // would then be unremovable and receive every epoch key).
                 EntryState::Active if id.is_nil() => {
-                    if i == 0 || r.recovery.is_some() || e.device.sign != e.added_by {
+                    if i == 0 || recovery.is_some() || !by_root || &e.device.sign != root {
                         return Err(KeyError::BadChain);
                     }
-                    r.recovery = Some(e.device.clone());
+                    recovery = Some(e.device.clone());
                 }
                 // A removed id never comes back; a re-paired device gets a new id.
                 EntryState::Active => {
-                    if known(&r.active) || known(&r.removed) {
+                    if known(&active) || known(&removed) {
                         return Err(KeyError::BadChain);
                     }
-                    r.active.push(e.device.clone());
+                    active.push(e.device.clone());
                 }
                 EntryState::Removed => {
-                    let pos = r
-                        .active
+                    let pos = active
                         .iter()
                         .position(|d| d == &e.device)
                         .ok_or(KeyError::BadChain)?;
-                    r.removed.push(r.active.remove(pos));
+                    removed.push(active.remove(pos));
                 }
             }
-            r.head = entry_hash(&msg, &e.sig);
+            head = entry_hash(&msg, &e.sig);
         }
-        if r.recovery.is_none() {
-            return Err(KeyError::BadChain);
-        }
-        Ok(r)
+        Ok(VerifiedTrust {
+            active,
+            removed,
+            recovery: recovery.ok_or(KeyError::BadChain)?,
+        })
     }
 }
 
@@ -357,15 +390,15 @@ pub fn make_handout(keys: &EpochKeys, to: &DevicePublic, me: &SignKeyPair) -> Ve
         .collect()
 }
 
-/// Opens a handout addressed to the holder of `me`. `trust` must already have
-/// passed `verify` against the pinned root; the signer must be an active
-/// device in it or the root. The caller inserts the result into its `EpochKeys`.
+/// Opens a handout addressed to the holder of `me`. The signer must be an
+/// active device in the verified list, or the root. The caller inserts the
+/// result into its `EpochKeys`.
 pub fn accept_handout(
     h: &Handout,
-    trust: &TrustList,
+    trust: &VerifiedTrust,
     me: &KemKeyPair,
 ) -> Result<(u32, SymKey), KeyError> {
-    trust.replay(None)?.check_signer(&h.signer)?;
+    trust.check_signer(&h.signer)?;
     let aad = handout_aad(h.device, h.epoch);
     let mut msg = aad.clone();
     msg.extend_from_slice(&h.sealed);
@@ -379,20 +412,19 @@ pub fn accept_handout(
 /// devices get nothing, which is what locks them out of new writes.
 pub fn rotate(
     mut keys: EpochKeys,
-    trust: &TrustList,
+    trust: &VerifiedTrust,
     me: &SignKeyPair,
-) -> Result<(EpochKeys, Vec<Handout>), KeyError> {
-    let state = trust.replay(None)?;
+) -> (EpochKeys, Vec<Handout>) {
     let epoch = keys.current().map_or(1, |(e, _)| e + 1);
     let key = SymKey::generate();
-    let handouts = state
+    let handouts = trust
         .active
         .iter()
-        .chain(state.recovery.iter())
+        .chain(std::iter::once(&trust.recovery))
         .map(|to| handout(to, epoch, &key, me))
         .collect();
     keys.insert(epoch, key);
-    Ok((keys, handouts))
+    (keys, handouts)
 }
 
 #[cfg(test)]

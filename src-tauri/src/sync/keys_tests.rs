@@ -49,11 +49,12 @@ fn ring(epoch: u32) -> EpochKeys {
 #[test]
 fn handout_from_untrusted_signer_is_rejected() {
     let a = dev();
-    let (_, _, list) = setup(&a);
+    let (_, rsign, list) = setup(&a);
+    let trust = list.verify(&rsign.public).unwrap();
     let server = SignKeyPair::generate();
     let h = make_handout(&ring(1), &a.public, &server).remove(0);
     assert!(matches!(
-        accept_handout(&h, &list, &a.kem),
+        accept_handout(&h, &trust, &a.kem),
         Err(KeyError::Untrusted)
     ));
     // Relabelling a trusted signer onto the forged handout breaks the signature.
@@ -62,7 +63,7 @@ fn handout_from_untrusted_signer_is_rejected() {
         ..h
     };
     assert!(matches!(
-        accept_handout(&forged, &list, &a.kem),
+        accept_handout(&forged, &trust, &a.kem),
         Err(KeyError::Crypto(_))
     ));
 }
@@ -74,11 +75,16 @@ fn handout_from_removed_device_is_rejected() {
     let (_, rsign, mut list) = setup(&a);
     list.append(b.public.clone(), EntryState::Active, &a.sign);
     let h = make_handout(&ring(1), &a.public, &b.sign).remove(0);
-    assert_eq!(accept_handout(&h, &list, &a.kem).unwrap().0, 1);
+    assert_eq!(
+        accept_handout(&h, &list.verify(&rsign.public).unwrap(), &a.kem)
+            .unwrap()
+            .0,
+        1
+    );
     list.append(b.public.clone(), EntryState::Removed, &a.sign);
     list.verify(&rsign.public).unwrap();
     assert!(matches!(
-        accept_handout(&h, &list, &a.kem),
+        accept_handout(&h, &list.verify(&rsign.public).unwrap(), &a.kem),
         Err(KeyError::Removed)
     ));
 }
@@ -90,9 +96,9 @@ fn rotation_excludes_removed_device() {
     let (rkem, rsign, mut list) = setup(&a);
     list.append(b.public.clone(), EntryState::Active, &a.sign);
     list.append(b.public.clone(), EntryState::Removed, &a.sign);
-    list.verify(&rsign.public).unwrap();
+    let trust = list.verify(&rsign.public).unwrap();
 
-    let (new_ring, handouts) = rotate(ring(1), &list, &a.sign).unwrap();
+    let (new_ring, handouts) = rotate(ring(1), &trust, &a.sign);
     assert_eq!(new_ring.current().unwrap().0, 2);
     let mut to: Vec<Uuid> = handouts.iter().map(|h| h.device).collect();
     to.sort();
@@ -105,7 +111,7 @@ fn rotation_excludes_removed_device() {
     let new_key = &new_ring.get(2).unwrap().0;
     for h in &handouts {
         let kem = if h.device.is_nil() { &rkem } else { &a.kem };
-        let (epoch, key) = accept_handout(h, &list, kem).unwrap();
+        let (epoch, key) = accept_handout(h, &trust, kem).unwrap();
         assert_eq!((epoch, &key.0), (2, new_key));
     }
 }
@@ -119,16 +125,16 @@ fn new_epoch_keys_opens_old_epochs() {
     let old = ring(1);
     let record = seal(old.get(1).unwrap(), b"nexum/v1/record", b"old row");
 
-    let (keys, _) = rotate(old, &list, &a.sign).unwrap();
+    let (keys, _) = rotate(old, &list.verify(&rsign.public).unwrap(), &a.sign);
     let opened = open(keys.get(1).unwrap(), b"nexum/v1/record", &record).unwrap();
     assert_eq!(opened.as_slice(), b"old row");
     assert!(matches!(keys.get(3), Err(KeyError::UnknownEpoch)));
 
     list.append(c.public.clone(), EntryState::Active, &a.sign);
-    list.verify(&rsign.public).unwrap();
+    let trust = list.verify(&rsign.public).unwrap();
     let mut theirs = EpochKeys::default();
     for h in make_handout(&keys, &c.public, &a.sign) {
-        let (epoch, key) = accept_handout(&h, &list, &c.kem).unwrap();
+        let (epoch, key) = accept_handout(&h, &trust, &c.kem).unwrap();
         theirs.insert(epoch, key);
     }
     assert_eq!(
@@ -184,14 +190,14 @@ fn recovery_can_add_a_device() {
     let (_, rsign, mut list) = setup(&a);
     list.append(c.public.clone(), EntryState::Active, &rsign);
     let back: TrustList = serde_json::from_str(&serde_json::to_string(&list).unwrap()).unwrap();
-    back.verify(&rsign.public).unwrap();
+    let trust = back.verify(&rsign.public).unwrap();
     // The recovered device is trusted to hand out keys.
     let h = make_handout(&ring(1), &a.public, &c.sign).remove(0);
-    assert!(accept_handout(&h, &back, &a.kem).is_ok());
+    assert!(accept_handout(&h, &trust, &a.kem).is_ok());
 }
 
-/// A list older than the version this device pinned (a rollback that would
-/// undo a removal) is refused.
+/// A list older than the pin (a rollback that would undo a removal) is
+/// refused; the same or a longer extension of the pinned history passes.
 #[test]
 fn older_trust_list_is_refused() {
     let (a, b) = (dev(), dev());
@@ -199,11 +205,81 @@ fn older_trust_list_is_refused() {
     let old = list.clone();
     list.append(b.public.clone(), EntryState::Active, &a.sign);
     list.verify(&rsign.public).unwrap();
-    list.check_not_older(list.version).unwrap();
+    let pin = list.pin();
+    list.check_extends(&pin).unwrap();
+    list.check_extends(&old.pin()).unwrap();
     // The truncated list is internally valid, so only the pin catches it.
     old.verify(&rsign.public).unwrap();
+    assert!(matches!(old.check_extends(&pin), Err(KeyError::Rollback)));
+}
+
+/// A different list of the same length as the pin (the server swapped in a
+/// fork, say one without a removal) is refused even though it verifies.
+#[test]
+fn forked_list_at_same_version_is_refused() {
+    let (a, b, c) = (dev(), dev(), dev());
+    let (_, rsign, base) = setup(&a);
+    let (mut mine, mut fork) = (base.clone(), base);
+    mine.append(b.public.clone(), EntryState::Active, &a.sign);
+    fork.append(c.public.clone(), EntryState::Active, &a.sign);
+    fork.verify(&rsign.public).unwrap();
+    let pin = serde_json::from_str(&serde_json::to_string(&mine.pin()).unwrap()).unwrap();
+    assert!(matches!(fork.check_extends(&pin), Err(KeyError::Forked)));
+    // A longer fork is refused too.
+    fork.append(b.public.clone(), EntryState::Active, &a.sign);
+    assert!(matches!(fork.check_extends(&pin), Err(KeyError::Forked)));
+}
+
+/// An active device can't take the recovery slot: the nil-id entry must be
+/// signed by and carry the root key.
+#[test]
+fn recovery_entry_signed_by_device_is_rejected() {
+    let a = dev();
+    let (rkem, rsign) = RecoveryKey::generate().keys();
+    let mut list = TrustList {
+        entries: Vec::new(),
+        version: 0,
+    };
+    list.append(a.public.clone(), EntryState::Active, &rsign);
+    let mut claimed = list.clone();
+    let fake = DevicePublic {
+        id: Uuid::nil(),
+        kem: a.public.kem.clone(),
+        sign: a.public.sign.clone(),
+    };
+    claimed.append(fake, EntryState::Active, &a.sign);
     assert!(matches!(
-        old.check_not_older(list.version),
-        Err(KeyError::Rollback)
+        claimed.verify(&rsign.public),
+        Err(KeyError::BadChain)
     ));
+    // Carrying the root key but signed by the device is refused as well.
+    let real = DevicePublic {
+        id: Uuid::nil(),
+        kem: rkem.public.clone(),
+        sign: rsign.public.clone(),
+    };
+    list.append(real, EntryState::Active, &a.sign);
+    assert!(matches!(
+        list.verify(&rsign.public),
+        Err(KeyError::BadChain)
+    ));
+}
+
+/// A device the server appended (signed with its own key) never makes it
+/// into a `VerifiedTrust`; handouts and rotation accept only that type.
+#[test]
+fn server_appended_device_is_unusable() {
+    let (a, s) = (dev(), dev());
+    let (_, rsign, mut list) = setup(&a);
+    list.append(s.public.clone(), EntryState::Active, &s.sign);
+    assert!(matches!(
+        list.verify(&rsign.public),
+        Err(KeyError::Untrusted)
+    ));
+    // A trusted copy still lists only the real device.
+    list.entries.pop();
+    list.version -= 1;
+    let trust = list.verify(&rsign.public).unwrap();
+    assert_eq!(trust.active(), std::slice::from_ref(&a.public));
+    assert_eq!(trust.recovery().sign, rsign.public);
 }
