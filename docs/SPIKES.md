@@ -4,6 +4,18 @@ Each spike answers one question from `docs/DESIGN.md` §8 with real code. For ea
 
 Test machine: macOS 27.2 (arm64). Windows and Linux: CI (`.github/workflows/ci.yml`) plus the owner's Windows PC where noted.
 
+## Summary
+
+| #   | Question                                   | Result                                                                                          | Route chosen                                                                            | Fallback                                                       |
+| --- | ------------------------------------------ | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| 1   | Claude Code multi-turn chat and `--resume` | Works                                                                                           | stream-json on stdin/stdout, one process per session                                    | Terminal mode (`claude --resume <id>` in the PTY)              |
+| 2   | Five-hour and seven-day limits             | Works (after each turn)                                                                         | `rate_limit_event` in stream-json                                                       | Per-account statusline command (terminal mode only), not built |
+| 3   | Permission cards in chat mode              | Works                                                                                           | `--permission-prompt-tool stdio` (control requests on the same pipe)                    | MCP permission tool (verified)                                 |
+| 4   | Several accounts at once; other CLIs       | Works for Claude (two real accounts, same and different projects). Isolation found for all four | `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GEMINI_CLI_HOME`, four `XDG_*` folders for OpenCode | —                                                              |
+| 5   | PTY + xterm.js on three OSes               | Works on macOS; CI runs the PTY tests on Windows and Linux                                      | portable-pty (ConPTY on Windows)                                                        | —                                                              |
+
+Not verified: Codex conversations (no account); Gemini conversations (Google refuses personal logins for Gemini CLI); manual terminal check on the owner's Windows PC.
+
 ## 1. Claude Code stream-json: multi-turn and resume
 
 **Tested with:** Claude Code 2.1.330. Code: `src-tauri/src/adapters/claude.rs`. Live test: `src-tauri/tests/spike_claude_stream.rs`. Fixtures: `src-tauri/tests/fixtures/claude/`.
@@ -101,3 +113,19 @@ Note: the CLI also prints third-party warnings on stderr (here an MCP SDK notice
 - Output goes to the frontend through a Tauri `Channel` passed into `pty_open_shell`, so nothing is lost between starting the shell and subscribing. Bytes are base64-encoded because a chunk can end mid UTF-8 character; xterm.js reassembles raw bytes.
 - On Windows, ConPTY keeps the output pipe open until the pseudo-console is closed, even after the program exits. The service closes it 250 ms after the child exits (Windows only) so the reader drains and reports the exit.
 - The shell is `$SHELL` (macOS/Linux) or `%COMSPEC%` (Windows), never an assumed bash. Phase 1 lets the user choose (e.g. PowerShell).
+
+## Proposed design changes
+
+For the owner's OK before phase 1. Each item says what changes in `docs/DESIGN.md`.
+
+1. **Permissions over the CLI's own pipe, not an MCP server.** Claude Code sends `can_use_tool` requests on stdout with `--permission-prompt-tool stdio`; Nexum answers on stdin. This removes the planned `permissions/` bridge, the `nexum mcp-permission` mode, the local socket / named pipe, and the `rmcp` and `interprocess` crates. The MCP route stays documented as the fallback. (DESIGN §5, §6 "Local IPC", §7 `permissions/`.)
+2. **Sign-in and status through the CLI's auth commands.** Sign-in runs `claude auth login` with the account's variable in the built-in terminal; status comes from `claude auth status --json` (`loggedIn`, `authMethod`). (DESIGN §6 "Sign-in status".)
+3. **Isolation is a set of variables per client**, not one: OpenCode needs `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`; Gemini uses `GEMINI_CLI_HOME` as its home. (DESIGN §7 AgentAdapter.)
+4. **Usage data is per turn.** Limits only arrive when a turn runs, so the limits screen shows each account's last snapshot with its age. `rate_limit_event` also carries a `status` (e.g. `allowed_warning`) worth storing for the phase 7 queue. (DESIGN §7 `usage_snapshots`: add `status`.)
+5. **Curated child environment.** CLIs get a controlled set of environment variables instead of everything Nexum inherited, so the parent's variables (seen in spike 1) never leak into sessions. (New, DESIGN §7 adapters.)
+6. **Two styles of session behind the same trait.** Claude keeps one process per session; Codex (`exec --json`) and OpenCode (`run --format json`) start one process per message and continue with a session id. `AgentSession` hides the difference. Codex permission cards need `codex app-server` later. (DESIGN §7.)
+7. **Gemini is a limited client** (owner's decision): supported for Workspace/Vertex sign-ins, with a note that Google refuses personal logins; Nexum asks before trusting a folder for Gemini (`--skip-trust` only after the user agrees). (DESIGN §3, §6.)
+8. **stderr is shown as warnings, not errors**, because CLIs print third-party notices there. (DESIGN §7 events.)
+9. **Cost per turn is visible.** A heavily customized account can cost about $0.30 for a one-word first turn (prompt cache creation), so sessions should show cost and not be started needlessly. (Phase 1 chat UI.)
+10. **Trait split** (already noted in the plan): `AgentAdapter` (spawn, supports) and `AgentSession` (send, permissions, usage, interrupt, shutdown). All spec operations are kept.
+11. **Default shell is configurable** (PowerShell on Windows, for example); phase 0 uses `$SHELL` / `%COMSPEC%`.
