@@ -4,6 +4,7 @@
  */
 import { useEffect } from "react";
 import { TooltipProvider } from "./components/ui/tooltip";
+import { ChatView } from "./features/chat/ChatView";
 import { Shell } from "./features/shell/Shell";
 import { StartupError } from "./features/shell/StartupError";
 import { useApp } from "./stores/app";
@@ -17,7 +18,7 @@ export default function App() {
   if (ready !== "ok") return <StartupError error={ready} />;
   return (
     <TooltipProvider>
-      <Shell main={<div className="flex-1" />} />
+      <Shell main={<ChatView />} />
     </TooltipProvider>
   );
 }

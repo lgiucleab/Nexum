@@ -72,5 +72,68 @@
   "terminal": {
     "exited": "[process exited with code {{code}}]",
     "failed": "Could not open the terminal"
+  },
+  "chat": {
+    "placeholder": "Message {{client}}…",
+    "send": "Send",
+    "stop": "Stop",
+    "pickAccount": "Choose account",
+    "context": "{{pct}}% context",
+    "cliLater": "The CLI view arrives in the next version",
+    "chat": "Chat",
+    "cli": "CLI",
+    "newSession": "New session",
+    "emptyNoProjects": "Add a project to start",
+    "emptyPick": "Pick a session or start a new one",
+    "emptyDraft": "Choose an account and write your first message.",
+    "resumed": "✳ Resumed session",
+    "resumedModel": "✳ Resumed session · {{model}}",
+    "turnFailed": "The turn ended with an error",
+    "cost": "${{value}}",
+    "seconds": "{{value}} s",
+    "fiveHour": "5-hour limit {{pct}}%",
+    "tools_one": "{{count}} tool",
+    "tools_other": "{{count}} tools",
+    "showAll": "Show all ({{count}} lines)",
+    "input": "Input",
+    "output": "Output",
+    "copy": "Copy",
+    "copied": "Copied",
+    "permission": {
+      "title": "{{client}} wants to use {{tool}}",
+      "allow": "Allow",
+      "always": "Always allow in this project",
+      "deny": "Deny",
+      "allowed": "You allowed",
+      "alwaysAllowed": "Always allowed in this project",
+      "denied": "You denied",
+      "automatic": "Allowed automatically",
+      "expired": "Expired: the CLI stopped before an answer"
+    },
+    "options": {
+      "model": "Model",
+      "effort": "Effort",
+      "mode": "Permissions",
+      "defaultModel": "Default model",
+      "opus": "Opus",
+      "sonnet": "Sonnet",
+      "haiku": "Haiku",
+      "defaultEffort": "Effort · default",
+      "effortValue": "Effort · {{value}}",
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "extra high",
+      "max": "max",
+      "ask": "Ask before edits",
+      "acceptEdits": "Accept edits",
+      "plan": "Plan only"
+    },
+    "confirmStop": {
+      "title": "Change it now?",
+      "body": "This stops the current reply. The next message resumes the same conversation with the new setting.",
+      "ok": "Change",
+      "cancel": "Cancel"
+    }
   }
 }

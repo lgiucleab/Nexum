@@ -60,3 +60,42 @@ export const ChevronIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M6 4l4 4-4 4" />
   </Icon>
 );
+
+/** A check mark, for done or allowed. */
+export const CheckIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M3.5 8.5l3 3 6-7" />
+  </Icon>
+);
+
+/** An upward arrow, for sending. */
+export const ArrowUpIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon strokeWidth="2" {...p}>
+    <path d="M8 13V3M4 7l4-4 4 4" />
+  </Icon>
+);
+
+/** A filled square, for stopping. */
+export const StopIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor" />
+  </Icon>
+);
+
+/** Two overlapping sheets, for copying. */
+export const CopyIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+    <path d="M10.5 3.5V3a.5.5 0 00-.5-.5H3a.5.5 0 00-.5.5v7a.5.5 0 00.5.5h.5" />
+  </Icon>
+);
+
+/** A branch, for git branches. */
+export const BranchIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <circle cx="5" cy="3.5" r="1.5" />
+    <circle cx="5" cy="12.5" r="1.5" />
+    <circle cx="11" cy="5.5" r="1.5" />
+    <path d="M5 5v6M11 7c0 2.5-6 2-6 4" />
+  </Icon>
+);

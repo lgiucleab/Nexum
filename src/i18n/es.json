@@ -72,5 +72,68 @@
   "terminal": {
     "exited": "[el proceso terminó con código {{code}}]",
     "failed": "No se pudo abrir el terminal"
+  },
+  "chat": {
+    "placeholder": "Escribe a {{client}}…",
+    "send": "Enviar",
+    "stop": "Detener",
+    "pickAccount": "Elige una cuenta",
+    "context": "{{pct}} % de contexto",
+    "cliLater": "La vista CLI llega en la próxima versión",
+    "chat": "Chat",
+    "cli": "CLI",
+    "newSession": "Nueva sesión",
+    "emptyNoProjects": "Añade un proyecto para empezar",
+    "emptyPick": "Elige una sesión o empieza una nueva",
+    "emptyDraft": "Elige una cuenta y escribe tu primer mensaje.",
+    "resumed": "✳ Sesión reanudada",
+    "resumedModel": "✳ Sesión reanudada · {{model}}",
+    "turnFailed": "El turno terminó con un error",
+    "cost": "{{value}} $",
+    "seconds": "{{value}} s",
+    "fiveHour": "límite de 5 horas {{pct}} %",
+    "tools_one": "{{count}} herramienta",
+    "tools_other": "{{count}} herramientas",
+    "showAll": "Ver todo ({{count}} líneas)",
+    "input": "Entrada",
+    "output": "Salida",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "permission": {
+      "title": "{{client}} quiere usar {{tool}}",
+      "allow": "Permitir",
+      "always": "Permitir siempre en este proyecto",
+      "deny": "Denegar",
+      "allowed": "Permitiste",
+      "alwaysAllowed": "Permitido siempre en este proyecto",
+      "denied": "Denegaste",
+      "automatic": "Permitido automáticamente",
+      "expired": "Caducado: la CLI se detuvo antes de recibir respuesta"
+    },
+    "options": {
+      "model": "Modelo",
+      "effort": "Esfuerzo",
+      "mode": "Permisos",
+      "defaultModel": "Modelo por defecto",
+      "opus": "Opus",
+      "sonnet": "Sonnet",
+      "haiku": "Haiku",
+      "defaultEffort": "Esfuerzo · por defecto",
+      "effortValue": "Esfuerzo · {{value}}",
+      "low": "bajo",
+      "medium": "medio",
+      "high": "alto",
+      "xhigh": "muy alto",
+      "max": "máximo",
+      "ask": "Preguntar antes de editar",
+      "acceptEdits": "Aceptar ediciones",
+      "plan": "Solo planificar"
+    },
+    "confirmStop": {
+      "title": "¿Cambiarlo ahora?",
+      "body": "Esto detiene la respuesta en curso. El siguiente mensaje reanuda la misma conversación con el nuevo ajuste.",
+      "ok": "Cambiar",
+      "cancel": "Cancelar"
+    }
   }
 }
