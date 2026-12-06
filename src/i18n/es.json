@@ -3,43 +3,7 @@
     "close": "Cerrar"
   },
   "app": {
-    "title": "Nexum",
-    "tagline": "Fase 1a: banco de pruebas del backend"
-  },
-  "debug": {
-    "chat": {
-      "title": "Chat",
-      "projectPlaceholder": "Carpeta del proyecto, p. ej. /Users/yo/code/app",
-      "start": "Iniciar",
-      "messagePlaceholder": "Mensaje",
-      "send": "Enviar",
-      "allow": "Permitir",
-      "deny": "Denegar"
-    },
-    "terminal": {
-      "title": "Terminal",
-      "exited": "[el proceso terminó con código {{code}}]",
-      "failed": "No se pudo abrir la terminal"
-    },
-    "bench": {
-      "defaultName": "Inicio de sesión existente",
-      "accountName": "Cuenta {{n}}",
-      "pickAccount": "Cuenta…",
-      "addDefault": "Añadir sesión existente",
-      "addAccount": "Añadir cuenta",
-      "signIn": "Iniciar sesión",
-      "status": "Ver estado",
-      "signedIn": "Sesión iniciada ({{method}})",
-      "signedOut": "Sin sesión iniciada",
-      "addProject": "Añadir proyecto",
-      "pickProject": "Proyecto…",
-      "pickSession": "Sesión…",
-      "newSession": "Nueva sesión",
-      "untitled": "Nueva sesión",
-      "alwaysAllow": "Permitir siempre",
-      "stop": "Detener",
-      "sessionLabel": "{{title}} · {{account}}"
-    }
+    "title": "Nexum"
   },
   "errors": {
     "storage": {
@@ -59,5 +23,54 @@
     "account": {
       "in_use": "Esta cuenta aún tiene sesiones. Elimínalas primero."
     }
+  },
+  "clients": {
+    "claude": "Claude",
+    "codex": "Codex",
+    "gemini": "Gemini",
+    "open_code": "OpenCode"
+  },
+  "accounts": {
+    "add": "Añadir cuenta",
+    "editTitle": "Editar cuenta",
+    "name": "Nombre",
+    "namePlaceholder": "Trabajo, Personal…",
+    "color": "Color",
+    "useDefault": "Usar el inicio de sesión que ya tengo",
+    "useDefaultHint": "Nexum ejecuta Claude con su carpeta de configuración normal, así que se usa tu sesión actual tal cual.",
+    "create": "Añadir",
+    "save": "Guardar",
+    "signIn": "Iniciar sesión",
+    "checkStatus": "Comprobar estado",
+    "edit": "Editar",
+    "remove": "Eliminar",
+    "ring": "{{name}} · {{client}} · {{pct}} %",
+    "signedIn": "Sesión iniciada",
+    "signedOut": "Sin sesión iniciada",
+    "statusUnknown": "Estado desconocido",
+    "signInTitle": "Iniciar sesión en {{name}}",
+    "signInHint": "Sigue los pasos en el terminal. Cierra esta ventana cuando termines."
+  },
+  "settings": {
+    "title": "Ajustes",
+    "language": "Idioma",
+    "en": "English",
+    "es": "Español"
+  },
+  "sidebar": {
+    "search": "Buscar",
+    "sessions": "Sesiones",
+    "newSession": "Nueva sesión",
+    "addProject": "Añadir proyecto",
+    "wantsToUse": "● Quiere usar {{tool}}",
+    "noSessions": "Aún no hay sesiones"
+  },
+  "shell": {
+    "startupFailed": "Nexum no se pudo iniciar",
+    "rail": "Cuentas"
+  },
+  "terminal": {
+    "exited": "[el proceso terminó con código {{code}}]",
+    "failed": "No se pudo abrir el terminal"
   }
 }

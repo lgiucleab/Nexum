@@ -1,0 +1,128 @@
+/**
+ * The left rail: Nexum's mark, one ring per account (with its menu), add
+ * account, and settings (language).
+ */
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { GearIcon, PlusIcon } from "../../components/icons";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
+import { Tip } from "../../components/ui/tooltip";
+import type { Account } from "../../lib/api";
+import { setLanguage } from "../../i18n";
+import { useApp } from "../../stores/app";
+import { AccountDialog } from "./AccountDialog";
+import { AccountRing } from "./AccountRing";
+import { SignInDialog } from "./SignInDialog";
+
+/** The rail column. */
+export function Rail() {
+  const { t } = useTranslation();
+  const { accounts, status, usage, refreshAccount, removeAccount } = useApp();
+  const [dialog, setDialog] = useState<{ editing: Account | null } | null>(null);
+  const [signIn, setSignIn] = useState<Account | null>(null);
+
+  /** The tooltip under an account's ring. */
+  const label = (a: Account) => {
+    const s = status[a.id];
+    const state =
+      s === undefined || s === "unknown"
+        ? "accounts.statusUnknown"
+        : s.signedIn
+          ? "accounts.signedIn"
+          : "accounts.signedOut";
+    const pct = Math.round(usage[a.id]?.usage.five_hour_pct ?? 0);
+    return (
+      <>
+        {t("accounts.ring", { name: a.name, client: t(`clients.${a.client}`), pct })}
+        <span className="block text-faint">{t(state)}</span>
+      </>
+    );
+  };
+
+  return (
+    <nav
+      aria-label={t("shell.rail")}
+      className="flex w-14 flex-none flex-col items-center gap-3 border-r border-line py-2.5"
+    >
+      <div className="grid h-8 w-8 place-items-center rounded-[9px] bg-gradient-to-br from-amber to-[#c2410c] font-bold text-[#111]">
+        {t("app.title").slice(0, 1)}
+      </div>
+      <div className="h-1.5" />
+      {accounts.map((a) => (
+        <DropdownMenu key={a.id}>
+          <Tip label={label(a)}>
+            <DropdownMenuTrigger asChild>
+              <AccountRing
+                account={a}
+                status={status[a.id]}
+                fiveHourPct={usage[a.id]?.usage.five_hour_pct ?? null}
+                aria-label={a.name}
+              />
+            </DropdownMenuTrigger>
+          </Tip>
+          <DropdownMenuContent side="right" align="start">
+            <DropdownMenuLabel>{a.name}</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => setSignIn(a)}>
+              {t("accounts.signIn")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void refreshAccount(a.id)}>
+              {t("accounts.checkStatus")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDialog({ editing: a })}>
+              {t("accounts.edit")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="text-red" onSelect={() => void removeAccount(a.id)}>
+              {t("accounts.remove")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ))}
+      <Tip label={t("accounts.add")}>
+        <button
+          type="button"
+          aria-label={t("accounts.add")}
+          onClick={() => setDialog({ editing: null })}
+          className="grid h-[30px] w-[30px] place-items-center rounded-lg border border-dashed border-line2 text-faint hover:text-text"
+        >
+          <PlusIcon />
+        </button>
+      </Tip>
+      <DropdownMenu>
+        <Tip label={t("settings.title")}>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={t("settings.title")}
+              className="mt-auto grid h-7 w-7 place-items-center rounded-[7px] border border-line2 text-dim hover:text-text"
+            >
+              <GearIcon />
+            </button>
+          </DropdownMenuTrigger>
+        </Tip>
+        <DropdownMenuContent side="right" align="end">
+          <DropdownMenuLabel>{t("settings.language")}</DropdownMenuLabel>
+          <DropdownMenuItem onSelect={() => setLanguage("en")}>{t("settings.en")}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setLanguage("es")}>{t("settings.es")}</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {dialog && (
+        <AccountDialog
+          open
+          editing={dialog.editing}
+          onOpenChange={(o) => !o && setDialog(null)}
+          // The default login may already be signed in; check it instead of asking again.
+          onAdded={(a) => (a.configDir === null ? void refreshAccount(a.id) : setSignIn(a))}
+        />
+      )}
+      {signIn && <SignInDialog account={signIn} onClose={() => setSignIn(null)} />}
+    </nav>
+  );
+}

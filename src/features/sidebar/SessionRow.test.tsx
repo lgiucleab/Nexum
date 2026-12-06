@@ -1,0 +1,85 @@
+/** Tests for a session row in the sidebar. */
+import { render, screen } from "@testing-library/react";
+import { expect, test } from "vitest";
+import i18n from "../../i18n";
+import type { Account, Session } from "../../lib/api";
+import { SessionRow } from "./SessionRow";
+
+const account: Account = {
+  id: "a1",
+  client: "claude",
+  name: "Work",
+  color: "#d97757",
+  configDir: null,
+  createdAt: 1,
+};
+const session: Session = {
+  id: "s1",
+  projectId: "p1",
+  accountId: "a1",
+  client: "claude",
+  title: "Fix PATH on Finder launch",
+  model: null,
+  mode: "chat",
+  worktreePath: null,
+  branch: null,
+  cliSessionId: null,
+  status: "idle",
+  createdAt: 1,
+  effort: null,
+  permissionMode: null,
+};
+
+test("session row shows amber line when a permission is pending", () => {
+  render(
+    <SessionRow
+      session={session}
+      account={account}
+      line={{ kind: "needs", tool: "Edit" }}
+      shortcut={null}
+      active={false}
+      onSelect={() => {}}
+    />,
+  );
+  const line = screen.getByText(i18n.t("sidebar.wantsToUse", { tool: "Edit" }));
+  expect(line).toHaveClass("text-amber");
+});
+
+test("session row shows the last reply line otherwise", () => {
+  render(
+    <SessionRow
+      session={session}
+      account={account}
+      line={{ kind: "text", text: "Tests green." }}
+      shortcut={null}
+      active={false}
+      onSelect={() => {}}
+    />,
+  );
+  expect(screen.getByText("Tests green.")).toHaveClass("text-dim");
+});
+
+test("session row shows the shortcut for the first nine rows only", () => {
+  const { rerender } = render(
+    <SessionRow
+      session={session}
+      account={account}
+      line={null}
+      shortcut={3}
+      active={false}
+      onSelect={() => {}}
+    />,
+  );
+  expect(screen.getByText(/3$/)).toBeInTheDocument();
+  rerender(
+    <SessionRow
+      session={session}
+      account={account}
+      line={null}
+      shortcut={null}
+      active={false}
+      onSelect={() => {}}
+    />,
+  );
+  expect(screen.queryByText(/\d$/)).toBeNull();
+});

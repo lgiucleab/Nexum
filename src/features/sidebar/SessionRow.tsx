@@ -1,0 +1,63 @@
+/**
+ * One session in the sidebar: CLI badge, title, account dot, and a status
+ * line (amber when the session is waiting for a permission answer).
+ */
+import { useTranslation } from "react-i18next";
+import { ClientBadge } from "../../components/ClientBadge";
+import { Kbd } from "../../components/Kbd";
+import type { Account, Session } from "../../lib/api";
+import { cn } from "../../lib/cn";
+import { modLabel } from "../../lib/platform";
+import type { sessionLine } from "../chat/transcript";
+
+/** Props: the session, its account, its status line and its ⌘n number (1–9) if any. */
+type Props = {
+  session: Session;
+  account: Account | undefined;
+  line: ReturnType<typeof sessionLine>;
+  shortcut: number | null;
+  active: boolean;
+  onSelect: () => void;
+};
+
+/** A clickable session row. */
+export function SessionRow({ session, account, line, shortcut, active, onSelect }: Props) {
+  const { t } = useTranslation();
+  const color = account?.color ?? "#64646c";
+  const branch = session.worktreePath && session.branch ? session.branch : null;
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={cn(
+        "mx-2 my-px flex w-[calc(100%-16px)] items-start gap-2.5 rounded-[7px] border border-transparent px-2 py-1.5 text-left",
+        active ? "border-line2 bg-panel2" : "hover:bg-panel2/60",
+      )}
+    >
+      <ClientBadge client={session.client} color={color} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center justify-between gap-2">
+          <span className="truncate">
+            {session.title}
+            <span
+              className="ml-1.5 inline-block h-[7px] w-[7px] rounded-full align-[1px]"
+              style={{ background: color }}
+            />
+          </span>
+          {shortcut !== null && <Kbd>{modLabel + shortcut}</Kbd>}
+        </span>
+        {line?.kind === "needs" && (
+          <span className="block text-[11.5px] text-amber">
+            {t("sidebar.wantsToUse", { tool: line.tool })}
+          </span>
+        )}
+        {line?.kind === "text" && (
+          <span className="block truncate text-[11.5px] text-dim">{line.text}</span>
+        )}
+        {!line && branch && (
+          <span className="block truncate font-mono text-[11px] text-dim">{branch}</span>
+        )}
+      </span>
+    </button>
+  );
+}

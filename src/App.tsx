@@ -1,10 +1,23 @@
 /**
- * Root component. In phase 0 it shows the debug screen used to validate the
- * spikes; phase 1 replaces it with the real sidebar + session layout.
+ * Root component: loads the store once, then shows the window, or the
+ * startup error when the backend could not open its database.
  */
-import { DebugScreen } from "./features/debug/DebugScreen";
+import { useEffect } from "react";
+import { TooltipProvider } from "./components/ui/tooltip";
+import { Shell } from "./features/shell/Shell";
+import { StartupError } from "./features/shell/StartupError";
+import { useApp } from "./stores/app";
 
-/** Top-level application shell. */
+/** Top-level application component. */
 export default function App() {
-  return <DebugScreen />;
+  const ready = useApp((s) => s.ready);
+  const load = useApp((s) => s.load);
+  useEffect(() => void load(), [load]);
+  if (ready === "loading") return null;
+  if (ready !== "ok") return <StartupError error={ready} />;
+  return (
+    <TooltipProvider>
+      <Shell main={<div className="flex-1" />} />
+    </TooltipProvider>
+  );
 }
