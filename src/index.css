@@ -1,10 +1,44 @@
-/* Global styles: Tailwind plus the dark-by-default base colors. */
+/*
+ * Global styles: Tailwind plus Nexum's theme. The colors and type are copied
+ * from the approved phase 1 mockup (.superpowers/mockups/phase1.html).
+ */
 @import "tailwindcss";
+
+@theme {
+  --color-bg: #0b0b0c;
+  --color-panel: #121214;
+  --color-panel2: #18181b;
+  --color-line: #232326;
+  --color-line2: #2e2e33;
+  --color-text: #e6e6e8;
+  --color-dim: #9a9aa2;
+  --color-faint: #64646c;
+  /* Amber is the app's only accent: primary actions, active toggles, "needs you". */
+  --color-amber: #f2a93b;
+  --color-amber-bg: rgba(242, 169, 59, 0.12);
+  --color-on-amber: #1a1205;
+  --color-green: #4ade80;
+  --color-red: #f87171;
+  --color-bubble: #14201f;
+  --color-code: #0c0c0e;
+  --font-sans: "Inter", -apple-system, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
 
 :root {
   color-scheme: dark;
 }
 
+html,
+body,
+#root {
+  height: 100%;
+}
+
 body {
-  @apply bg-neutral-950 text-neutral-100 antialiased;
+  @apply bg-bg font-sans text-text antialiased;
+  font-size: 13px;
+  line-height: 1.45;
+  /* A desktop app: text is selectable where it matters (messages), not everywhere. */
+  user-select: none;
 }

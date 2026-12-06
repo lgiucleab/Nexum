@@ -1,4 +1,7 @@
 {
+  "common": {
+    "close": "Close"
+  },
   "app": {
     "title": "Nexum",
     "tagline": "Phase 1a: backend test bench"

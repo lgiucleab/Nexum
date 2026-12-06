@@ -22,5 +22,10 @@ export default defineConfig({
     // The Rust side is rebuilt by Tauri, not by Vite.
     watch: { ignored: ["**/src-tauri/**"] },
   },
-  test: { include: ["src/**/*.test.{ts,tsx}"] },
+  test: {
+    include: ["src/**/*.test.{ts,tsx}"],
+    // Components need a DOM; the plain-logic tests run in it just as well.
+    environment: "jsdom",
+    setupFiles: ["src/test/setup.ts"],
+  },
 });

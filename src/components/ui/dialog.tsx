@@ -1,0 +1,53 @@
+/**
+ * Dialog primitive in Nexum's colors, following shadcn/ui's dialog (Radix
+ * underneath, for focus trapping, Escape and screen-reader roles).
+ */
+import * as D from "@radix-ui/react-dialog";
+import type { ComponentProps } from "react";
+import { useTranslation } from "react-i18next";
+import { cn } from "../../lib/cn";
+import { XIcon } from "../icons";
+
+/** The dialog root; control it with `open` / `onOpenChange`. */
+export const Dialog = D.Root;
+/** The element that opens the dialog. */
+export const DialogTrigger = D.Trigger;
+
+/** The centered panel with a dimmed backdrop and a close button. */
+export function DialogContent({ className, children, ...props }: ComponentProps<typeof D.Content>) {
+  const { t } = useTranslation();
+  return (
+    <D.Portal>
+      <D.Overlay className="fixed inset-0 z-40 bg-black/60" />
+      <D.Content
+        className={cn(
+          "fixed top-1/2 left-1/2 z-50 w-[420px] max-w-[90vw] -translate-x-1/2 -translate-y-1/2",
+          "rounded-xl border border-line2 bg-panel p-5 shadow-2xl outline-none",
+          className,
+        )}
+        {...props}
+      >
+        {children}
+        <D.Close
+          className="absolute top-3 right-3 grid h-7 w-7 place-items-center rounded-md text-faint hover:text-text"
+          aria-label={t("common.close")}
+        >
+          <XIcon />
+        </D.Close>
+      </D.Content>
+    </D.Portal>
+  );
+}
+
+/** The dialog's heading (required by screen readers). */
+export function DialogTitle({ className, ...props }: ComponentProps<typeof D.Title>) {
+  return <D.Title className={cn("mb-3 text-[14px] font-semibold", className)} {...props} />;
+}
+
+/** Secondary text under the title. */
+export function DialogDescription({ className, ...props }: ComponentProps<typeof D.Description>) {
+  return <D.Description className={cn("mb-4 text-[12px] text-dim", className)} {...props} />;
+}
+
+/** Closes the dialog when its child is clicked. */
+export const DialogClose = D.Close;

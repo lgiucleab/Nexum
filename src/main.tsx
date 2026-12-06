@@ -1,10 +1,16 @@
 /**
- * Frontend entry point: loads global styles and i18n, then mounts the React tree.
+ * Frontend entry point: loads the bundled fonts, global styles and i18n, then
+ * mounts the React tree.
  */
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./i18n";
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/inter/700.css";
+import "@fontsource/jetbrains-mono/400.css";
 import "./index.css";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
