@@ -21,7 +21,7 @@ vi.mock("../lib/api", () =>
 
 /** The accounts the mocked app store holds. */
 let accounts: Account[] = [];
-vi.mock("./app", () => ({ useApp: { getState: () => ({ accounts }) } }));
+vi.mock("./app", () => ({ useApp: { getState: () => ({ accounts }), setState: () => {} } }));
 
 const { useMarket, initialMarket, targetAccounts } = await import("./market");
 

@@ -244,5 +244,46 @@
       "?": "Sin seguimiento"
     },
     "clean": "sin cambios"
+  },
+  "market": {
+    "title": "Plugins",
+    "installingInto": "Instalando en",
+    "pickAccount": "Elegir cuenta",
+    "allAccounts": "Todas las cuentas de {{client}} ({{count}})",
+    "providers": "Proveedores",
+    "sectionsLabel": "Secciones",
+    "sections": {
+      "all": "Todo",
+      "plugins": "Plugins",
+      "skills": "Skills",
+      "connectors": "Conectores",
+      "marketplaces": "Marketplaces"
+    },
+    "discover": "Descubrir",
+    "installed": "Instalados",
+    "viewLabel": "Vista",
+    "search": "Buscar…",
+    "refresh": "Actualizar",
+    "source": "De {{source}} · actualizado {{when}}",
+    "sourceNever": "De {{source}}",
+    "stale": "copia sin conexión",
+    "showing": "Mostrando {{shown}} de {{total}}, afina la búsqueda",
+    "cliMissing": "No se encontró la CLI de {{client}}. Instálala para gestionar plugins; el catálogo se sigue mostrando.",
+    "noAccounts": "Todavía no hay ninguna cuenta de {{client}}.",
+    "addAccount": "Añadir una cuenta de {{client}}",
+    "hooks": "Hooks",
+    "hooksTip": "Los hooks ejecutan comandos en tu ordenador durante las sesiones.",
+    "installedPill": "Instalado",
+    "stars": "★ {{n}}",
+    "downloads": "{{n}}/semana",
+    "installs": "{{n}} instalaciones",
+    "kinds": {
+      "plugin": "Plugin",
+      "skill": "Skill",
+      "connector": "Conector"
+    },
+    "empty": "No hay nada aquí.",
+    "noCatalog": "{{client}} no tiene un catálogo público de skills ni conectores. Cambia a Instalados para ver los tuyos.",
+    "noMarketplaces": "No hay marketplaces añadidos."
   }
 }

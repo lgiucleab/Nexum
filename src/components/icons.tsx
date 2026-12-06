@@ -135,3 +135,17 @@ export const PanelIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M10 3v10" />
   </Icon>
 );
+
+/** A puzzle piece, for plugins. */
+export const PuzzleIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M3 5h2.5a1.5 1.5 0 1 1 3 0H11v2.5a1.5 1.5 0 1 1 0 3V13H8.5a1.5 1.5 0 1 0-3 0H3v-2.5a1.5 1.5 0 1 0 0-3z" />
+  </Icon>
+);
+
+/** A circular arrow, for refreshing. */
+export const RefreshIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3" />
+  </Icon>
+);

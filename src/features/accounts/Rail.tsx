@@ -1,10 +1,10 @@
 /**
  * The left rail: Nexum's mark, one ring per account (with its menu), add
- * account, and settings (language).
+ * account, the plugins screen, and settings (language).
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { GearIcon, PlusIcon } from "../../components/icons";
+import { GearIcon, PlusIcon, PuzzleIcon } from "../../components/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,6 +29,8 @@ export function Rail() {
   const usage = useApp((s) => s.usage);
   const refreshAccount = useApp((s) => s.refreshAccount);
   const removeAccount = useApp((s) => s.removeAccount);
+  const screen = useApp((s) => s.screen);
+  const setScreen = useApp((s) => s.setScreen);
   const [dialog, setDialog] = useState<{ editing: Account | null } | null>(null);
   const [signIn, setSignIn] = useState<Account | null>(null);
 
@@ -99,13 +101,24 @@ export function Rail() {
           <PlusIcon />
         </button>
       </Tip>
+      <Tip label={t("market.title")}>
+        <button
+          type="button"
+          aria-label={t("market.title")}
+          aria-pressed={screen === "plugins"}
+          onClick={() => setScreen(screen === "plugins" ? "work" : "plugins")}
+          className="mt-auto grid h-8 w-8 place-items-center rounded-lg border border-transparent text-dim hover:text-text aria-pressed:border-amber/35 aria-pressed:bg-amber-bg aria-pressed:text-amber"
+        >
+          <PuzzleIcon />
+        </button>
+      </Tip>
       <DropdownMenu>
         <Tip label={t("settings.title")}>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
               aria-label={t("settings.title")}
-              className="mt-auto grid h-7 w-7 place-items-center rounded-[7px] border border-line2 text-dim hover:text-text"
+              className="grid h-7 w-7 place-items-center rounded-[7px] border border-line2 text-dim hover:text-text"
             >
               <GearIcon />
             </button>

@@ -244,5 +244,46 @@
       "?": "Untracked"
     },
     "clean": "clean"
+  },
+  "market": {
+    "title": "Plugins",
+    "installingInto": "Installing into",
+    "pickAccount": "Choose account",
+    "allAccounts": "All {{client}} accounts ({{count}})",
+    "providers": "Providers",
+    "sectionsLabel": "Sections",
+    "sections": {
+      "all": "All",
+      "plugins": "Plugins",
+      "skills": "Skills",
+      "connectors": "Connectors",
+      "marketplaces": "Marketplaces"
+    },
+    "discover": "Discover",
+    "installed": "Installed",
+    "viewLabel": "View",
+    "search": "Search…",
+    "refresh": "Refresh",
+    "source": "From {{source}} · updated {{when}}",
+    "sourceNever": "From {{source}}",
+    "stale": "offline copy",
+    "showing": "Showing {{shown}} of {{total}}, refine your search",
+    "cliMissing": "{{client}} CLI not found. Install it to manage plugins; the catalog is still shown.",
+    "noAccounts": "There is no {{client}} account yet.",
+    "addAccount": "Add a {{client}} account",
+    "hooks": "Hooks",
+    "hooksTip": "Hooks run commands on your computer during sessions.",
+    "installedPill": "Installed",
+    "stars": "★ {{n}}",
+    "downloads": "{{n}}/week",
+    "installs": "{{n}} installs",
+    "kinds": {
+      "plugin": "Plugin",
+      "skill": "Skill",
+      "connector": "Connector"
+    },
+    "empty": "Nothing here.",
+    "noCatalog": "{{client}} has no public catalog of skills or connectors. Switch to Installed to see yours.",
+    "noMarketplaces": "No marketplaces added."
   }
 }

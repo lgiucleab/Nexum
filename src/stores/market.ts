@@ -1,7 +1,8 @@
 /**
  * The plugin marketplace's state: which provider and account it shows, the
  * section, view and search, the current page of items, the selected item and
- * the results of the last run. Only this file and `app.ts` talk to the backend.
+ * the results of the last run. Errors go to the app store's error bar.
+ * Only this file and `app.ts` talk to the backend.
  */
 import { create } from "zustand";
 import * as api from "../lib/api";
@@ -36,7 +37,6 @@ export type MarketState = {
   /** The last run's per-account results, for the results bar. */
   results: RunResult[] | null;
   busy: boolean;
-  error: ApiError | null;
 };
 
 /** The market store's actions. */
@@ -57,7 +57,6 @@ export type MarketActions = {
   run(action: MarketAction): Promise<RunResult[]>;
   /** Shows results gathered elsewhere (the terminal queue); null hides them. */
   recordResults(results: RunResult[] | null): void;
-  clearError(): void;
 };
 
 /** The state on start and in tests. */
@@ -74,7 +73,6 @@ export const initialMarket: MarketState = {
   selected: null,
   results: null,
   busy: false,
-  error: null,
 };
 
 /** The accounts a run goes to: every account of the provider, or the chosen one. */
@@ -89,6 +87,11 @@ export const useMarket = create<MarketState & MarketActions>()((set, get) => {
   let seq = 0;
   /** The chosen account of the current provider. */
   const current = () => get().accountByClient[get().client];
+  /** Shows a rejection in the window's error bar and applies `extra`. */
+  const fail = (e: unknown, extra: Partial<MarketState> = {}) => {
+    useApp.setState({ error: e as ApiError });
+    set(extra);
+  };
 
   return {
     ...initialMarket,
@@ -137,7 +140,7 @@ export const useMarket = create<MarketState & MarketActions>()((set, get) => {
         const page = await api.marketItems(accountId, view, section, search, refresh);
         if (my === seq) set({ page, busy: false });
       } catch (e) {
-        if (my === seq) set({ error: e as ApiError, busy: false });
+        if (my === seq) fail(e, { busy: false });
       }
     },
 
@@ -147,7 +150,7 @@ export const useMarket = create<MarketState & MarketActions>()((set, get) => {
       try {
         set({ marketplaces: await api.marketMarketplaces(accountId) });
       } catch (e) {
-        set({ error: e as ApiError });
+        fail(e);
       }
     },
 
@@ -160,7 +163,7 @@ export const useMarket = create<MarketState & MarketActions>()((set, get) => {
       try {
         set({ selected: await api.marketDetails(accountId, id) });
       } catch (e) {
-        set({ error: e as ApiError });
+        fail(e);
       }
     },
 
@@ -173,7 +176,7 @@ export const useMarket = create<MarketState & MarketActions>()((set, get) => {
         results = await api.marketRun(ids, action);
         set({ results });
       } catch (e) {
-        set({ error: e as ApiError });
+        fail(e);
       }
       set({ busy: false });
       await get().load();
@@ -182,9 +185,6 @@ export const useMarket = create<MarketState & MarketActions>()((set, get) => {
 
     recordResults(results) {
       set({ results });
-    },
-    clearError() {
-      set({ error: null });
     },
   };
 });

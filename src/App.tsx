@@ -1,24 +1,41 @@
 /**
  * Root component: loads the store once, then shows the window, or the
- * startup error when the backend could not open its database.
+ * startup error when the backend could not open its database. The pane grid
+ * stays mounted behind the plugins screen so live sessions and terminals keep
+ * their state.
  */
 import { useEffect } from "react";
 import { TooltipProvider } from "./components/ui/tooltip";
+import { PluginsScreen } from "./features/market/PluginsScreen";
 import { PaneGrid } from "./features/panes/PaneGrid";
 import { Shell } from "./features/shell/Shell";
 import { StartupError } from "./features/shell/StartupError";
+import { cn } from "./lib/cn";
 import { useApp } from "./stores/app";
 
 /** Top-level application component. */
 export default function App() {
   const ready = useApp((s) => s.ready);
   const load = useApp((s) => s.load);
+  const plugins = useApp((s) => s.screen === "plugins");
   useEffect(() => void load(), [load]);
   if (ready === "loading") return null;
   if (ready !== "ok") return <StartupError error={ready} />;
   return (
     <TooltipProvider>
-      <Shell main={<PaneGrid />} />
+      <Shell
+        main={
+          <>
+            <div
+              data-testid="pane-grid"
+              className={cn("flex min-h-0 flex-1 flex-col", plugins && "hidden")}
+            >
+              <PaneGrid />
+            </div>
+            {plugins && <PluginsScreen />}
+          </>
+        }
+      />
     </TooltipProvider>
   );
 }
