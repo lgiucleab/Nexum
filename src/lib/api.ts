@@ -157,8 +157,9 @@ export const accountsAdd = (
 export const accountsUpdate = (id: string, name: string, color: string) =>
   call<void>("accounts_update", { id, name, color });
 export const accountsRemove = (id: string) => call<void>("accounts_remove", { id });
-export const accountsStatus = (id: string) => call<AccountStatus>("accounts_status", { id });
-/** Starts `claude auth login` for the account in a terminal; returns the PTY id. */
+/** The account's sign-in status; `null` when its CLI cannot tell (Gemini, OpenCode). */
+export const accountsStatus = (id: string) => call<AccountStatus | null>("accounts_status", { id });
+/** Starts the account's CLI login in a terminal; returns the PTY id. */
 export const accountsLogin = (
   id: string,
   cols: number,

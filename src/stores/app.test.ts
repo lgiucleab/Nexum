@@ -91,7 +91,7 @@ vi.mock("../features/terminals/registry", () => ({
   },
 }));
 
-const { useApp, initialState, focusedContent, panelTarget, worktreeDefault } =
+const { useApp, initialState, focusedContent, panelTarget, worktreeDefault, chatAccounts } =
   await import("./app");
 
 const account: Account = {
@@ -482,4 +482,27 @@ test("a status error is not shown as not a repository", async () => {
   impl.gitStatus = () => status();
   await useApp.getState().refreshGit({ projectId: "p1" });
   expect(useApp.getState().gitOutput["p:p1"]).toBeUndefined();
+});
+
+test("refreshAccount maps a null status to unknown and does not ask usage for a gemini account", async () => {
+  const gemini: Account = { ...account, id: "g1", client: "gemini" };
+  impl.accountsList = () => [gemini];
+  impl.accountsStatus = () => null;
+  await useApp.getState().load();
+  const before = calls.usageLatest?.length ?? 0;
+  await useApp.getState().refreshAccount("g1");
+  expect(useApp.getState().status.g1).toBe("unknown");
+  expect(calls.usageLatest?.length ?? 0).toBe(before);
+});
+
+test("new-session account choices list only Claude accounts", () => {
+  const codex: Account = { ...account, id: "x1", client: "codex" };
+  expect(chatAccounts([account, codex])).toEqual([account]);
+});
+
+test("addAccount sends the chosen provider", async () => {
+  impl.accountsAdd = (client, name) => ({ ...account, id: "n1", client, name });
+  const a = await useApp.getState().addAccount("codex", "Work", "#fff", false);
+  expect(calls.accountsAdd[0]).toEqual(["codex", "Work", "#fff", false]);
+  expect(a?.client).toBe("codex");
 });

@@ -1,32 +1,41 @@
 /**
- * Add or edit a Claude account: name, color, and (when adding, and no
- * account uses it yet) whether to use the CLI's existing default login.
+ * Add or edit an account: its provider (when adding), name, color, and (when
+ * adding, and no account of that provider uses it yet) whether to use the
+ * CLI's existing default login.
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import type { Account } from "../../lib/api";
+import type { Account, ClientKind } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useApp } from "../../stores/app";
 
 /** The colors an account can take (plan 1b, Global Constraints). */
 export const ACCOUNT_COLORS = ["#d97757", "#a78bfa", "#6b8afd", "#4ade80", "#f472b6", "#facc15"];
 
-/** Props: `editing` is the account to edit, or null to add one; `onAdded` runs after adding. */
+/** The providers an account can belong to, in picker order. */
+const CLIENTS: ClientKind[] = ["claude", "codex", "gemini", "open_code"];
+
+/**
+ * Props: `editing` is the account to edit, or null to add one; `client`
+ * presets the provider of a new account; `onAdded` runs after adding.
+ */
 type Props = {
   open: boolean;
   editing: Account | null;
+  client?: ClientKind;
   onOpenChange: (open: boolean) => void;
   onAdded: (account: Account) => void;
 };
 
 /** The add/edit account dialog. */
-export function AccountDialog({ open, editing, onOpenChange, onAdded }: Props) {
+export function AccountDialog({ open, editing, client: preset, onOpenChange, onAdded }: Props) {
   const { t } = useTranslation();
   const accounts = useApp((s) => s.accounts);
   const addAccount = useApp((s) => s.addAccount);
   const updateAccount = useApp((s) => s.updateAccount);
-  const defaultFree = !accounts.some((a) => a.client === "claude" && a.configDir === null);
+  const [client, setClient] = useState<ClientKind>(preset ?? "claude");
+  const defaultFree = !accounts.some((a) => a.client === client && a.configDir === null);
   const unused =
     ACCOUNT_COLORS.find((c) => !accounts.some((a) => a.color === c)) ?? ACCOUNT_COLORS[0];
   const [name, setName] = useState(editing?.name ?? "");
@@ -41,7 +50,7 @@ export function AccountDialog({ open, editing, onOpenChange, onAdded }: Props) {
       onOpenChange(false);
       return;
     }
-    const account = await addAccount(name.trim(), color, useDefault && defaultFree);
+    const account = await addAccount(client, name.trim(), color, useDefault && defaultFree);
     onOpenChange(false);
     if (account) onAdded(account);
   }
@@ -57,6 +66,28 @@ export function AccountDialog({ open, editing, onOpenChange, onAdded }: Props) {
             void submit();
           }}
         >
+          {!editing && (
+            <div className="flex flex-col gap-1 text-[12px] text-dim">
+              {t("accounts.provider")}
+              <div className="flex gap-1.5" role="radiogroup" aria-label={t("accounts.provider")}>
+                {CLIENTS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    role="radio"
+                    aria-checked={c === client}
+                    onClick={() => setClient(c)}
+                    className={cn(
+                      "rounded-md border border-line2 px-2.5 py-1 text-[12px] text-dim",
+                      c === client && "border-amber bg-amber-bg text-text",
+                    )}
+                  >
+                    {t(`clients.${c}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <label className="flex flex-col gap-1 text-[12px] text-dim">
             {t("accounts.name")}
             <input
@@ -98,7 +129,7 @@ export function AccountDialog({ open, editing, onOpenChange, onAdded }: Props) {
               <span>
                 {t("accounts.useDefault")}
                 <DialogDescription className="mt-0.5 mb-0">
-                  {t("accounts.useDefaultHint")}
+                  {t("accounts.useDefaultHint", { client: t(`clients.${client}`) })}
                 </DialogDescription>
               </span>
             </label>

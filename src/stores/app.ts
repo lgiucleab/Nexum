@@ -12,6 +12,7 @@ import type {
   AccountStatus,
   AgentEvent,
   ApiError,
+  ClientKind,
   DiffCounts,
   GitStatus,
   GitTarget,
@@ -112,7 +113,12 @@ export type Actions = {
   setOptions(sessionId: string | null, p: Partial<Draft>): Promise<void>;
   addProject(): Promise<void>;
   /** Adds a Claude account; null when it failed. */
-  addAccount(name: string, color: string, useDefaultLogin: boolean): Promise<Account | null>;
+  addAccount(
+    client: ClientKind,
+    name: string,
+    color: string,
+    useDefaultLogin: boolean,
+  ): Promise<Account | null>;
   updateAccount(id: string, name: string, color: string): Promise<void>;
   removeAccount(id: string): Promise<void>;
   refreshAccount(id: string): Promise<void>;
@@ -155,6 +161,11 @@ export const initialState: State = {
   rightPanel: localStorage.getItem(RIGHT_PANEL_KEY) !== "false",
   error: null,
 };
+
+/** The accounts a new chat session may use: only Claude has a chat adapter so far. */
+export function chatAccounts(accounts: Account[]): Account[] {
+  return accounts.filter((a) => a.client === "claude");
+}
 
 /** The key a git target's state is stored under. */
 export function targetKey(target: GitTarget): string {
@@ -653,8 +664,8 @@ export const useApp = create<State & Actions>()((set, get) => {
       await get().open({ kind: "draft", projectId: project.id });
     },
 
-    async addAccount(name, color, useDefaultLogin) {
-      const account = await attempt(() => api.accountsAdd("claude", name, color, useDefaultLogin));
+    async addAccount(client, name, color, useDefaultLogin) {
+      const account = await attempt(() => api.accountsAdd(client, name, color, useDefaultLogin));
       if (!account) return null;
       set((s) => ({
         accounts: [...s.accounts, account],
@@ -676,9 +687,11 @@ export const useApp = create<State & Actions>()((set, get) => {
     },
 
     async refreshAccount(id) {
+      // Usage comes from Claude sessions only; other providers have none yet.
+      const claude = get().accounts.find((a) => a.id === id)?.client === "claude";
       const [status, usage] = await Promise.all([
         attempt(() => api.accountsStatus(id)),
-        attempt(() => api.usageLatest(id)),
+        claude ? attempt(() => api.usageLatest(id)) : null,
       ]);
       set((s) => ({
         status: { ...s.status, [id]: status ?? "unknown" },

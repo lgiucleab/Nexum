@@ -5,7 +5,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { anotherActive, canWorktree, findSession, useApp, worktreeDefault } from "../../stores/app";
+import {
+  anotherActive,
+  canWorktree,
+  chatAccounts,
+  findSession,
+  useApp,
+  worktreeDefault,
+} from "../../stores/app";
 import { ViewSwitch } from "../panes/ViewSwitch";
 import { TerminalView } from "../terminals/TerminalView";
 import { ChatHeader } from "./ChatHeader";
@@ -136,7 +143,7 @@ export function ChatView({ content, compact }: Props) {
         <Composer
           key={content.kind === "session" ? content.id : content.projectId}
           account={account}
-          accounts={accounts}
+          accounts={chatAccounts(accounts)}
           isDraft={isDraft}
           running={running}
           options={options}
