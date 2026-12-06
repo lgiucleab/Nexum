@@ -138,36 +138,109 @@ fn recovery_keys_are_deterministic() {
         unwrap(&kem_b, &sealed, AAD).unwrap().as_slice(),
         b"epoch key"
     );
-    // Key pairs round-trip through serde too.
-    let json = serde_json::to_string(&sign_a).unwrap();
-    let back: SignKeyPair = serde_json::from_str(&json).unwrap();
+    // Key pairs persist through their byte form (secrets have no serde).
+    let back = SignKeyPair::from_bytes(&sign_a.to_bytes()).unwrap();
     assert_eq!(back.public, sign_a.public);
+    let back = KemKeyPair::from_bytes(&kem_a.to_bytes()).unwrap();
+    assert_eq!(back.public, kem_a.public);
 }
 
-/// The code is 8 digits and changes when any key involved changes.
-#[test]
-fn verification_code_changes_with_either_key() {
+/// A new device with fresh keys, plus its pairing nonce.
+fn new_device() -> (DevicePublic, PairingNonce) {
     let device = DevicePublic {
         id: Uuid::now_v7(),
         kem: KemKeyPair::generate().public,
         sign: SignKeyPair::generate().public,
     };
+    (device, PairingNonce::generate())
+}
+
+/// The code is 8 digits and changes when either device key, the approver
+/// key or either nonce changes.
+#[test]
+fn verification_code_changes_with_any_input() {
+    let (device, n_new) = new_device();
     let approver = SignKeyPair::generate().public;
-    let code = verification_code(&device, &approver);
+    let n_app = PairingNonce::generate();
+    let code = verification_code(&device, &approver, &n_new, &n_app);
     assert_eq!(code.len(), 8);
     assert!(code.chars().all(|c| c.is_ascii_digit()));
-    assert_eq!(code, verification_code(&device.clone(), &approver));
+    assert_eq!(
+        code,
+        verification_code(&device.clone(), &approver, &n_new, &n_app)
+    );
 
     let other_approver = SignKeyPair::generate().public;
-    assert_ne!(code, verification_code(&device, &other_approver));
+    assert_ne!(
+        code,
+        verification_code(&device, &other_approver, &n_new, &n_app)
+    );
     let swapped_kem = DevicePublic {
         kem: KemKeyPair::generate().public,
         ..device.clone()
     };
-    assert_ne!(code, verification_code(&swapped_kem, &approver));
+    assert_ne!(
+        code,
+        verification_code(&swapped_kem, &approver, &n_new, &n_app)
+    );
     let swapped_sign = DevicePublic {
         sign: SignKeyPair::generate().public,
         ..device.clone()
     };
-    assert_ne!(code, verification_code(&swapped_sign, &approver));
+    assert_ne!(
+        code,
+        verification_code(&swapped_sign, &approver, &n_new, &n_app)
+    );
+    let other = PairingNonce::generate();
+    assert_ne!(code, verification_code(&device, &approver, &other, &n_app));
+    assert_ne!(code, verification_code(&device, &approver, &n_new, &other));
+}
+
+/// The device id is not part of the code, so it gives the server nothing to grind.
+#[test]
+fn verification_code_ignores_device_id() {
+    let (device, n_new) = new_device();
+    let approver = SignKeyPair::generate().public;
+    let n_app = PairingNonce::generate();
+    let renamed = DevicePublic {
+        id: Uuid::now_v7(),
+        ..device.clone()
+    };
+    assert_eq!(
+        verification_code(&device, &approver, &n_new, &n_app),
+        verification_code(&renamed, &approver, &n_new, &n_app)
+    );
+}
+
+/// A commitment opens only with the nonce it was made with.
+#[test]
+fn commitment_rejects_other_nonce() {
+    let (device, n_new) = new_device();
+    let c = commitment(&device, &n_new);
+    check_commitment(&device, &n_new, &c).unwrap();
+    assert_eq!(
+        check_commitment(&device, &PairingNonce::generate(), &c),
+        Err(CryptoError::BadCommitment)
+    );
+    // Nonces survive their serde form.
+    let json = serde_json::to_string(&n_new).unwrap();
+    let back: PairingNonce = serde_json::from_str(&json).unwrap();
+    check_commitment(&device, &back, &c).unwrap();
+}
+
+/// A commitment opens only for the keys it was made over.
+#[test]
+fn commitment_rejects_other_keys() {
+    let (device, n_new) = new_device();
+    let c = commitment(&device, &n_new);
+    let swapped_kem = DevicePublic {
+        kem: KemKeyPair::generate().public,
+        ..device.clone()
+    };
+    assert!(check_commitment(&swapped_kem, &n_new, &c).is_err());
+    let swapped_sign = DevicePublic {
+        sign: SignKeyPair::generate().public,
+        ..device.clone()
+    };
+    assert!(check_commitment(&swapped_sign, &n_new, &c).is_err());
 }

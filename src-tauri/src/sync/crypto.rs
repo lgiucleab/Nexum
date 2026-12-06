@@ -68,6 +68,9 @@ pub enum CryptoError {
     /// The recovery key text is well formed but its checksum does not match (a typo).
     #[error("recovery key checksum does not match")]
     RecoveryChecksum,
+    /// A revealed pairing nonce or key does not match the earlier commitment.
+    #[error("pairing commitment does not match")]
+    BadCommitment,
 }
 
 /// Output length for HKDF expansion; aws-lc-rs takes it as a `KeyType`.
@@ -96,8 +99,9 @@ fn random(out: &mut [u8]) {
     rand::fill(out).expect("system random number generator");
 }
 
-/// Implements serde for a type as a base64 string of its `to_bytes()`, parsed back
-/// with `from_bytes()`. Decoded buffers are zeroized, as some of these types are secrets.
+/// Implements serde for a public type as a base64 string of its `to_bytes()`,
+/// parsed back with `from_bytes()`. Secret types deliberately get no serde, so
+/// they can't be written out by accident; they persist via `to_bytes()` only.
 macro_rules! serde_as_base64 {
     ($($t:ty),*) => {$(
         impl Serialize for $t {
@@ -109,25 +113,15 @@ macro_rules! serde_as_base64 {
         impl<'de> Deserialize<'de> for $t {
             /// Deserializes from base64, validating the bytes.
             fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-                let text = Zeroizing::new(String::deserialize(d)?);
-                let bytes = Zeroizing::new(B64.decode(text.as_bytes()).map_err(de::Error::custom)?);
+                let text = String::deserialize(d)?;
+                let bytes = B64.decode(text.as_bytes()).map_err(de::Error::custom)?;
                 Self::from_bytes(&bytes).map_err(de::Error::custom)
             }
         }
     )*};
 }
 
-serde_as_base64!(
-    KemPublic,
-    KemSecret,
-    KemKeyPair,
-    SignPublic,
-    SignSecret,
-    SignKeyPair,
-    Signature,
-    SymKey,
-    RecoveryKey
-);
+serde_as_base64!(KemPublic, SignPublic, Signature, PairingNonce);
 
 // ---------------------------------------------------------------- symmetric
 
@@ -675,17 +669,89 @@ pub struct DevicePublic {
     pub sign: SignPublic,
 }
 
-/// The 8-digit code both devices show during pairing: SHA-256 over
-/// `"nexum/v1/verify" || id || kem || sign` of the new device and the
-/// approver's signing key. If the server swapped any key, the codes differ.
-/// Every field has a fixed length, so plain concatenation is unambiguous.
-pub fn verification_code(new_device: &DevicePublic, approver: &SignPublic) -> String {
+/// A random 32-byte nonce each side contributes to the pairing code. It is
+/// public once revealed, so it has serde.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PairingNonce([u8; 32]);
+
+impl PairingNonce {
+    /// A fresh random nonce.
+    pub fn generate() -> Self {
+        let mut n = PairingNonce([0; 32]);
+        random(&mut n.0);
+        n
+    }
+
+    /// The nonce bytes.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        self.0.to_vec()
+    }
+
+    /// Rebuilds a nonce from exactly 32 bytes.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, CryptoError> {
+        Ok(PairingNonce(
+            bytes.try_into().map_err(|_| CryptoError::InvalidKey)?,
+        ))
+    }
+}
+
+/// The new device's commitment to its keys and nonce:
+/// SHA-256(`"nexum/v1/commit" || kem || sign || nonce_new`). Published with the
+/// keys, before the approver's nonce is known.
+pub fn commitment(new_device: &DevicePublic, nonce_new: &PairingNonce) -> [u8; 32] {
+    let mut ctx = digest::Context::new(&digest::SHA256);
+    ctx.update(b"nexum/v1/commit");
+    ctx.update(&new_device.kem.to_bytes());
+    ctx.update(&new_device.sign.0);
+    ctx.update(&nonce_new.0);
+    let mut out = [0u8; 32];
+    out.copy_from_slice(ctx.finish().as_ref());
+    out
+}
+
+/// Checks (in constant time) that the revealed keys and nonce match `commitment`.
+pub fn check_commitment(
+    new_device: &DevicePublic,
+    nonce_new: &PairingNonce,
+    commitment_value: &[u8; 32],
+) -> Result<(), CryptoError> {
+    aws_lc_rs::constant_time::verify_slices_are_equal(
+        &commitment(new_device, nonce_new),
+        commitment_value,
+    )
+    .map_err(|_| CryptoError::BadCommitment)
+}
+
+/// The 8-digit code both devices show during pairing (leading zeros kept):
+/// SHA-256(`"nexum/v1/verify" || new kem || new sign || approver sign ||
+/// nonce_new || nonce_approver`). The device id is not hashed.
+///
+/// This is the numeric-comparison short authentication string (SAS) pattern
+/// with commit-then-reveal, as in Bluetooth numeric comparison and ZRTP. The
+/// order matters:
+/// 1. The new device publishes its keys and `commitment(keys, nonce_new)`.
+/// 2. The approver posts its signing key and `nonce_approver`.
+/// 3. Only then does the new device reveal `nonce_new`.
+/// 4. The approver runs `check_commitment`.
+/// 5. Both show this code and the user compares them.
+///
+/// Because each side fixes its input before seeing the other's nonce, a
+/// server that swaps keys gets one 1-in-10^8 guess per pairing instead of
+/// being able to grind keys offline until the codes match.
+pub fn verification_code(
+    new_device: &DevicePublic,
+    approver: &SignPublic,
+    nonce_new: &PairingNonce,
+    nonce_approver: &PairingNonce,
+) -> String {
     let mut ctx = digest::Context::new(&digest::SHA256);
     ctx.update(b"nexum/v1/verify");
-    ctx.update(new_device.id.as_bytes());
+    // Every field has a fixed length, so plain concatenation is unambiguous.
     ctx.update(&new_device.kem.to_bytes());
     ctx.update(&new_device.sign.0);
     ctx.update(&approver.0);
+    ctx.update(&nonce_new.0);
+    ctx.update(&nonce_approver.0);
     let hash = ctx.finish();
     let mut first = [0u8; 8];
     first.copy_from_slice(&hash.as_ref()[..8]);
