@@ -54,13 +54,25 @@ pub struct DiffCounts {
     pub untracked: u32,
 }
 
+/// The git executable, looked up on PATH.
+const GIT: &str = "git";
+
 /// `git <args>` in `dir`, set up never to ask for input.
 pub fn command<I, S>(dir: &Path, args: I) -> tokio::process::Command
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let mut cmd = tokio::process::Command::new("git");
+    command_for(OsStr::new(GIT), dir, args)
+}
+
+/// `command` for any executable (tests pass one that does not exist).
+fn command_for<I, S>(program: &OsStr, dir: &Path, args: I) -> tokio::process::Command
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    let mut cmd = tokio::process::Command::new(program);
     cmd.args(args)
         .current_dir(dir)
         // A missing login fails with git's message instead of waiting on a prompt.
@@ -78,20 +90,16 @@ where
     cmd
 }
 
-/// Runs git and returns stdout; `stdin` is written to it when given, and
-/// `path` replaces PATH (tests use it to hide git).
+/// Runs `program` (git) and returns stdout; `stdin` is written to it when given.
 async fn run_full(
+    program: &OsStr,
     dir: &Path,
     args: &[&OsStr],
     timeout: Duration,
     stdin: Option<&str>,
-    path: Option<&OsStr>,
 ) -> Result<String, GitError> {
     use tokio::io::AsyncWriteExt;
-    let mut cmd = command(dir, args);
-    if let Some(p) = path {
-        cmd.env("PATH", p);
-    }
+    let mut cmd = command_for(program, dir, args);
     if stdin.is_some() {
         cmd.stdin(std::process::Stdio::piped());
     }
@@ -126,19 +134,7 @@ pub async fn run<S: AsRef<OsStr>>(
     timeout: Duration,
 ) -> Result<String, GitError> {
     let args: Vec<&OsStr> = args.iter().map(AsRef::as_ref).collect();
-    run_full(dir, &args, timeout, None, None).await
-}
-
-/// `run` with PATH replaced, so tests can make git disappear.
-#[cfg(test)]
-async fn run_with_path(
-    dir: &Path,
-    args: &[&str],
-    timeout: Duration,
-    path: &OsStr,
-) -> Result<String, GitError> {
-    let args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
-    run_full(dir, &args, timeout, None, Some(path)).await
+    run_full(OsStr::new(GIT), dir, &args, timeout, None).await
 }
 
 /// Whether `dir` is inside a git working tree.
@@ -258,7 +254,7 @@ pub async fn diff_for_message(dir: &Path) -> Result<String, GitError> {
 pub async fn commit_all(dir: &Path, message: &str) -> Result<(), GitError> {
     run(dir, &["add", "-A"], READ_TIMEOUT).await?;
     let args: Vec<&OsStr> = ["commit", "-q", "-F", "-"].iter().map(OsStr::new).collect();
-    run_full(dir, &args, READ_TIMEOUT, Some(message), None)
+    run_full(OsStr::new(GIT), dir, &args, READ_TIMEOUT, Some(message))
         .await
         .map(|_| ())
 }
@@ -429,15 +425,14 @@ mod tests {
 
     #[tokio::test]
     async fn missing_git_is_reported() {
-        let empty = tempfile::tempdir().unwrap();
-        let err = run_with_path(
-            Path::new("."),
-            &["status"],
-            READ_TIMEOUT,
-            empty.path().as_os_str(),
-        )
-        .await
-        .unwrap_err();
+        // A name no PATH holds: spawning fails with NotFound, as with git absent.
+        // (Hiding git by emptying PATH doesn't work on Windows, which also
+        // searches system folders.)
+        let program = OsStr::new("nexum-test-no-such-git");
+        let args = [OsStr::new("status")];
+        let err = run_full(program, Path::new("."), &args, READ_TIMEOUT, None)
+            .await
+            .unwrap_err();
         assert!(matches!(err, GitError::Missing), "{err:?}");
     }
 }
