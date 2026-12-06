@@ -159,3 +159,122 @@ async fn answer_permission_writes_control_response() {
     assert_eq!(reply["response"]["response"]["behavior"], "allow");
     assert_eq!(reply["response"]["response"]["updatedInput"], input);
 }
+
+/// True while a process with this pid exists (best effort, per OS).
+fn process_alive(pid: u32) -> bool {
+    if cfg!(windows) {
+        let out = std::process::Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/NH"])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout).contains(&pid.to_string())
+    } else {
+        std::process::Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .status()
+            .unwrap()
+            .success()
+    }
+}
+
+/// Spawns the fake in `spawn-child` mode through `adapter`, returns the
+/// session and the grandchild's pid read from stderr.
+async fn spawn_with_grandchild(
+    adapter: ClaudeAdapter,
+    dir: &std::path::Path,
+) -> (nexum_lib::adapters::Spawned, u32) {
+    let mut spawned = adapter
+        .spawn(&account(), dir, SpawnOptions::default())
+        .await
+        .unwrap();
+    let pid = loop {
+        let e = tokio::time::timeout(Duration::from_secs(10), spawned.events.recv())
+            .await
+            .expect("child pid in time")
+            .expect("stream open");
+        if let AgentEvent::Error { message } = e
+            && let Some(pid) = message.strip_prefix("child-pid ")
+        {
+            break pid.trim().parse::<u32>().unwrap();
+        }
+    };
+    (spawned, pid)
+}
+
+#[tokio::test]
+async fn shutdown_kills_whole_process_tree() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut spawned, pid) = spawn_with_grandchild(adapter("spawn-child"), dir.path()).await;
+    assert!(process_alive(pid));
+    spawned.session.shutdown().await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!process_alive(pid), "grandchild {pid} survived shutdown");
+}
+
+/// On Windows, npm installs CLIs as `.cmd` shims run through cmd.exe; killing
+/// cmd.exe alone would leave the real CLI running.
+#[cfg(windows)]
+#[tokio::test]
+async fn shutdown_through_cmd_shim_kills_real_cli() {
+    let dir = tempfile::tempdir().unwrap();
+    let shim_dir = dir.path().join("José Pérez");
+    std::fs::create_dir_all(&shim_dir).unwrap();
+    let shim = shim_dir.join("claude.cmd");
+    std::fs::write(&shim, format!("@\"{}\" %*\r\n", fake_cli().display())).unwrap();
+    let mut adapter = adapter("spawn-child");
+    adapter.cli_override = Some(shim);
+    let (mut spawned, pid) = spawn_with_grandchild(adapter, dir.path()).await;
+    spawned.session.shutdown().await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(
+        !process_alive(pid),
+        "process {pid} survived shutdown through the shim"
+    );
+}
+
+#[tokio::test]
+async fn cli_exit_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut spawned = adapter("crash")
+        .spawn(&account(), dir.path(), SpawnOptions::default())
+        .await
+        .unwrap();
+    spawned.session.send_message("hi", &[]).await.unwrap();
+    loop {
+        let e = tokio::time::timeout(Duration::from_secs(5), spawned.events.recv())
+            .await
+            .expect("exit reported in time")
+            .expect("stream open until the exit event");
+        if let AgentEvent::Exited { code } = e {
+            assert_eq!(code, Some(3));
+            break;
+        }
+    }
+}
+
+#[tokio::test]
+async fn session_survives_invalid_utf8_lines() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut spawned = adapter("garbage")
+        .spawn(&account(), dir.path(), SpawnOptions::default())
+        .await
+        .unwrap();
+    spawned.session.send_message("hi", &[]).await.unwrap();
+    let (mut saw_unknown, mut saw_warning, mut turn_ended) = (false, false, false);
+    // stderr is read on its own task, so its event may come after TurnEnd:
+    // keep reading until all three were seen (or time runs out).
+    while !(saw_unknown && saw_warning && turn_ended) {
+        let e = tokio::time::timeout(Duration::from_secs(5), spawned.events.recv())
+            .await
+            .expect("all events in time despite garbage")
+            .expect("stream open");
+        match e {
+            AgentEvent::Unknown { raw } if raw.contains("not utf-8") => saw_unknown = true,
+            AgentEvent::Error { message } if message.contains("warning") => saw_warning = true,
+            AgentEvent::TurnEnd { .. } => turn_ended = true,
+            _ => {}
+        }
+    }
+    assert!(saw_unknown && saw_warning);
+    spawned.session.shutdown().await.unwrap();
+}

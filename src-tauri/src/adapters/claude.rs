@@ -22,6 +22,7 @@ use super::{
 };
 use crate::events::{AgentEvent, PermissionDecision, UsageInfo};
 use async_trait::async_trait;
+use process_wrap::tokio::*;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -29,8 +30,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::process::{Child, ChildStdin};
+use tokio::process::ChildStdin;
 use tokio::sync::mpsc;
+
+/// SIGTERM's number, without pulling in libc for one constant.
+#[cfg(unix)]
+fn libc_sigterm() -> i32 {
+    15
+}
 
 /// Launches Claude Code sessions.
 #[derive(Debug, Clone, Default)]
@@ -63,12 +70,11 @@ impl AgentAdapter for ClaudeAdapter {
             .ok_or(AdapterError::CliNotFound(ClientKind::Claude))?;
         let mut cmd = build_command(&cli, account, project_dir, &options);
         cmd.envs(self.extra_env.iter().map(|(k, v)| (k, v)));
-        let mut child = cmd
-            .spawn()
-            .map_err(|e| AdapterError::Spawn(e.to_string()))?;
-        let stdin = child.stdin.take();
-        let stdout = child.stdout.take().expect("stdout is piped");
-        let stderr = child.stderr.take().expect("stderr is piped");
+        let mut child = spawn_tree(cmd)?;
+        let stdin = child.stdin().take();
+        let stdout = child.stdout().take().expect("stdout is piped");
+        let stderr = child.stderr().take().expect("stderr is piped");
+        let child: SharedChild = Arc::new(tokio::sync::Mutex::new(child));
 
         let (tx, rx) = mpsc::channel(256);
         let usage = Arc::new(Mutex::new(None));
@@ -76,38 +82,51 @@ impl AgentAdapter for ClaudeAdapter {
 
         // stdout → normalized events. Usage is cached so `usage()` can answer
         // without the caller tracking events; permission inputs are kept because
-        // an "allow" reply must echo the tool input back to the CLI.
-        let (out_tx, out_usage, out_pending) = (tx.clone(), usage.clone(), pending.clone());
+        // an "allow" reply must echo the tool input back to the CLI. When stdout
+        // closes, the CLI is gone: report its exit so the UI never waits forever.
+        let (out_tx, out_usage, out_pending, out_child) =
+            (tx.clone(), usage.clone(), pending.clone(), child.clone());
         tokio::spawn(async move {
-            let mut lines = BufReader::new(stdout).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                for event in parse_line(&line) {
-                    match &event {
-                        AgentEvent::Usage(u) => *out_usage.lock().unwrap() = Some(u.clone()),
-                        AgentEvent::PermissionRequest { id, input, .. } => {
-                            out_pending
-                                .lock()
-                                .unwrap()
-                                .insert(id.clone(), input.clone());
+            for_each_line(
+                stdout,
+                |line| {
+                    let events = parse_line(line);
+                    for event in &events {
+                        match event {
+                            AgentEvent::Usage(u) => *out_usage.lock().unwrap() = Some(u.clone()),
+                            AgentEvent::PermissionRequest { id, input, .. } => {
+                                out_pending
+                                    .lock()
+                                    .unwrap()
+                                    .insert(id.clone(), input.clone());
+                            }
+                            _ => {}
                         }
-                        _ => {}
                     }
-                    if out_tx.send(event).await.is_err() {
-                        return; // nobody listens any more
-                    }
-                }
-            }
+                    events
+                },
+                &out_tx,
+            )
+            .await;
+            let code = exit_code(&out_child).await;
+            let _ = out_tx.send(AgentEvent::Exited { code }).await;
         });
         // stderr → Error events, so CLI warnings and crashes are visible.
         tokio::spawn(async move {
-            let mut lines = BufReader::new(stderr).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                if !line.trim().is_empty()
-                    && tx.send(AgentEvent::Error { message: line }).await.is_err()
-                {
-                    return;
-                }
-            }
+            for_each_line(
+                stderr,
+                |line| {
+                    if line.trim().is_empty() {
+                        vec![]
+                    } else {
+                        vec![AgentEvent::Error {
+                            message: line.to_string(),
+                        }]
+                    }
+                },
+                &tx,
+            )
+            .await;
         });
 
         Ok(Spawned {
@@ -123,9 +142,77 @@ impl AgentAdapter for ClaudeAdapter {
     }
 }
 
+/// The CLI process (and everything it starts), shared between the session
+/// and the task that reports its exit.
+type SharedChild = Arc<tokio::sync::Mutex<Box<dyn ChildWrapper>>>;
+
+/// Spawns `cmd` so its whole process tree can be ended at once: a process
+/// group on macOS/Linux, a Job Object on Windows (which also covers npm
+/// `.cmd` shims, where the real CLI is a grandchild of cmd.exe). On Windows
+/// the console window is hidden, since Nexum is a GUI app.
+fn spawn_tree(cmd: tokio::process::Command) -> Result<Box<dyn ChildWrapper>, AdapterError> {
+    let mut wrapped = CommandWrap::from(cmd);
+    #[cfg(unix)]
+    wrapped.wrap(ProcessGroup::leader());
+    #[cfg(windows)]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        wrapped.wrap(CreationFlags(CREATE_NO_WINDOW));
+        wrapped.wrap(JobObject);
+    }
+    wrapped.wrap(KillOnDrop);
+    wrapped
+        .spawn()
+        .map_err(|e| AdapterError::Spawn(e.to_string()))
+}
+
+/// Reads `pipe` line by line, maps each line to events and sends them.
+/// Invalid UTF-8 is replaced instead of ending the loop, and the pipe keeps
+/// being drained even when nobody listens, so the CLI never blocks on a full pipe.
+async fn for_each_line<R, F>(pipe: R, mut map: F, tx: &mpsc::Sender<AgentEvent>)
+where
+    R: tokio::io::AsyncRead + Unpin,
+    F: FnMut(&str) -> Vec<AgentEvent>,
+{
+    let mut reader = BufReader::new(pipe);
+    let mut buf = Vec::new();
+    let mut listening = true;
+    loop {
+        buf.clear();
+        match reader.read_until(b'\n', &mut buf).await {
+            Ok(0) | Err(_) => return,
+            Ok(_) => {}
+        }
+        if !listening {
+            continue;
+        }
+        let line = String::from_utf8_lossy(&buf);
+        for event in map(line.trim_end_matches(['\r', '\n'])) {
+            if tx.send(event).await.is_err() {
+                listening = false;
+                break;
+            }
+        }
+    }
+}
+
+/// Waits (up to 10 s) for the CLI to be reaped and returns its exit code.
+/// Polls so it never holds the lock that `shutdown` needs.
+async fn exit_code(child: &SharedChild) -> Option<i32> {
+    for _ in 0..200 {
+        match child.lock().await.try_wait() {
+            Ok(Some(status)) => return status.code(),
+            Ok(None) => {}
+            Err(_) => return None,
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    None
+}
+
 /// One running `claude -p` process.
 pub struct ClaudeSession {
-    child: Child,
+    child: SharedChild,
     /// `None` after shutdown started (closing stdin tells the CLI to finish).
     stdin: Option<ChildStdin>,
     usage: Arc<Mutex<Option<UsageInfo>>>,
@@ -189,15 +276,30 @@ impl AgentSession for ClaudeSession {
     }
 
     async fn shutdown(&mut self) -> Result<(), AdapterError> {
-        // Closing stdin asks the CLI to finish cleanly; if it does not exit
-        // within a second, kill it so no orphan process is left behind.
+        // 1. Stop the current turn (closing stdin alone lets a running turn,
+        //    tools included, carry on). Best effort: the CLI may be gone already.
+        let _ = self.interrupt().await;
+        // 2. Closing stdin asks the CLI to exit; give it a second.
         self.stdin.take();
-        if tokio::time::timeout(Duration::from_secs(1), self.child.wait())
+        let mut child = self.child.lock().await;
+        let exited = tokio::time::timeout(Duration::from_secs(1), child.wait())
             .await
-            .is_err()
-        {
-            self.child.kill().await?;
+            .is_ok();
+        // 3. On Unix, ask the whole group to terminate so tools the agent
+        //    started (dev servers, watchers) can clean up.
+        #[cfg(unix)]
+        if !exited {
+            let _ = child.signal(libc_sigterm());
+            let _ = tokio::time::timeout(Duration::from_millis(500), child.wait()).await;
         }
+        // 4. Kill whatever is left of the tree, even after a clean exit:
+        //    grandchildren the agent started outlive their parent otherwise.
+        //    Errors here mean "nothing left to kill".
+        let _ = child.start_kill();
+        let _ = tokio::time::timeout(Duration::from_secs(1), child.wait()).await;
+        // Windows has no step 3: the Job Object kill in step 4 ends the tree.
+        #[cfg(windows)]
+        let _ = exited;
         Ok(())
     }
 }

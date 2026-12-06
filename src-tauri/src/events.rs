@@ -46,6 +46,9 @@ pub enum AgentEvent {
         cost_usd: Option<f64>,
         is_error: bool,
     },
+    /// The CLI process ended (crash, expired login, normal exit). No more
+    /// events follow for this session.
+    Exited { code: Option<i32> },
     /// Something went wrong (CLI stderr, crash, protocol problem).
     Error { message: String },
     /// A line the adapter does not understand yet. Kept instead of dropped so a
