@@ -2,6 +2,9 @@
 //! commands the frontend can call. Feature modules (adapters, permissions,
 //! PTY, ...) are added here as the phases progress.
 
+pub mod adapters;
+pub mod events;
+
 /// Builds and runs the Tauri application. Called from `main.rs`, and as the
 /// mobile entry point (unused today, kept because Tauri expects it).
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
