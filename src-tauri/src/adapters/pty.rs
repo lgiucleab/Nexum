@@ -184,6 +184,15 @@ impl PtyService {
             Err(e) => Err(e.into()),
         }
     }
+
+    /// Kills every open PTY. Called when the app quits.
+    pub fn kill_all(&self) {
+        let ids: Vec<String> = self.ptys.lock().unwrap().keys().cloned().collect();
+        for id in ids {
+            // Best effort: a PTY that exited meanwhile is already gone.
+            let _ = self.kill(&id);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -311,5 +320,36 @@ mod tests {
             svc.write(&id, b"x").is_err(),
             "killed PTY should be forgotten"
         );
+    }
+
+    #[test]
+    fn kill_all_ends_every_pty() {
+        let (prog, args) = long_running();
+        let (svc, id1, rx1) = open(prog, &args);
+        let (tx2, rx2) = mpsc::channel();
+        let tx2 = Mutex::new(tx2);
+        let id2 = svc
+            .open(
+                &PathBuf::from(prog),
+                &args.iter().map(OsString::from).collect::<Vec<_>>(),
+                &std::env::temp_dir(),
+                &[],
+                80,
+                24,
+                Box::new(move |e| {
+                    let _ = tx2.lock().unwrap().send(e);
+                }),
+            )
+            .unwrap();
+        svc.kill_all();
+        assert!(
+            drain(&svc, &id1, &rx1, Duration::from_secs(3)).1,
+            "first PTY still running"
+        );
+        assert!(
+            drain(&svc, &id2, &rx2, Duration::from_secs(3)).1,
+            "second PTY still running"
+        );
+        assert!(svc.ptys.lock().unwrap().is_empty());
     }
 }

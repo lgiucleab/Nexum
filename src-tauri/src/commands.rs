@@ -28,6 +28,21 @@ pub enum PtyMessage {
 #[derive(Default)]
 pub struct ChatSessions(Mutex<HashMap<String, Box<dyn AgentSession>>>);
 
+impl ChatSessions {
+    /// Shuts down every open session. Called when the app quits, so no CLI
+    /// process outlives Nexum.
+    pub async fn shutdown_all(&self) {
+        // In parallel: each shutdown may wait a few seconds for its CLI.
+        let mut tasks = tokio::task::JoinSet::new();
+        for (_, mut s) in self.0.lock().await.drain() {
+            tasks.spawn(async move {
+                let _ = s.shutdown().await;
+            });
+        }
+        tasks.join_all().await;
+    }
+}
+
 /// The user's default shell: `$SHELL` on macOS/Linux, `%COMSPEC%` on Windows.
 /// Never assumes bash (rule 4).
 fn default_shell() -> PathBuf {
@@ -169,5 +184,57 @@ pub async fn chat_stop(chats: State<'_, ChatSessions>, id: String) -> Result<(),
     match session {
         Some(mut s) => s.shutdown().await.map_err(|e| e.to_string()),
         None => Err(format!("no chat {id}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::adapters::AdapterError;
+    use crate::events::UsageInfo;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// A session that only counts how often it was shut down.
+    struct CountingSession(Arc<AtomicUsize>);
+
+    #[async_trait::async_trait]
+    impl AgentSession for CountingSession {
+        async fn send_message(&mut self, _: &str, _: &[PathBuf]) -> Result<(), AdapterError> {
+            Ok(())
+        }
+        async fn answer_permission(
+            &mut self,
+            _: &str,
+            _: PermissionDecision,
+        ) -> Result<(), AdapterError> {
+            Ok(())
+        }
+        fn usage(&self) -> Option<UsageInfo> {
+            None
+        }
+        async fn interrupt(&mut self) -> Result<(), AdapterError> {
+            Ok(())
+        }
+        async fn shutdown(&mut self) -> Result<(), AdapterError> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn shutdown_all_stops_every_chat() {
+        let count = Arc::new(AtomicUsize::new(0));
+        let chats = ChatSessions::default();
+        for id in ["a", "b"] {
+            chats
+                .0
+                .lock()
+                .await
+                .insert(id.into(), Box::new(CountingSession(count.clone())));
+        }
+        chats.shutdown_all().await;
+        assert_eq!(count.load(Ordering::SeqCst), 2);
+        assert!(chats.0.lock().await.is_empty());
     }
 }

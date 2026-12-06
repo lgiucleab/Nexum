@@ -10,6 +10,8 @@ pub mod events;
 /// mobile entry point (unused today, kept because Tauri expects it).
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Before anything else: Finder and desktop launchers give a bare PATH.
+    adapters::discovery::adopt_login_shell_path();
     tauri::Builder::default()
         .manage(adapters::pty::PtyService::default())
         .manage(commands::ChatSessions::default())
@@ -23,6 +25,15 @@ pub fn run() {
             commands::chat_answer_permission,
             commands::chat_stop,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            // Stop every CLI and shell before the process exits, so none is orphaned.
+            if let tauri::RunEvent::Exit = event {
+                use tauri::Manager;
+                app.state::<adapters::pty::PtyService>().kill_all();
+                let chats = app.state::<commands::ChatSessions>();
+                tauri::async_runtime::block_on(chats.shutdown_all());
+            }
+        });
 }
