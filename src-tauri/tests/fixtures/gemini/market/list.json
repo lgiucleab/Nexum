@@ -1,0 +1,57 @@
+[
+  {
+    "name": "context7",
+    "version": "1.0.0",
+    "contextFiles": [],
+    "installMetadata": {
+      "source": "https://github.com/upstash/context7",
+      "type": "github-release",
+      "releaseTag": "@upstash/context7-mcp@4.9.6"
+    },
+    "mcpServers": {
+      "context7": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "@upstash/context7-mcp",
+          "--api-key",
+          "${CONTEXT7_API_KEY}"
+        ]
+      }
+    },
+    "isActive": true,
+    "id": "16a7277d62eea8e1bcc1a9a47e65b76f3d3aae8bae5f630b8bc028116b09ea25",
+    "settings": [
+      {
+        "name": "API Key",
+        "description": "Context7 API key. Create new key at https://context7.com/dashboard.",
+        "envVar": "CONTEXT7_API_KEY"
+      }
+    ],
+    "resolvedSettings": [
+      {
+        "name": "API Key",
+        "envVar": "CONTEXT7_API_KEY",
+        "sensitive": false
+      }
+    ],
+    "skills": [
+      {
+        "name": "find-docs",
+        "description": "Retrieves up-to-date documentation, API references, and code examples for any developer technology. Use this skill whenever the user asks about a specific library, framework, SDK, CLI tool, or cloud service — even for well-known ones like React, Next.js, Prisma, Express, Tailwind, Django, or Spring Boot. Your training data may not reflect recent API changes or version updates.\nAlways use for: API syntax questions, configuration options, version migration issues, \"how do I\" questions mentioning a library name, debugging that involves library-specific behavior, setup instructions, and CLI tool usage.\nUse even when you think you know the answer — do not rely on training data for API details, signatures, or configuration options as they are frequently outdated. Always verify against current docs. Prefer this over web search for library documentation and API details.",
+        "extensionName": "context7"
+      },
+      {
+        "name": "context7-mcp",
+        "description": "This skill should be used when the user asks about libraries, frameworks, API references, or needs code examples. Activates for setup questions, code generation involving libraries, or mentions of specific frameworks like React, Vue, Next.js, Prisma, Supabase, etc.",
+        "extensionName": "context7"
+      },
+      {
+        "name": "context7-cli",
+        "description": "Use the ctx7 CLI to fetch library documentation and configure Context7 MCP. Activate when the user mentions \"ctx7\" or \"context7\", needs current docs for any library, or needs to set up Context7 for their AI coding agent.",
+        "extensionName": "context7"
+      }
+    ],
+    "agents": []
+  }
+]

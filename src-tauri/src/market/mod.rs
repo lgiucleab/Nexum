@@ -11,6 +11,9 @@ pub mod codex;
 #[cfg(test)]
 mod codex_tests;
 pub mod filter;
+pub mod gemini;
+#[cfg(test)]
+mod gemini_tests;
 pub mod runner;
 
 use crate::adapters::AdapterError;

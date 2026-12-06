@@ -39,3 +39,25 @@ async fn run_cli_reports_stderr_on_failure() {
         "{err:?}"
     );
 }
+
+#[tokio::test]
+async fn run_cli_returns_stderr_when_a_successful_run_printed_nothing_on_stdout() {
+    // `gemini extensions list -o json` prints its JSON on stderr.
+    let d = tempfile::tempdir().unwrap();
+    let fixture = d.path().join("empty.txt");
+    std::fs::write(&fixture, "").unwrap();
+    let acc = AccountRef {
+        id: uuid::Uuid::now_v7(),
+        client: ClientKind::Gemini,
+        config_dir: None,
+    };
+    let env: Vec<(OsString, OsString)> = vec![
+        ("FAKE_CLI_MODE".into(), "print".into()),
+        ("FAKE_CLI_STDERR".into(), "[]\r\n".into()),
+        ("FAKE_CLI_FIXTURE".into(), fixture.into()),
+    ];
+    let out = run_cli(ClientKind::Gemini, &common::fake_cli(), &acc, &[], LIST_TIMEOUT, &env)
+        .await
+        .unwrap();
+    assert_eq!(out.trim(), "[]");
+}

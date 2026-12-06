@@ -1,0 +1,5 @@
+Configured MCP servers:
+
+✗ test-stdio: /usr/bin/true --api-key dummysecret (stdio) - Disconnected
+✗ test-http: https://example.invalid/mcp?key=dummysecret (http) - Disconnected
+✓ context7 (from context7): npx -y @upstash/context7-mcp --api-key ${CONTEXT7_API_KEY} (stdio) - Connected

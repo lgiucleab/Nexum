@@ -31,7 +31,8 @@ pub fn validate_id(s: &str) -> Result<(), MarketError> {
     Ok(())
 }
 
-/// Runs `cli args` for `account` and returns its stdout. A non-zero exit
+/// Runs `cli args` for `account` and returns its stdout (its stderr when
+/// stdout is empty). A non-zero exit
 /// becomes `MarketError::Cli` with the CLI's message (stderr, else stdout).
 /// `extra_env` is for tests.
 pub async fn run_cli(
@@ -53,10 +54,11 @@ pub async fn run_cli(
             RunError::Spawn(e) | RunError::Io(e) => MarketError::Cli(e.to_string()),
         })?;
     let stdout = String::from_utf8_lossy(&out.stdout).replace("\r\n", "\n");
-    if out.status.success() {
-        return Ok(stdout);
-    }
     let stderr = String::from_utf8_lossy(&out.stderr).replace("\r\n", "\n");
+    if out.status.success() {
+        // Some CLIs print their result on stderr (`gemini extensions list`).
+        return Ok(if stdout.trim().is_empty() { stderr } else { stdout });
+    }
     let message = if stderr.trim().is_empty() {
         stdout
     } else {
