@@ -16,6 +16,7 @@ use crate::sessions::service::{ServiceError, SessionService};
 use crate::sessions::{self, NewSession, Session};
 use crate::storage::key::{OsKeyStore, open_or_create};
 use crate::storage::{Db, StorageError};
+use crate::usage::{self, UsageSnapshot};
 use base64::Engine;
 use serde::Serialize;
 use std::ffi::OsString;
@@ -344,6 +345,18 @@ pub fn projects_remove(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiEr
     Ok(projects::remove(&state.ready()?.db, id)?)
 }
 
+/// Opens the OS folder picker. Runs on the Rust side so the webview itself
+/// gets no file-system permission. None = the user cancelled.
+#[tauri::command]
+pub async fn projects_pick_folder(app: tauri::AppHandle) -> Option<PathBuf> {
+    use tauri_plugin_dialog::DialogExt;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog().file().pick_folder(move |folder| {
+        let _ = tx.send(folder);
+    });
+    rx.await.ok().flatten().and_then(|f| f.into_path().ok())
+}
+
 /// A project's sessions.
 #[tauri::command]
 pub fn sessions_list(
@@ -401,6 +414,32 @@ pub async fn sessions_answer_permission(
 #[tauri::command]
 pub async fn sessions_stop(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
     Ok(state.ready()?.sessions.stop(id).await?)
+}
+
+/// Changes a session's model, effort and permission mode (stops a running CLI;
+/// the next message resumes with the new options).
+#[tauri::command]
+pub async fn sessions_set_options(
+    state: State<'_, AppState>,
+    id: Uuid,
+    model: Option<String>,
+    effort: Option<String>,
+    permission_mode: Option<String>,
+) -> Result<(), ApiError> {
+    Ok(state
+        .ready()?
+        .sessions
+        .set_options(id, model, effort, permission_mode)
+        .await?)
+}
+
+/// The account's most recent usage reading, if any.
+#[tauri::command]
+pub fn usage_latest(
+    state: State<'_, AppState>,
+    account_id: Uuid,
+) -> Result<Option<UsageSnapshot>, ApiError> {
+    Ok(usage::latest(&state.ready()?.db, account_id)?)
 }
 
 #[cfg(test)]

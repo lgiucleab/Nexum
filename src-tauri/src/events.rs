@@ -45,6 +45,16 @@ pub enum AgentEvent {
     TurnEnd {
         cost_usd: Option<f64>,
         is_error: bool,
+        /// How long the turn took, as the CLI measured it. The defaults keep
+        /// rows stored before these fields existed readable.
+        #[serde(default)]
+        duration_ms: Option<u64>,
+        /// Tokens the conversation now fills in the model's context window.
+        #[serde(default)]
+        context_tokens: Option<u64>,
+        /// The model's context window size.
+        #[serde(default)]
+        context_window: Option<u64>,
     },
     /// The CLI process ended (crash, expired login, normal exit). No more
     /// events follow for this session.
@@ -106,6 +116,9 @@ mod tests {
             AgentEvent::TurnEnd {
                 cost_usd: None,
                 is_error: false,
+                duration_ms: Some(1),
+                context_tokens: None,
+                context_window: None,
             },
         ];
         for e in events {

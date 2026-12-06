@@ -61,3 +61,15 @@ test("every backend error code has en and es text", () => {
     expect(lookup(es, code), `es ${code}`).toBeTypeOf("string");
   }
 });
+
+test("usageLatest and sessionsSetOptions send camelCase args", async () => {
+  await api.usageLatest("a1");
+  expect(invoke).toHaveBeenCalledWith("usage_latest", { accountId: "a1" });
+  await api.sessionsSetOptions("s1", "opus", "high", "plan");
+  expect(invoke).toHaveBeenCalledWith("sessions_set_options", {
+    id: "s1",
+    model: "opus",
+    effort: "high",
+    permissionMode: "plan",
+  });
+});

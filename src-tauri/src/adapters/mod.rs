@@ -43,6 +43,8 @@ pub struct SpawnOptions {
     /// CLI conversation id to resume (`--resume <id>` for Claude).
     pub resume: Option<String>,
     pub permission_mode: Option<String>,
+    /// Reasoning effort (`--effort` for Claude: low … max). None = the CLI's default.
+    pub effort: Option<String>,
     pub extra_args: Vec<String>,
 }
 

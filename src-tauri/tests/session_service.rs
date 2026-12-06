@@ -89,6 +89,8 @@ impl Env {
                 model: None,
                 worktree_path: None,
                 branch: None,
+                effort: None,
+                permission_mode: None,
             },
         )
         .unwrap()
@@ -434,4 +436,28 @@ async fn always_allow_rule_skips_files_outside_the_project() {
         "an outside write must still ask"
     );
     e.svc.shutdown_all().await;
+}
+
+#[tokio::test]
+async fn set_options_restarts_with_new_flags() {
+    let e = env(&["multi_turn.jsonl", "resume.jsonl"]);
+    let s = e.session();
+    let (sink, got) = collector();
+    e.svc.send(s.id, "hi", sink.clone()).await.unwrap();
+    assert!(wait_for(&got, 10, turn_ended(1)).await);
+    e.svc
+        .set_options(s.id, None, Some("low".into()), None)
+        .await
+        .unwrap();
+    e.svc.send(s.id, "continue", sink).await.unwrap();
+    assert!(
+        wait_for(&got, 10, turn_ended(2)).await,
+        "second turn did not end"
+    );
+    let argv = std::fs::read_to_string(&e.argv).unwrap();
+    let lines: Vec<&str> = argv.lines().collect();
+    assert_eq!(lines.len(), 2, "the live process was not restarted: {argv}");
+    assert!(!lines[0].contains("--effort"), "{argv}");
+    assert!(lines[1].contains("--effort low"), "{argv}");
+    assert!(lines[1].contains("--resume"), "{argv}");
 }

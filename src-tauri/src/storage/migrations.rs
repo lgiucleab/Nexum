@@ -79,6 +79,11 @@ pub const MIGRATIONS: &[&str] = &[
         status TEXT NOT NULL
     );
     "#,
+    // 2: per-session reasoning effort and permission mode (NULL = the CLI's default).
+    r#"
+    ALTER TABLE sessions ADD COLUMN effort TEXT;
+    ALTER TABLE sessions ADD COLUMN permission_mode TEXT;
+    "#,
 ];
 
 /// The schema version a fully migrated database has.

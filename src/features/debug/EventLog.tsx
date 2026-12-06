@@ -96,6 +96,8 @@ export function EventLog({ onLogin }: { onLogin: (accountId: string) => void }) 
         client: "claude",
         title: t("debug.bench.untitled"),
         model: null,
+        effort: null,
+        permissionMode: null,
       })
       .catch(fail);
     if (!s) return;

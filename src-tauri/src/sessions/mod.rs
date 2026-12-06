@@ -51,6 +51,10 @@ pub struct Session {
     pub cli_session_id: Option<String>,
     pub status: SessionStatus,
     pub created_at: i64,
+    /// Reasoning effort passed to the CLI; None = its default.
+    pub effort: Option<String>,
+    /// Permission mode passed to the CLI; None = its default.
+    pub permission_mode: Option<String>,
 }
 
 /// What the caller chooses when creating a session.
@@ -66,9 +70,13 @@ pub struct NewSession {
     pub worktree_path: Option<PathBuf>,
     #[serde(default)]
     pub branch: Option<String>,
+    #[serde(default)]
+    pub effort: Option<String>,
+    #[serde(default)]
+    pub permission_mode: Option<String>,
 }
 
-const COLUMNS: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at";
+const COLUMNS: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode";
 
 /// Maps a row of `SELECT {COLUMNS}`.
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Session> {
@@ -85,6 +93,8 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Session> {
         cli_session_id: r.get(9)?,
         status: enum_from(&r.get::<_, String>(10)?)?,
         created_at: r.get(11)?,
+        effort: r.get(12)?,
+        permission_mode: r.get(13)?,
     })
 }
 
@@ -103,11 +113,13 @@ pub fn create(db: &Db, new: NewSession) -> Result<Session, StorageError> {
         cli_session_id: None,
         status: SessionStatus::Stopped,
         created_at: now_ms(),
+        effort: new.effort,
+        permission_mode: new.permission_mode,
     };
     db.with(|c| {
         let wt = s.worktree_path.as_deref().map(path_text).transpose()?;
         c.execute(
-            &format!("INSERT INTO sessions ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"),
+            &format!("INSERT INTO sessions ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"),
             params![
                 s.id.to_string(),
                 s.project_id.to_string(),
@@ -120,7 +132,9 @@ pub fn create(db: &Db, new: NewSession) -> Result<Session, StorageError> {
                 s.branch,
                 s.cli_session_id,
                 enum_text(&s.status),
-                s.created_at
+                s.created_at,
+                s.effort,
+                s.permission_mode
             ],
         )
     })?;
@@ -164,6 +178,23 @@ pub fn set_title(db: &Db, id: Uuid, title: &str) -> Result<(), StorageError> {
     set(db, id, "title", Some(title.to_string()))
 }
 
+/// Sets the options the CLI is started with; they apply from the next spawn.
+pub fn set_options(
+    db: &Db,
+    id: Uuid,
+    model: Option<String>,
+    effort: Option<String>,
+    permission_mode: Option<String>,
+) -> Result<(), StorageError> {
+    db.with(|c| {
+        c.execute(
+            "UPDATE sessions SET model = ?2, effort = ?3, permission_mode = ?4 WHERE id = ?1",
+            params![id.to_string(), model, effort, permission_mode],
+        )
+    })?;
+    Ok(())
+}
+
 /// Sets one text column. `column` is always a literal from this module.
 fn set(db: &Db, id: Uuid, column: &str, value: Option<String>) -> Result<(), StorageError> {
     db.with(|c| {
@@ -195,6 +226,8 @@ pub(crate) mod fixture {
                 model: None,
                 worktree_path: None,
                 branch: None,
+                effort: None,
+                permission_mode: None,
             },
         )
         .unwrap()
@@ -205,6 +238,28 @@ pub(crate) mod fixture {
 mod tests {
     use super::*;
     use crate::storage::test_db;
+
+    #[test]
+    fn set_options_round_trips() {
+        let (_d, db) = test_db();
+        let s = fixture::session(&db);
+        assert_eq!(
+            (s.effort.as_deref(), s.permission_mode.as_deref()),
+            (None, None)
+        );
+        set_options(
+            &db,
+            s.id,
+            Some("opus".into()),
+            Some("high".into()),
+            Some("acceptEdits".into()),
+        )
+        .unwrap();
+        let got = get(&db, s.id).unwrap().unwrap();
+        assert_eq!(got.model.as_deref(), Some("opus"));
+        assert_eq!(got.effort.as_deref(), Some("high"));
+        assert_eq!(got.permission_mode.as_deref(), Some("acceptEdits"));
+    }
 
     #[test]
     fn session_create_and_update() {

@@ -203,6 +203,8 @@ impl SessionService {
         let options = SpawnOptions {
             model: session.model.clone(),
             resume,
+            effort: session.effort.clone(),
+            permission_mode: session.permission_mode.clone(),
             ..Default::default()
         };
         let adapter = (self.adapters)(session.client)?;
@@ -266,6 +268,26 @@ impl SessionService {
     pub async fn stop(&self, session_id: Uuid) -> Result<(), ServiceError> {
         sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
         stop_live(&self.db, session_id, &self.live(session_id)).await
+    }
+
+    /// Changes the model, effort or permission mode. A running CLI is stopped,
+    /// because these are start-up flags: the next message resumes the same
+    /// conversation with the new ones.
+    pub async fn set_options(
+        &self,
+        session_id: Uuid,
+        model: Option<String>,
+        effort: Option<String>,
+        permission_mode: Option<String>,
+    ) -> Result<(), ServiceError> {
+        sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+        let live = self.live(session_id);
+        let running = live.process.lock().await.is_some();
+        if running {
+            stop_live(&self.db, session_id, &live).await?;
+        }
+        sessions::set_options(&self.db, session_id, model, effort, permission_mode)?;
+        Ok(())
     }
 
     /// Ends every CLI process (app quit), in parallel, and waits until their

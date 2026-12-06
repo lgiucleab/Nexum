@@ -138,6 +138,9 @@ mod tests {
             AgentEvent::TurnEnd {
                 cost_usd: Some(0.04),
                 is_error: false,
+                duration_ms: None,
+                context_tokens: None,
+                context_window: None,
             },
         ];
         for e in &events {

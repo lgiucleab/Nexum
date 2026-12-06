@@ -18,6 +18,8 @@ pub fn run() {
     // Before anything else: Finder and desktop launchers give a bare PATH.
     adapters::discovery::adopt_login_shell_path();
     tauri::Builder::default()
+        // Only Rust calls it (`projects_pick_folder`); no JS permission is granted.
+        .plugin(tauri_plugin_dialog::init())
         .manage(adapters::pty::PtyService::default())
         .setup(|app| {
             use tauri::Manager;
@@ -46,6 +48,9 @@ pub fn run() {
             commands::sessions_send,
             commands::sessions_answer_permission,
             commands::sessions_stop,
+            commands::sessions_set_options,
+            commands::usage_latest,
+            commands::projects_pick_folder,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

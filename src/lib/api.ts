@@ -53,6 +53,10 @@ export type Session = {
   cliSessionId: string | null;
   status: "idle" | "running" | "stopped" | "error";
   createdAt: number;
+  /** `--effort` value; null = the CLI's default. */
+  effort: string | null;
+  /** `--permission-mode` value; null = the CLI's default. */
+  permissionMode: string | null;
 };
 
 /** What a new session needs. */
@@ -62,10 +66,20 @@ export type NewSession = {
   client: ClientKind;
   title: string;
   model: string | null;
+  effort: string | null;
+  permissionMode: string | null;
 };
 
 /** The user's answer to a permission request. */
 export type PermissionDecision = "allow" | "deny" | "always_allow";
+
+/** Usage percentages and reset times (`events::UsageInfo`; snake_case). */
+export type UsageInfo = {
+  five_hour_pct: number | null;
+  five_hour_resets_at: string | null;
+  seven_day_pct: number | null;
+  seven_day_resets_at: string | null;
+};
 
 /** A normalized CLI event (`events::AgentEvent`; fields stay snake_case). */
 export type AgentEvent =
@@ -75,19 +89,29 @@ export type AgentEvent =
   | { type: "tool_result"; id: string; output: string; is_error: boolean }
   | { type: "diff"; path: string; unified: string }
   | { type: "permission_request"; id: string; tool: string; input: unknown }
+  | ({ type: "usage" } & UsageInfo)
   | {
-      type: "usage";
-      five_hour_pct: number | null;
-      five_hour_resets_at: string | null;
-      seven_day_pct: number | null;
-      seven_day_resets_at: string | null;
+      type: "turn_end";
+      cost_usd: number | null;
+      is_error: boolean;
+      /** Absent in history stored before phase 1b. */
+      duration_ms?: number | null;
+      context_tokens?: number | null;
+      context_window?: number | null;
     }
-  | { type: "turn_end"; cost_usd: number | null; is_error: boolean }
   | { type: "exited"; code: number | null }
   | { type: "error"; message: string }
   | { type: "user_message"; text: string }
   | { type: "permission_answered"; id: string; decision: PermissionDecision; automatic: boolean }
   | { type: "unknown"; raw: string };
+
+/** An account's latest usage reading (`usage::UsageSnapshot`). */
+export type UsageSnapshot = {
+  ts: number;
+  status: string | null;
+  usage: UsageInfo;
+  costUsd: number | null;
+};
 
 /** One stored history entry. */
 export type StoredMessage = { seq: number; role: string; event: AgentEvent; createdAt: number };
@@ -149,6 +173,19 @@ export const sessionsAnswerPermission = (
   decision: PermissionDecision,
 ) => call<void>("sessions_answer_permission", { id, requestId, decision });
 export const sessionsStop = (id: string) => call<void>("sessions_stop", { id });
+/** Changes start-up options; a running CLI is stopped and resumes on the next message. */
+export const sessionsSetOptions = (
+  id: string,
+  model: string | null,
+  effort: string | null,
+  permissionMode: string | null,
+) => call<void>("sessions_set_options", { id, model, effort, permissionMode });
+
+/** The account's latest usage reading, or null before any turn. */
+export const usageLatest = (accountId: string) =>
+  call<UsageSnapshot | null>("usage_latest", { accountId });
+/** Opens the OS folder picker; null when cancelled. */
+export const projectsPickFolder = () => call<string | null>("projects_pick_folder");
 
 /** Opens the user's shell in a terminal; returns the PTY id. */
 export const ptyOpenShell = (cols: number, rows: number, onOutput: Channel<PtyMessage>) =>

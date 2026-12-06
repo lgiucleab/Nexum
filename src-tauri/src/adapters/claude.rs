@@ -332,6 +332,7 @@ pub fn build_args(opts: &SpawnOptions) -> Vec<OsString> {
     flag("--resume", &opts.resume);
     flag("--model", &opts.model);
     flag("--permission-mode", &opts.permission_mode);
+    flag("--effort", &opts.effort);
     args.extend(opts.extra_args.iter().map(OsString::from));
     args
 }
@@ -493,9 +494,30 @@ pub fn parse_line(line: &str) -> Vec<AgentEvent> {
                     message: errors.join("\n"),
                 });
             }
+            // Context use: everything the model saw plus what it wrote, out of
+            // the largest window among the models that took part.
+            let u = &v["usage"];
+            let context_tokens = [
+                "input_tokens",
+                "cache_creation_input_tokens",
+                "cache_read_input_tokens",
+                "output_tokens",
+            ]
+            .iter()
+            .map(|k| u[*k].as_u64())
+            .try_fold(0u64, |sum, n| n.map(|n| sum + n));
+            let context_window = v["modelUsage"]
+                .as_object()
+                .into_iter()
+                .flat_map(|m| m.values())
+                .filter_map(|m| m["contextWindow"].as_u64())
+                .max();
             events.push(AgentEvent::TurnEnd {
                 cost_usd: v["total_cost_usd"].as_f64(),
                 is_error: v["is_error"].as_bool().unwrap_or(false),
+                duration_ms: v["duration_ms"].as_u64(),
+                context_tokens,
+                context_window,
             });
             events
         }
@@ -775,6 +797,57 @@ mod tests {
         assert!(
             parse_line(r#"{"type":"system","subtype":"status","status":"requesting"}"#).is_empty()
         );
+    }
+
+    #[test]
+    fn turn_end_carries_duration_and_context() {
+        let first = parse_all(MULTI_TURN)
+            .into_iter()
+            .find(|e| matches!(e, AgentEvent::TurnEnd { .. }))
+            .unwrap();
+        let AgentEvent::TurnEnd {
+            duration_ms,
+            context_tokens,
+            context_window,
+            ..
+        } = first
+        else {
+            unreachable!()
+        };
+        assert_eq!(duration_ms, Some(2313));
+        assert_eq!(context_tokens, Some(2 + 38478 + 3));
+        assert_eq!(context_window, Some(1_000_000));
+    }
+
+    #[test]
+    fn turn_end_from_1a_row_still_parses() {
+        let e: AgentEvent =
+            serde_json::from_str(r#"{"type":"turn_end","cost_usd":null,"is_error":false}"#)
+                .unwrap();
+        assert!(matches!(
+            e,
+            AgentEvent::TurnEnd {
+                duration_ms: None,
+                context_tokens: None,
+                context_window: None,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn build_args_includes_effort_and_mode() {
+        let args: Vec<String> = build_args(&SpawnOptions {
+            effort: Some("high".into()),
+            permission_mode: Some("plan".into()),
+            ..Default::default()
+        })
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+        let pair = |flag: &str, v: &str| args.windows(2).any(|w| w[0] == flag && w[1] == v);
+        assert!(pair("--effort", "high"), "{args:?}");
+        assert!(pair("--permission-mode", "plan"), "{args:?}");
     }
 
     #[test]
