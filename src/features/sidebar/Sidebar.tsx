@@ -1,19 +1,27 @@
 /**
- * The sidebar: search (⌘K), projects with their sessions (⌘1–9 jumps to
- * the first nine shown), and "Add project". Terminals and commands come in
- * plan 1c, diff counts in plan 1d.
+ * The sidebar: search (⌘K), projects with their sessions, terminals and
+ * saved commands (⌘1–9 jumps to the first nine: sessions first, then
+ * terminals and commands), and "Add project". Diff counts come in plan 1d.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Kbd } from "../../components/Kbd";
 import { PlusIcon, SearchIcon } from "../../components/icons";
-import type { Session } from "../../lib/api";
+import type { SavedCommand, Session } from "../../lib/api";
 import { modHeld, searchShortcut } from "../../lib/platform";
 import { focusedContent, useApp } from "../../stores/app";
 import { dragContent } from "../panes/drag";
 import { buildTranscript, sessionLine, type TimedEvent } from "../chat/transcript";
 import { ProjectGroup } from "./ProjectGroup";
+import { AddCommandDialog } from "./AddCommandDialog";
 import { SessionRow } from "./SessionRow";
+import { CommandRow, TerminalRow } from "./TermRow";
+
+/** What a ⌘n shortcut opens. */
+type Target =
+  | { kind: "session"; id: string }
+  | { kind: "command"; id: string }
+  | { kind: "terminal"; id: string };
 
 /** The status line for a session's loaded events; null before its history is loaded. */
 function useLine(events: TimedEvent[] | undefined) {
@@ -44,26 +52,90 @@ function Row(props: { session: Session; shortcut: number | null }) {
   );
 }
 
+/** A project's "Terminals and commands" part: rows, then "+ Terminal" and "+ Command". */
+function TermsSection(props: {
+  commands: SavedCommand[];
+  terminals: { id: string }[];
+  /** Every open terminal of the project, so numbering does not change while searching. */
+  allTerminals: { id: string }[];
+  shortcut: (kind: "command" | "terminal", id: string) => number | null;
+  onAddTerminal: () => void;
+  onAddCommand: () => void;
+}) {
+  const { t } = useTranslation();
+  const add =
+    "flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-dim hover:bg-panel2 hover:text-text";
+  return (
+    <>
+      <div className="px-3.5 pt-2.5 pb-1 text-[11px] text-faint">{t("sidebar.terminals")}</div>
+      {props.commands.map((c) => (
+        <CommandRow key={c.id} command={c} shortcut={props.shortcut("command", c.id)} />
+      ))}
+      {props.terminals.map((x) => (
+        <TerminalRow
+          key={x.id}
+          id={x.id}
+          n={props.allTerminals.indexOf(x) + 1}
+          shortcut={props.shortcut("terminal", x.id)}
+        />
+      ))}
+      <div className="flex gap-1 px-3 py-0.5">
+        <button type="button" onClick={props.onAddTerminal} className={add}>
+          <PlusIcon width="11" height="11" />
+          {t("sidebar.addTerminal")}
+        </button>
+        <button type="button" onClick={props.onAddCommand} className={add}>
+          <PlusIcon width="11" height="11" />
+          {t("sidebar.addCommand")}
+        </button>
+      </div>
+    </>
+  );
+}
+
 /** The sidebar column. */
 export function Sidebar() {
   const { t } = useTranslation();
   const projects = useApp((s) => s.projects);
   const sessions = useApp((s) => s.sessions);
+  const commands = useApp((s) => s.commands);
+  const terminals = useApp((s) => s.terminalsByProject);
+  const runCommand = useApp((s) => s.runCommand);
+  const openTerminal = useApp((s) => s.openTerminal);
+  const [adding, setAdding] = useState<string | null>(null);
   const selected = useApp(focusedContent);
   const open = useApp((s) => s.open);
   const addProject = useApp((s) => s.addProject);
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
 
-  // Sessions in the order shown, filtered by the search text.
+  // Rows in the order shown, filtered by the search text (terminals have no text to match).
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return projects.map((p) => ({
       project: p,
       rows: (sessions[p.id] ?? []).filter((s) => !q || s.title.toLowerCase().includes(q)),
+      commands: (commands[p.id] ?? []).filter((c) => !q || c.command.toLowerCase().includes(q)),
+      terminals: q ? [] : (terminals[p.id] ?? []),
     }));
-  }, [projects, sessions, query]);
-  const firstNine = useMemo(() => shown.flatMap((g) => g.rows).slice(0, 9), [shown]);
+  }, [projects, sessions, commands, terminals, query]);
+  // ⌘1–9: every session shown first, then terminals and commands.
+  const firstNine = useMemo<Target[]>(
+    () =>
+      [
+        ...shown.flatMap((g) => g.rows.map((s) => ({ kind: "session" as const, id: s.id }))),
+        ...shown.flatMap((g) => [
+          ...g.commands.map((c) => ({ kind: "command" as const, id: c.id })),
+          ...g.terminals.map((x) => ({ kind: "terminal" as const, id: x.id })),
+        ]),
+      ].slice(0, 9),
+    [shown],
+  );
+  /** The ⌘n number of a row, or null past the ninth. */
+  const shortcut = (kind: Target["kind"], id: string) => {
+    const n = firstNine.findIndex((x) => x.kind === kind && x.id === id);
+    return n >= 0 ? n + 1 : null;
+  };
 
   useEffect(() => {
     /** ⌘K focuses search; ⌘1–9 opens the nth session shown. */
@@ -74,12 +146,15 @@ export function Sidebar() {
         search.current?.focus();
       } else if (/^[1-9]$/.test(e.key) && firstNine[Number(e.key) - 1]) {
         e.preventDefault();
-        void open({ kind: "session", id: firstNine[Number(e.key) - 1].id, view: "chat" });
+        const target = firstNine[Number(e.key) - 1];
+        if (target.kind === "session") void open({ ...target, view: "chat" });
+        else if (target.kind === "command") void runCommand(target.id);
+        else void open(target);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [firstNine, open]);
+  }, [firstNine, open, runCommand]);
 
   return (
     <aside className="flex w-[268px] flex-none flex-col border-r border-line bg-panel">
@@ -96,20 +171,30 @@ export function Sidebar() {
         <Kbd>{searchShortcut}</Kbd>
       </label>
       <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-        {shown.map(({ project, rows }) => (
+        {shown.map(({ project, rows, commands: saved, terminals: shells }) => (
           <ProjectGroup
             key={project.id}
             project={project}
             drafting={selected?.kind === "draft" && selected.projectId === project.id}
             onNewSession={() => void open({ kind: "draft", projectId: project.id })}
           >
-            {rows.map((s) => {
-              const n = firstNine.indexOf(s);
-              return <Row key={s.id} session={s} shortcut={n >= 0 ? n + 1 : null} />;
-            })}
+            {rows.map((s) => (
+              <Row key={s.id} session={s} shortcut={shortcut("session", s.id)} />
+            ))}
+            <TermsSection
+              commands={saved}
+              terminals={shells}
+              allTerminals={terminals[project.id] ?? []}
+              shortcut={shortcut}
+              onAddTerminal={() => void openTerminal(project.id)}
+              onAddCommand={() => setAdding(project.id)}
+            />
           </ProjectGroup>
         ))}
       </div>
+      {adding && (
+        <AddCommandDialog projectId={adding} open onOpenChange={(o) => !o && setAdding(null)} />
+      )}
       <button
         type="button"
         onClick={() => void addProject()}

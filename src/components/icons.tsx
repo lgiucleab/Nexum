@@ -120,3 +120,10 @@ export const TerminalIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M3 5l3 3-3 3M8 11h5" />
   </Icon>
 );
+
+/** Three dots in a row, for a menu. */
+export const DotsIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M3.5 8h0M8 8h0M12.5 8h0" strokeWidth="2.2" />
+  </Icon>
+);
