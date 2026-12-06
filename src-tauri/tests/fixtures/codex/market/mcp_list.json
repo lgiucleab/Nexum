@@ -1,0 +1,40 @@
+[
+  {
+    "name": "test-http",
+    "enabled": true,
+    "disabled_reason": null,
+    "transport": {
+      "type": "streamable_http",
+      "url": "https://example.invalid/mcp?key=dummysecret",
+      "bearer_token_env_var": "MY_TOKEN",
+      "http_headers": null,
+      "env_http_headers": null,
+      "http_headers_helper_env_vars": [],
+      "http_headers_helper": null
+    },
+    "startup_timeout_sec": null,
+    "tool_timeout_sec": null,
+    "auth_status": "bearer_token"
+  },
+  {
+    "name": "test-stdio",
+    "enabled": true,
+    "disabled_reason": null,
+    "transport": {
+      "type": "stdio",
+      "command": "/usr/bin/true",
+      "args": [
+        "--api-key",
+        "dummysecret"
+      ],
+      "env": {
+        "TOKEN": "dummysecret"
+      },
+      "env_vars": [],
+      "cwd": null
+    },
+    "startup_timeout_sec": null,
+    "tool_timeout_sec": null,
+    "auth_status": "unsupported"
+  }
+]

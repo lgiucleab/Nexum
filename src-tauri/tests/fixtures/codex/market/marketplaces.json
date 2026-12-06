@@ -1,0 +1,12 @@
+{
+  "marketplaces": [
+    {
+      "name": "claude-plugins-official",
+      "root": "/redacted/codex/.tmp/marketplaces/claude-plugins-official",
+      "marketplaceSource": {
+        "sourceType": "git",
+        "source": "https://github.com/anthropics/claude-plugins-official.git"
+      }
+    }
+  ]
+}

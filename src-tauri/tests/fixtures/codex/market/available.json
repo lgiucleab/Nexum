@@ -1,0 +1,244 @@
+{
+  "installed": [],
+  "available": [
+    {
+      "pluginId": "42crunch-api-security-testing@claude-plugins-official",
+      "name": "42crunch-api-security-testing",
+      "marketplaceName": "claude-plugins-official",
+      "version": null,
+      "installed": false,
+      "enabled": false,
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/42Crunch-AI/claude-plugins.git",
+        "path": "plugins/api-security-testing",
+        "ref": "v1.5.5",
+        "sha": "faf5305385de8afed9468904e8639be737aff39e"
+      },
+      "marketplaceSource": {
+        "sourceType": "git",
+        "source": "https://github.com/anthropics/claude-plugins-official.git"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    },
+    {
+      "pluginId": "adobe-for-creativity@claude-plugins-official",
+      "name": "adobe-for-creativity",
+      "marketplaceName": "claude-plugins-official",
+      "version": null,
+      "installed": false,
+      "enabled": false,
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/adobe/skills.git",
+        "path": "plugins/creative-cloud/adobe-for-creativity",
+        "ref": "main",
+        "sha": "0f487c9b1b98d8e62dfc80ee4d28b29f5471261f"
+      },
+      "marketplaceSource": {
+        "sourceType": "git",
+        "source": "https://github.com/anthropics/claude-plugins-official.git"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    },
+    {
+      "pluginId": "agent-sdk-dev@claude-plugins-official",
+      "name": "agent-sdk-dev",
+      "marketplaceName": "claude-plugins-official",
+      "version": "1.0.1",
+      "installed": false,
+      "enabled": false,
+      "source": {
+        "source": "local",
+        "path": "/redacted/codex/.tmp/marketplaces/claude-plugins-official/plugins/agent-sdk-dev"
+      },
+      "marketplaceSource": {
+        "sourceType": "git",
+        "source": "https://github.com/anthropics/claude-plugins-official.git"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    },
+    {
+      "pluginId": "agentforce-adlc@claude-plugins-official",
+      "name": "agentforce-adlc",
+      "marketplaceName": "claude-plugins-official",
+      "version": null,
+      "installed": false,
+      "enabled": false,
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/forcedotcom/sf-skills.git",
+        "path": "plugins/builder/agentforce-adlc",
+        "ref": "main",
+        "sha": "4bbae5c421e51b40e4169afa72c4496372a602a7"
+      },
+      "marketplaceSource": {
+        "sourceType": "git",
+        "source": "https://github.com/anthropics/claude-plugins-official.git"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    },
+    {
+      "pluginId": "ai-plugins@claude-plugins-official",
+      "name": "ai-plugins",
+      "marketplaceName": "claude-plugins-official",
+      "version": null,
+      "installed": false,
+      "enabled": false,
+      "source": {
+        "source": "git",
+        "url": "https://github.com/endorlabs/ai-plugins.git",
+        "sha": "2de00883bd2be8b8578b46ab09baf2c8731376de"
+      },
+      "marketplaceSource": {
+        "sourceType": "git",
+        "source": "https://github.com/anthropics/claude-plugins-official.git"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    },
+    {
+      "pluginId": "aikido@claude-plugins-official",
+      "name": "aikido",
+      "marketplaceName": "claude-plugins-official",
+      "version": null,
+      "installed": false,
+      "enabled": false,
+      "source": {
+        "source": "git",
+        "url": "https://github.com/AikidoSec/aikido-claude-plugin.git",
+        "sha": "e72df7749ff54736bc1a6b57acff0c7799c9bda7"
+      },
+      "marketplaceSource": {
+        "sourceType": "git",
+        "source": "https://github.com/anthropics/claude-plugins-official.git"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    },
+    {
+      "pluginId": "airtable@claude-plugins-official",
+      "name": "airtable",
+      "marketplaceName": "claude-plugins-official",
+      "version": null,
+      "installed": false,
+      "enabled": false,
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/Airtable/skills.git",
+        "path": "plugins/airtable",
+        "ref": "main",
+        "sha": "812ee67f1fd3d76fb45ff8df40afaa0448602ba8"
+      },
+      "marketplaceSource": {
+        "sourceType": "git",
+        "source": "https://github.com/anthropics/claude-plugins-official.git"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    },
+    {
+      "pluginId": "airwallex-agentos@claude-plugins-official",
+      "name": "airwallex-agentos",
+      "marketplaceName": "claude-plugins-official",
+      "version": null,
+      "installed": false,
+      "enabled": false,
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/airwallex/airwallex-marketplace.git",
+        "path": "plugins/airwallex-agentos",
+        "ref": "master",
+        "sha": "877551077786664d1cbeb32013443291c66e69e6"
+      },
+      "marketplaceSource": {
+        "sourceType": "git",
+        "source": "https://github.com/anthropics/claude-plugins-official.git"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    },
+    {
+      "pluginId": "aiven@claude-plugins-official",
+      "name": "aiven",
+      "marketplaceName": "claude-plugins-official",
+      "version": null,
+      "installed": false,
+      "enabled": false,
+      "source": {
+        "source": "git",
+        "url": "https://github.com/aiven/aiven-ai-plugins.git",
+        "sha": "634f41d6852957cb9280e9245f2ea6f74645b4f1"
+      },
+      "marketplaceSource": {
+        "sourceType": "git",
+        "source": "https://github.com/anthropics/claude-plugins-official.git"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    },
+    {
+      "pluginId": "alloydb@claude-plugins-official",
+      "name": "alloydb",
+      "marketplaceName": "claude-plugins-official",
+      "version": null,
+      "installed": false,
+      "enabled": false,
+      "source": {
+        "source": "git",
+        "url": "https://github.com/gemini-cli-extensions/alloydb.git",
+        "sha": "f9b3280bdcfe8910451f00b2a40eb32685766cd1"
+      },
+      "marketplaceSource": {
+        "sourceType": "git",
+        "source": "https://github.com/anthropics/claude-plugins-official.git"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    },
+    {
+      "pluginId": "alloydb-omni@claude-plugins-official",
+      "name": "alloydb-omni",
+      "marketplaceName": "claude-plugins-official",
+      "version": null,
+      "installed": false,
+      "enabled": false,
+      "source": {
+        "source": "git",
+        "url": "https://github.com/gemini-cli-extensions/alloydb-omni.git",
+        "sha": "37101e3f9aaf0bd4d0acaeee540a0da2fd773d00"
+      },
+      "marketplaceSource": {
+        "sourceType": "git",
+        "source": "https://github.com/anthropics/claude-plugins-official.git"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    },
+    {
+      "pluginId": "altimate-code@claude-plugins-official",
+      "name": "altimate-code",
+      "marketplaceName": "claude-plugins-official",
+      "version": null,
+      "installed": false,
+      "enabled": false,
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/AltimateAI/altimate-claude-plugin.git",
+        "path": "plugins/altimate-code",
+        "ref": "main",
+        "sha": "b7c8f68b3dfd303ab3ccf2f43934098811dfe2aa"
+      },
+      "marketplaceSource": {
+        "sourceType": "git",
+        "source": "https://github.com/anthropics/claude-plugins-official.git"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    }
+  ]
+}

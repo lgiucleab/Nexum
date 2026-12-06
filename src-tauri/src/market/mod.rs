@@ -7,6 +7,9 @@ pub mod catalog;
 pub mod claude;
 #[cfg(test)]
 mod claude_tests;
+pub mod codex;
+#[cfg(test)]
+mod codex_tests;
 pub mod filter;
 pub mod runner;
 
@@ -92,6 +95,19 @@ pub struct Item {
     /// Enabled or disabled, for installed items whose CLI reports it.
     pub enabled: Option<bool>,
     pub verbs: Vec<Verb>,
+}
+
+/// How an install gets the user's consent, per provider.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum InstallFlow {
+    /// Runs at once; a declared command the CLI refuses comes back as a
+    /// `ShownCommand` to confirm (Claude Code).
+    Direct,
+    /// Runs in the built-in terminal, where the CLI asks its own questions.
+    Terminal,
+    /// Nexum warns that the package's code will run, then installs.
+    Warn,
 }
 
 /// A marketplace source configured in a CLI (Claude Code, Codex).

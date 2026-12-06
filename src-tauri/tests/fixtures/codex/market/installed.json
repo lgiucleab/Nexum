@@ -1,0 +1,23 @@
+{
+  "installed": [
+    {
+      "pluginId": "code-review@claude-plugins-official",
+      "name": "code-review",
+      "marketplaceName": "claude-plugins-official",
+      "version": "1.0.1",
+      "installed": true,
+      "enabled": true,
+      "source": {
+        "source": "local",
+        "path": "/redacted/codex/.tmp/marketplaces/claude-plugins-official/plugins/code-review"
+      },
+      "marketplaceSource": {
+        "sourceType": "git",
+        "source": "https://github.com/anthropics/claude-plugins-official.git"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    }
+  ],
+  "available": []
+}
