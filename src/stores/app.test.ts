@@ -24,6 +24,15 @@ const NAMES = [
   "sessionsAnswerPermission",
   "sessionsStop",
   "sessionsSetOptions",
+  "sessionsOpenCli",
+  "sessionsCloseCli",
+  "ptyOpenShell",
+  "commandsList",
+  "commandsAdd",
+  "commandsRemove",
+  "commandsRun",
+  "layoutsGet",
+  "layoutsSave",
 ];
 vi.mock("../lib/api", () =>
   Object.fromEntries(
@@ -47,7 +56,34 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 
-const { useApp, initialState } = await import("./app");
+/** The fake terminal registry: what started, what is live, and its subscriber. */
+const term = {
+  started: [] as string[],
+  killed: [] as string[],
+  live: new Set<string>(),
+  listener: (() => {}) as (key: string, running: boolean) => void,
+};
+vi.mock("../features/terminals/registry", () => ({
+  terminals: {
+    start: async (key: string, open: (c: number, r: number, ch: unknown) => Promise<string>) => {
+      if (term.live.has(key)) return;
+      term.started.push(key);
+      term.live.add(key);
+      await open(80, 24, {});
+    },
+    kill: async (key: string) => {
+      term.killed.push(key);
+      term.live.delete(key);
+    },
+    isRunning: (key: string) => term.live.has(key),
+    subscribe: (fn: typeof term.listener) => {
+      term.listener = fn;
+      return () => {};
+    },
+  },
+}));
+
+const { useApp, initialState, focusedContent } = await import("./app");
 
 const account: Account = {
   id: "a1",
@@ -83,6 +119,9 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 beforeEach(() => {
   for (const k of Object.keys(calls)) delete calls[k];
   channels.length = 0;
+  term.started = [];
+  term.killed = [];
+  term.live.clear();
   impl = {
     accountsList: () => [account],
     accountsStatus: () => ({ signedIn: true, method: "claude.ai" }),
@@ -90,6 +129,8 @@ beforeEach(() => {
     projectsList: () => [project],
     sessionsList: () => [session("s1"), session("s2")],
     sessionsMessages: () => [],
+    commandsList: () => [],
+    layoutsGet: () => null,
   };
   useApp.setState(initialState);
 });
@@ -113,9 +154,9 @@ test("load keeps the startup error and stops there", async () => {
 
 test("events_for_background_session_stay_separate", async () => {
   await useApp.getState().load();
-  await useApp.getState().select({ kind: "session", id: "s1" });
-  await useApp.getState().send("hi");
-  await useApp.getState().select({ kind: "session", id: "s2" });
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().send({ sessionId: "s1" }, "hi");
+  await useApp.getState().open({ kind: "session", id: "s2", view: "chat" });
   channels[0].onmessage(delta("for A"));
   const s = useApp.getState();
   expect(s.events.s1.map((t) => t.event)).toEqual([delta("for A")]);
@@ -125,9 +166,13 @@ test("events_for_background_session_stay_separate", async () => {
 test("send from a draft creates the session titled by the first line", async () => {
   await useApp.getState().load();
   impl.sessionsCreate = () => session("s3");
-  await useApp.getState().select({ kind: "draft", projectId: "p1" });
-  await useApp.getState().setOptions({ accountId: "a1", model: "opus" });
-  expect(await useApp.getState().send("Fix the PATH bug\nwhen launched from Finder")).toBe(true);
+  await useApp.getState().open({ kind: "draft", projectId: "p1" });
+  await useApp.getState().setOptions(null, { accountId: "a1", model: "opus" });
+  expect(
+    await useApp
+      .getState()
+      .send({ draftProjectId: "p1" }, "Fix the PATH bug\nwhen launched from Finder"),
+  ).toBe(true);
   expect(calls.sessionsCreate[0][0]).toEqual({
     projectId: "p1",
     accountId: "a1",
@@ -137,7 +182,7 @@ test("send from a draft creates the session titled by the first line", async () 
     effort: null,
     permissionMode: null,
   });
-  expect(useApp.getState().selected).toEqual({ kind: "session", id: "s3" });
+  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s3", view: "chat" });
   expect(calls.sessionsSend[0].slice(0, 2)).toEqual([
     "s3",
     "Fix the PATH bug\nwhen launched from Finder",
@@ -146,11 +191,11 @@ test("send from a draft creates the session titled by the first line", async () 
 
 test("send_during_running_turn_appends_in_order", async () => {
   await useApp.getState().load();
-  await useApp.getState().select({ kind: "session", id: "s1" });
-  await useApp.getState().send("one");
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().send({ sessionId: "s1" }, "one");
   channels[0].onmessage({ type: "user_message", text: "one" });
   channels[0].onmessage(delta("a"));
-  await useApp.getState().send("two");
+  await useApp.getState().send({ sessionId: "s1" }, "two");
   channels[1].onmessage({ type: "user_message", text: "two" });
   channels[0].onmessage(delta("b"));
   expect(useApp.getState().events.s1.map((t) => t.event)).toEqual([
@@ -163,17 +208,17 @@ test("send_during_running_turn_appends_in_order", async () => {
 
 test("failed_send_shows_error_and_keeps_draft", async () => {
   await useApp.getState().load();
-  await useApp.getState().select({ kind: "session", id: "s1" });
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
   impl.sessionsSend = () => Promise.reject({ code: "cli.missing", message: "no claude" });
-  expect(await useApp.getState().send("hi")).toBe(false);
+  expect(await useApp.getState().send({ sessionId: "s1" }, "hi")).toBe(false);
   expect(useApp.getState().error?.code).toBe("cli.missing");
-  expect(useApp.getState().selected).toEqual({ kind: "session", id: "s1" });
+  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "chat" });
 });
 
 test("turn_end refreshes sessions and account usage", async () => {
   await useApp.getState().load();
-  await useApp.getState().select({ kind: "session", id: "s1" });
-  await useApp.getState().send("hi");
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().send({ sessionId: "s1" }, "hi");
   const before = { sessions: calls.sessionsList.length, usage: calls.usageLatest.length };
   impl.sessionsList = () => [session("s1", { status: "idle" }), session("s2")];
   impl.usageLatest = () => ({ ts: 1, status: null, usage: {}, costUsd: 0.04 });
@@ -190,9 +235,9 @@ test("history is loaded once per session", async () => {
   impl.sessionsMessages = () => [
     { seq: 1, role: "user", event: { type: "user_message", text: "old" }, createdAt: 5 },
   ];
-  await useApp.getState().select({ kind: "session", id: "s1" });
-  await useApp.getState().select({ kind: "session", id: "s2" });
-  await useApp.getState().select({ kind: "session", id: "s1" });
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().open({ kind: "session", id: "s2", view: "chat" });
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
   expect(calls.sessionsMessages.map((c) => c[0])).toEqual(["s1", "s2"]);
   expect(useApp.getState().events.s1).toEqual([
     { event: { type: "user_message", text: "old" }, at: 5 },
@@ -221,17 +266,73 @@ test("selecting a session twice while its history loads keeps one copy", async (
     { seq: 1, role: "user", event: { type: "user_message", text: "old" }, createdAt: 5 },
   ];
   await Promise.all([
-    useApp.getState().select({ kind: "session", id: "s1" }),
-    useApp.getState().select({ kind: "session", id: "s1" }),
+    useApp.getState().open({ kind: "session", id: "s1", view: "chat" }),
+    useApp.getState().open({ kind: "session", id: "s1", view: "chat" }),
   ]);
   expect(useApp.getState().events.s1).toHaveLength(1);
 });
 
 test("a failed send re-reads the session so it does not look running", async () => {
   await useApp.getState().load();
-  await useApp.getState().select({ kind: "session", id: "s1" });
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
   const before = calls.sessionsList.length;
   impl.sessionsSend = () => Promise.reject({ code: "cli.missing", message: "no claude" });
-  await useApp.getState().send("hi");
+  await useApp.getState().send({ sessionId: "s1" }, "hi");
   expect(calls.sessionsList.length).toBe(before + 1);
+});
+
+test("opening a session from another project switches the active project", async () => {
+  const other: Project = { id: "p2", name: "site", path: "/q", createdAt: 2 };
+  impl.projectsList = () => [project, other];
+  impl.sessionsList = (projectId) =>
+    projectId === "p2" ? [session("s9", { projectId: "p2" })] : [session("s1")];
+  await useApp.getState().load();
+  expect(useApp.getState().activeProject).toBe("p1");
+  await useApp.getState().open({ kind: "session", id: "s9", view: "chat" });
+  const s = useApp.getState();
+  expect(s.activeProject).toBe("p2");
+  expect(s.layouts.p2.panes[0]).toEqual({ kind: "session", id: "s9", view: "chat" });
+  expect(s.layouts.p1?.panes[0] ?? null).toBeNull();
+});
+
+test("cli_exit_returns_pane_to_chat", async () => {
+  await useApp.getState().load();
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().openCli("s1");
+  expect(term.started).toEqual(["cli:s1"]);
+  expect(calls.sessionsOpenCli[0][0]).toBe("s1");
+  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "cli" });
+  const before = calls.sessionsList.length;
+  term.listener("cli:s1", false);
+  await flush();
+  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "chat" });
+  expect(calls.sessionsList.length).toBe(before + 1);
+});
+
+test("runCommand starts once and opens the pane", async () => {
+  impl.commandsList = () => [{ id: "c1", projectId: "p1", command: "bun run dev", createdAt: 1 }];
+  await useApp.getState().load();
+  await useApp.getState().runCommand("c1");
+  await useApp.getState().runCommand("c1");
+  expect(term.started).toEqual(["command:c1"]);
+  expect(calls.commandsRun).toHaveLength(1);
+  expect(focusedContent(useApp.getState())).toEqual({ kind: "command", id: "c1" });
+  expect(useApp.getState().running["command:c1"]).toBeUndefined(); // only the registry's events set it
+  term.listener("command:c1", true);
+  expect(useApp.getState().running["command:c1"]).toBe(true);
+});
+
+test("every layout change is saved", async () => {
+  await useApp.getState().load();
+  const app = useApp.getState();
+  await app.open({ kind: "session", id: "s1", view: "chat" });
+  app.setLayoutKind("two");
+  app.placeInPane(1, { kind: "session", id: "s2", view: "chat" });
+  app.clearPane(0);
+  expect(calls.layoutsSave).toHaveLength(4);
+  expect(calls.layoutsSave[3][0]).toEqual({
+    projectId: "p1",
+    kind: "two",
+    panes: [null, { kind: "session", id: "s2", view: "chat" }],
+  });
 });

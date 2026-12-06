@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { findSession, useApp } from "../../stores/app";
+import { findSession, focusedContent, useApp } from "../../stores/app";
 import { ChatHeader } from "./ChatHeader";
 import { Composer, type Options } from "./Composer";
 import { ChatTranscript } from "./ChatTranscript";
@@ -35,18 +35,8 @@ function Empty({ text, action }: { text: string; action?: { label: string; run: 
 export function ChatView() {
   const { t } = useTranslation();
   const state = useApp();
-  const {
-    selected,
-    accounts,
-    projects,
-    draft,
-    events,
-    send,
-    stop,
-    answer,
-    setOptions,
-    addProject,
-  } = state;
+  const selected = focusedContent(state);
+  const { accounts, projects, draft, events, send, stop, answer, setOptions, addProject } = state;
   const session = selected?.kind === "session" ? findSession(state, selected.id) : undefined;
   const sessionEvents = session ? events[session.id] : undefined;
   const items = useMemo(() => buildTranscript(sessionEvents ?? []), [sessionEvents]);
@@ -62,7 +52,12 @@ export function ChatView() {
       />
     );
   }
-  if (!selected || (selected.kind === "session" && !session))
+  if (
+    !selected ||
+    selected.kind === "terminal" ||
+    selected.kind === "command" ||
+    (selected.kind === "session" && !session)
+  )
     return <Empty text={t("chat.emptyPick")} />;
 
   const isDraft = selected.kind === "draft";
@@ -86,7 +81,7 @@ export function ChatView() {
         <ChatTranscript
           items={items}
           client={session?.client ?? "claude"}
-          onAnswer={(id, d) => void answer(id, d)}
+          onAnswer={(id, d) => session && void answer(session.id, id, d)}
         />
       )}
       <Composer
@@ -97,10 +92,17 @@ export function ChatView() {
         running={running}
         options={options}
         context={context}
-        onSend={send}
-        onStop={() => void stop()}
-        onOptions={(p) => (running ? setPending(p) : void setOptions(p))}
-        onAccount={(accountId) => void setOptions({ accountId })}
+        onSend={(text) =>
+          send(
+            selected.kind === "draft"
+              ? { draftProjectId: selected.projectId }
+              : { sessionId: selected.id },
+            text,
+          )
+        }
+        onStop={() => session && void stop(session.id)}
+        onOptions={(p) => (running ? setPending(p) : void setOptions(session?.id ?? null, p))}
+        onAccount={(accountId) => void setOptions(null, { accountId })}
       />
       <Dialog open={pending !== null} onOpenChange={(o) => !o && setPending(null)}>
         <DialogContent>
@@ -117,7 +119,7 @@ export function ChatView() {
             <button
               type="button"
               onClick={() => {
-                if (pending) void setOptions(pending);
+                if (pending) void setOptions(session?.id ?? null, pending);
                 setPending(null);
               }}
               className="rounded-[7px] bg-amber px-3 py-1 text-[12px] font-semibold text-on-amber"

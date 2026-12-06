@@ -1,6 +1,7 @@
 /**
  * The app's state: accounts, projects, sessions and every session's events,
- * plus the actions the window calls. Components read this store and call its
+ * each project's pane layout, terminals and saved commands, plus the actions
+ * the window calls. Components read this store and call its
  * actions; only this file talks to the backend API.
  */
 import { Channel } from "@tauri-apps/api/core";
@@ -13,14 +14,26 @@ import type {
   ApiError,
   PermissionDecision,
   Project,
+  SavedCommand,
   Session,
   UsageSnapshot,
 } from "../lib/api";
 import { fromStored, type TimedEvent } from "../features/chat/transcript";
+import { terminals, type Opener } from "../features/terminals/registry";
+import {
+  EMPTY_LAYOUT,
+  parseLayout,
+  place,
+  resize,
+  sameThing,
+  toStored,
+  type LayoutKind,
+  type PaneContent,
+  type ProjectLayout,
+} from "./layout";
 
-/** What the main area shows: a session, or a new-session draft in a project. */
-export type Selection =
-  { kind: "session"; id: string } | { kind: "draft"; projectId: string } | null;
+/** Where a message goes: an existing session, or a project's draft (creates the session). */
+export type SendTarget = { sessionId: string } | { draftProjectId: string };
 
 /** Options for the session the next message creates. */
 export type Draft = {
@@ -42,7 +55,16 @@ export type State = {
   sessions: Record<string, Session[]>;
   /** Events by session id; a key exists once the session's history is loaded. */
   events: Record<string, TimedEvent[]>;
-  selected: Selection;
+  /** The project whose panes are on screen. */
+  activeProject: string | null;
+  /** Pane layouts by project id; a project without one shows a single empty pane. */
+  layouts: Record<string, ProjectLayout>;
+  /** Open shells by project id (they live until closed, not across restarts). */
+  terminalsByProject: Record<string, { id: string }[]>;
+  /** Saved commands by project id. */
+  commands: Record<string, SavedCommand[]>;
+  /** Whether each registry terminal (`terminal:`, `command:`, `cli:` key) is running. */
+  running: Record<string, boolean>;
   draft: Draft;
   /** The last failed action, shown in the error bar until dismissed. */
   error: ApiError | null;
@@ -51,12 +73,30 @@ export type State = {
 /** What the window can do. */
 export type Actions = {
   load(): Promise<void>;
-  select(sel: Selection): Promise<void>;
-  /** Sends to the selected session (creating it from the draft first). False when it failed. */
-  send(text: string): Promise<boolean>;
-  answer(requestId: string, decision: PermissionDecision): Promise<void>;
-  stop(): Promise<void>;
-  setOptions(p: Partial<Draft>): Promise<void>;
+  /** Shows `content` in the focused pane of its project, which becomes the active one. */
+  open(content: PaneContent): Promise<void>;
+  focusPane(index: number): void;
+  setLayoutKind(kind: LayoutKind): void;
+  /** Puts `content` in pane `index` of the active project (moving it if shown elsewhere). */
+  placeInPane(index: number, content: PaneContent): void;
+  clearPane(index: number): void;
+  openTerminal(projectId: string): Promise<void>;
+  closeTerminal(id: string): Promise<void>;
+  addCommand(projectId: string, command: string): Promise<boolean>;
+  removeCommand(id: string): Promise<void>;
+  /** Starts the command unless it is running, then shows it. */
+  runCommand(id: string): Promise<void>;
+  stopCommand(id: string): Promise<void>;
+  /** Opens the session in the CLI view (the real CLI in a terminal). */
+  openCli(sessionId: string): Promise<void>;
+  /** Ends the CLI view and goes back to the chat. */
+  closeCli(sessionId: string): Promise<void>;
+  /** Sends a message (creating the session from the draft first). False when it failed. */
+  send(target: SendTarget, text: string): Promise<boolean>;
+  answer(sessionId: string, requestId: string, decision: PermissionDecision): Promise<void>;
+  stop(sessionId: string): Promise<void>;
+  /** Changes a session's options, or the draft's when `sessionId` is null. */
+  setOptions(sessionId: string | null, p: Partial<Draft>): Promise<void>;
   addProject(): Promise<void>;
   /** Adds a Claude account; null when it failed. */
   addAccount(name: string, color: string, useDefaultLogin: boolean): Promise<Account | null>;
@@ -75,7 +115,11 @@ export const initialState: State = {
   projects: [],
   sessions: {},
   events: {},
-  selected: null,
+  activeProject: null,
+  layouts: {},
+  terminalsByProject: {},
+  commands: {},
+  running: {},
   draft: { accountId: null, model: null, effort: null, permissionMode: null },
   error: null,
 };
@@ -86,6 +130,26 @@ export function findSession(state: State, id: string): Session | undefined {
     const s = list.find((x) => x.id === id);
     if (s) return s;
   }
+}
+
+/** The active project's layout. */
+export function activeLayout(state: State): ProjectLayout {
+  return (state.activeProject && state.layouts[state.activeProject]) || EMPTY_LAYOUT;
+}
+
+/** What the active project's focused pane shows. */
+export function focusedContent(state: State): PaneContent {
+  const l = activeLayout(state);
+  return l.panes[l.focus] ?? null;
+}
+
+/** The project a pane's content belongs to, if it still exists. */
+function projectOf(state: State, c: PaneContent): string | undefined {
+  if (!c) return undefined;
+  if (c.kind === "draft") return c.projectId;
+  if (c.kind === "session") return findSession(state, c.id)?.projectId;
+  const lists = c.kind === "terminal" ? state.terminalsByProject : state.commands;
+  return Object.entries(lists).find(([, list]) => list.some((x) => x.id === c.id))?.[0];
 }
 
 /** The app store. */
@@ -109,8 +173,72 @@ export const useApp = create<State & Actions>()((set, get) => {
     if (list) set((s) => ({ sessions: { ...s.sessions, [projectId]: list } }));
   }
 
+  /** Loads a session's stored history once. */
+  async function loadHistory(id: string) {
+    if (id in get().events || loading.has(id)) return;
+    loading.add(id);
+    const history = await attempt(() => api.sessionsMessages(id)).finally(() => loading.delete(id));
+    if (!history) return;
+    // Keep any live event that arrived while the history was loading.
+    set((s) => ({
+      events: { ...s.events, [id]: [...fromStored(history), ...(s.events[id] ?? [])] },
+    }));
+  }
+
+  /** Replaces a project's layout and saves it (one small row, so no debounce). */
+  function setLayout(projectId: string, change: (l: ProjectLayout) => ProjectLayout) {
+    const before = get().layouts[projectId] ?? EMPTY_LAYOUT;
+    const next = change(before);
+    set((s) => ({ layouts: { ...s.layouts, [projectId]: next } }));
+    const stored = toStored(next);
+    if (JSON.stringify(stored) !== JSON.stringify(toStored(before)))
+      void attempt(() => api.layoutsSave({ projectId, ...stored }));
+  }
+
+  /** Applies `change` to every pane of every project, saving the layouts it alters. */
+  function mapPanes(change: (p: PaneContent) => PaneContent) {
+    for (const [projectId, l] of Object.entries(get().layouts)) {
+      if (l.panes.some((p) => change(p) !== p))
+        setLayout(projectId, (x) => ({ ...x, panes: x.panes.map(change) }));
+    }
+  }
+
+  /** Sets which view the panes showing a session use. */
+  function setView(sessionId: string, view: "chat" | "cli") {
+    mapPanes((p) =>
+      p?.kind === "session" && p.id === sessionId && p.view !== view ? { ...p, view } : p,
+    );
+  }
+
+  /** Empties every pane that shows `content`. */
+  function clearEverywhere(content: PaneContent) {
+    mapPanes((p) => (sameThing(p, content) ? null : p));
+  }
+
+  /** Wraps an opener so a failure to start also reaches the error bar. */
+  function reported(open: Opener): Opener {
+    return (c, r, ch) =>
+      open(c, r, ch).catch((e: ApiError) => {
+        set({ error: e });
+        throw e;
+      });
+  }
+
+  // Terminal starts and exits from the registry. A CLI view whose CLI ended
+  // (the user quit it, or it crashed) hands its pane back to the chat.
+  terminals.subscribe((key, isRunning) => {
+    set((s) => ({ running: { ...s.running, [key]: isRunning } }));
+    if (isRunning || !key.startsWith("cli:")) return;
+    const sessionId = key.slice(4);
+    setView(sessionId, "chat");
+    const session = findSession(get(), sessionId);
+    if (session) void refreshSessions(session.projectId);
+  });
+
   /** Stores one live event for its own session, whichever session is on screen. */
   function onEvent(sessionId: string, event: AgentEvent) {
+    // `openCli` adds its divider itself; the live copy would duplicate it.
+    if (event.type === "cli_view") return;
     set((s) => ({
       events: {
         ...s.events,
@@ -147,8 +275,13 @@ export const useApp = create<State & Actions>()((set, get) => {
     set((s) => ({
       sessions: { ...s.sessions, [projectId]: [...(s.sessions[projectId] ?? []), session] },
       events: { ...s.events, [session.id]: [] },
-      selected: { kind: "session", id: session.id },
     }));
+    // The draft's pane becomes the new session's pane.
+    const content: PaneContent = { kind: "session", id: session.id, view: "chat" };
+    const l = get().layouts[projectId] ?? EMPTY_LAYOUT;
+    const index = l.panes.findIndex((p) => p?.kind === "draft" && p.projectId === projectId);
+    if (index >= 0) setLayout(projectId, (x) => place(x, index, content));
+    else await get().open(content);
     return session;
   }
 
@@ -165,36 +298,179 @@ export const useApp = create<State & Actions>()((set, get) => {
       const loaded = await attempt(() => Promise.all([api.accountsList(), api.projectsList()]));
       if (!loaded) return;
       const [accounts, projects] = loaded;
-      const lists = await Promise.all(projects.map((p) => attempt(() => api.sessionsList(p.id))));
+      const perProject = await Promise.all(
+        projects.map((p) =>
+          Promise.all([
+            attempt(() => api.sessionsList(p.id)),
+            attempt(() => api.commandsList(p.id)),
+            attempt(() => api.layoutsGet(p.id)),
+          ]),
+        ),
+      );
+      const layouts: Record<string, ProjectLayout> = {};
+      projects.forEach((p, i) => {
+        const [sessions, commands, layout] = perProject[i];
+        layouts[p.id] = parseLayout(layout ?? null, {
+          sessions: new Set((sessions ?? []).map((x) => x.id)),
+          commands: new Set((commands ?? []).map((x) => x.id)),
+        });
+      });
       set({
         ready: "ok",
         accounts,
         projects,
-        sessions: Object.fromEntries(projects.map((p, i) => [p.id, lists[i] ?? []])),
+        sessions: Object.fromEntries(projects.map((p, i) => [p.id, perProject[i][0] ?? []])),
+        commands: Object.fromEntries(projects.map((p, i) => [p.id, perProject[i][1] ?? []])),
+        layouts,
+        activeProject: projects[0]?.id ?? null,
         status: Object.fromEntries(accounts.map((a) => [a.id, "unknown" as const])),
       });
+      // Sessions restored into panes need their history.
+      for (const l of Object.values(layouts))
+        for (const p of l.panes) if (p?.kind === "session") void loadHistory(p.id);
       await Promise.all(accounts.map((a) => get().refreshAccount(a.id)));
     },
 
-    async select(sel) {
-      set({ selected: sel });
-      if (sel?.kind !== "session" || sel.id in get().events || loading.has(sel.id)) return;
-      loading.add(sel.id);
-      const history = await attempt(() => api.sessionsMessages(sel.id)).finally(() =>
-        loading.delete(sel.id),
-      );
-      if (!history) return;
-      // Keep any live event that arrived while the history was loading.
-      set((s) => ({
-        events: { ...s.events, [sel.id]: [...fromStored(history), ...(s.events[sel.id] ?? [])] },
-      }));
+    async open(content) {
+      const projectId = projectOf(get(), content);
+      if (!projectId) return;
+      set({ activeProject: projectId });
+      const l = get().layouts[projectId] ?? EMPTY_LAYOUT;
+      // Already on screen: focus it as it is (a CLI view stays a CLI view).
+      const shown = l.panes.findIndex((p) => sameThing(p, content));
+      if (shown >= 0) setLayout(projectId, (x) => ({ ...x, focus: shown }));
+      else setLayout(projectId, (x) => place(x, x.focus, content));
+      if (content?.kind === "session") await loadHistory(content.id);
     },
 
-    async send(text) {
-      const sel = get().selected;
-      let id: string | undefined;
-      if (sel?.kind === "draft") id = (await createFromDraft(sel.projectId, text))?.id;
-      else if (sel?.kind === "session") id = sel.id;
+    focusPane(index) {
+      const id = get().activeProject;
+      if (id) setLayout(id, (l) => ({ ...l, focus: index }));
+    },
+
+    setLayoutKind(kind) {
+      const id = get().activeProject;
+      if (id) setLayout(id, (l) => resize(l, kind));
+    },
+
+    placeInPane(index, content) {
+      const id = get().activeProject;
+      if (!id) return;
+      setLayout(id, (l) => ({ ...place(l, index, content), focus: index }));
+      if (content?.kind === "session") void loadHistory(content.id);
+    },
+
+    clearPane(index) {
+      const id = get().activeProject;
+      if (id) setLayout(id, (l) => place(l, index, null));
+    },
+
+    async openTerminal(projectId) {
+      const id = crypto.randomUUID();
+      set((s) => ({
+        terminalsByProject: {
+          ...s.terminalsByProject,
+          [projectId]: [...(s.terminalsByProject[projectId] ?? []), { id }],
+        },
+      }));
+      await get().open({ kind: "terminal", id });
+      await terminals.start(
+        `terminal:${id}`,
+        reported((c, r, ch) => api.ptyOpenShell(projectId, c, r, ch)),
+      );
+    },
+
+    async closeTerminal(id) {
+      clearEverywhere({ kind: "terminal", id });
+      set((s) => ({
+        terminalsByProject: Object.fromEntries(
+          Object.entries(s.terminalsByProject).map(([p, list]) => [
+            p,
+            list.filter((t) => t.id !== id),
+          ]),
+        ),
+      }));
+      await terminals.kill(`terminal:${id}`);
+    },
+
+    async addCommand(projectId, command) {
+      const saved = await attempt(() => api.commandsAdd(projectId, command));
+      if (!saved) return false;
+      set((s) => ({
+        commands: { ...s.commands, [projectId]: [...(s.commands[projectId] ?? []), saved] },
+      }));
+      return true;
+    },
+
+    async removeCommand(id) {
+      if ((await attempt(() => api.commandsRemove(id).then(() => true))) !== true) return;
+      clearEverywhere({ kind: "command", id });
+      set((s) => ({
+        commands: Object.fromEntries(
+          Object.entries(s.commands).map(([p, list]) => [p, list.filter((c) => c.id !== id)]),
+        ),
+      }));
+      await terminals.kill(`command:${id}`);
+    },
+
+    async runCommand(id) {
+      await get().open({ kind: "command", id });
+      const key = `command:${id}`;
+      if (!terminals.isRunning(key))
+        await terminals.start(
+          key,
+          reported((c, r, ch) => api.commandsRun(id, c, r, ch)),
+        );
+    },
+
+    async stopCommand(id) {
+      await terminals.kill(`command:${id}`);
+    },
+
+    async openCli(sessionId) {
+      const session = findSession(get(), sessionId);
+      if (!session) return;
+      const key = `cli:${sessionId}`;
+      let opened = false;
+      await terminals.start(
+        key,
+        reported((c, r, ch) =>
+          api.sessionsOpenCli(sessionId, c, r, ch).then((id) => {
+            opened = true;
+            return id;
+          }),
+        ),
+      );
+      if (!opened) return;
+      // The backend stored this divider; adding it here keeps one copy.
+      if (sessionId in get().events)
+        set((s) => ({
+          events: {
+            ...s.events,
+            [sessionId]: [...s.events[sessionId], { event: { type: "cli_view" }, at: Date.now() }],
+          },
+        }));
+      // Switch the panes already showing the session; else show it in the focused pane.
+      const content: PaneContent = { kind: "session", id: sessionId, view: "cli" };
+      const layout = get().layouts[session.projectId] ?? EMPTY_LAYOUT;
+      if (layout.panes.some((p) => sameThing(p, content))) setView(sessionId, "cli");
+      else await get().open(content);
+      await refreshSessions(session.projectId);
+    },
+
+    async closeCli(sessionId) {
+      setView(sessionId, "chat");
+      await terminals.kill(`cli:${sessionId}`);
+      await attempt(() => api.sessionsCloseCli(sessionId));
+      const session = findSession(get(), sessionId);
+      if (session) await refreshSessions(session.projectId);
+    },
+
+    async send(target, text) {
+      const id =
+        "sessionId" in target
+          ? target.sessionId
+          : (await createFromDraft(target.draftProjectId, text))?.id;
       if (!id) return false;
       const sessionId = id;
       const channel = new Channel<AgentEvent>();
@@ -209,28 +485,22 @@ export const useApp = create<State & Actions>()((set, get) => {
       return sent;
     },
 
-    async answer(requestId, decision) {
-      const sel = get().selected;
-      if (sel?.kind === "session")
-        await attempt(() => api.sessionsAnswerPermission(sel.id, requestId, decision));
+    async answer(sessionId, requestId, decision) {
+      await attempt(() => api.sessionsAnswerPermission(sessionId, requestId, decision));
     },
 
-    async stop() {
-      const sel = get().selected;
-      if (sel?.kind !== "session") return;
-      await attempt(() => api.sessionsStop(sel.id));
-      const session = findSession(get(), sel.id);
+    async stop(sessionId) {
+      await attempt(() => api.sessionsStop(sessionId));
+      const session = findSession(get(), sessionId);
       if (session) await refreshSessions(session.projectId);
     },
 
-    async setOptions(p) {
-      const sel = get().selected;
-      if (sel?.kind !== "session") {
+    async setOptions(sessionId, p) {
+      const session = sessionId ? findSession(get(), sessionId) : undefined;
+      if (!session) {
         set((s) => ({ draft: { ...s.draft, ...p } }));
         return;
       }
-      const session = findSession(get(), sel.id);
-      if (!session) return;
       const next = {
         model: session.model,
         effort: session.effort,
@@ -251,8 +521,9 @@ export const useApp = create<State & Actions>()((set, get) => {
       set((s) => ({
         projects: [...s.projects, project],
         sessions: { ...s.sessions, [project.id]: [] },
-        selected: { kind: "draft", projectId: project.id },
+        commands: { ...s.commands, [project.id]: [] },
       }));
+      await get().open({ kind: "draft", projectId: project.id });
     },
 
     async addAccount(name, color, useDefaultLogin) {

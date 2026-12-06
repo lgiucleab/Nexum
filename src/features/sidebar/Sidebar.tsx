@@ -9,7 +9,7 @@ import { Kbd } from "../../components/Kbd";
 import { PlusIcon, SearchIcon } from "../../components/icons";
 import type { Session } from "../../lib/api";
 import { modHeld, searchShortcut } from "../../lib/platform";
-import { useApp } from "../../stores/app";
+import { focusedContent, useApp } from "../../stores/app";
 import { buildTranscript, sessionLine, type TimedEvent } from "../chat/transcript";
 import { ProjectGroup } from "./ProjectGroup";
 import { SessionRow } from "./SessionRow";
@@ -24,10 +24,11 @@ function Row(props: { session: Session; shortcut: number | null }) {
   // Narrow selectors: a row re-renders only when its own session's events change.
   const sessionEvents = useApp((s) => s.events[props.session.id]);
   const account = useApp((s) => s.accounts.find((a) => a.id === props.session.accountId));
-  const active = useApp(
-    (s) => s.selected?.kind === "session" && s.selected.id === props.session.id,
-  );
-  const select = useApp((s) => s.select);
+  const active = useApp((s) => {
+    const c = focusedContent(s);
+    return c?.kind === "session" && c.id === props.session.id;
+  });
+  const open = useApp((s) => s.open);
   const line = useLine(sessionEvents);
   return (
     <SessionRow
@@ -36,7 +37,7 @@ function Row(props: { session: Session; shortcut: number | null }) {
       line={line}
       shortcut={props.shortcut}
       active={active}
-      onSelect={() => void select({ kind: "session", id: props.session.id })}
+      onSelect={() => void open({ kind: "session", id: props.session.id, view: "chat" })}
     />
   );
 }
@@ -46,8 +47,8 @@ export function Sidebar() {
   const { t } = useTranslation();
   const projects = useApp((s) => s.projects);
   const sessions = useApp((s) => s.sessions);
-  const selected = useApp((s) => s.selected);
-  const select = useApp((s) => s.select);
+  const selected = useApp(focusedContent);
+  const open = useApp((s) => s.open);
   const addProject = useApp((s) => s.addProject);
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
@@ -71,12 +72,12 @@ export function Sidebar() {
         search.current?.focus();
       } else if (/^[1-9]$/.test(e.key) && firstNine[Number(e.key) - 1]) {
         e.preventDefault();
-        void select({ kind: "session", id: firstNine[Number(e.key) - 1].id });
+        void open({ kind: "session", id: firstNine[Number(e.key) - 1].id, view: "chat" });
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [firstNine, select]);
+  }, [firstNine, open]);
 
   return (
     <aside className="flex w-[268px] flex-none flex-col border-r border-line bg-panel">
@@ -98,7 +99,7 @@ export function Sidebar() {
             key={project.id}
             project={project}
             drafting={selected?.kind === "draft" && selected.projectId === project.id}
-            onNewSession={() => void select({ kind: "draft", projectId: project.id })}
+            onNewSession={() => void open({ kind: "draft", projectId: project.id })}
           >
             {rows.map((s) => {
               const n = firstNine.indexOf(s);
