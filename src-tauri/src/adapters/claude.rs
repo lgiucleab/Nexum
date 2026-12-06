@@ -1,0 +1,574 @@
+//! Claude Code adapter. Runs `claude -p` in stream-json mode (one long-lived
+//! process per session, several turns over stdin) and translates its JSON
+//! lines into normalized [`AgentEvent`]s.
+//!
+//! Format notes (Claude Code 2.1.330, recorded in `tests/fixtures/claude/`):
+//! - `system/init` carries the `session_id` that `--resume` needs.
+//! - With `--include-partial-messages`, text arrives as `stream_event`
+//!   `content_block_delta`/`text_delta`; the later full `assistant` message
+//!   repeats it, so assistant *text* is ignored to avoid duplicates, while its
+//!   complete `tool_use` blocks become `ToolCall`s.
+//! - `user` messages carry `tool_result` blocks plus a `tool_use_result`
+//!   object with a `structuredPatch` for file edits.
+//! - `rate_limit_event` carries the five-hour and seven-day windows.
+//! - `result` ends a turn.
+
+use super::{
+    AccountRef, AdapterError, AgentAdapter, AgentSession, Capabilities, ClientKind, SpawnOptions,
+    Spawned, discovery,
+};
+use crate::events::{AgentEvent, PermissionDecision, UsageInfo};
+use async_trait::async_trait;
+use serde_json::Value;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::process::{Child, ChildStdin};
+use tokio::sync::mpsc;
+
+/// Launches Claude Code sessions.
+#[derive(Debug, Clone, Default)]
+pub struct ClaudeAdapter {
+    /// Explicit path to the `claude` executable (user setting); `None` = discovery.
+    pub cli_override: Option<PathBuf>,
+    /// Extra environment for the child process (used by tests; never credentials).
+    pub extra_env: Vec<(OsString, OsString)>,
+}
+
+#[async_trait]
+impl AgentAdapter for ClaudeAdapter {
+    fn supports(&self) -> Capabilities {
+        Capabilities {
+            chat: true,
+            // Permission cards arrive with the permission bridge (spike 3).
+            permissions: false,
+            usage: true,
+            resume: true,
+            terminal_only: false,
+        }
+    }
+
+    async fn spawn(
+        &self,
+        account: &AccountRef,
+        project_dir: &Path,
+        options: SpawnOptions,
+    ) -> Result<Spawned, AdapterError> {
+        let cli = discovery::find_cli(ClientKind::Claude, self.cli_override.as_deref())
+            .ok_or(AdapterError::CliNotFound(ClientKind::Claude))?;
+        let mut cmd = build_command(&cli, account, project_dir, &options);
+        cmd.envs(self.extra_env.iter().map(|(k, v)| (k, v)));
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| AdapterError::Spawn(e.to_string()))?;
+        let stdin = child.stdin.take();
+        let stdout = child.stdout.take().expect("stdout is piped");
+        let stderr = child.stderr.take().expect("stderr is piped");
+
+        let (tx, rx) = mpsc::channel(256);
+        let usage = Arc::new(Mutex::new(None));
+
+        // stdout → normalized events. Usage is also cached so `usage()` can answer
+        // without the caller tracking events.
+        let (out_tx, out_usage) = (tx.clone(), usage.clone());
+        tokio::spawn(async move {
+            let mut lines = BufReader::new(stdout).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                for event in parse_line(&line) {
+                    if let AgentEvent::Usage(u) = &event {
+                        *out_usage.lock().unwrap() = Some(u.clone());
+                    }
+                    if out_tx.send(event).await.is_err() {
+                        return; // nobody listens any more
+                    }
+                }
+            }
+        });
+        // stderr → Error events, so CLI warnings and crashes are visible.
+        tokio::spawn(async move {
+            let mut lines = BufReader::new(stderr).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                if !line.trim().is_empty()
+                    && tx.send(AgentEvent::Error { message: line }).await.is_err()
+                {
+                    return;
+                }
+            }
+        });
+
+        Ok(Spawned {
+            session: Box::new(ClaudeSession {
+                child,
+                stdin,
+                usage,
+                next_request: 0,
+            }),
+            events: rx,
+        })
+    }
+}
+
+/// One running `claude -p` process.
+pub struct ClaudeSession {
+    child: Child,
+    /// `None` after shutdown started (closing stdin tells the CLI to finish).
+    stdin: Option<ChildStdin>,
+    usage: Arc<Mutex<Option<UsageInfo>>>,
+    /// Counter for control-request ids.
+    next_request: u64,
+}
+
+impl ClaudeSession {
+    /// Writes one raw line to the CLI's stdin.
+    async fn write_line(&mut self, line: &str) -> Result<(), AdapterError> {
+        let stdin = self
+            .stdin
+            .as_mut()
+            .ok_or(AdapterError::Protocol("session is shut down".into()))?;
+        stdin.write_all(line.as_bytes()).await?;
+        stdin.flush().await?;
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl AgentSession for ClaudeSession {
+    async fn send_message(
+        &mut self,
+        text: &str,
+        attachments: &[PathBuf],
+    ) -> Result<(), AdapterError> {
+        if !attachments.is_empty() {
+            return Err(AdapterError::Unsupported("attachments (phase 1)"));
+        }
+        self.write_line(&encode_user_message(text)).await
+    }
+
+    async fn answer_permission(
+        &mut self,
+        _id: &str,
+        _decision: PermissionDecision,
+    ) -> Result<(), AdapterError> {
+        Err(AdapterError::Unsupported("permissions (spike 3)"))
+    }
+
+    fn usage(&self) -> Option<UsageInfo> {
+        self.usage.lock().unwrap().clone()
+    }
+
+    async fn interrupt(&mut self) -> Result<(), AdapterError> {
+        self.next_request += 1;
+        let req = serde_json::json!({
+            "type": "control_request",
+            "request_id": format!("nexum-{}", self.next_request),
+            "request": { "subtype": "interrupt" },
+        });
+        self.write_line(&format!("{req}\n")).await
+    }
+
+    async fn shutdown(&mut self) -> Result<(), AdapterError> {
+        // Closing stdin asks the CLI to finish cleanly; if it does not exit
+        // within a second, kill it so no orphan process is left behind.
+        self.stdin.take();
+        if tokio::time::timeout(Duration::from_secs(1), self.child.wait())
+            .await
+            .is_err()
+        {
+            self.child.kill().await?;
+        }
+        Ok(())
+    }
+}
+
+/// Arguments that put Claude Code in multi-turn stream-json mode.
+pub fn build_args(opts: &SpawnOptions) -> Vec<OsString> {
+    let mut args: Vec<OsString> = [
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--include-partial-messages",
+    ]
+    .into_iter()
+    .map(OsString::from)
+    .collect();
+    let mut flag = |name: &str, value: &Option<String>| {
+        if let Some(v) = value {
+            args.push(name.into());
+            args.push(v.into());
+        }
+    };
+    flag("--resume", &opts.resume);
+    flag("--model", &opts.model);
+    flag("--permission-mode", &opts.permission_mode);
+    args.extend(opts.extra_args.iter().map(OsString::from));
+    args
+}
+
+/// Builds the full command for a session without starting it, so tests can
+/// check program, arguments, environment and working folder.
+pub fn build_command(
+    cli: &Path,
+    account: &AccountRef,
+    project_dir: &Path,
+    opts: &SpawnOptions,
+) -> tokio::process::Command {
+    let mut cmd = tokio::process::Command::new(cli);
+    cmd.args(build_args(opts))
+        .current_dir(project_dir)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        // If Nexum crashes or drops the session, the CLI must not outlive it.
+        .kill_on_drop(true);
+    // `None` = the user's existing default login: leave the variable unset so
+    // the CLI uses its own default folder and its own existing sign-in.
+    if let Some(dir) = &account.config_dir {
+        cmd.env("CLAUDE_CONFIG_DIR", dir);
+    }
+    cmd
+}
+
+/// Encodes one user message as a stream-json input line (with trailing newline).
+pub fn encode_user_message(text: &str) -> String {
+    let msg = serde_json::json!({
+        "type": "user",
+        "message": { "role": "user", "content": text },
+    });
+    // serde_json escapes newlines inside strings, so this is always one line.
+    format!("{msg}\n")
+}
+
+/// Translates one stdout line into zero or more normalized events.
+pub fn parse_line(line: &str) -> Vec<AgentEvent> {
+    let line = line.trim();
+    if line.is_empty() {
+        return vec![];
+    }
+    let unknown = || {
+        vec![AgentEvent::Unknown {
+            raw: line.to_string(),
+        }]
+    };
+    let Ok(v) = serde_json::from_str::<Value>(line) else {
+        return unknown();
+    };
+    let str_of = |v: &Value| v.as_str().map(str::to_string);
+    match v["type"].as_str() {
+        Some("system") => match v["subtype"].as_str() {
+            Some("init") => vec![AgentEvent::SessionStarted {
+                cli_session_id: str_of(&v["session_id"]).unwrap_or_default(),
+                model: str_of(&v["model"]),
+            }],
+            // status, hooks, commands_changed, post_turn_summary: nothing for the UI yet.
+            _ => vec![],
+        },
+        Some("stream_event") => {
+            let delta = &v["event"]["delta"];
+            if v["event"]["type"] == "content_block_delta" && delta["type"] == "text_delta" {
+                str_of(&delta["text"])
+                    .map(|text| vec![AgentEvent::TextDelta { text }])
+                    .unwrap_or_default()
+            } else {
+                vec![]
+            }
+        }
+        Some("assistant") => content_blocks(&v)
+            .filter(|b| b["type"] == "tool_use")
+            .map(|b| AgentEvent::ToolCall {
+                id: str_of(&b["id"]).unwrap_or_default(),
+                name: str_of(&b["name"]).unwrap_or_default(),
+                input: b["input"].clone(),
+            })
+            .collect(),
+        Some("user") => {
+            let mut out: Vec<AgentEvent> = content_blocks(&v)
+                .filter(|b| b["type"] == "tool_result")
+                .map(|b| AgentEvent::ToolResult {
+                    id: str_of(&b["tool_use_id"]).unwrap_or_default(),
+                    output: b["content"].clone(),
+                    is_error: b["is_error"].as_bool().unwrap_or(false),
+                })
+                .collect();
+            out.extend(diff_from_tool_result(&v["tool_use_result"]));
+            out
+        }
+        Some("rate_limit_event") => vec![AgentEvent::Usage(usage_from_rate_limit(
+            &v["rate_limit_info"],
+        ))],
+        Some("result") => vec![AgentEvent::TurnEnd {
+            cost_usd: v["total_cost_usd"].as_f64(),
+            is_error: v["is_error"].as_bool().unwrap_or(false),
+        }],
+        _ => unknown(),
+    }
+}
+
+/// Iterates the content blocks of an `assistant`/`user` message (empty when
+/// the content is a plain string).
+fn content_blocks(v: &Value) -> impl Iterator<Item = &Value> {
+    v["message"]["content"].as_array().into_iter().flatten()
+}
+
+/// Builds a unified diff from Claude's `tool_use_result` (Write/Edit tools).
+/// New files have an empty `structuredPatch`, so their content becomes all `+` lines.
+fn diff_from_tool_result(r: &Value) -> Option<AgentEvent> {
+    let path = PathBuf::from(r["filePath"].as_str()?);
+    let mut unified = String::new();
+    if r["type"] == "create" {
+        let content = r["content"].as_str().unwrap_or_default();
+        let lines: Vec<&str> = content.lines().collect();
+        unified.push_str(&format!("@@ -0,0 +1,{} @@\n", lines.len()));
+        for l in lines {
+            unified.push_str(&format!("+{l}\n"));
+        }
+    } else {
+        for h in r["structuredPatch"].as_array()? {
+            unified.push_str(&format!(
+                "@@ -{},{} +{},{} @@\n",
+                h["oldStart"], h["oldLines"], h["newStart"], h["newLines"]
+            ));
+            for l in h["lines"].as_array().into_iter().flatten() {
+                unified.push_str(l.as_str().unwrap_or_default());
+                unified.push('\n');
+            }
+        }
+    }
+    (!unified.is_empty()).then_some(AgentEvent::Diff { path, unified })
+}
+
+/// Reads the five-hour and seven-day windows (utilization 0..1 → percent).
+fn usage_from_rate_limit(info: &Value) -> UsageInfo {
+    let window = |name: &str| {
+        let w = &info["unifiedWindows"][name];
+        (
+            w["utilization"].as_f64().map(|u| u * 100.0),
+            w["resetsAt"]
+                .as_i64()
+                .and_then(|s| chrono::DateTime::from_timestamp(s, 0)),
+        )
+    };
+    let (five_hour_pct, five_hour_resets_at) = window("five_hour");
+    let (seven_day_pct, seven_day_resets_at) = window("seven_day");
+    UsageInfo {
+        five_hour_pct,
+        five_hour_resets_at,
+        seven_day_pct,
+        seven_day_resets_at,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use uuid::Uuid;
+
+    const MULTI_TURN: &str = include_str!("../../tests/fixtures/claude/multi_turn.jsonl");
+    const RESUME: &str = include_str!("../../tests/fixtures/claude/resume.jsonl");
+    const TOOL_USE: &str = include_str!("../../tests/fixtures/claude/tool_use.jsonl");
+
+    /// Parses every line of a fixture into one flat event list.
+    fn parse_all(fixture: &str) -> Vec<AgentEvent> {
+        fixture.lines().flat_map(parse_line).collect()
+    }
+
+    /// Joins text deltas per turn (split at each `TurnEnd`).
+    fn texts_per_turn(events: &[AgentEvent]) -> Vec<String> {
+        let mut turns = vec![String::new()];
+        for e in events {
+            match e {
+                AgentEvent::TextDelta { text } => turns.last_mut().unwrap().push_str(text),
+                AgentEvent::TurnEnd { .. } => turns.push(String::new()),
+                _ => {}
+            }
+        }
+        turns.pop();
+        turns
+    }
+
+    #[test]
+    fn parses_multi_turn_fixture() {
+        let events = parse_all(MULTI_TURN);
+        match &events[0] {
+            AgentEvent::SessionStarted {
+                cli_session_id,
+                model,
+            } => {
+                assert!(!cli_session_id.is_empty());
+                assert_eq!(model.as_deref(), Some("claude-opus-5-5"));
+            }
+            other => panic!("first event should be SessionStarted, got {other:?}"),
+        }
+        let turns = texts_per_turn(&events);
+        assert_eq!(turns.len(), 2);
+        assert!(turns[0].to_lowercase().contains("one"), "{turns:?}");
+        assert!(turns[1].to_lowercase().contains("two"), "{turns:?}");
+    }
+
+    #[test]
+    fn parses_resume_fixture() {
+        let events = parse_all(RESUME);
+        assert_eq!(texts_per_turn(&events), vec!["one".to_string()]);
+    }
+
+    #[test]
+    fn parses_tool_use_fixture() {
+        let events = parse_all(TOOL_USE);
+        let call = events
+            .iter()
+            .find_map(|e| match e {
+                AgentEvent::ToolCall { id, name, input } if name == "Write" => {
+                    Some((id.clone(), input.clone()))
+                }
+                _ => None,
+            })
+            .expect("a Write tool call");
+        assert_eq!(call.1["content"], "hi");
+        assert!(events.iter().any(
+            |e| matches!(e, AgentEvent::ToolResult { id, is_error: false, .. } if *id == call.0)
+        ));
+        let diff = events
+            .iter()
+            .find_map(|e| match e {
+                AgentEvent::Diff { path, unified } => Some((path.clone(), unified.clone())),
+                _ => None,
+            })
+            .expect("a Diff for the new file");
+        assert!(diff.0.ends_with("hello.txt"));
+        assert!(diff.1.contains("+hi"), "{}", diff.1);
+    }
+
+    #[test]
+    fn parse_line_tolerates_unknown_and_garbage() {
+        assert!(matches!(
+            parse_line("not json").as_slice(),
+            [AgentEvent::Unknown { .. }]
+        ));
+        assert!(matches!(
+            parse_line(r#"{"type":"future_thing"}"#).as_slice(),
+            [AgentEvent::Unknown { .. }]
+        ));
+        assert!(parse_line("").is_empty());
+        // Known events that carry nothing for the UI are skipped, not Unknown.
+        assert!(
+            parse_line(r#"{"type":"system","subtype":"status","status":"requesting"}"#).is_empty()
+        );
+    }
+
+    #[test]
+    fn build_args_includes_resume() {
+        let args = build_args(&SpawnOptions {
+            resume: Some("abc".into()),
+            ..Default::default()
+        });
+        let args: Vec<_> = args
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        for flag in [
+            "-p",
+            "--input-format",
+            "--output-format",
+            "--verbose",
+            "--include-partial-messages",
+        ] {
+            assert!(
+                args.contains(&flag.to_string()),
+                "{flag} missing in {args:?}"
+            );
+        }
+        let i = args.iter().position(|a| a == "--resume").expect("--resume");
+        assert_eq!(args[i + 1], "abc");
+    }
+
+    #[test]
+    fn spawn_args_keep_paths_with_spaces_intact() {
+        let config = PathBuf::from("/data/Application Support/nexum/accounts/a b");
+        let project = PathBuf::from("/work/Código/mi app");
+        let account = AccountRef {
+            id: Uuid::now_v7(),
+            client: ClientKind::Claude,
+            config_dir: Some(config.clone()),
+        };
+        let cmd = build_command(
+            Path::new("/bin/claude"),
+            &account,
+            &project,
+            &SpawnOptions::default(),
+        );
+        let std = cmd.as_std();
+        assert_eq!(std.get_current_dir(), Some(project.as_path()));
+        let env: Vec<_> = std.get_envs().collect();
+        assert!(env.contains(&(
+            std::ffi::OsStr::new("CLAUDE_CONFIG_DIR"),
+            Some(config.as_os_str())
+        )));
+    }
+
+    #[test]
+    fn default_account_sets_no_config_dir() {
+        let account = AccountRef {
+            id: Uuid::now_v7(),
+            client: ClientKind::Claude,
+            config_dir: None,
+        };
+        let cmd = build_command(
+            Path::new("/bin/claude"),
+            &account,
+            Path::new("/p"),
+            &SpawnOptions::default(),
+        );
+        assert!(
+            cmd.as_std()
+                .get_envs()
+                .all(|(k, _)| k != "CLAUDE_CONFIG_DIR")
+        );
+    }
+
+    #[test]
+    fn encode_user_message_is_one_json_line() {
+        let line = encode_user_message("hola \"mundo\"\nsegunda");
+        assert!(line.ends_with('\n'));
+        assert_eq!(line.matches('\n').count(), 1);
+        let v: serde_json::Value = serde_json::from_str(line.trim_end()).unwrap();
+        assert_eq!(v["type"], "user");
+        assert_eq!(v["message"]["content"], "hola \"mundo\"\nsegunda");
+    }
+
+    #[test]
+    fn fixtures_contain_no_personal_data() {
+        let email = regex_lite_email();
+        for (name, f) in [
+            ("multi_turn", MULTI_TURN),
+            ("resume", RESUME),
+            ("tool_use", TOOL_USE),
+        ] {
+            for bad in ["/Users/", "/home/", "C:\\\\Users", "/private/tmp/"] {
+                assert!(!f.contains(bad), "{name} contains {bad}");
+            }
+            assert!(!email(f), "{name} contains an email address");
+        }
+    }
+
+    /// Minimal email detector (avoids a regex dependency for one test):
+    /// any `x@y.z` where the parts are alphanumeric-ish.
+    fn regex_lite_email() -> impl Fn(&str) -> bool {
+        |s: &str| {
+            s.match_indices('@').any(|(i, _)| {
+                let before = s[..i]
+                    .chars()
+                    .next_back()
+                    .is_some_and(|c| c.is_alphanumeric());
+                let after: String = s[i + 1..]
+                    .chars()
+                    .take_while(|c| c.is_alphanumeric() || *c == '.' || *c == '-')
+                    .collect();
+                before && after.contains('.') && !after.starts_with("example.com")
+            })
+        }
+    }
+}
