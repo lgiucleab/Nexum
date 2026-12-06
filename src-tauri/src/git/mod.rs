@@ -1,0 +1,378 @@
+//! Git through the user's `git` CLI (owner's decision: no libgit2). Every
+//! call runs git directly with an argument list (no shell), never prompts,
+//! and has a timeout, so a missing login or a dead remote fails instead of
+//! hanging.
+
+pub mod status;
+
+use serde::Serialize;
+pub use status::{ChangedFile, GitStatus};
+use std::ffi::OsStr;
+use std::path::Path;
+use std::time::Duration;
+
+/// How long a local read may take.
+pub const READ_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long pull and push may take (network).
+pub const NETWORK_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Why a git call failed. `code()` is what the UI translates.
+#[derive(Debug, thiserror::Error)]
+pub enum GitError {
+    #[error("git is not installed or not on PATH")]
+    Missing,
+    #[error("not a git repository")]
+    NotRepo,
+    /// git's own message (stderr, trimmed).
+    #[error("{0}")]
+    Failed(String),
+    #[error("git took too long")]
+    Timeout,
+}
+
+impl GitError {
+    /// Stable code for the frontend's translated error text.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Missing => "git.missing",
+            Self::NotRepo => "git.not_repo",
+            Self::Failed(_) => "git.failed",
+            Self::Timeout => "git.timeout",
+        }
+    }
+}
+
+/// Lines added and removed against HEAD, and untracked files.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+pub struct DiffCounts {
+    pub added: u32,
+    pub removed: u32,
+    pub untracked: u32,
+}
+
+/// `git <args>` in `dir`, set up never to ask for input.
+pub fn command<I, S>(dir: &Path, args: I) -> tokio::process::Command
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    let mut cmd = tokio::process::Command::new("git");
+    cmd.args(args)
+        .current_dir(dir)
+        // A missing login fails with git's message instead of waiting on a prompt.
+        .env("GIT_TERMINAL_PROMPT", "0")
+        // Reads must not take the index lock a running agent may need.
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        // English, stable output for the parsers.
+        .env("LC_ALL", "C")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console flash
+    cmd
+}
+
+/// Runs git and returns stdout; `stdin` is written to it when given, and
+/// `path` replaces PATH (tests use it to hide git).
+async fn run_full(
+    dir: &Path,
+    args: &[&OsStr],
+    timeout: Duration,
+    stdin: Option<&str>,
+    path: Option<&OsStr>,
+) -> Result<String, GitError> {
+    use tokio::io::AsyncWriteExt;
+    let mut cmd = command(dir, args);
+    if let Some(p) = path {
+        cmd.env("PATH", p);
+    }
+    if stdin.is_some() {
+        cmd.stdin(std::process::Stdio::piped());
+    }
+    let mut child = cmd.spawn().map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => GitError::Missing,
+        _ => GitError::Failed(e.to_string()),
+    })?;
+    if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
+        pipe.write_all(text.as_bytes())
+            .await
+            .map_err(|e| GitError::Failed(e.to_string()))?;
+    }
+    let out = tokio::time::timeout(timeout, child.wait_with_output())
+        .await
+        .map_err(|_| GitError::Timeout)?
+        .map_err(|e| GitError::Failed(e.to_string()))?;
+    if out.status.success() {
+        return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
+    }
+    let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+    Err(if err.contains("not a git repository") {
+        GitError::NotRepo
+    } else {
+        GitError::Failed(err)
+    })
+}
+
+/// Runs `git <args>` in `dir`; stdout on success.
+pub async fn run<S: AsRef<OsStr>>(
+    dir: &Path,
+    args: &[S],
+    timeout: Duration,
+) -> Result<String, GitError> {
+    let args: Vec<&OsStr> = args.iter().map(AsRef::as_ref).collect();
+    run_full(dir, &args, timeout, None, None).await
+}
+
+/// `run` with PATH replaced, so tests can make git disappear.
+#[cfg(test)]
+async fn run_with_path(
+    dir: &Path,
+    args: &[&str],
+    timeout: Duration,
+    path: &OsStr,
+) -> Result<String, GitError> {
+    let args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
+    run_full(dir, &args, timeout, None, Some(path)).await
+}
+
+/// Whether `dir` is inside a git working tree.
+pub async fn is_repo(dir: &Path) -> Result<bool, GitError> {
+    match run(dir, &["rev-parse", "--is-inside-work-tree"], READ_TIMEOUT).await {
+        Ok(out) => Ok(out.trim() == "true"),
+        Err(GitError::NotRepo) => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// Makes `dir` a git repository.
+pub async fn init(dir: &Path) -> Result<(), GitError> {
+    run(dir, &["init", "-q"], READ_TIMEOUT).await.map(|_| ())
+}
+
+/// The folder's status; None when it is not a repository.
+pub async fn status(dir: &Path) -> Result<Option<GitStatus>, GitError> {
+    match run(
+        dir,
+        &["status", "--porcelain=v2", "--branch", "-z"],
+        READ_TIMEOUT,
+    )
+    .await
+    {
+        Ok(out) => Ok(Some(status::parse(&out))),
+        Err(GitError::NotRepo) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Adds up `git diff --numstat -z` output (binary files count 0).
+fn add_numstat(out: &str, c: &mut DiffCounts) {
+    let mut tokens = out.split('\0');
+    while let Some(t) = tokens.next() {
+        let mut f = t.splitn(3, '\t');
+        let (Some(a), Some(r), Some(path)) = (f.next(), f.next(), f.next()) else {
+            continue;
+        };
+        c.added += a.parse::<u32>().unwrap_or(0);
+        c.removed += r.parse::<u32>().unwrap_or(0);
+        if path.is_empty() {
+            // A rename: the old and new paths follow as their own tokens.
+            tokens.next();
+            tokens.next();
+        }
+    }
+}
+
+/// Lines changed against HEAD plus untracked files; None for a non-repository.
+pub async fn diff_counts(dir: &Path) -> Result<Option<DiffCounts>, GitError> {
+    let Some(st) = status(dir).await? else {
+        return Ok(None);
+    };
+    let mut c = DiffCounts {
+        untracked: st.files.iter().filter(|f| f.code == '?').count() as u32,
+        ..Default::default()
+    };
+    if st.has_commits {
+        add_numstat(
+            &run(dir, &["diff", "--numstat", "-z", "HEAD"], READ_TIMEOUT).await?,
+            &mut c,
+        );
+    } else {
+        // No HEAD yet: staged files against nothing, then unstaged edits.
+        add_numstat(
+            &run(dir, &["diff", "--numstat", "-z", "--cached"], READ_TIMEOUT).await?,
+            &mut c,
+        );
+        add_numstat(
+            &run(dir, &["diff", "--numstat", "-z"], READ_TIMEOUT).await?,
+            &mut c,
+        );
+    }
+    Ok(Some(c))
+}
+
+/// Stages everything and commits it; the message goes through stdin so
+/// newlines and quotes reach git untouched.
+pub async fn commit_all(dir: &Path, message: &str) -> Result<(), GitError> {
+    run(dir, &["add", "-A"], READ_TIMEOUT).await?;
+    let args: Vec<&OsStr> = ["commit", "-q", "-F", "-"].iter().map(OsStr::new).collect();
+    run_full(dir, &args, READ_TIMEOUT, Some(message), None)
+        .await
+        .map(|_| ())
+}
+
+/// `git pull --ff-only`: never makes a merge commit on its own.
+pub async fn pull(dir: &Path) -> Result<(), GitError> {
+    run(dir, &["pull", "--ff-only"], NETWORK_TIMEOUT)
+        .await
+        .map(|_| ())
+}
+
+/// The push arguments: set the upstream on the first push.
+pub fn push_args(upstream: Option<&str>) -> Vec<&'static str> {
+    match upstream {
+        Some(_) => vec!["push"],
+        None => vec!["push", "-u", "origin", "HEAD"],
+    }
+}
+
+/// Pushes the current branch.
+pub async fn push(dir: &Path) -> Result<(), GitError> {
+    let st = status(dir).await?.ok_or(GitError::NotRepo)?;
+    run(dir, &push_args(st.upstream.as_deref()), NETWORK_TIMEOUT)
+        .await
+        .map(|_| ())
+}
+
+#[cfg(test)]
+pub(crate) mod testing {
+    //! Throwaway repositories for tests.
+    use std::path::Path;
+    use std::process::Command;
+
+    /// Runs git in `dir` and panics on failure (test setup only).
+    pub fn git(dir: &Path, args: &[&str]) {
+        let ok = Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        assert!(
+            ok.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&ok.stderr)
+        );
+    }
+
+    /// A new repository on `main` with a local identity (never the global config).
+    pub fn repo() -> tempfile::TempDir {
+        let d = tempfile::tempdir().unwrap();
+        git(d.path(), &["init", "-q", "-b", "main"]);
+        git(d.path(), &["config", "user.name", "Nexum Test"]);
+        git(d.path(), &["config", "user.email", "test@example.invalid"]);
+        git(d.path(), &["config", "commit.gpgsign", "false"]);
+        d
+    }
+
+    /// `repo()` with one committed file.
+    pub fn repo_with_commit() -> tempfile::TempDir {
+        let d = repo();
+        std::fs::write(d.path().join("a.txt"), "a\nb\n").unwrap();
+        git(d.path(), &["add", "-A"]);
+        git(d.path(), &["commit", "-q", "-m", "first"]);
+        d
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testing::*;
+    use super::*;
+
+    #[tokio::test]
+    async fn status_handles_odd_names() {
+        let d = repo_with_commit();
+        for name in ["a b.txt", "é.md", "it's.rs"] {
+            std::fs::write(d.path().join(name), "x").unwrap();
+        }
+        let s = status(d.path()).await.unwrap().unwrap();
+        let mut paths: Vec<_> = s.files.iter().map(|f| f.path.clone()).collect();
+        paths.sort();
+        assert_eq!(paths, ["a b.txt", "it's.rs", "é.md"]);
+        assert_eq!(s.branch.as_deref(), Some("main"));
+    }
+
+    #[tokio::test]
+    async fn not_a_repo_is_none() {
+        let d = tempfile::tempdir().unwrap();
+        assert_eq!(status(d.path()).await.unwrap(), None);
+        assert_eq!(diff_counts(d.path()).await.unwrap(), None);
+        assert!(!is_repo(d.path()).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn counts_tracked_and_untracked() {
+        let d = repo_with_commit();
+        std::fs::write(d.path().join("a.txt"), "a\nc\nd\n").unwrap();
+        std::fs::write(d.path().join("new.txt"), "n\n").unwrap();
+        let c = diff_counts(d.path()).await.unwrap().unwrap();
+        assert_eq!(
+            c,
+            DiffCounts {
+                added: 2,
+                removed: 1,
+                untracked: 1
+            }
+        );
+        // A repository without commits counts against the empty tree.
+        let u = repo();
+        std::fs::write(u.path().join("x.txt"), "1\n").unwrap();
+        git(u.path(), &["add", "x.txt"]);
+        assert_eq!(diff_counts(u.path()).await.unwrap().unwrap().added, 1);
+    }
+
+    #[tokio::test]
+    async fn commit_all_includes_untracked() {
+        let d = repo_with_commit();
+        std::fs::write(d.path().join("new.txt"), "n\n").unwrap();
+        commit_all(d.path(), "feat: add \"new\"\n\nBody line")
+            .await
+            .unwrap();
+        assert!(status(d.path()).await.unwrap().unwrap().files.is_empty());
+        let log = run(d.path(), &["log", "-1", "--format=%B"], READ_TIMEOUT)
+            .await
+            .unwrap();
+        assert_eq!(log.trim(), "feat: add \"new\"\n\nBody line");
+    }
+
+    #[test]
+    fn push_without_upstream_sets_it() {
+        assert_eq!(push_args(None), ["push", "-u", "origin", "HEAD"]);
+        assert_eq!(push_args(Some("origin/main")), ["push"]);
+    }
+
+    #[test]
+    fn git_never_prompts() {
+        let cmd = command(Path::new("."), ["status"]);
+        let prompt = cmd
+            .as_std()
+            .get_envs()
+            .find(|(k, _)| *k == "GIT_TERMINAL_PROMPT");
+        assert_eq!(prompt.and_then(|(_, v)| v), Some(std::ffi::OsStr::new("0")));
+    }
+
+    #[tokio::test]
+    async fn missing_git_is_reported() {
+        let empty = tempfile::tempdir().unwrap();
+        let err = run_with_path(
+            Path::new("."),
+            &["status"],
+            READ_TIMEOUT,
+            empty.path().as_os_str(),
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(err, GitError::Missing), "{err:?}");
+    }
+}

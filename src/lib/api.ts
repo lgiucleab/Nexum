@@ -18,6 +18,11 @@ export const ERROR_CODES = [
   "session.not_found",
   "cli.missing",
   "cli.failed",
+  "git.missing",
+  "git.not_repo",
+  "git.failed",
+  "git.timeout",
+  "git.empty_message",
 ] as const;
 
 /** Which official CLI. */
@@ -226,6 +231,31 @@ export type StoredLayout = { projectId: string; kind: string; panes: unknown };
 export const layoutsGet = (projectId: string) =>
   call<StoredLayout | null>("layouts_get", { projectId });
 export const layoutsSave = (layout: StoredLayout) => call<void>("layouts_save", { layout });
+/** One changed file; `code` is M, A, D, R, U (conflict) or ? (untracked). */
+export type ChangedFile = { path: string; code: string };
+/** A folder's git state (`git::GitStatus`). `branch` null = detached HEAD. */
+export type GitStatus = {
+  branch: string | null;
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+  hasCommits: boolean;
+  files: ChangedFile[];
+};
+/** Lines changed against HEAD, and untracked files. */
+export type DiffCounts = { added: number; removed: number; untracked: number };
+/** Which folder a git command works in: a session's, or a project's own. */
+export type GitTarget = { sessionId: string } | { projectId: string };
+/** The folder's git state; null when it is not a repository. */
+export const gitStatus = (target: GitTarget) => call<GitStatus | null>("git_status", target);
+export const gitCounts = (projectId: string) =>
+  call<DiffCounts | null>("git_counts", { projectId });
+/** Commits every change, untracked files included. */
+export const gitCommit = (target: GitTarget, message: string) =>
+  call<void>("git_commit", { ...target, message });
+export const gitPull = (target: GitTarget) => call<void>("git_pull", target);
+export const gitPush = (target: GitTarget) => call<void>("git_push", target);
+export const gitInit = (projectId: string) => call<void>("git_init", { projectId });
 export const ptyWrite = (id: string, data: string) => call<void>("pty_write", { id, data });
 export const ptyResize = (id: string, cols: number, rows: number) =>
   call<void>("pty_resize", { id, cols, rows });

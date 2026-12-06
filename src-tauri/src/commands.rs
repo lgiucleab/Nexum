@@ -10,6 +10,7 @@ use crate::adapters::discovery::find_cli;
 use crate::adapters::pty::{PtyEvent, PtyService, command_args};
 use crate::adapters::{AdapterError, AgentAdapter, ClientKind};
 use crate::events::{AgentEvent, PermissionDecision};
+use crate::git;
 use crate::layouts::{self, Layout};
 use crate::projects::commands::{self as saved, SavedCommand};
 use crate::projects::{self, Project};
@@ -68,6 +69,12 @@ impl From<AdapterError> for ApiError {
     }
 }
 
+impl From<crate::git::GitError> for ApiError {
+    fn from(e: crate::git::GitError) -> Self {
+        Self::new(e.code(), e)
+    }
+}
+
 impl From<std::io::Error> for ApiError {
     fn from(e: std::io::Error) -> Self {
         Self::new("storage.io", e)
@@ -84,6 +91,11 @@ pub const ERROR_CODES: &[&str] = &[
     "session.not_found",
     "cli.missing",
     "cli.failed",
+    "git.missing",
+    "git.not_repo",
+    "git.failed",
+    "git.timeout",
+    "git.empty_message",
 ];
 
 /// What the commands work with once the database is open.
@@ -499,6 +511,86 @@ pub async fn sessions_open_cli(
 #[tauri::command]
 pub async fn sessions_close_cli(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
     Ok(state.ready()?.sessions.close_cli(id, None).await?)
+}
+
+/// The folder a git command works in: the session's (its worktree, else
+/// its project) when one is given, else the project's.
+fn git_dir(
+    ready: &Ready,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+) -> Result<PathBuf, ApiError> {
+    if let Some(id) = session_id {
+        let session = sessions::get(&ready.db, id)?.ok_or(ServiceError::NotFound(id))?;
+        return Ok(ready.sessions.work_dir(&session)?);
+    }
+    let id = project_id.ok_or_else(|| ApiError::new("session.not_found", "no target"))?;
+    project_dir(ready, id)
+}
+
+/// The git state of a session's or a project's folder; None if not a repo.
+#[tauri::command]
+pub async fn git_status(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+) -> Result<Option<git::GitStatus>, ApiError> {
+    let dir = git_dir(state.ready()?, session_id, project_id)?;
+    Ok(git::status(&dir).await?)
+}
+
+/// Lines changed in a project's own folder, for the sidebar.
+#[tauri::command]
+pub async fn git_counts(
+    state: State<'_, AppState>,
+    project_id: Uuid,
+) -> Result<Option<git::DiffCounts>, ApiError> {
+    let dir = project_dir(state.ready()?, project_id)?;
+    Ok(git::diff_counts(&dir).await?)
+}
+
+/// Commits every change in the target folder.
+#[tauri::command]
+pub async fn git_commit(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    message: String,
+) -> Result<(), ApiError> {
+    if message.trim().is_empty() {
+        return Err(ApiError::new("git.empty_message", "empty commit message"));
+    }
+    let dir = git_dir(state.ready()?, session_id, project_id)?;
+    Ok(git::commit_all(&dir, &message).await?)
+}
+
+/// Fast-forwards the target folder from its upstream.
+#[tauri::command]
+pub async fn git_pull(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+) -> Result<(), ApiError> {
+    let dir = git_dir(state.ready()?, session_id, project_id)?;
+    Ok(git::pull(&dir).await?)
+}
+
+/// Pushes the target folder's branch.
+#[tauri::command]
+pub async fn git_push(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+) -> Result<(), ApiError> {
+    let dir = git_dir(state.ready()?, session_id, project_id)?;
+    Ok(git::push(&dir).await?)
+}
+
+/// Makes a project's folder a git repository.
+#[tauri::command]
+pub async fn git_init(state: State<'_, AppState>, project_id: Uuid) -> Result<(), ApiError> {
+    let dir = project_dir(state.ready()?, project_id)?;
+    Ok(git::init(&dir).await?)
 }
 
 /// A project's saved commands.

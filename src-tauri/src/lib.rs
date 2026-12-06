@@ -6,6 +6,7 @@ pub mod accounts;
 pub mod adapters;
 pub mod commands;
 pub mod events;
+pub mod git;
 pub mod layouts;
 pub mod projects;
 pub mod sessions;
@@ -60,6 +61,12 @@ pub fn run() {
             commands::commands_run,
             commands::layouts_get,
             commands::layouts_save,
+            commands::git_status,
+            commands::git_counts,
+            commands::git_commit,
+            commands::git_pull,
+            commands::git_push,
+            commands::git_init,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

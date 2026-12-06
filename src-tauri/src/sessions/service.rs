@@ -35,6 +35,8 @@ pub enum ServiceError {
     Storage(#[from] StorageError),
     #[error("session {0} is open in the CLI view")]
     InCliView(Uuid),
+    #[error(transparent)]
+    Git(#[from] crate::git::GitError),
 }
 
 impl ServiceError {
@@ -46,6 +48,7 @@ impl ServiceError {
             Self::Adapter(AdapterError::CliNotFound(_)) => "cli.missing",
             Self::Adapter(_) => "cli.failed",
             Self::Storage(e) => e.code(),
+            Self::Git(e) => e.code(),
         }
     }
 }
@@ -239,7 +242,7 @@ impl SessionService {
     }
 
     /// The folder a session's CLI runs in: its worktree, else the project.
-    fn work_dir(&self, session: &Session) -> Result<PathBuf, ServiceError> {
+    pub fn work_dir(&self, session: &Session) -> Result<PathBuf, ServiceError> {
         if let Some(w) = &session.worktree_path {
             return Ok(w.clone());
         }
