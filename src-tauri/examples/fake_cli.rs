@@ -14,8 +14,13 @@
 //!   Tests check that shutdown ends the whole process tree.
 //! - `crash`: on the first stdin line, prints the fixture's first line and
 //!   exits with code 3 (a CLI dying mid-turn).
+//! - `print`: prints the whole fixture once and exits with `FAKE_CLI_EXIT`
+//!   (default 0), like a one-shot command such as `claude auth status --json`.
 //! - `garbage`: like `replay`, but first prints invalid UTF-8 on stdout and
 //!   stderr, to test that readers survive it.
+//!
+//! In every mode, if `FAKE_CLI_ARGV_LOG` is set, one line with the arguments
+//! and the `CLAUDE_CONFIG_DIR` value is appended to it on startup.
 
 use std::io::{BufRead, Write};
 
@@ -23,6 +28,16 @@ use std::io::{BufRead, Write};
 fn main() {
     let mode = std::env::var("FAKE_CLI_MODE").unwrap_or_else(|_| "replay".into());
     let mut out = std::io::stdout();
+    if let Some(p) = std::env::var_os("FAKE_CLI_ARGV_LOG") {
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        let cfg = std::env::var("CLAUDE_CONFIG_DIR").unwrap_or_else(|_| "<unset>".into());
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(p)
+            .unwrap();
+        writeln!(f, "{} | CLAUDE_CONFIG_DIR={cfg}", args.join(" ")).unwrap();
+    }
     if mode == "spawn-child" {
         // Deliberately never waited on: it must outlive us unless Nexum kills the tree.
         #[allow(clippy::zombie_processes)]
@@ -52,6 +67,15 @@ fn main() {
     }
     let fixture = std::fs::read_to_string(std::env::var("FAKE_CLI_FIXTURE").expect("fixture"))
         .expect("readable fixture");
+    if mode == "print" {
+        out.write_all(fixture.as_bytes()).unwrap();
+        out.flush().unwrap();
+        let code = std::env::var("FAKE_CLI_EXIT")
+            .ok()
+            .and_then(|c| c.parse().ok())
+            .unwrap_or(0);
+        std::process::exit(code);
+    }
     let mut lines = fixture.lines();
     let mut log = std::env::var_os("FAKE_CLI_STDIN_LOG").map(|p| {
         std::fs::OpenOptions::new()

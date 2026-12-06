@@ -1,0 +1,9 @@
+{
+  "loggedIn": false,
+  "authMethod": "none",
+  "apiProvider": "firstParty",
+  "analyticsDisabled": false,
+  "loginExpiresAt": null,
+  "consoleProfileSignInOffered": true,
+  "configDirectory": "/TMP/emptycfg"
+}
