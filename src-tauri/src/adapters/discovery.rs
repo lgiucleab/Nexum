@@ -94,6 +94,74 @@ pub fn find_in(
     search(extra)
 }
 
+/// Marks the PATH in the login shell's output, so banners printed by the
+/// user's rc files are ignored.
+const PATH_MARK: &str = "__NEXUM_PATH__";
+
+/// Returns the PATH that `shell` sets up as a login shell, or `None` if it
+/// fails, prints no marked PATH, or takes longer than `timeout`.
+/// Needed because apps started from Finder or a desktop launcher get a bare
+/// PATH without the user's node, bun or Homebrew folders.
+pub fn login_shell_path(shell: &Path, timeout: std::time::Duration) -> Option<OsString> {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+    let script = format!("printf '{PATH_MARK}%s{PATH_MARK}' \"$PATH\"");
+    let mut child = Command::new(shell)
+        .args(["-l", "-c", &script])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut stdout = child.stdout.take()?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    // Read on a thread so a shell whose rc files block cannot freeze startup.
+    std::thread::spawn(move || {
+        let mut out = String::new();
+        let _ = stdout.read_to_string(&mut out);
+        let _ = tx.send(out);
+    });
+    let Ok(out) = rx.recv_timeout(timeout) else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return None;
+    };
+    let _ = child.wait();
+    let path = out.split(PATH_MARK).nth(1)?;
+    (!path.is_empty()).then(|| OsString::from(path))
+}
+
+/// Joins `first` and then the entries of `then` that `first` does not have.
+pub fn merge_paths(first: &OsString, then: &OsString) -> Option<OsString> {
+    let mut dirs: Vec<PathBuf> = std::env::split_paths(first).collect();
+    for d in std::env::split_paths(then) {
+        if !dirs.contains(&d) {
+            dirs.push(d);
+        }
+    }
+    std::env::join_paths(dirs).ok()
+}
+
+/// On macOS/Linux, merges the login shell's PATH into Nexum's own, so CLI
+/// discovery and every child process see the user's usual tools.
+/// Must run at startup, before any other thread exists.
+pub fn adopt_login_shell_path() {
+    #[cfg(unix)]
+    {
+        let shell = std::env::var_os("SHELL").unwrap_or_else(|| "/bin/sh".into());
+        let Some(login) = login_shell_path(Path::new(&shell), std::time::Duration::from_secs(3))
+        else {
+            return;
+        };
+        let current = std::env::var_os("PATH").unwrap_or_default();
+        if let Some(merged) = merge_paths(&login, &current) {
+            // SAFETY: called first thing in `run`, before Tauri or tokio start
+            // any thread, so nothing can read the environment concurrently.
+            unsafe { std::env::set_var("PATH", merged) };
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -201,5 +269,44 @@ mod tests {
                 ("XDG_CACHE_HOME", d.join("cache")),
             ]
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn login_shell_path_reads_sh() {
+        let p = login_shell_path(Path::new("/bin/sh"), std::time::Duration::from_secs(5))
+            .expect("a PATH from /bin/sh");
+        assert!(std::env::split_paths(&p).any(|d| d == Path::new("/usr/bin")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn login_shell_path_ignores_noise_and_gives_up_on_hangs() {
+        let d = tempfile::tempdir().unwrap();
+        let noisy = d.path().join("noisy");
+        fs::write(
+            &noisy,
+            "#!/bin/sh\necho 'Welcome!'\nprintf '__NEXUM_PATH__/a:/b__NEXUM_PATH__'\necho bye\n",
+        )
+        .unwrap();
+        let hangs = d.path().join("hangs");
+        fs::write(&hangs, "#!/bin/sh\nsleep 30\n").unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        for f in [&noisy, &hangs] {
+            fs::set_permissions(f, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let t = std::time::Duration::from_secs(2);
+        assert_eq!(login_shell_path(&noisy, t), Some(OsString::from("/a:/b")));
+        let start = std::time::Instant::now();
+        assert_eq!(login_shell_path(&hangs, t), None);
+        assert!(start.elapsed() < std::time::Duration::from_secs(4));
+    }
+
+    #[test]
+    fn merge_paths_puts_first_ahead_without_duplicates() {
+        let join = |v: &[&str]| std::env::join_paths(v).unwrap();
+        let merged = merge_paths(&join(&["/x", "/usr/bin"]), &join(&["/usr/bin", "/y"])).unwrap();
+        let dirs: Vec<PathBuf> = std::env::split_paths(&merged).collect();
+        assert_eq!(dirs, ["/x", "/usr/bin", "/y"].map(PathBuf::from));
     }
 }

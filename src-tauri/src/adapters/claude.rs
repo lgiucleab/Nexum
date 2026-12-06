@@ -352,6 +352,14 @@ pub fn build_command(
         .stderr(std::process::Stdio::piped())
         // If Nexum crashes or drops the session, the CLI must not outlive it.
         .kill_on_drop(true);
+    // A CLI installed with npm or bun runs through `node`/`bun`, which usually
+    // sits next to it: put its folder first so the shebang finds it.
+    if let Some(dir) = cli.parent() {
+        let current = std::env::var_os("PATH").unwrap_or_default();
+        if let Some(path) = discovery::merge_paths(&dir.as_os_str().to_owned(), &current) {
+            cmd.env("PATH", path);
+        }
+    }
     // `None` = the user's existing default login: leave the variable unset so
     // the CLI uses its own default folder and its own existing sign-in.
     if let Some(dir) = &account.config_dir {
@@ -557,6 +565,25 @@ mod tests {
         }
         turns.pop();
         turns
+    }
+
+    #[test]
+    fn build_command_puts_cli_folder_first_on_path() {
+        let cli = std::env::temp_dir().join("bin-dir").join("claude");
+        let account = AccountRef {
+            id: uuid::Uuid::now_v7(),
+            client: ClientKind::Claude,
+            config_dir: None,
+        };
+        let cmd = build_command(&cli, &account, Path::new("."), &SpawnOptions::default());
+        let path = cmd
+            .as_std()
+            .get_envs()
+            .find(|(k, _)| *k == "PATH")
+            .and_then(|(_, v)| v)
+            .expect("PATH set on the child");
+        let first = std::env::split_paths(path).next();
+        assert_eq!(first.as_deref(), cli.parent());
     }
 
     #[test]
