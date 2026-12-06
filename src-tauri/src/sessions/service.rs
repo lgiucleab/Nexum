@@ -447,7 +447,10 @@ impl Pump {
                         decision: PermissionDecision::Allow,
                         automatic: true,
                     };
+                    // Emitted like any other request, so the live chat shows
+                    // the same entries a reopened one does.
                     store(&e, "assistant");
+                    self.emit(&e);
                     store(&answered, "system");
                     self.emit(&answered);
                     return true;

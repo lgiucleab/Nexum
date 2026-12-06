@@ -241,19 +241,23 @@ async fn always_allow_rule_auto_answers() {
         got.lock().unwrap()
     );
     let events = got.lock().unwrap().clone();
+    // Live events match what is stored: the request, then its automatic answer.
+    let request = events
+        .iter()
+        .position(|e| matches!(e, AgentEvent::PermissionRequest { .. }));
+    let answer = events.iter().position(|e| {
+        matches!(
+            e,
+            AgentEvent::PermissionAnswered {
+                automatic: true,
+                ..
+            }
+        )
+    });
     assert!(
-        !events
-            .iter()
-            .any(|e| matches!(e, AgentEvent::PermissionRequest { .. })),
+        matches!((request, answer), (Some(r), Some(a)) if r < a),
         "{events:?}"
     );
-    assert!(events.iter().any(|e| matches!(
-        e,
-        AgentEvent::PermissionAnswered {
-            automatic: true,
-            ..
-        }
-    )));
     let sent = std::fs::read_to_string(&e.stdin).unwrap();
     assert!(
         sent.contains("control_response") && sent.contains("\"allow\""),
