@@ -56,8 +56,15 @@ async fn run_cli_returns_stderr_when_a_successful_run_printed_nothing_on_stdout(
         ("FAKE_CLI_STDERR".into(), "[]\r\n".into()),
         ("FAKE_CLI_FIXTURE".into(), fixture.into()),
     ];
-    let out = run_cli(ClientKind::Gemini, &common::fake_cli(), &acc, &[], LIST_TIMEOUT, &env)
-        .await
-        .unwrap();
+    let out = run_cli(
+        ClientKind::Gemini,
+        &common::fake_cli(),
+        &acc,
+        &[],
+        LIST_TIMEOUT,
+        &env,
+    )
+    .await
+    .unwrap();
     assert_eq!(out.trim(), "[]");
 }

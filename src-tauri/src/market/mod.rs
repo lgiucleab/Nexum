@@ -14,6 +14,9 @@ pub mod filter;
 pub mod gemini;
 #[cfg(test)]
 mod gemini_tests;
+pub mod opencode;
+#[cfg(test)]
+mod opencode_tests;
 pub mod runner;
 
 use crate::adapters::AdapterError;

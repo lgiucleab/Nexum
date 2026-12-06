@@ -1,0 +1,15 @@
+┌  MCP Servers
+│
+●  ✗ test-stdio [90mfailed
+│      MCP error -32000: Connection closed
+│      [90m/usr/bin/true --api-key dummysecret
+│
+●  ✗ test-http [90mfailed
+│      SSE error: getaddrinfo ENOTFOUND example.invalid
+│      [90mhttps://example.invalid/mcp?key=dummysecret
+│
+●  ○ off [90mdisabled
+│      [90mhttps://example.invalid/off
+│
+└  3 server(s)
+

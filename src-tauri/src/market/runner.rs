@@ -57,7 +57,11 @@ pub async fn run_cli(
     let stderr = String::from_utf8_lossy(&out.stderr).replace("\r\n", "\n");
     if out.status.success() {
         // Some CLIs print their result on stderr (`gemini extensions list`).
-        return Ok(if stdout.trim().is_empty() { stderr } else { stdout });
+        return Ok(if stdout.trim().is_empty() {
+            stderr
+        } else {
+            stdout
+        });
     }
     let message = if stderr.trim().is_empty() {
         stdout

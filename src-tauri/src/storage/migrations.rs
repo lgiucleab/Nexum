@@ -95,6 +95,16 @@ pub const MIGRATIONS: &[&str] = &[
     CREATE INDEX commands_by_project ON commands (project_id, created_at);
     CREATE UNIQUE INDEX layouts_by_project ON layouts (project_id);
     "#,
+    // 4: OpenCode plugins installed through Nexum, per account. OpenCode has
+    // no list command and Nexum never reads its config (it can hold keys).
+    r#"
+    CREATE TABLE market_installs (
+        account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        package TEXT NOT NULL,
+        installed_at INTEGER NOT NULL,
+        PRIMARY KEY (account_id, package)
+    );
+    "#,
 ];
 
 /// The schema version a fully migrated database has.
