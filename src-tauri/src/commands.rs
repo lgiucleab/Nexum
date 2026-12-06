@@ -7,7 +7,7 @@ use crate::accounts::claude::{AccountStatus, auth_status, login_command, new_acc
 use crate::accounts::{self, Account};
 use crate::adapters::claude::ClaudeAdapter;
 use crate::adapters::discovery::find_cli;
-use crate::adapters::pty::{PtyEvent, PtyService, shell_args};
+use crate::adapters::pty::{PtyEvent, PtyService, command_args};
 use crate::adapters::{AdapterError, AgentAdapter, ClientKind};
 use crate::events::{AgentEvent, PermissionDecision};
 use crate::layouts::{self, Layout};
@@ -466,12 +466,14 @@ pub async fn sessions_open_cli(
 ) -> Result<String, ApiError> {
     let sessions = &state.ready()?.sessions;
     let launch = sessions.open_cli(id).await?;
+    let token = launch.token;
     let on_exit = Box::new(move || {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             use tauri::Manager;
             if let Ok(ready) = &app.state::<AppState>().0 {
-                let _ = ready.sessions.close_cli(id).await;
+                // Only this view's exit: a newer view of the session may be open.
+                let _ = ready.sessions.close_cli(id, Some(token)).await;
             }
         });
     });
@@ -488,7 +490,7 @@ pub async fn sessions_open_cli(
     );
     if opened.is_err() {
         // No terminal means no CLI view: don't leave the chat blocked.
-        sessions.close_cli(id).await?;
+        sessions.close_cli(id, Some(token)).await?;
     }
     opened
 }
@@ -496,7 +498,7 @@ pub async fn sessions_open_cli(
 /// Marks the CLI view closed (the frontend killed its terminal).
 #[tauri::command]
 pub async fn sessions_close_cli(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
-    Ok(state.ready()?.sessions.close_cli(id).await?)
+    Ok(state.ready()?.sessions.close_cli(id, None).await?)
 }
 
 /// A project's saved commands.
@@ -544,7 +546,8 @@ pub fn commands_run(
     open_pty(
         &pty,
         &shell,
-        &shell_args(&shell, &c.command),
+        &command_args(&shell, &c.command, &std::env::temp_dir())
+            .map_err(|e| ApiError::new("storage.io", e))?,
         &[],
         &project_dir(ready, c.project_id)?,
         cols,

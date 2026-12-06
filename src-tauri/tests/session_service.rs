@@ -543,7 +543,7 @@ async fn chat_send_is_refused_while_cli_view_is_open() {
     let (sink, got) = collector();
     let err = e.svc.send(s.id, "hi", sink.clone()).await.unwrap_err();
     assert_eq!(err.code(), "session.in_cli_view");
-    e.svc.close_cli(s.id).await.unwrap();
+    e.svc.close_cli(s.id, None).await.unwrap();
     assert_eq!(
         sessions::get(&e.db, s.id).unwrap().unwrap().mode,
         sessions::SessionMode::Chat
@@ -552,4 +552,22 @@ async fn chat_send_is_refused_while_cli_view_is_open() {
     assert!(wait_for(&got, 10, turn_ended(1)).await);
     let argv = std::fs::read_to_string(&e.argv).unwrap();
     assert!(argv.contains("--resume"), "{argv}");
+}
+
+#[tokio::test]
+async fn a_stale_cli_exit_does_not_unlock_a_newer_cli_view() {
+    let e = env(&["resume.jsonl"]);
+    let s = e.session();
+    let first = e.svc.open_cli(s.id).await.unwrap();
+    let second = e.svc.open_cli(s.id).await.unwrap();
+    // The first PTY's exit arrives after the second view opened.
+    e.svc.close_cli(s.id, Some(first.token)).await.unwrap();
+    let (sink, _got) = collector();
+    let err = e.svc.send(s.id, "hi", sink).await.unwrap_err();
+    assert_eq!(err.code(), "session.in_cli_view");
+    e.svc.close_cli(s.id, Some(second.token)).await.unwrap();
+    assert_eq!(
+        sessions::get(&e.db, s.id).unwrap().unwrap().mode,
+        sessions::SessionMode::Chat
+    );
 }

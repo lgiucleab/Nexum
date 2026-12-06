@@ -226,8 +226,42 @@ pub fn shell_args(shell: &Path, command: &str) -> Vec<OsString> {
         .collect()
 }
 
+/// Arguments that make `shell` run a saved command. cmd.exe cannot take a
+/// quoted command line safely (the PTY quotes `"` as `\"`, which cmd does not
+/// understand), so for cmd the command is written to a `.cmd` file in
+/// `script_dir` and that file is run instead.
+pub fn command_args(
+    shell: &Path,
+    command: &str,
+    script_dir: &Path,
+) -> std::io::Result<Vec<OsString>> {
+    let text = shell.to_string_lossy().to_lowercase();
+    let name = text.rsplit(['/', '\\']).next().unwrap_or("");
+    if name.strip_suffix(".exe").unwrap_or(name) != "cmd" {
+        return Ok(shell_args(shell, command));
+    }
+    // shortcut: one file per run, left in the temp folder; clean up if it ever matters.
+    let file = script_dir.join(format!("nexum-{}.cmd", uuid::Uuid::now_v7()));
+    std::fs::write(&file, format!("@echo off\r\n{command}\r\n"))?;
+    Ok(vec!["/C".into(), file.into_os_string()])
+}
+
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn cmd_runs_commands_from_a_script_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let cmd = r#"npm run x -- --name "a b""#;
+        let args =
+            command_args(Path::new("C:\\Windows\\System32\\cmd.exe"), cmd, dir.path()).unwrap();
+        assert_eq!(args[0], "/C");
+        let script = std::fs::read_to_string(Path::new(&args[1])).unwrap();
+        assert!(script.contains(cmd), "{script}");
+        // Other shells take the line as one argument.
+        let sh = command_args(Path::new("/bin/zsh"), cmd, dir.path()).unwrap();
+        assert_eq!(sh, shell_args(Path::new("/bin/zsh"), cmd));
+    }
 
     #[test]
     fn shell_args_per_shell() {

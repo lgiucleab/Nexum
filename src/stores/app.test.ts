@@ -347,3 +347,28 @@ test("openCli on a CLI that is still running shows it again", async () => {
   expect(calls.sessionsOpenCli).toHaveLength(1);
   expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "cli" });
 });
+
+test("a session whose CLI view still runs opens in the CLI view", async () => {
+  await useApp.getState().load();
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().openCli("s1");
+  useApp.getState().clearPane(0);
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "cli" });
+  useApp.getState().setLayoutKind("two");
+  useApp.getState().placeInPane(1, { kind: "session", id: "s1", view: "chat" });
+  expect(useApp.getState().layouts.p1.panes).toEqual([
+    null,
+    { kind: "session", id: "s1", view: "cli" },
+  ]);
+});
+
+test("dropping another project's session is ignored", async () => {
+  const other: Project = { id: "p2", name: "site", path: "/q", createdAt: 2 };
+  impl.projectsList = () => [project, other];
+  impl.sessionsList = (projectId) =>
+    projectId === "p2" ? [session("s9", { projectId: "p2" })] : [session("s1")];
+  await useApp.getState().load();
+  useApp.getState().placeInPane(0, { kind: "session", id: "s9", view: "chat" });
+  expect(useApp.getState().layouts.p1.panes).toEqual([null]);
+});

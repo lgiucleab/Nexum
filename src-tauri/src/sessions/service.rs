@@ -10,7 +10,7 @@ use crate::events::{AgentEvent, PermissionDecision};
 use crate::storage::{Db, StorageError};
 use crate::{accounts, projects, sessions, usage};
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
@@ -89,6 +89,8 @@ impl Live {
 pub struct CliLaunch {
     pub spec: crate::accounts::claude::LaunchSpec,
     pub cwd: PathBuf,
+    /// Names this opening of the view, so a late exit of an older one can't close it.
+    pub token: u64,
 }
 
 /// Owns every live CLI process.
@@ -98,7 +100,9 @@ pub struct SessionService {
     live: StdMutex<HashMap<Uuid, Arc<Live>>>,
     /// Sessions whose CLI view is open. In memory only: after a restart no
     /// terminal is running, so nothing may stay blocked.
-    in_cli: StdMutex<HashSet<Uuid>>,
+    in_cli: StdMutex<HashMap<Uuid, u64>>,
+    /// The last CLI-view token handed out.
+    cli_tokens: AtomicU64,
 }
 
 impl SessionService {
@@ -108,7 +112,8 @@ impl SessionService {
             db,
             adapters,
             live: StdMutex::new(HashMap::new()),
-            in_cli: StdMutex::new(HashSet::new()),
+            in_cli: StdMutex::new(HashMap::new()),
+            cli_tokens: AtomicU64::new(0),
         }
     }
 
@@ -127,12 +132,16 @@ impl SessionService {
         let session =
             sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
         // The CLI view owns the conversation: two CLIs on one id would fork it.
-        if self.in_cli.lock().unwrap().contains(&session_id) {
+        if self.in_cli.lock().unwrap().contains_key(&session_id) {
             return Err(ServiceError::InCliView(session_id));
         }
         let live = self.live(session_id);
         *live.sink.lock().unwrap() = Some(on_event);
         let mut process = live.process.lock().await;
+        // Checked again: the CLI view may have opened while this send waited.
+        if self.in_cli.lock().unwrap().contains_key(&session_id) {
+            return Err(ServiceError::InCliView(session_id));
+        }
         let user = AgentEvent::UserMessage { text: text.into() };
         messages::append(&self.db, session_id, "user", &user)?;
         live.emit(&user);
@@ -308,24 +317,45 @@ impl SessionService {
             &options,
             new_id.as_deref(),
         )?;
+        // Locked before the chat stops, so no send can start a chat CLI in between.
+        let token = self.cli_tokens.fetch_add(1, Ordering::SeqCst) + 1;
+        self.in_cli.lock().unwrap().insert(session_id, token);
         let live = self.live(session_id);
-        stop_live(&self.db, session_id, &live).await?;
-        if let Some(id) = &new_id {
-            sessions::set_cli_session_id(&self.db, session_id, Some(id))?;
+        let switched: Result<(), ServiceError> = async {
+            stop_live(&self.db, session_id, &live).await?;
+            if let Some(id) = &new_id {
+                sessions::set_cli_session_id(&self.db, session_id, Some(id))?;
+            }
+            sessions::set_mode(&self.db, session_id, sessions::SessionMode::Cli)?;
+            let e = AgentEvent::CliView;
+            messages::append(&self.db, session_id, "system", &e)?;
+            live.emit(&e);
+            Ok(())
         }
-        sessions::set_mode(&self.db, session_id, sessions::SessionMode::Cli)?;
-        self.in_cli.lock().unwrap().insert(session_id);
-        let e = AgentEvent::CliView;
-        messages::append(&self.db, session_id, "system", &e)?;
-        live.emit(&e);
-        Ok(CliLaunch { spec, cwd })
+        .await;
+        if let Err(e) = switched {
+            self.close_cli(session_id, Some(token)).await?;
+            return Err(e);
+        }
+        Ok(CliLaunch { spec, cwd, token })
     }
 
     /// The CLI view closed (its terminal exited or the user switched back):
-    /// the chat may send again, resuming the same conversation.
-    pub async fn close_cli(&self, session_id: Uuid) -> Result<(), ServiceError> {
+    /// the chat may send again, resuming the same conversation. With a token,
+    /// only that opening of the view is closed; a newer one stays open.
+    pub async fn close_cli(
+        &self,
+        session_id: Uuid,
+        token: Option<u64>,
+    ) -> Result<(), ServiceError> {
         sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
-        self.in_cli.lock().unwrap().remove(&session_id);
+        {
+            let mut open = self.in_cli.lock().unwrap();
+            if token.is_some() && open.get(&session_id).copied() != token {
+                return Ok(());
+            }
+            open.remove(&session_id);
+        }
         sessions::set_mode(&self.db, session_id, sessions::SessionMode::Chat)?;
         Ok(())
     }

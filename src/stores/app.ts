@@ -215,6 +215,12 @@ export const useApp = create<State & Actions>()((set, get) => {
     mapPanes((p) => (sameThing(p, content) ? null : p));
   }
 
+  /** A session whose CLI view is still running always shows in it: its chat cannot send. */
+  function liveView(content: PaneContent): PaneContent {
+    if (content?.kind !== "session" || !terminals.isRunning(`cli:${content.id}`)) return content;
+    return { ...content, view: "cli" };
+  }
+
   /** Wraps an opener so a failure to start also reaches the error bar. */
   function reported(open: Opener): Opener {
     return (c, r, ch) =>
@@ -331,7 +337,8 @@ export const useApp = create<State & Actions>()((set, get) => {
       await Promise.all(accounts.map((a) => get().refreshAccount(a.id)));
     },
 
-    async open(content) {
+    async open(requested) {
+      const content = liveView(requested);
       const projectId = projectOf(get(), content);
       if (!projectId) return;
       set({ activeProject: projectId });
@@ -353,9 +360,11 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (id) setLayout(id, (l) => resize(l, kind));
     },
 
-    placeInPane(index, content) {
+    placeInPane(index, dropped) {
       const id = get().activeProject;
-      if (!id) return;
+      const content = liveView(dropped);
+      // Another project's item would sit in two layouts at once.
+      if (!id || (content && projectOf(get(), content) !== id)) return;
       setLayout(id, (l) => ({ ...place(l, index, content), focus: index }));
       if (content?.kind === "session") void loadHistory(content.id);
     },
