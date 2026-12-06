@@ -4,13 +4,16 @@
 //! `outbox` captures local changes waiting to be pushed; `records` turns
 //! local rows into record bodies and applies remote records locally;
 //! `transport` is the server interface and its Supabase client, and
-//! `fake_server` (tests and the `fake-sync` feature) the same rules in memory.
+//! `fake_server` (tests and the `fake-sync` feature) the same rules in memory;
+//! `engine` pushes, pulls and applies, and `realtime` is the "pull now" socket.
 
 pub mod crypto;
+pub mod engine;
 #[cfg(any(test, feature = "fake-sync"))]
 pub mod fake_server;
 pub mod keys;
 pub mod outbox;
+pub mod realtime;
 pub mod records;
 pub mod transport;
 
@@ -48,6 +51,14 @@ pub enum SyncError {
     /// generation this device knows: stop syncing, never re-upload silently.
     #[error("synced data was deleted from another device")]
     Wiped,
+    /// The server is at an epoch this device holds no handout for: it was
+    /// removed from the trust list and can no longer write.
+    #[error("this device was removed from sync")]
+    Removed,
+    /// A pulled record failed to decrypt under its epoch key: the server (or
+    /// someone else) changed it. Nothing from that page is applied.
+    #[error("a synced record failed its integrity check")]
+    Untrusted,
     /// The build has no Clerk/Supabase identifiers (`sync.toml` is empty).
     #[error("sync is not configured in this build")]
     NotConfigured,

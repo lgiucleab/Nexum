@@ -41,6 +41,8 @@ aws-lc-rs = "1.19.0"
 ml-kem = { version = "0.3.4", features = ["getrandom", "zeroize"] }
 ml-dsa = { version = "0.1.2", default-features = false, features = ["zeroize"] }
 zeroize = "1.9.2"
+tokio-tungstenite = { version = "0.30.0", features = ["connect", "rustls-tls-webpki-roots"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 
 
 # Smaller, faster release binaries (https://tauri.app/concept/size/).

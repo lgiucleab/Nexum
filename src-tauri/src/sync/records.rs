@@ -39,6 +39,19 @@ pub struct Body {
     pub fields: serde_json::Value,
 }
 
+/// Domain prefix of a record's seal associated data.
+const RECORD_DOMAIN: &[u8] = b"nexum/v1/record";
+
+/// `"nexum/v1/record" || id (16) || epoch (4, big-endian)`: the associated
+/// data a record is sealed under, so the server can't move a ciphertext to
+/// another id or relabel its epoch.
+pub fn record_aad(id: Uuid, epoch: u32) -> Vec<u8> {
+    let mut m = RECORD_DOMAIN.to_vec();
+    m.extend_from_slice(id.as_bytes());
+    m.extend_from_slice(&epoch.to_be_bytes());
+    m
+}
+
 /// A record as the server stores it: everything but `sealed` is visible to
 /// (and changeable by) the server. Deletion markers are sealed too.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

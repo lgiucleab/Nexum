@@ -7,6 +7,7 @@ pub mod migrations;
 use rusqlite::Connection;
 use std::path::Path;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicI64, Ordering};
 
 /// Errors from the database layer. `code()` is what the UI translates.
 #[derive(Debug, thiserror::Error)]
@@ -163,9 +164,21 @@ pub(crate) fn uuid_from(s: &str) -> rusqlite::Result<uuid::Uuid> {
     })
 }
 
-/// Current time in Unix milliseconds, the unit every table uses.
+/// How far the sync server's clock is ahead of this one, in milliseconds
+/// (0 unless the sync engine saw a skew of more than 5 minutes).
+static CLOCK_OFFSET_MS: AtomicI64 = AtomicI64::new(0);
+
+/// Current time in Unix milliseconds, the unit every table uses. Includes the
+/// sync clock offset, so a device whose clock runs behind doesn't stamp its
+/// changes older than they are and lose every last-writer-wins race.
 pub(crate) fn now_ms() -> i64 {
-    chrono::Utc::now().timestamp_millis()
+    chrono::Utc::now().timestamp_millis() + CLOCK_OFFSET_MS.load(Ordering::Relaxed)
+}
+
+/// Raises the clock offset to `ms` if that is larger. It never lowers it,
+/// so this device's stamps never go backwards.
+pub(crate) fn raise_clock_offset(ms: i64) {
+    CLOCK_OFFSET_MS.fetch_max(ms, Ordering::Relaxed);
 }
 
 /// A fresh database in a temporary folder, for tests.
