@@ -8,6 +8,7 @@ use nexum_lib::events::AgentEvent;
 use nexum_lib::layouts::{self, Layout};
 use nexum_lib::sessions::{self, NewSession, SessionStatus, messages};
 use nexum_lib::storage::Db;
+use nexum_lib::sync::SyncError;
 use nexum_lib::sync::outbox::{self, RecordKind};
 use nexum_lib::sync::records::{self, Applied, Body, RemoteRecord};
 use nexum_lib::{accounts, projects};
@@ -37,11 +38,27 @@ impl Device {
     }
 
     /// Applies one remote record in its own transaction.
-    fn apply(&self, remote: RemoteRecord, body: Option<Body>) -> Applied {
+    fn try_apply(&self, remote: RemoteRecord, body: Body) -> Result<Applied, SyncError> {
         self.db
             .tx(|c| Ok(records::apply(c, self.dir.path(), remote, body)))
             .unwrap()
-            .unwrap()
+    }
+
+    /// Applies one remote record that must be accepted.
+    fn apply(&self, remote: RemoteRecord, body: Body) -> Applied {
+        self.try_apply(remote, body).unwrap()
+    }
+
+    /// Applies a deletion marker for `id`.
+    fn delete(&self, id: Uuid) -> Applied {
+        let body = records::encode_deleted(RecordKind::Account, 99);
+        self.apply(
+            RemoteRecord {
+                deleted: true,
+                ..remote(id, 99)
+            },
+            body,
+        )
     }
 
     /// Encodes one local record.
@@ -52,9 +69,10 @@ impl Device {
             .unwrap()
     }
 
-    /// Encodes a record here and applies it on `to`, stamped `updated_at`.
-    fn ship(&self, to: &Device, id: Uuid, kind: RecordKind, updated_at: i64) -> Applied {
-        to.apply(remote(id, updated_at), Some(self.encode(id, kind)))
+    /// Encodes a record here and applies it on `to`, with a matching header.
+    fn ship(&self, to: &Device, id: Uuid, kind: RecordKind) -> Applied {
+        let body = self.encode(id, kind);
+        to.apply(remote(id, body.updated_at), body)
     }
 
     /// The value of a `sync_state` key, if set.
@@ -114,15 +132,7 @@ fn remote(id: Uuid, updated_at: i64) -> RemoteRecord {
         epoch: 1,
         updated_at,
         deleted: false,
-        sealed: None,
-    }
-}
-
-/// A deletion marker.
-fn marker(id: Uuid) -> RemoteRecord {
-    RemoteRecord {
-        deleted: true,
-        ..remote(id, i64::MAX)
+        sealed: Vec::new(),
     }
 }
 
@@ -190,23 +200,22 @@ fn older_remote_does_not_overwrite() {
             )
         })
         .unwrap();
-    let body = |name: &str| Body {
+    let body = |name: &str, t: i64| Body {
         v: 1,
         kind: RecordKind::Project,
+        deleted: false,
+        updated_at: t,
         fields: serde_json::json!({ "name": name, "created_at": 1 }),
     };
-    assert_eq!(
-        b.apply(remote(p.id, 1), Some(body("Old"))),
-        Applied::Unchanged
-    );
+    assert_eq!(b.apply(remote(p.id, 1), body("Old", 1)), Applied::Unchanged);
     // Equal timestamps are a no-op, so applying a record twice is idempotent.
     assert_eq!(
-        b.apply(remote(p.id, local), Some(body("Same"))),
+        b.apply(remote(p.id, local), body("Same", local)),
         Applied::Unchanged
     );
     assert_eq!(projects::get(&b.db, p.id).unwrap().unwrap().name, "nexum");
     assert_eq!(
-        b.apply(remote(p.id, local + 1), Some(body("New"))),
+        b.apply(remote(p.id, local + 1), body("New", local + 1)),
         Applied::Written
     );
     let got = projects::get(&b.db, p.id).unwrap().unwrap();
@@ -219,7 +228,7 @@ fn older_remote_does_not_overwrite() {
 fn remote_project_arrives_without_path() {
     let (a, b) = (Device::new(), Device::new());
     let p = projects::add(&a.db, &a.dir.path().join("work")).unwrap();
-    assert_eq!(a.ship(&b, p.id, RecordKind::Project, 5), Applied::Written);
+    assert_eq!(a.ship(&b, p.id, RecordKind::Project), Applied::Written);
     let got = projects::get(&b.db, p.id).unwrap().unwrap();
     assert_eq!(got.name, "work");
     assert_eq!(got.path, None);
@@ -238,11 +247,11 @@ fn message_duplicate_is_skipped() {
     )
     .unwrap();
     let m = first_message_id(&a, s.id);
-    a.ship(&b, s.project_id, RecordKind::Project, 5);
-    a.ship(&b, s.account_id, RecordKind::Account, 5);
-    a.ship(&b, s.id, RecordKind::Session, 5);
-    assert_eq!(a.ship(&b, m, RecordKind::Message, 5), Applied::Written);
-    assert_eq!(a.ship(&b, m, RecordKind::Message, 6), Applied::Unchanged);
+    a.ship(&b, s.project_id, RecordKind::Project);
+    a.ship(&b, s.account_id, RecordKind::Account);
+    a.ship(&b, s.id, RecordKind::Session);
+    assert_eq!(a.ship(&b, m, RecordKind::Message), Applied::Written);
+    assert_eq!(a.ship(&b, m, RecordKind::Message), Applied::Unchanged);
     let got = messages::list(&b.db, s.id).unwrap();
     assert_eq!(got, messages::list(&a.db, s.id).unwrap());
     assert_eq!(got.len(), 1);
@@ -260,7 +269,7 @@ fn orphan_message_is_skipped() {
     )
     .unwrap();
     let m = first_message_id(&a, s.id);
-    assert_eq!(a.ship(&b, m, RecordKind::Message, 5), Applied::Orphaned);
+    assert_eq!(a.ship(&b, m, RecordKind::Message), Applied::Orphaned);
     assert!(b.state(&format!("orphan:{m}")).is_some());
     assert!(messages::list(&b.db, s.id).unwrap().is_empty());
     let retry = |d: &Device| {
@@ -270,9 +279,9 @@ fn orphan_message_is_skipped() {
     };
     assert_eq!(retry(&b), 0);
     // A session whose parents haven't arrived is parked too.
-    assert_eq!(a.ship(&b, s.id, RecordKind::Session, 5), Applied::Orphaned);
-    a.ship(&b, s.project_id, RecordKind::Project, 5);
-    a.ship(&b, s.account_id, RecordKind::Account, 5);
+    assert_eq!(a.ship(&b, s.id, RecordKind::Session), Applied::Orphaned);
+    a.ship(&b, s.project_id, RecordKind::Project);
+    a.ship(&b, s.account_id, RecordKind::Account);
     // The session and then its message, in one call.
     assert_eq!(retry(&b), 2);
     assert_eq!(messages::list(&b.db, s.id).unwrap().len(), 1);
@@ -284,7 +293,7 @@ fn orphan_message_is_skipped() {
 fn remote_account_delete_hides_when_in_use() {
     let b = Device::new();
     let s = b.session();
-    assert_eq!(b.apply(marker(s.account_id), None), Applied::Hidden);
+    assert_eq!(b.delete(s.account_id), Applied::Hidden);
     let hidden: bool =
         b.db.with(|c| {
             c.query_row(
@@ -296,7 +305,7 @@ fn remote_account_delete_hides_when_in_use() {
         .unwrap();
     assert!(hidden);
     let unused = accounts::create(&b.db, ClientKind::Claude, "Spare", "#000", None).unwrap();
-    assert_eq!(b.apply(marker(unused.id), None), Applied::Deleted);
+    assert_eq!(b.delete(unused.id), Applied::Deleted);
     assert!(accounts::get(&b.db, unused.id).unwrap().is_none());
 }
 
@@ -304,18 +313,23 @@ fn remote_account_delete_hides_when_in_use() {
 fn unknown_kind_is_kept_not_fatal() {
     let b = Device::new();
     let id = Uuid::now_v7();
-    let body: Body = serde_json::from_str(r#"{"v":1,"kind":"widget","fields":{"x":1}}"#).unwrap();
+    let body: Body = serde_json::from_str(
+        r#"{"v":1,"kind":"widget","deleted":false,"updated_at":5,"fields":{"x":1}}"#,
+    )
+    .unwrap();
     assert_eq!(body.kind, RecordKind::Unknown);
-    assert_eq!(b.apply(remote(id, 5), Some(body)), Applied::Unknown);
+    assert_eq!(b.apply(remote(id, 5), body), Applied::Unknown);
     assert!(b.state(&format!("unknown:{id}")).is_some());
     // A known kind with fields this version can't read is kept the same way.
     let odd = Body {
         v: 1,
         kind: RecordKind::Account,
+        deleted: false,
+        updated_at: 5,
         fields: serde_json::json!({ "client": "future_cli", "name": "x" }),
     };
     let id2 = Uuid::now_v7();
-    assert_eq!(b.apply(remote(id2, 5), Some(odd)), Applied::Unknown);
+    assert_eq!(b.apply(remote(id2, 5), odd), Applied::Unknown);
     assert!(b.state(&format!("unknown:{id2}")).is_some());
     assert!(accounts::list(&b.db).unwrap().is_empty());
 }
@@ -401,7 +415,7 @@ fn apply_never_enqueues() {
         (c.id, RecordKind::Command),
         (layout_id, RecordKind::Layout),
     ] {
-        assert_eq!(a.ship(&b, id, kind, 5), Applied::Written, "{kind:?}");
+        assert_eq!(a.ship(&b, id, kind), Applied::Written, "{kind:?}");
     }
 
     // An account that has its own folder elsewhere gets a fresh one here.
@@ -419,7 +433,7 @@ fn apply_never_enqueues() {
     // A later rename keeps that folder.
     accounts::update(&a.db, s.account_id, "Home", "#222").unwrap();
     assert_eq!(
-        a.ship(&b, s.account_id, RecordKind::Account, 9),
+        a.ship(&b, s.account_id, RecordKind::Account),
         Applied::Written
     );
     let acc = accounts::get(&b.db, s.account_id).unwrap().unwrap();
@@ -450,7 +464,60 @@ fn apply_never_enqueues() {
         "cargo test"
     );
 
-    assert_eq!(b.apply(marker(s.project_id), None), Applied::Deleted);
+    assert_eq!(b.delete(s.project_id), Applied::Deleted);
     assert!(sessions::get(&b.db, s.id).unwrap().is_none());
     assert_eq!(b.queued(), 0);
+}
+
+#[test]
+fn header_only_delete_is_refused() {
+    let (a, b) = (Device::new(), Device::new());
+    let p = projects::add(&a.db, &a.dir.path().join("work")).unwrap();
+    a.ship(&b, p.id, RecordKind::Project);
+    // The server flips `deleted` on a replayed live ciphertext.
+    let body = a.encode(p.id, RecordKind::Project);
+    let header = RemoteRecord {
+        deleted: true,
+        ..remote(p.id, body.updated_at)
+    };
+    assert!(matches!(
+        b.try_apply(header, body),
+        Err(SyncError::Invalid(_))
+    ));
+    assert!(projects::get(&b.db, p.id).unwrap().is_some());
+    // The reverse (a sealed deletion shown as live) is refused too.
+    let marker = records::encode_deleted(RecordKind::Project, 1);
+    assert!(matches!(
+        b.try_apply(remote(p.id, 1), marker),
+        Err(SyncError::Invalid(_))
+    ));
+    assert!(projects::get(&b.db, p.id).unwrap().is_some());
+}
+
+#[test]
+fn replayed_body_with_bumped_header_is_refused() {
+    let (a, b) = (Device::new(), Device::new());
+    let p = projects::add(&a.db, &a.dir.path().join("work")).unwrap();
+    let old = a.encode(p.id, RecordKind::Project);
+    a.ship(&b, p.id, RecordKind::Project);
+    // A newer local edit on the receiving device.
+    projects_rename(&b, p.id, "Renamed", old.updated_at + 10);
+    // The server replays the old ciphertext with a header newer than the edit.
+    let bumped = remote(p.id, old.updated_at + 1000);
+    assert!(matches!(
+        b.try_apply(bumped, old),
+        Err(SyncError::Invalid(_))
+    ));
+    assert_eq!(projects::get(&b.db, p.id).unwrap().unwrap().name, "Renamed");
+}
+
+/// Renames a project directly, stamping `updated_at` (stands in for a local edit).
+fn projects_rename(d: &Device, id: Uuid, name: &str, updated_at: i64) {
+    d.db.with(|c| {
+        c.execute(
+            "UPDATE projects SET name = ?2, updated_at = ?3 WHERE id = ?1",
+            rusqlite::params![id.to_string(), name, updated_at],
+        )
+    })
+    .unwrap();
 }

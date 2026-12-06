@@ -23,25 +23,31 @@ pub const BODY_VERSION: u32 = 1;
 
 /// The plaintext of one record, sealed with the epoch key under the AAD
 /// `"nexum/v1/record" || id || epoch`. The kind lives here, inside the
-/// ciphertext, so the server never learns what a record is.
+/// ciphertext, so the server never learns what a record is. `deleted` and
+/// `updated_at` are repeated here because the header copies are not
+/// authenticated: the server could flip `deleted` or bump `updated_at` on a
+/// replayed ciphertext. `apply` trusts only these and refuses a mismatch.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Body {
     pub v: u32,
     /// `Unknown` for a kind from a newer Nexum.
     pub kind: RecordKind,
-    /// The synced fields; their shape per kind is the `*Fields` structs below.
+    pub deleted: bool,
+    pub updated_at: i64,
+    /// The synced fields; their shape per kind is the `*Fields` structs
+    /// below. `null` in a deletion marker.
     pub fields: serde_json::Value,
 }
 
-/// A record as the server stores it: everything but the body is visible to
-/// the server. `sealed` is `None` only for deletion markers that carry none.
+/// A record as the server stores it: everything but `sealed` is visible to
+/// (and changeable by) the server. Deletion markers are sealed too.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RemoteRecord {
     pub id: Uuid,
     pub epoch: u32,
     pub updated_at: i64,
     pub deleted: bool,
-    pub sealed: Option<Vec<u8>>,
+    pub sealed: Vec<u8>,
 }
 
 /// What `apply` did with one record.
@@ -127,7 +133,7 @@ struct LayoutFields {
 #[derive(Serialize, Deserialize)]
 struct Parked {
     remote: RemoteRecord,
-    body: Option<Body>,
+    body: Body,
 }
 
 /// Reads one row with `sql` (bound to `id`) into a body's fields.
@@ -264,11 +270,40 @@ pub fn encode(
             return Err(SyncError::Invalid(format!("{kind:?} is not a row record")));
         }
     };
+    // Messages are append-only and have no `updated_at`: their creation
+    // time is their only version.
+    let (table, column) = match kind {
+        RecordKind::Account => ("accounts", "updated_at"),
+        RecordKind::Project => ("projects", "updated_at"),
+        RecordKind::Session => ("sessions", "updated_at"),
+        RecordKind::Message => ("messages", "created_at"),
+        RecordKind::Command => ("commands", "updated_at"),
+        _ => ("layouts", "updated_at"),
+    };
+    let updated_at = conn.query_row(
+        &format!("SELECT {column} FROM {table} WHERE id = ?1"),
+        [id.to_string()],
+        |r| r.get(0),
+    )?;
     Ok(Body {
         v: BODY_VERSION,
         kind,
+        deleted: false,
+        updated_at,
         fields,
     })
+}
+
+/// The body of a deletion marker (the id is bound by the seal's AAD): no fields, only the
+/// authenticated `deleted` flag and time.
+pub fn encode_deleted(kind: RecordKind, updated_at: i64) -> Body {
+    Body {
+        v: BODY_VERSION,
+        kind,
+        deleted: true,
+        updated_at,
+        fields: serde_json::Value::Null,
+    }
 }
 
 /// The synced children of record `id` whose deletion markers must go out
@@ -298,31 +333,32 @@ pub fn children(
     .collect()
 }
 
-/// Applies one pulled record. `body` is the opened ciphertext (`None` for a
-/// deletion marker). The caller runs a whole page in one transaction. Writes
+/// Applies one pulled record. `body` is its opened ciphertext; a header whose
+/// `deleted` or `updated_at` disagrees with the body is refused unchanged,
+/// and every decision uses the body's values. The caller runs a whole page in one transaction. Writes
 /// go straight to SQL, never through the store functions, so nothing is
 /// queued back. `data_dir` is where a new account's folder is made.
 pub fn apply(
     conn: &Connection,
     data_dir: &Path,
     remote: RemoteRecord,
-    body: Option<Body>,
+    body: Body,
 ) -> Result<Applied, SyncError> {
-    // Any earlier parked copy is superseded; it is parked again if needed.
     let id = remote.id;
+    if body.deleted != remote.deleted || body.updated_at != remote.updated_at {
+        return Err(SyncError::Invalid(format!(
+            "record {id}: header disagrees with its sealed body"
+        )));
+    }
+    // Any earlier parked copy is superseded; it is parked again if needed.
     conn.execute(
         "DELETE FROM sync_state WHERE key IN (?1, ?2)",
         [format!("orphan:{id}"), format!("unknown:{id}")],
     )?;
-    if remote.deleted {
+    if body.deleted {
         return delete(conn, id);
     }
-    let Some(body) = body else {
-        return Err(SyncError::Invalid(format!(
-            "live record {id} without a body"
-        )));
-    };
-    let t = remote.updated_at;
+    let t = body.updated_at;
     let result = if body.v != BODY_VERSION {
         Ok(Applied::Unknown)
     } else {
@@ -345,8 +381,8 @@ pub fn apply(
         .unwrap_or(Ok(Applied::Unknown))
     }?;
     match result {
-        Applied::Orphaned => park(conn, "orphan", remote, Some(body))?,
-        Applied::Unknown => park(conn, "unknown", remote, Some(body))?,
+        Applied::Orphaned => park(conn, "orphan", remote, body)?,
+        Applied::Unknown => park(conn, "unknown", remote, body)?,
         _ => {}
     }
     Ok(result)
@@ -383,7 +419,7 @@ fn park(
     conn: &Connection,
     prefix: &str,
     remote: RemoteRecord,
-    body: Option<Body>,
+    body: Body,
 ) -> Result<(), SyncError> {
     let key = format!("{prefix}:{}", remote.id);
     let value = serde_json::to_string(&Parked { remote, body }).expect("parked record serializes");
