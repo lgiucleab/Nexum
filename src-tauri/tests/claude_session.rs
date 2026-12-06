@@ -3,7 +3,7 @@
 
 use nexum_lib::adapters::claude::ClaudeAdapter;
 use nexum_lib::adapters::{AccountRef, AgentAdapter, ClientKind, SpawnOptions};
-use nexum_lib::events::AgentEvent;
+use nexum_lib::events::{AgentEvent, PermissionDecision};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use uuid::Uuid;
@@ -34,10 +34,11 @@ fn account() -> AccountRef {
     }
 }
 
-/// Adapter wired to the fake CLI, with the given mode and fixture.
-fn adapter(mode: &str) -> ClaudeAdapter {
-    let fixture =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/claude/multi_turn.jsonl");
+/// Adapter wired to the fake CLI, with the given mode and fixture file name.
+fn adapter_with(mode: &str, fixture: &str) -> ClaudeAdapter {
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/claude")
+        .join(fixture);
     ClaudeAdapter {
         cli_override: Some(fake_cli()),
         extra_env: vec![
@@ -45,6 +46,11 @@ fn adapter(mode: &str) -> ClaudeAdapter {
             ("FAKE_CLI_FIXTURE".into(), fixture.into_os_string()),
         ],
     }
+}
+
+/// Adapter replaying the multi-turn fixture.
+fn adapter(mode: &str) -> ClaudeAdapter {
+    adapter_with(mode, "multi_turn.jsonl")
 }
 
 #[tokio::test]
@@ -108,4 +114,48 @@ async fn spawn_reports_missing_cli() {
         .err()
         .expect("error");
     assert!(err.to_string().contains("not found"), "{err}");
+}
+
+#[tokio::test]
+async fn answer_permission_writes_control_response() {
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("stdin.log");
+    let mut adapter = adapter_with("replay", "perm_allow.jsonl");
+    adapter
+        .extra_env
+        .push(("FAKE_CLI_STDIN_LOG".into(), log.clone().into_os_string()));
+    let mut spawned = adapter
+        .spawn(&account(), dir.path(), SpawnOptions::default())
+        .await
+        .unwrap();
+    spawned.session.send_message("write it", &[]).await.unwrap();
+    let (id, input) = loop {
+        let e = tokio::time::timeout(Duration::from_secs(5), spawned.events.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        if let AgentEvent::PermissionRequest { id, input, .. } = e {
+            break (id, input);
+        }
+    };
+    spawned
+        .session
+        .answer_permission(&id, PermissionDecision::Allow)
+        .await
+        .unwrap();
+    // Unknown ids are rejected instead of sending a reply the CLI never asked for.
+    assert!(
+        spawned
+            .session
+            .answer_permission("no-such-id", PermissionDecision::Allow)
+            .await
+            .is_err()
+    );
+    spawned.session.shutdown().await.unwrap();
+    let sent = std::fs::read_to_string(&log).unwrap();
+    let reply: serde_json::Value =
+        serde_json::from_str(sent.lines().nth(1).expect("reply line")).unwrap();
+    assert_eq!(reply["response"]["request_id"], id.as_str());
+    assert_eq!(reply["response"]["response"]["behavior"], "allow");
+    assert_eq!(reply["response"]["response"]["updatedInput"], input);
 }

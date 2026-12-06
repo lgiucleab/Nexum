@@ -12,6 +12,9 @@
 //!   object with a `structuredPatch` for file edits.
 //! - `rate_limit_event` carries the five-hour and seven-day windows.
 //! - `result` ends a turn.
+//! - With `--permission-prompt-tool stdio`, permission prompts arrive as
+//!   `control_request` (`subtype: "can_use_tool"`) and are answered with a
+//!   `control_response` line on stdin.
 
 use super::{
     AccountRef, AdapterError, AgentAdapter, AgentSession, Capabilities, ClientKind, SpawnOptions,
@@ -20,6 +23,7 @@ use super::{
 use crate::events::{AgentEvent, PermissionDecision, UsageInfo};
 use async_trait::async_trait;
 use serde_json::Value;
+use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -42,8 +46,7 @@ impl AgentAdapter for ClaudeAdapter {
     fn supports(&self) -> Capabilities {
         Capabilities {
             chat: true,
-            // Permission cards arrive with the permission bridge (spike 3).
-            permissions: false,
+            permissions: true,
             usage: true,
             resume: true,
             terminal_only: false,
@@ -69,16 +72,25 @@ impl AgentAdapter for ClaudeAdapter {
 
         let (tx, rx) = mpsc::channel(256);
         let usage = Arc::new(Mutex::new(None));
+        let pending: Arc<Mutex<HashMap<String, Value>>> = Arc::default();
 
-        // stdout → normalized events. Usage is also cached so `usage()` can answer
-        // without the caller tracking events.
-        let (out_tx, out_usage) = (tx.clone(), usage.clone());
+        // stdout → normalized events. Usage is cached so `usage()` can answer
+        // without the caller tracking events; permission inputs are kept because
+        // an "allow" reply must echo the tool input back to the CLI.
+        let (out_tx, out_usage, out_pending) = (tx.clone(), usage.clone(), pending.clone());
         tokio::spawn(async move {
             let mut lines = BufReader::new(stdout).lines();
             while let Ok(Some(line)) = lines.next_line().await {
                 for event in parse_line(&line) {
-                    if let AgentEvent::Usage(u) = &event {
-                        *out_usage.lock().unwrap() = Some(u.clone());
+                    match &event {
+                        AgentEvent::Usage(u) => *out_usage.lock().unwrap() = Some(u.clone()),
+                        AgentEvent::PermissionRequest { id, input, .. } => {
+                            out_pending
+                                .lock()
+                                .unwrap()
+                                .insert(id.clone(), input.clone());
+                        }
+                        _ => {}
                     }
                     if out_tx.send(event).await.is_err() {
                         return; // nobody listens any more
@@ -103,6 +115,7 @@ impl AgentAdapter for ClaudeAdapter {
                 child,
                 stdin,
                 usage,
+                pending,
                 next_request: 0,
             }),
             events: rx,
@@ -116,6 +129,8 @@ pub struct ClaudeSession {
     /// `None` after shutdown started (closing stdin tells the CLI to finish).
     stdin: Option<ChildStdin>,
     usage: Arc<Mutex<Option<UsageInfo>>>,
+    /// Open permission requests: request id → tool input.
+    pending: Arc<Mutex<HashMap<String, Value>>>,
     /// Counter for control-request ids.
     next_request: u64,
 }
@@ -148,10 +163,15 @@ impl AgentSession for ClaudeSession {
 
     async fn answer_permission(
         &mut self,
-        _id: &str,
-        _decision: PermissionDecision,
+        id: &str,
+        decision: PermissionDecision,
     ) -> Result<(), AdapterError> {
-        Err(AdapterError::Unsupported("permissions (spike 3)"))
+        let input =
+            self.pending.lock().unwrap().remove(id).ok_or_else(|| {
+                AdapterError::Protocol(format!("no open permission request {id}"))
+            })?;
+        self.write_line(&encode_permission_response(id, decision, &input))
+            .await
     }
 
     fn usage(&self) -> Option<UsageInfo> {
@@ -192,6 +212,11 @@ pub fn build_args(opts: &SpawnOptions) -> Vec<OsString> {
         "stream-json",
         "--verbose",
         "--include-partial-messages",
+        // Permission prompts come to Nexum over the same stdout/stdin pipe as
+        // `control_request`/`control_response` lines (spike 3), so no MCP server,
+        // socket or extra process is needed.
+        "--permission-prompt-tool",
+        "stdio",
     ]
     .into_iter()
     .map(OsString::from)
@@ -241,6 +266,30 @@ pub fn encode_user_message(text: &str) -> String {
     });
     // serde_json escapes newlines inside strings, so this is always one line.
     format!("{msg}\n")
+}
+
+/// Encodes the answer to a `can_use_tool` control request as a stdin line.
+/// `input` is the tool input from the request; allowing returns it unchanged.
+pub fn encode_permission_response(
+    request_id: &str,
+    decision: PermissionDecision,
+    input: &Value,
+) -> String {
+    let response = match decision {
+        // "Always allow" is remembered by Nexum per project (phase 1), never
+        // written into the account's CLI settings, so the CLI just sees "allow".
+        PermissionDecision::Allow | PermissionDecision::AlwaysAllow => {
+            serde_json::json!({ "behavior": "allow", "updatedInput": input })
+        }
+        PermissionDecision::Deny => {
+            serde_json::json!({ "behavior": "deny", "message": "Denied by the user in Nexum" })
+        }
+    };
+    let line = serde_json::json!({
+        "type": "control_response",
+        "response": { "subtype": "success", "request_id": request_id, "response": response },
+    });
+    format!("{line}\n")
 }
 
 /// Translates one stdout line into zero or more normalized events.
@@ -300,6 +349,15 @@ pub fn parse_line(line: &str) -> Vec<AgentEvent> {
         Some("rate_limit_event") => vec![AgentEvent::Usage(usage_from_rate_limit(
             &v["rate_limit_info"],
         ))],
+        Some("control_request") if v["request"]["subtype"] == "can_use_tool" => {
+            vec![AgentEvent::PermissionRequest {
+                id: str_of(&v["request_id"]).unwrap_or_default(),
+                tool: str_of(&v["request"]["tool_name"]).unwrap_or_default(),
+                input: v["request"]["input"].clone(),
+            }]
+        }
+        // Acknowledgements of our own control requests (e.g. interrupt).
+        Some("control_response") => vec![],
         Some("result") => vec![AgentEvent::TurnEnd {
             cost_usd: v["total_cost_usd"].as_f64(),
             is_error: v["is_error"].as_bool().unwrap_or(false),
@@ -370,6 +428,15 @@ mod tests {
     const MULTI_TURN: &str = include_str!("../../tests/fixtures/claude/multi_turn.jsonl");
     const RESUME: &str = include_str!("../../tests/fixtures/claude/resume.jsonl");
     const TOOL_USE: &str = include_str!("../../tests/fixtures/claude/tool_use.jsonl");
+    const PERM_ALLOW: &str = include_str!("../../tests/fixtures/claude/perm_allow.jsonl");
+    const PERM_DENY: &str = include_str!("../../tests/fixtures/claude/perm_deny.jsonl");
+    const ALL_FIXTURES: [(&str, &str); 5] = [
+        ("multi_turn", MULTI_TURN),
+        ("resume", RESUME),
+        ("tool_use", TOOL_USE),
+        ("perm_allow", PERM_ALLOW),
+        ("perm_deny", PERM_DENY),
+    ];
 
     /// Parses every line of a fixture into one flat event list.
     fn parse_all(fixture: &str) -> Vec<AgentEvent> {
@@ -443,6 +510,58 @@ mod tests {
     }
 
     #[test]
+    fn parses_permission_request() {
+        let req = parse_all(PERM_ALLOW)
+            .into_iter()
+            .find_map(|e| match e {
+                AgentEvent::PermissionRequest { id, tool, input } => Some((id, tool, input)),
+                _ => None,
+            })
+            .expect("a PermissionRequest");
+        assert!(!req.0.is_empty());
+        assert_eq!(req.1, "Write");
+        assert_eq!(req.2["content"], "ok");
+        assert!(req.2["file_path"].as_str().unwrap().ends_with("perm.txt"));
+    }
+
+    #[test]
+    fn permission_responses_match_cli_protocol() {
+        let input = serde_json::json!({"file_path": "/PROJECT/perm.txt", "content": "ok"});
+        for decision in [PermissionDecision::Allow, PermissionDecision::AlwaysAllow] {
+            let line = encode_permission_response("r1", decision, &input);
+            assert!(line.ends_with('\n') && line.matches('\n').count() == 1);
+            let v: Value = serde_json::from_str(line.trim_end()).unwrap();
+            assert_eq!(v["type"], "control_response");
+            assert_eq!(v["response"]["subtype"], "success");
+            assert_eq!(v["response"]["request_id"], "r1");
+            assert_eq!(v["response"]["response"]["behavior"], "allow");
+            assert_eq!(v["response"]["response"]["updatedInput"], input);
+        }
+        let v: Value = serde_json::from_str(
+            encode_permission_response("r2", PermissionDecision::Deny, &input).trim_end(),
+        )
+        .unwrap();
+        assert_eq!(v["response"]["response"]["behavior"], "deny");
+        assert!(
+            v["response"]["response"]["message"]
+                .as_str()
+                .is_some_and(|m| !m.is_empty())
+        );
+    }
+
+    #[test]
+    fn deny_fixture_records_the_denial() {
+        // After a deny, the turn still ends normally (the agent explains it could not proceed).
+        let events = parse_all(PERM_DENY);
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, AgentEvent::PermissionRequest { .. }))
+        );
+        assert!(matches!(events.last(), Some(AgentEvent::TurnEnd { .. })));
+    }
+
+    #[test]
     fn parses_rate_limits() {
         let usage = parse_all(MULTI_TURN)
             .into_iter()
@@ -509,6 +628,11 @@ mod tests {
                 "{flag} missing in {args:?}"
             );
         }
+        let p = args
+            .iter()
+            .position(|a| a == "--permission-prompt-tool")
+            .unwrap();
+        assert_eq!(args[p + 1], "stdio");
         let i = args.iter().position(|a| a == "--resume").expect("--resume");
         assert_eq!(args[i + 1], "abc");
     }
@@ -570,11 +694,7 @@ mod tests {
     #[test]
     fn fixtures_contain_no_personal_data() {
         let email = regex_lite_email();
-        for (name, f) in [
-            ("multi_turn", MULTI_TURN),
-            ("resume", RESUME),
-            ("tool_use", TOOL_USE),
-        ] {
+        for (name, f) in ALL_FIXTURES {
             for bad in ["/Users/", "/home/", "C:\\\\Users", "/private/tmp/"] {
                 assert!(!f.contains(bad), "{name} contains {bad}");
             }

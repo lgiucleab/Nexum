@@ -5,6 +5,8 @@
 //! `FAKE_CLI_MODE` environment variable):
 //! - `replay` (default): for every stdin line, prints the next turn of the
 //!   fixture in `FAKE_CLI_FIXTURE` (a turn ends after a `"type":"result"` line).
+//!   If `FAKE_CLI_STDIN_LOG` is set, every stdin line is appended to that file
+//!   so tests can check what the adapter sent.
 //! - `hang`: prints one line, then ignores stdin and sleeps forever, to test
 //!   that shutdown kills a CLI that does not exit on its own.
 
@@ -24,9 +26,17 @@ fn main() {
     let fixture = std::fs::read_to_string(std::env::var("FAKE_CLI_FIXTURE").expect("fixture"))
         .expect("readable fixture");
     let mut lines = fixture.lines();
+    let mut log = std::env::var_os("FAKE_CLI_STDIN_LOG").map(|p| {
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(p)
+            .expect("stdin log")
+    });
     for input in std::io::stdin().lock().lines() {
-        if input.is_err() {
-            break;
+        let Ok(input) = input else { break };
+        if let Some(f) = log.as_mut() {
+            writeln!(f, "{input}").unwrap();
         }
         for line in lines.by_ref() {
             writeln!(out, "{line}").unwrap();

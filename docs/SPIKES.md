@@ -41,3 +41,22 @@ Test machine: macOS 27.2 (arm64). Windows and Linux: CI (`.github/workflows/ci.y
 - Verified on a subscription login only. Accounts that use other billing may not send the event (the parser accepts missing windows).
 
 **Fallback (not needed now, not built):** a per-account statusline command passed with `--settings` (so the account's settings file is never edited) that writes the JSON the CLI pipes to it into a file Nexum watches. It only runs in interactive (terminal) mode, so it would serve terminal sessions if a future CLI version drops `rate_limit_event`.
+
+## 3. Permission cards in chat mode
+
+**Tested with:** Claude Code 2.1.330. Code: `parse_line`, `encode_permission_response` and `ClaudeSession::answer_permission` in `src-tauri/src/adapters/claude.rs`. Tests: `parses_permission_request`, `permission_responses_match_cli_protocol`, `tests/claude_session.rs::answer_permission_writes_control_response`. Live test: `tests/spike_claude_permissions.rs`.
+
+Three routes were tried with the same scenario (default permission mode, "create perm.txt"):
+
+| Route | Result |
+|---|---|
+| **A. `--permission-prompt-tool stdio`** (the protocol the official Agent SDK uses) | **Works; chosen.** The CLI writes a `control_request` with `subtype: "can_use_tool"` (tool name, input, `tool_use_id`, suggestions) to stdout and waits. Nexum answers with a `control_response` on stdin: `allow` + `updatedInput`, or `deny` + a message. Allow → file created; deny → no file, and the agent tells the user it was blocked. |
+| B. `--permission-prompt-tool mcp__nexum__approve` + a local stdio MCP server (route in PROMPT.md) | **Works** (checked with a throwaway server): the CLI starts the server from `--mcp-config` and calls the `approve` tool, whose text result is the same `allow`/`deny` JSON. |
+| C. `PreToolUse` hook passed with `--settings` | **Works for blocking only.** The hook sees the call and can deny it, but needs a matcher per tool, and when `Write` was blocked the agent tried the shell instead. Not a good fit for interactive cards. |
+| `--permission-prompts host` alone | Not enough: without `--permission-prompt-tool stdio` no request reaches the host and prompts are denied. |
+
+**Why A over B:** same result with far less machinery. B needs a second process per session (Nexum started again as an MCP server), plus a socket or named pipe back to the app, plus two crates (`rmcp`, `interprocess`), and a bridge to test on three OSes. A uses the pipe Nexum already has, so it is the same on macOS, Windows and Linux. **This is a change to the planned design; see "Proposed design changes".**
+
+**Risk and fallback:** `stdio` is not listed in `claude --help` (it is the Agent SDK's own protocol, so it changes only with the SDK). If a CLI release breaks it, route B is the documented fallback and was verified to work.
+
+**"Always allow":** the CLI's suggestions (`permission_suggestions`, e.g. "set mode acceptEdits for this session") are not applied. As decided, Nexum keeps its own per-project rules (phase 1) and answers `allow` to the CLI; nothing is written into the account's settings.
