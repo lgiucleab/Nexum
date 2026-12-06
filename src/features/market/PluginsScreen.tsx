@@ -7,13 +7,14 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RefreshIcon, SearchIcon } from "../../components/icons";
-import type { Account, CatalogInfo, View } from "../../lib/api";
+import type { Account, CatalogInfo, TerminalAction, View } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useApp } from "../../stores/app";
 import { useMarket } from "../../stores/market";
 import { AccountDialog } from "../accounts/AccountDialog";
 import { SignInDialog } from "../accounts/SignInDialog";
 import { AccountPicker } from "./AccountPicker";
+import { DetailPanel } from "./DetailPanel";
 import { ItemGrid } from "./ItemGrid";
 import { ProviderTabs } from "./ProviderTabs";
 import { SectionNav } from "./SectionNav";
@@ -91,6 +92,8 @@ export function PluginsScreen() {
   const [query, setQuery] = useState(m.search);
   const [adding, setAdding] = useState(false);
   const [signIn, setSignIn] = useState<Account | null>(null);
+  // shortcut: the terminal run is shown by the Task 13 queue dialog; until then a request is only kept.
+  const [, setTerminal] = useState<TerminalAction | null>(null);
   const clientName = t(`clients.${m.client}`);
 
   // Pick the provider's first account once one exists (also after adding one here).
@@ -203,6 +206,9 @@ export function PluginsScreen() {
             </>
           )}
         </div>
+        {hasAccount && !(m.showMarketplaces && withMarketplaces) && (
+          <DetailPanel onTerminal={setTerminal} />
+        )}
       </div>
       {adding && (
         <AccountDialog

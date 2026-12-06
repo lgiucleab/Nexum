@@ -53,8 +53,13 @@ export type MarketActions = {
   loadMarketplaces(): Promise<void>;
   /** Opens an item's details; null closes them. */
   select(id: string | null): Promise<void>;
-  /** Runs `action` in the target accounts, keeps the results and reloads. */
-  run(action: MarketAction): Promise<RunResult[]>;
+  /**
+   * Runs `action` in the target accounts (or only `accountIds`, for a re-run
+   * after consent), keeps the results and reloads.
+   */
+  run(action: MarketAction, accountIds?: string[]): Promise<RunResult[]>;
+  /** Opens a skill's folder in the system file manager. */
+  openFolder(id: string): Promise<void>;
   /** Shows results gathered elsewhere (the terminal queue); null hides them. */
   recordResults(results: RunResult[] | null): void;
 };
@@ -167,8 +172,8 @@ export const useMarket = create<MarketState & MarketActions>()((set, get) => {
       }
     },
 
-    async run(action) {
-      const ids = targetAccounts(get(), useApp.getState().accounts).map((a) => a.id);
+    async run(action, accountIds) {
+      const ids = accountIds ?? targetAccounts(get(), useApp.getState().accounts).map((a) => a.id);
       if (ids.length === 0) return [];
       set({ busy: true });
       let results: RunResult[] = [];
@@ -181,6 +186,16 @@ export const useMarket = create<MarketState & MarketActions>()((set, get) => {
       set({ busy: false });
       await get().load();
       return results;
+    },
+
+    async openFolder(id) {
+      const accountId = current();
+      if (!accountId) return;
+      try {
+        await api.marketOpenFolder(accountId, id);
+      } catch (e) {
+        fail(e);
+      }
     },
 
     recordResults(results) {
