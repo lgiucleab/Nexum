@@ -10,10 +10,18 @@
 --
 -- The user is always the `sub` claim of the caller's Clerk session token
 -- (`auth.jwt()->>'sub'`), never a function argument. `authenticated` may only
--- SELECT its own rows (Realtime needs that). Every write goes through a
--- SECURITY DEFINER function with an empty search_path and fully qualified
--- names. Errors that clients act on use PostgREST status codes: SQLSTATE
--- PT409 is HTTP 409 (conflict: re-read and retry), PT400 is HTTP 400.
+-- SELECT its own rows. Every write goes through a SECURITY DEFINER function
+-- with an empty search_path and fully qualified names. Errors that clients
+-- act on use PostgREST status codes: SQLSTATE PT409 is HTTP 409 (conflict:
+-- re-read and retry), PT410 is HTTP 410 (the user's data was wiped since the
+-- client's generation), PT400 is HTTP 400 (malformed input).
+--
+-- Realtime: no sync table is in the `supabase_realtime` publication, because
+-- Postgres Changes doesn't apply RLS to DELETE events and the old row carries
+-- the primary key (user_id, id). Instead a trigger on `records` sends an empty
+-- Broadcast message, event `pull`, on the private topic `sync:<user id>`, and a
+-- policy on `realtime.messages` lets a user join only their own topic. The
+-- sync client (Task 7) subscribes to that private topic and pulls when pinged.
 --
 -- The rules here are mirrored by src-tauri/src/sync/fake_server.rs and tested
 -- by src-tauri/tests/sync_contract.rs and supabase/tests/sync_test.sql.
@@ -104,13 +112,29 @@ begin
 end $$;
 revoke all on sequence public.records_seq from public, anon, authenticated;
 
--- Realtime "pull now" pings (only where the publication exists).
-do $$
+-- Realtime "pull now" pings: private Broadcast only (see the header).
+create policy nexum_sync_topic on realtime.messages for select to authenticated
+  using (
+    realtime.messages.extension = 'broadcast'
+    and realtime.topic() = 'sync:' || (select auth.jwt() ->> 'sub'));
+
+-- Sends one empty `pull` message per user per transaction (a push of 200
+-- records pings once). realtime.send writes to realtime.messages in this
+-- transaction, so nothing goes out unless the write commits.
+create function public.sync_ping() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  uid text := coalesce(new.user_id, old.user_id);
 begin
-  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    alter publication supabase_realtime add table public.records, public.devices;
+  if current_setting('nexum.pinged', true) is distinct from uid then
+    perform set_config('nexum.pinged', uid, true);
+    perform realtime.send('{}'::jsonb, 'pull', 'sync:' || uid, true);
   end if;
+  return null;
 end $$;
+
+create trigger records_ping after insert or update or delete on public.records
+  for each row execute function public.sync_ping();
 
 -- --------------------------------------------------------------- helpers
 
@@ -141,15 +165,18 @@ end $$;
 -- confused with, and ON CONFLICT names the constraint, because PL/pgSQL
 -- refuses ambiguous names.
 
--- Upserts up to 200 records. Per record: an epoch below the current one is
--- refused; a live write to a deleted id is refused (deletion is final); an
+-- Upserts up to 200 records. A `generation` other than the user's means the
+-- data was wiped since the client last looked: PT410, nothing written (a stale
+-- device must never re-upload). Per record: an epoch other than the current
+-- one is refused; a live write to a deleted id is refused (deletion is final); an
 -- older updated_at is refused; an equal one is accepted without a write.
 -- Returns {now: server ms, accepted: [ids]}.
-create function public.sync_push(records jsonb) returns jsonb
+create function public.sync_push(generation bigint, records jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   uid text := public.sync_user();
   cur int;
+  gen bigint;
   r jsonb;
   rid uuid;
   rep int;
@@ -163,13 +190,16 @@ begin
     raise sqlstate 'PT400' using message = 'push takes an array of at most 200 records';
   end if;
   perform public.sync_lock(uid);
-  select s.current_epoch into cur from public.users_state s where s.user_id = uid;
+  select s.current_epoch, s.generation into cur, gen from public.users_state s where s.user_id = uid;
+  if gen <> sync_push.generation then
+    raise sqlstate 'PT410' using message = format('synced data was wiped (generation %s)', gen);
+  end if;
   for r in select value from jsonb_array_elements(sync_push.records) loop
     rid := (r ->> 'id')::uuid;
     rep := (r ->> 'epoch')::int;
     rup := (r ->> 'updated_at')::bigint;
     rdel := (r ->> 'deleted')::boolean;
-    if rep < cur then
+    if rep <> cur then
       continue;
     end if;
     select * into prev from public.records t where t.user_id = uid and t.id = rid;
@@ -234,9 +264,11 @@ begin
      or exists (select 1 from jsonb_array_elements(sync_rotate.handouts) h
                 where (h.value ->> 'epoch')::int is distinct from sync_rotate.epoch
                    or (h.value ->> 'device')::uuid = '00000000-0000-0000-0000-000000000000')
+     or (select count(*) <> count(distinct h.value ->> 'device')
+         from jsonb_array_elements(sync_rotate.handouts) h)
      or (sync_rotate.recovery ->> 'epoch')::int is distinct from sync_rotate.epoch
      or (sync_rotate.recovery ->> 'device')::uuid is distinct from '00000000-0000-0000-0000-000000000000' then
-    raise sqlstate 'PT400' using message = 'handouts must match the epoch';
+    raise sqlstate 'PT400' using message = 'handouts must match the epoch, one per device';
   end if;
   insert into public.device_keys (user_id, device_id, epoch, handout)
     select uid, (h.value ->> 'device')::uuid, sync_rotate.epoch, h.value
@@ -325,7 +357,7 @@ begin
     where d.user_id = public.sync_user() and d.id = sync_device_answer.request
       and d.state = 'pending';
   if not found then
-    raise sqlstate 'PT409' using message = 'pairing request is not pending';
+    raise sqlstate 'PT409' using message = 'pairing request is missing or not pending';
   end if;
 end $$;
 
@@ -338,7 +370,7 @@ begin
     where d.user_id = public.sync_user() and d.id = sync_device_reveal.request
       and d.state = 'answered';
   if not found then
-    raise sqlstate 'PT409' using message = 'pairing request is not answered';
+    raise sqlstate 'PT409' using message = 'pairing request is missing or not answered';
   end if;
 end $$;
 
@@ -353,7 +385,7 @@ begin
   select * into req from public.devices d
     where d.user_id = uid and d.id = sync_device_approve.request for update;
   if not found then
-    raise sqlstate 'PT400' using message = 'no such pairing request';
+    raise sqlstate 'PT409' using message = 'no such pairing request';
   end if;
   if req.state = 'approved' then
     return;
@@ -363,8 +395,10 @@ begin
   end if;
   if jsonb_typeof(sync_device_approve.handouts) is distinct from 'array'
      or exists (select 1 from jsonb_array_elements(sync_device_approve.handouts) h
-                where (h.value ->> 'device')::uuid is distinct from req.device_id) then
-    raise sqlstate 'PT400' using message = 'handouts must be for the requesting device';
+                where (h.value ->> 'device')::uuid is distinct from req.device_id)
+     or (select count(*) <> count(distinct h.value ->> 'epoch')
+         from jsonb_array_elements(sync_device_approve.handouts) h) then
+    raise sqlstate 'PT400' using message = 'handouts must be for the requesting device, one per epoch';
   end if;
   insert into public.device_keys (user_id, device_id, epoch, handout)
     select uid, req.device_id, (h.value ->> 'epoch')::int, h.value
@@ -441,8 +475,8 @@ end $$;
 -- ------------------------------------------------------ function privileges
 
 -- Only signed-in users may call the functions (Postgres grants EXECUTE to
--- PUBLIC by default, and Supabase also to anon). sync_lock is internal: it
--- takes a user id argument, so nobody but the other functions may call it.
+-- PUBLIC by default, and Supabase also to anon). sync_lock (takes a user id
+-- argument) and the trigger function sync_ping are internal: nobody calls them.
 do $$
 declare
   f regprocedure;
@@ -453,7 +487,7 @@ begin
     where n.nspname = 'public' and p.proname like 'sync\_%'
   loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
-    if f <> 'public.sync_lock(text)'::regprocedure then
+    if f not in ('public.sync_lock(text)'::regprocedure, 'public.sync_ping()'::regprocedure) then
       execute format('grant execute on function %s to authenticated', f);
     end if;
   end loop;

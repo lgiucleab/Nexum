@@ -122,7 +122,7 @@ Note: the CLI also prints third-party warnings on stderr (here an MCP SDK notice
 
 ### Clerk token in Supabase
 
-**Status: written, awaiting the owner's Clerk and Supabase projects (not run).** `src-tauri/tests/spike_sync_auth.rs` (`#[ignore]`) prints a Clerk PKCE sign-in URL, catches the redirect on `127.0.0.1:<random port>/callback`, exchanges the code, then calls Supabase (since Task 6: `rpc/sync_wipe` and a select on `users_state` from `supabase/migrations/0002_sync.sql`, which replaced the spike table; RLS on `auth.jwt()->>'sub'`) with (a) the OAuth access token and (b) a Native API session token (`/v1/client/sessions/<id>/tokens`, needs the optional session id and client JWT variables). It skips when `NEXUM_SYNC_TEST_*` variables are missing. Expected: at least one kind gives an insert plus a select that returns only the owner's row.
+**Status: written, awaiting the owner's Clerk and Supabase projects (not run).** `src-tauri/tests/spike_sync_auth.rs` (`#[ignore]`) prints a Clerk PKCE sign-in URL, catches the redirect on `127.0.0.1:<random port>/callback`, exchanges the code, then calls Supabase (since Task 6: an empty `rpc/sync_push`, which changes no synced data, and a select on `users_state` from `supabase/migrations/0002_sync.sql`, which replaced the spike table; RLS on `auth.jwt()->>'sub'`) with (a) the OAuth access token and (b) a Native API session token (`/v1/client/sessions/<id>/tokens`, needs the optional session id and client JWT variables). It skips when `NEXUM_SYNC_TEST_*` variables are missing. Expected: at least one kind gives an insert plus a select that returns only the owner's row.
 
 Ruling already made: the client defaults to Clerk session tokens (Supabase's documented Clerk third-party auth path).
 

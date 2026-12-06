@@ -96,7 +96,7 @@ pub struct PushResult {
     /// Server time in milliseconds since the Unix epoch (for clock skew).
     pub now: i64,
     /// Ids written, or already stored with the same `updated_at`. A sent id
-    /// missing here was refused: older epoch, deleted id, or an older write.
+    /// missing here was refused: another epoch, deleted id, or an older write.
     pub accepted: Vec<Uuid>,
 }
 
@@ -163,8 +163,14 @@ pub struct DeviceRequest {
 /// The sync server. Every method is one server function.
 #[async_trait]
 pub trait SyncTransport: Send + Sync {
-    /// Upserts up to `PUSH_MAX` records under the server's rules.
-    async fn push(&self, records: &[RemoteRecord]) -> Result<PushResult, SyncError>;
+    /// Upserts up to `PUSH_MAX` records under the server's rules. `generation`
+    /// is the wipe generation this device knows; any other is `Wiped` and
+    /// writes nothing.
+    async fn push(
+        &self,
+        generation: i64,
+        records: &[RemoteRecord],
+    ) -> Result<PushResult, SyncError>;
     /// Records whose change number is above `after`, at most `limit` (capped at `PULL_MAX`).
     async fn pull(&self, after: i64, limit: u32) -> Result<PullPage, SyncError>;
     /// Starts `epoch` (must be current + 1) and stores its handouts, the
@@ -286,8 +292,9 @@ impl SupabaseTransport {
 
     /// Calls server function `f` with named `args` and parses its JSON result
     /// (an empty body, from a `void` function, reads as `null`). Errors map
-    /// from the HTTP status: 401/403 `Unauthorized`, 409 `Conflict` (the
-    /// functions raise SQLSTATE `PT409`), anything else `Server`.
+    /// from the HTTP status, set by the functions' SQLSTATE `PT<status>`:
+    /// 400 `Invalid`, 401/403 `Unauthorized`, 409 `Conflict`, 410 `Wiped`,
+    /// anything else `Server`.
     async fn call<T: DeserializeOwned>(&self, f: &str, args: Value) -> Result<T, SyncError> {
         let token = self.token.token().await?;
         let resp = self
@@ -312,8 +319,10 @@ impl SupabaseTransport {
                 .and_then(|v| v["message"].as_str().map(String::from))
                 .unwrap_or_else(|| String::from_utf8_lossy(&body).into_owned());
             return Err(match status.as_u16() {
+                400 => SyncError::Invalid(format!("{f}: {msg}")),
                 401 | 403 => SyncError::Unauthorized,
                 409 => SyncError::Conflict(msg),
+                410 => SyncError::Wiped,
                 _ => SyncError::Server(format!("{f}: {status}: {msg}")),
             });
         }
@@ -324,8 +333,12 @@ impl SupabaseTransport {
 
 #[async_trait]
 impl SyncTransport for SupabaseTransport {
-    /// `sync_push(records)`.
-    async fn push(&self, records: &[RemoteRecord]) -> Result<PushResult, SyncError> {
+    /// `sync_push(generation, records)`.
+    async fn push(
+        &self,
+        generation: i64,
+        records: &[RemoteRecord],
+    ) -> Result<PushResult, SyncError> {
         let wire: Vec<_> = records
             .iter()
             .map(|r| WireRecord {
@@ -336,7 +349,11 @@ impl SyncTransport for SupabaseTransport {
                 sealed: r.sealed.clone(),
             })
             .collect();
-        self.call("sync_push", json!({ "records": wire })).await
+        self.call(
+            "sync_push",
+            json!({ "generation": generation, "records": wire }),
+        )
+        .await
     }
 
     /// `sync_pull(after, lim)`.

@@ -11,7 +11,7 @@ use nexum_lib::sync::fake_server::FakeServer;
 use nexum_lib::sync::keys::{EntryState, Handout, TrustList};
 use nexum_lib::sync::records::RemoteRecord;
 use nexum_lib::sync::transport::{
-    RequestState, SupabaseTransport, SyncConfig, SyncTransport, TokenSource,
+    PushResult, RequestState, SupabaseTransport, SyncConfig, SyncTransport, TokenSource,
 };
 use uuid::Uuid;
 
@@ -47,6 +47,12 @@ fn device() -> DevicePublic {
     }
 }
 
+/// Pushes with the generation the server reports, as an up-to-date device would.
+async fn push(t: &dyn SyncTransport, records: &[RemoteRecord]) -> Result<PushResult, SyncError> {
+    let generation = t.state().await?.generation;
+    t.push(generation, records).await
+}
+
 /// Wipes the user and starts the next epoch; returns that epoch.
 async fn fresh(t: &dyn SyncTransport) -> u32 {
     t.wipe().await.unwrap();
@@ -55,7 +61,7 @@ async fn fresh(t: &dyn SyncTransport) -> u32 {
     e
 }
 
-/// A write under an epoch older than the current one is refused.
+/// A write under an epoch other than the current one (older or newer) is refused.
 async fn old_epoch_write_refused(a: &dyn SyncTransport, _b: &dyn SyncTransport) {
     let e = fresh(a).await;
     a.rotate(e + 1, &[], &handout(Uuid::nil(), e + 1))
@@ -63,7 +69,8 @@ async fn old_epoch_write_refused(a: &dyn SyncTransport, _b: &dyn SyncTransport) 
         .unwrap();
     let old = rec(Uuid::now_v7(), e, 10, false, b"old");
     let new = rec(Uuid::now_v7(), e + 1, 10, false, b"new");
-    let r = a.push(&[old, new.clone()]).await.unwrap();
+    let future = rec(Uuid::now_v7(), e + 2, 10, false, b"future");
+    let r = push(a, &[old, new.clone(), future]).await.unwrap();
     assert_eq!(r.accepted, vec![new.id]);
     assert_eq!(a.pull(0, 500).await.unwrap().records, vec![new]);
 }
@@ -74,14 +81,14 @@ async fn deleted_id_cannot_return(a: &dyn SyncTransport, _b: &dyn SyncTransport)
     let id = Uuid::now_v7();
     let marker = rec(id, e, 10, true, b"marker");
     assert_eq!(
-        a.push(std::slice::from_ref(&marker))
+        push(a, std::slice::from_ref(&marker))
             .await
             .unwrap()
             .accepted,
         vec![id]
     );
     let revived = rec(id, e, 20, false, b"revived");
-    assert!(a.push(&[revived]).await.unwrap().accepted.is_empty());
+    assert!(push(a, &[revived]).await.unwrap().accepted.is_empty());
     assert_eq!(a.pull(0, 500).await.unwrap().records, vec![marker]);
 }
 
@@ -90,9 +97,9 @@ async fn older_updated_at_is_noop(a: &dyn SyncTransport, _b: &dyn SyncTransport)
     let e = fresh(a).await;
     let id = Uuid::now_v7();
     let newer = rec(id, e, 20, false, b"newer");
-    a.push(std::slice::from_ref(&newer)).await.unwrap();
+    push(a, std::slice::from_ref(&newer)).await.unwrap();
     let older = rec(id, e, 10, false, b"older");
-    assert!(a.push(&[older]).await.unwrap().accepted.is_empty());
+    assert!(push(a, &[older]).await.unwrap().accepted.is_empty());
     assert_eq!(a.pull(0, 500).await.unwrap().records, vec![newer]);
 }
 
@@ -102,12 +109,12 @@ async fn same_updated_at_is_idempotent(a: &dyn SyncTransport, _b: &dyn SyncTrans
     let e = fresh(a).await;
     let r = rec(Uuid::now_v7(), e, 20, false, b"same");
     assert_eq!(
-        a.push(std::slice::from_ref(&r)).await.unwrap().accepted,
+        push(a, std::slice::from_ref(&r)).await.unwrap().accepted,
         vec![r.id]
     );
     let cursor = a.pull(0, 500).await.unwrap().cursor;
     assert_eq!(
-        a.push(std::slice::from_ref(&r)).await.unwrap().accepted,
+        push(a, std::slice::from_ref(&r)).await.unwrap().accepted,
         vec![r.id]
     );
     let page = a.pull(cursor, 500).await.unwrap();
@@ -139,7 +146,7 @@ async fn wipe_bumps_generation(a: &dyn SyncTransport, _b: &dyn SyncTransport) {
     let me = device();
     let list = TrustList::genesis(me.clone(), KemKeyPair::generate().public, &root);
     a.trust_put(0, &list).await.unwrap();
-    a.push(&[rec(Uuid::now_v7(), e, 1, false, b"x")])
+    push(a, &[rec(Uuid::now_v7(), e, 1, false, b"x")])
         .await
         .unwrap();
     a.recovery_put(&DevicePublic {
@@ -169,7 +176,7 @@ async fn rows_are_per_user(a: &dyn SyncTransport, b: &dyn SyncTransport) {
     let ea = fresh(a).await;
     let eb = fresh(b).await;
     let mine = rec(Uuid::now_v7(), ea, 5, false, b"a's");
-    a.push(std::slice::from_ref(&mine)).await.unwrap();
+    push(a, std::slice::from_ref(&mine)).await.unwrap();
     let root = SignKeyPair::generate();
     let list = TrustList::genesis(device(), KemKeyPair::generate().public, &root);
     a.trust_put(0, &list).await.unwrap();
@@ -178,7 +185,7 @@ async fn rows_are_per_user(a: &dyn SyncTransport, b: &dyn SyncTransport) {
     assert!(b.trust_get().await.unwrap().is_none());
     // Same id from b is b's own row, not an overwrite of a's.
     let theirs = rec(mine.id, eb, 9, true, b"b's");
-    assert_eq!(b.push(&[theirs]).await.unwrap().accepted, vec![mine.id]);
+    assert_eq!(push(b, &[theirs]).await.unwrap().accepted, vec![mine.id]);
     b.wipe().await.unwrap();
     assert_eq!(a.pull(0, 500).await.unwrap().records, vec![mine]);
     assert_eq!(a.trust_get().await.unwrap(), Some(list));
@@ -236,13 +243,77 @@ async fn device_pairing_flow(a: &dyn SyncTransport, _b: &dyn SyncTransport) {
     assert!(a.devices().await.unwrap().is_empty());
 }
 
+/// A device that missed a wipe (old generation) can't write, not even a
+/// deleted id back to life, and the push writes nothing.
+async fn push_after_wipe_with_old_generation_is_refused(
+    a: &dyn SyncTransport,
+    _b: &dyn SyncTransport,
+) {
+    let e = fresh(a).await;
+    let g = a.state().await.unwrap().generation;
+    let id = Uuid::now_v7();
+    push(a, &[rec(id, e, 1, true, b"marker")]).await.unwrap();
+    a.wipe().await.unwrap();
+    let stale = a.push(g, &[rec(id, e, 2, false, b"stale")]).await;
+    assert!(matches!(stale, Err(SyncError::Wiped)), "{stale:?}");
+    assert!(a.pull(0, 500).await.unwrap().records.is_empty());
+    let ok = a.push(g + 1, &[rec(id, e, 3, false, b"fresh")]).await;
+    assert_eq!(ok.unwrap().accepted, vec![id]);
+}
+
+/// Answering, revealing, rejecting or approving a request that doesn't exist
+/// is a conflict.
+async fn missing_request_is_conflict(a: &dyn SyncTransport, _b: &dyn SyncTransport) {
+    fresh(a).await;
+    let id = Uuid::now_v7();
+    let n = PairingNonce::generate();
+    let results = [
+        a.answer_device(id, &SignKeyPair::generate().public, &n)
+            .await,
+        a.reveal_device(id, &n).await,
+        a.reject_device(id).await,
+        a.approve_device(id, &[]).await,
+    ];
+    for r in results {
+        assert!(matches!(r, Err(SyncError::Conflict(_))), "{r:?}");
+    }
+}
+
+/// Handouts that repeat a (device, epoch) pair are refused up front.
+async fn duplicate_handouts_are_invalid(a: &dyn SyncTransport, _b: &dyn SyncTransport) {
+    let e = fresh(a).await;
+    let dev = Uuid::now_v7();
+    let twice = [handout(dev, e + 1), handout(dev, e + 1)];
+    let r = a.rotate(e + 1, &twice, &handout(Uuid::nil(), e + 1)).await;
+    assert!(matches!(r, Err(SyncError::Invalid(_))), "{r:?}");
+    assert_eq!(a.state().await.unwrap().current_epoch, e);
+
+    let new = device();
+    let id = a.request_device(&new, &[1; 32]).await.unwrap();
+    a.answer_device(
+        id,
+        &SignKeyPair::generate().public,
+        &PairingNonce::generate(),
+    )
+    .await
+    .unwrap();
+    a.reveal_device(id, &PairingNonce::generate())
+        .await
+        .unwrap();
+    let r = a
+        .approve_device(id, &[handout(new.id, e), handout(new.id, e)])
+        .await;
+    assert!(matches!(r, Err(SyncError::Invalid(_))), "{r:?}");
+    assert_eq!(a.devices().await.unwrap()[0].state, RequestState::Revealed);
+}
+
 /// Pull pages follow the change number; pushes over 200 records are refused.
 async fn pull_pages_by_seq(a: &dyn SyncTransport, _b: &dyn SyncTransport) {
     let e = fresh(a).await;
     let rs: Vec<_> = (0..3)
         .map(|i| rec(Uuid::now_v7(), e, i, false, &[i as u8]))
         .collect();
-    let pushed = a.push(&rs).await.unwrap();
+    let pushed = push(a, &rs).await.unwrap();
     assert!(pushed.now > 0);
     let p1 = a.pull(0, 2).await.unwrap();
     assert_eq!(p1.records, rs[..2]);
@@ -251,7 +322,8 @@ async fn pull_pages_by_seq(a: &dyn SyncTransport, _b: &dyn SyncTransport) {
     let big: Vec<_> = (0..201)
         .map(|i| rec(Uuid::now_v7(), e, i, false, b"x"))
         .collect();
-    assert!(a.push(&big).await.is_err());
+    let big = push(a, &big).await;
+    assert!(matches!(big, Err(SyncError::Invalid(_))), "{big:?}");
 }
 
 /// A fixed token (the live test gets one per user from the environment).
@@ -323,6 +395,9 @@ scenarios!(
     trust_put_is_compare_and_swap,
     device_pairing_flow,
     pull_pages_by_seq,
+    push_after_wipe_with_old_generation_is_refused,
+    missing_request_is_conflict,
+    duplicate_handouts_are_invalid,
 );
 
 /// The fake counts calls, keeps a settable clock and exposes what it stores.
@@ -331,10 +406,9 @@ async fn fake_counts_calls_clock_and_bytes() {
     let s = FakeServer::new();
     let a = s.user("user_a");
     let e = fresh(&a).await;
-    let before = a.push(&[]).await.unwrap().now;
+    let before = push(&a, &[]).await.unwrap().now;
     s.set_clock_offset(-3_600_000);
-    let after = a
-        .push(&[rec(Uuid::now_v7(), e, 1, false, b"opaque-bytes")])
+    let after = push(&a, &[rec(Uuid::now_v7(), e, 1, false, b"opaque-bytes")])
         .await
         .unwrap()
         .now;

@@ -7,7 +7,7 @@
 //! per method, has a settable clock offset (for clock-skew tests) and exposes
 //! every stored byte, so a test can check the server never sees plaintext.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -122,12 +122,12 @@ impl FakeUser {
     }
 }
 
-/// The request `id`, or a server error if there is none.
+/// The request `id`, or a conflict if there is none (as in the SQL).
 fn request(u: &mut UserData, id: Uuid) -> Result<&mut DeviceRequest, SyncError> {
     u.devices
         .iter_mut()
         .find(|r| r.id == id)
-        .ok_or_else(|| SyncError::Server(format!("no pairing request {id}")))
+        .ok_or_else(|| SyncError::Conflict(format!("no pairing request {id}")))
 }
 
 /// The conflict raised when a request is not in the state a step needs.
@@ -138,15 +138,22 @@ fn wrong_state(r: &DeviceRequest) -> SyncError {
 #[async_trait]
 impl SyncTransport for FakeUser {
     /// Same rules as `sync_push`.
-    async fn push(&self, records: &[RemoteRecord]) -> Result<PushResult, SyncError> {
+    async fn push(
+        &self,
+        generation: i64,
+        records: &[RemoteRecord],
+    ) -> Result<PushResult, SyncError> {
         let now = self.server.now();
         self.with("push", |u, seq| {
             if records.len() > PUSH_MAX {
-                return Err(SyncError::Server("push takes at most 200 records".into()));
+                return Err(SyncError::Invalid("push takes at most 200 records".into()));
+            }
+            if generation != u.generation {
+                return Err(SyncError::Wiped);
             }
             let mut accepted = Vec::new();
             for r in records {
-                if r.epoch < u.current_epoch {
+                if r.epoch != u.current_epoch {
                     continue;
                 }
                 if let Some((_, old)) = u.records.get(&r.id) {
@@ -194,11 +201,12 @@ impl SyncTransport for FakeUser {
                     u.current_epoch
                 )));
             }
+            let mut devices = HashSet::new();
             let bad_handout = handouts
                 .iter()
-                .any(|h| h.epoch != epoch || h.device.is_nil());
+                .any(|h| h.epoch != epoch || h.device.is_nil() || !devices.insert(h.device));
             if bad_handout || recovery.epoch != epoch || !recovery.device.is_nil() {
-                return Err(SyncError::Server("handouts must match the epoch".into()));
+                return Err(SyncError::Invalid("handouts must match the epoch".into()));
             }
             for h in handouts.iter().chain([recovery]) {
                 u.handouts.insert((h.device, epoch), h.clone());
@@ -223,7 +231,7 @@ impl SyncTransport for FakeUser {
                 )));
             }
             if list.version <= expected_version {
-                return Err(SyncError::Server("trust list must grow".into()));
+                return Err(SyncError::Invalid("trust list must grow".into()));
             }
             u.trust = Some(list.clone());
             Ok(())
@@ -295,9 +303,13 @@ impl SyncTransport for FakeUser {
                 _ => return Err(wrong_state(r)),
             }
             let device = r.device.id;
-            if handouts.iter().any(|h| h.device != device) {
-                return Err(SyncError::Server(
-                    "handouts must be for the requesting device".into(),
+            let mut epochs = HashSet::new();
+            if handouts
+                .iter()
+                .any(|h| h.device != device || !epochs.insert(h.epoch))
+            {
+                return Err(SyncError::Invalid(
+                    "handouts must be for the requesting device, one per epoch".into(),
                 ));
             }
             r.state = RequestState::Approved;
@@ -324,7 +336,7 @@ impl SyncTransport for FakeUser {
     async fn remove_device(&self, device: Uuid) -> Result<(), SyncError> {
         self.with("remove_device", |u, _| {
             if device.is_nil() {
-                return Err(SyncError::Server(
+                return Err(SyncError::Invalid(
                     "the recovery entry can't be removed".into(),
                 ));
             }
@@ -359,7 +371,7 @@ impl SyncTransport for FakeUser {
     async fn recovery_put(&self, public: &DevicePublic) -> Result<(), SyncError> {
         self.with("recovery_put", |u, _| {
             if !public.id.is_nil() {
-                return Err(SyncError::Server("recovery id must be nil".into()));
+                return Err(SyncError::Invalid("recovery id must be nil".into()));
             }
             u.recovery = Some(public.clone());
             Ok(())

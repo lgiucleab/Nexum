@@ -7,8 +7,8 @@
 //! Optional, for token kind (b): `NEXUM_SYNC_TEST_CLERK_SESSION_ID` and
 //! `NEXUM_SYNC_TEST_CLERK_CLIENT_JWT` (a Native API client token).
 //! Run: `cargo test --test spike_sync_auth -- --ignored --nocapture`
-//! It uses the sync schema from `supabase/migrations/0002_sync.sql`. Careful:
-//! `sync_wipe` deletes the test user's synced rows (use a throwaway user).
+//! It uses the sync schema from `supabase/migrations/0002_sync.sql` and never
+//! changes synced data: its only write is an empty `sync_push`.
 
 use aws_lc_rs::digest;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -52,25 +52,28 @@ async fn supabase_select(http: &reqwest::Client, kind: &str, token: &str) -> u16
     status
 }
 
-/// Writes as the token's owner (`sync_wipe` creates the user's `users_state`
-/// row from the `sub` claim), then selects. A 2xx write followed by a 200
-/// select that returns only that row shows RLS accepted the `sub` claim.
+/// Pushes an empty batch as the token's owner, then selects. The push writes
+/// no record: for a new user it creates the `users_state` row from the `sub`
+/// claim (generation 0, as a fresh device assumes); for a user who has wiped
+/// before it answers 410 (generation mismatch) and writes nothing. Either
+/// status, unlike 401, shows the token was accepted; a following select that
+/// returns only the caller's row shows RLS accepted the `sub` claim.
 async fn try_token(http: &reqwest::Client, kind: &str, token: &str) {
     let base = var("NEXUM_SYNC_TEST_SUPABASE_URL").unwrap();
     let anon = var("NEXUM_SYNC_TEST_SUPABASE_ANON_KEY").unwrap();
     let res = http
         .post(format!(
-            "{}/rest/v1/rpc/sync_wipe",
+            "{}/rest/v1/rpc/sync_push",
             base.trim_end_matches('/')
         ))
         .header("apikey", &anon)
         .header("content-type", "application/json")
         .bearer_auth(token)
-        .body("{}")
+        .body(r#"{"generation":0,"records":[]}"#)
         .send()
         .await
         .expect("supabase reachable");
-    println!("[{kind}] sync_wipe -> HTTP {}", res.status());
+    println!("[{kind}] empty sync_push -> HTTP {}", res.status());
     supabase_select(http, kind, token).await;
 }
 

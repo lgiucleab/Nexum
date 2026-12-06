@@ -23,9 +23,10 @@ use uuid::Uuid;
 pub enum SyncError {
     #[error(transparent)]
     Storage(#[from] StorageError),
-    /// A record this code can't handle where it was asked to (e.g. a trust
-    /// list sent to `records::apply`, or a live record with no body).
-    #[error("invalid record: {0}")]
+    /// Input this code (or the server, HTTP 400) can't handle: e.g. a trust
+    /// list sent to `records::apply`, a live record with no body, or
+    /// handouts that don't match the epoch or repeat a device.
+    #[error("invalid: {0}")]
     Invalid(String),
     /// The local row behind an outbox entry no longer exists.
     #[error("record {0} not found")]
@@ -43,6 +44,10 @@ pub enum SyncError {
     /// The session token was missing, expired or refused.
     #[error("not signed in to sync")]
     Unauthorized,
+    /// The user's synced data was wiped (from another device) since the
+    /// generation this device knows: stop syncing, never re-upload silently.
+    #[error("synced data was deleted from another device")]
+    Wiped,
     /// The build has no Clerk/Supabase identifiers (`sync.toml` is empty).
     #[error("sync is not configured in this build")]
     NotConfigured,
