@@ -115,7 +115,11 @@ impl AgentAdapter for ClaudeAdapter {
             let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
             return Err(AdapterError::Spawn(err));
         }
-        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+        // Windows replies may end lines with \r\n; commit messages use \n.
+        Ok(String::from_utf8_lossy(&out.stdout)
+            .replace("\r\n", "\n")
+            .trim()
+            .to_string())
     }
 
     async fn spawn(
