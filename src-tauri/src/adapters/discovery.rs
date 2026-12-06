@@ -17,14 +17,22 @@ pub fn binary_name(client: ClientKind) -> &'static str {
     }
 }
 
-/// Environment variable that points a CLI at an account's config folder.
-/// `None` until a spike has confirmed the variable for that client.
-pub fn isolation_env(client: ClientKind) -> Option<&'static str> {
+/// Environment variables that point a CLI at an account's config folder
+/// `dir`. Some CLIs need several (OpenCode keeps its login in the XDG data
+/// folder, so all XDG folders are moved under `dir`).
+pub fn isolation_env(client: ClientKind, dir: &Path) -> Vec<(&'static str, PathBuf)> {
     match client {
-        ClientKind::Claude => Some("CLAUDE_CONFIG_DIR"),
-        ClientKind::Codex => Some("CODEX_HOME"),
-        // Filled in by spike 4 once confirmed.
-        ClientKind::Gemini | ClientKind::OpenCode => None,
+        ClientKind::Claude => vec![("CLAUDE_CONFIG_DIR", dir.to_path_buf())],
+        ClientKind::Codex => vec![("CODEX_HOME", dir.to_path_buf())],
+        // Gemini treats this as its home: config lives in `<dir>/.gemini`.
+        ClientKind::Gemini => vec![("GEMINI_CLI_HOME", dir.to_path_buf())],
+        // OPENCODE_CONFIG_DIR alone is not enough: the login lives in the data folder.
+        ClientKind::OpenCode => vec![
+            ("XDG_CONFIG_HOME", dir.join("config")),
+            ("XDG_DATA_HOME", dir.join("data")),
+            ("XDG_STATE_HOME", dir.join("state")),
+            ("XDG_CACHE_HOME", dir.join("cache")),
+        ],
     }
 }
 
@@ -170,8 +178,28 @@ mod tests {
     }
 
     #[test]
-    fn isolation_env_known_for_claude_and_codex() {
-        assert_eq!(isolation_env(ClientKind::Claude), Some("CLAUDE_CONFIG_DIR"));
-        assert_eq!(isolation_env(ClientKind::Codex), Some("CODEX_HOME"));
+    fn isolation_env_known_for_all_clients() {
+        let d = Path::new("/acc");
+        assert_eq!(
+            isolation_env(ClientKind::Claude, d),
+            vec![("CLAUDE_CONFIG_DIR", d.to_path_buf())]
+        );
+        assert_eq!(
+            isolation_env(ClientKind::Codex, d),
+            vec![("CODEX_HOME", d.to_path_buf())]
+        );
+        assert_eq!(
+            isolation_env(ClientKind::Gemini, d),
+            vec![("GEMINI_CLI_HOME", d.to_path_buf())]
+        );
+        assert_eq!(
+            isolation_env(ClientKind::OpenCode, d),
+            vec![
+                ("XDG_CONFIG_HOME", d.join("config")),
+                ("XDG_DATA_HOME", d.join("data")),
+                ("XDG_STATE_HOME", d.join("state")),
+                ("XDG_CACHE_HOME", d.join("cache")),
+            ]
+        );
     }
 }

@@ -56,6 +56,12 @@ async fn write_with(decision: PermissionDecision) -> bool {
 #[tokio::test]
 #[ignore]
 async fn spike_claude_permission_cards() {
-    assert!(write_with(PermissionDecision::Allow).await, "allowed write did not happen");
-    assert!(!write_with(PermissionDecision::Deny).await, "denied write happened");
+    assert!(
+        write_with(PermissionDecision::Allow).await,
+        "allowed write did not happen"
+    );
+    assert!(
+        !write_with(PermissionDecision::Deny).await,
+        "denied write happened"
+    );
 }

@@ -253,7 +253,7 @@ pub fn build_command(
     // `None` = the user's existing default login: leave the variable unset so
     // the CLI uses its own default folder and its own existing sign-in.
     if let Some(dir) = &account.config_dir {
-        cmd.env("CLAUDE_CONFIG_DIR", dir);
+        cmd.envs(discovery::isolation_env(ClientKind::Claude, dir));
     }
     cmd
 }
