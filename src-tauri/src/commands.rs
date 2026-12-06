@@ -3,7 +3,8 @@
 //! translated there (`errors.<code>` in the i18n files), the English message
 //! is only for logs.
 
-use crate::accounts::claude::{AccountStatus, auth_status, login_command, new_account_dir};
+use crate::accounts::claude::{AccountStatus, new_account_dir};
+use crate::accounts::login::{auth_status, login_command};
 use crate::accounts::{self, Account};
 use crate::adapters::claude::ClaudeAdapter;
 use crate::adapters::discovery::find_cli;
@@ -334,18 +335,22 @@ fn account(r: &Ready, id: Uuid) -> Result<Account, ApiError> {
     accounts::get(&r.db, id)?.ok_or_else(|| ServiceError::NotFound(id).into())
 }
 
-/// Asks the account's CLI whether it is signed in.
+/// Asks the account's CLI whether it is signed in; `None` = it cannot tell.
 #[tauri::command]
 pub async fn accounts_status(
     state: State<'_, AppState>,
     id: Uuid,
-) -> Result<AccountStatus, ApiError> {
+) -> Result<Option<AccountStatus>, ApiError> {
     let a = account(state.ready()?, id)?;
+    // Gemini and OpenCode have no status command: unknown, CLI or not.
+    if matches!(a.client, ClientKind::Gemini | ClientKind::OpenCode) {
+        return Ok(None);
+    }
     let cli = find_cli(a.client, None).ok_or(AdapterError::CliNotFound(a.client))?;
     Ok(auth_status(&cli, &a.to_ref(), &[]).await?)
 }
 
-/// Starts the account's sign-in (`claude auth login`) in a PTY.
+/// Starts the account's sign-in (the CLI's own login) in a PTY.
 #[tauri::command]
 pub fn accounts_login(
     state: State<'_, AppState>,

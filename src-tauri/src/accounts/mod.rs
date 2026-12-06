@@ -3,6 +3,7 @@
 //! lives in the CLI's config folder and is never read by Nexum.
 
 pub mod claude;
+pub mod login;
 
 use crate::adapters::{AccountRef, ClientKind};
 use crate::storage::{Db, StorageError, enum_from, enum_text, now_ms, path_text, uuid_from};

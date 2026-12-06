@@ -68,15 +68,6 @@ pub async fn auth_status(
     parse_auth_status(&String::from_utf8_lossy(&out.stdout))
 }
 
-/// The command that signs `account` in, to run in the built-in terminal.
-pub fn login_command(cli: &Path, account: &AccountRef) -> LaunchSpec {
-    LaunchSpec {
-        program: cli.to_path_buf(),
-        args: vec!["auth".into(), "login".into()],
-        env: child_env(cli, account),
-    }
-}
-
 /// Creates the config folder of a new account: `<data_dir>/accounts/<id>`.
 pub fn new_account_dir(data_dir: &Path, id: Uuid) -> std::io::Result<PathBuf> {
     let dir = data_dir.join("accounts").join(id.to_string());
@@ -87,6 +78,7 @@ pub fn new_account_dir(data_dir: &Path, id: Uuid) -> std::io::Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::accounts::login::login_command;
     use crate::adapters::ClientKind;
 
     fn account(dir: Option<&str>) -> AccountRef {

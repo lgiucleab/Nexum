@@ -52,7 +52,14 @@ fn main() {
             .append(true)
             .open(p)
             .unwrap();
-        writeln!(f, "{} | CLAUDE_CONFIG_DIR={cfg}", args.join(" ")).unwrap();
+        // Other clients' isolation variables are logged only when set.
+        let mut extra = String::new();
+        for key in ["CODEX_HOME", "GEMINI_CLI_HOME", "XDG_CONFIG_HOME"] {
+            if let Ok(v) = std::env::var(key) {
+                extra.push_str(&format!(" {key}={v}"));
+            }
+        }
+        writeln!(f, "{} | CLAUDE_CONFIG_DIR={cfg}{extra}", args.join(" ")).unwrap();
     }
     if let Some(p) = std::env::var_os("FAKE_CLI_CWD_LOG") {
         std::fs::write(p, std::env::current_dir().unwrap().display().to_string()).unwrap();

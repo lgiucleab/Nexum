@@ -36,6 +36,31 @@ pub fn isolation_env(client: ClientKind, dir: &Path) -> Vec<(&'static str, PathB
     }
 }
 
+/// Environment variables every child process of `client` gets on top of
+/// Nexum's own: the CLI's folder first on PATH (an npm or bun CLI runs
+/// through `node`/`bun`, which usually sits next to it) and, for an
+/// isolated account, `isolation_env`. `config_dir` `None` is the user's
+/// default login: no isolation variable, so the CLI uses its own folder.
+pub fn account_env(
+    client: ClientKind,
+    cli: &Path,
+    config_dir: Option<&Path>,
+) -> Vec<(OsString, OsString)> {
+    let mut env = Vec::new();
+    if let Some(dir) = cli.parent() {
+        let current = std::env::var_os("PATH").unwrap_or_default();
+        if let Some(path) = merge_paths(&dir.as_os_str().to_owned(), &current) {
+            env.push(("PATH".into(), path));
+        }
+    }
+    if let Some(dir) = config_dir {
+        for (k, v) in isolation_env(client, dir) {
+            env.push((k.into(), v.into_os_string()));
+        }
+    }
+    env
+}
+
 /// Folders searched after PATH, in order. Built from the home folder and,
 /// on Windows, `%APPDATA%`.
 pub fn known_dirs(home: Option<&Path>, appdata: Option<&Path>) -> Vec<PathBuf> {

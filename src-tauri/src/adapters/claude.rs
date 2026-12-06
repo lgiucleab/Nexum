@@ -424,23 +424,7 @@ pub fn build_command(
 /// Environment variables every Claude child process (session, status,
 /// sign-in) gets on top of Nexum's own.
 pub fn child_env(cli: &Path, account: &AccountRef) -> Vec<(OsString, OsString)> {
-    let mut env = Vec::new();
-    // A CLI installed with npm or bun runs through `node`/`bun`, which usually
-    // sits next to it: put its folder first so the shebang finds it.
-    if let Some(dir) = cli.parent() {
-        let current = std::env::var_os("PATH").unwrap_or_default();
-        if let Some(path) = discovery::merge_paths(&dir.as_os_str().to_owned(), &current) {
-            env.push(("PATH".into(), path));
-        }
-    }
-    // `None` = the user's existing default login: leave the variable unset so
-    // the CLI uses its own default folder and its own existing sign-in.
-    if let Some(dir) = &account.config_dir {
-        for (k, v) in discovery::isolation_env(ClientKind::Claude, dir) {
-            env.push((k.into(), v.into_os_string()));
-        }
-    }
-    env
+    discovery::account_env(ClientKind::Claude, cli, account.config_dir.as_deref())
 }
 
 /// Encodes one user message as a stream-json input line (with trailing newline).

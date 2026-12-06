@@ -1,5 +1,8 @@
 //! Helpers shared by integration tests.
 
+// Each test crate compiles this module and uses only some of its helpers.
+#![allow(dead_code)]
+
 use std::path::PathBuf;
 
 /// Path of the compiled `fake_cli` example. `CARGO_TARGET_TMPDIR` is
@@ -25,7 +28,16 @@ pub fn fake_cli() -> PathBuf {
 
 /// Path of a recorded Claude fixture.
 pub fn claude_fixture(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/claude")
-        .join(name)
+    fixture("claude", name)
+}
+
+/// Path of a recorded fixture: `tests/fixtures/<dir>/<name>`, where `name`
+/// may hold `/` (e.g. `market/list.json`).
+pub fn fixture(dir: &str, name: &str) -> PathBuf {
+    name.split('/').fold(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(dir),
+        |p, part| p.join(part),
+    )
 }
