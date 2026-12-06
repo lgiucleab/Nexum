@@ -1,0 +1,151 @@
+//! Accounts: one row per signed-in CLI login Nexum knows about. A row holds
+//! only Nexum's own data (name, color, config folder); the login itself
+//! lives in the CLI's config folder and is never read by Nexum.
+
+use crate::adapters::{AccountRef, ClientKind};
+use crate::storage::{Db, StorageError, enum_from, enum_text, now_ms, path_text, uuid_from};
+use rusqlite::{OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+use uuid::Uuid;
+
+/// An account as the UI sees it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Account {
+    pub id: Uuid,
+    pub client: ClientKind,
+    pub name: String,
+    pub color: String,
+    /// `None` = the CLI's own default login (e.g. the existing `~/.claude`).
+    pub config_dir: Option<PathBuf>,
+    pub created_at: i64,
+}
+
+impl Account {
+    /// What an adapter needs to launch the CLI for this account.
+    pub fn to_ref(&self) -> AccountRef {
+        AccountRef {
+            id: self.id,
+            client: self.client,
+            config_dir: self.config_dir.clone(),
+        }
+    }
+}
+
+/// Maps a row of `SELECT id, client, name, color, config_dir, created_at`.
+fn row(r: &rusqlite::Row) -> rusqlite::Result<Account> {
+    Ok(Account {
+        id: uuid_from(&r.get::<_, String>(0)?)?,
+        client: enum_from(&r.get::<_, String>(1)?)?,
+        name: r.get(2)?,
+        color: r.get(3)?,
+        config_dir: r.get::<_, Option<String>>(4)?.map(PathBuf::from),
+        created_at: r.get(5)?,
+    })
+}
+
+const COLUMNS: &str = "id, client, name, color, config_dir, created_at";
+
+/// Adds an account.
+pub fn create(
+    db: &Db,
+    client: ClientKind,
+    name: &str,
+    color: &str,
+    config_dir: Option<PathBuf>,
+) -> Result<Account, StorageError> {
+    let a = Account {
+        id: Uuid::now_v7(),
+        client,
+        name: name.into(),
+        color: color.into(),
+        config_dir,
+        created_at: now_ms(),
+    };
+    db.with(|c| {
+        let dir = a.config_dir.as_deref().map(path_text).transpose()?;
+        c.execute(
+            &format!("INSERT INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"),
+            params![
+                a.id.to_string(),
+                enum_text(&a.client),
+                a.name,
+                a.color,
+                dir,
+                a.created_at
+            ],
+        )
+    })?;
+    Ok(a)
+}
+
+/// Every account, oldest first.
+pub fn list(db: &Db) -> Result<Vec<Account>, StorageError> {
+    db.with(|c| {
+        let mut st = c.prepare(&format!(
+            "SELECT {COLUMNS} FROM accounts ORDER BY created_at, id"
+        ))?;
+        st.query_map([], row)?.collect()
+    })
+}
+
+/// One account, if it exists.
+pub fn get(db: &Db, id: Uuid) -> Result<Option<Account>, StorageError> {
+    db.with(|c| {
+        c.query_row(
+            &format!("SELECT {COLUMNS} FROM accounts WHERE id = ?1"),
+            [id.to_string()],
+            row,
+        )
+        .optional()
+    })
+}
+
+/// Renames or recolors an account.
+pub fn update(db: &Db, id: Uuid, name: &str, color: &str) -> Result<(), StorageError> {
+    db.with(|c| {
+        c.execute(
+            "UPDATE accounts SET name = ?2, color = ?3 WHERE id = ?1",
+            params![id.to_string(), name, color],
+        )
+    })?;
+    Ok(())
+}
+
+/// Forgets an account. Its config folder (and the login inside) stays on
+/// disk: deleting it is a separate, explicit user action.
+pub fn remove(db: &Db, id: Uuid) -> Result<(), StorageError> {
+    db.with(|c| c.execute("DELETE FROM accounts WHERE id = ?1", [id.to_string()]))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::storage::test_db;
+
+    #[test]
+    fn account_round_trip() {
+        let (_d, db) = test_db();
+        let default = create(&db, ClientKind::Claude, "Work", "#d97757", None).unwrap();
+        let second = create(
+            &db,
+            ClientKind::Claude,
+            "Personal",
+            "#a78bfa",
+            Some("/data/José Pérez/acc".into()),
+        )
+        .unwrap();
+        assert_eq!(list(&db).unwrap(), vec![default.clone(), second.clone()]);
+        assert_eq!(default.to_ref().config_dir, None);
+        assert_eq!(
+            second.to_ref().config_dir,
+            Some(PathBuf::from("/data/José Pérez/acc"))
+        );
+        update(&db, second.id, "Home", "#fff").unwrap();
+        assert_eq!(get(&db, second.id).unwrap().unwrap().name, "Home");
+        remove(&db, default.id).unwrap();
+        assert_eq!(list(&db).unwrap().len(), 1);
+    }
+}

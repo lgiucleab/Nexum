@@ -2,10 +2,14 @@
 //! commands the frontend can call. Feature modules (adapters, permissions,
 //! PTY, ...) are added here as the phases progress.
 
+pub mod accounts;
 pub mod adapters;
 pub mod commands;
 pub mod events;
+pub mod projects;
+pub mod sessions;
 pub mod storage;
+pub mod usage;
 
 /// Builds and runs the Tauri application. Called from `main.rs`, and as the
 /// mobile entry point (unused today, kept because Tauri expects it).

@@ -1,0 +1,224 @@
+//! Sessions: one conversation with one CLI, account and project. This module
+//! is the stored record; `service` runs the live CLI process behind it.
+
+pub mod messages;
+pub mod rules;
+
+use crate::adapters::ClientKind;
+use crate::storage::{Db, StorageError, enum_from, enum_text, now_ms, path_text, uuid_from};
+use rusqlite::{OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+use uuid::Uuid;
+
+/// Which view the session was last shown in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionMode {
+    Chat,
+    Cli,
+}
+
+/// Whether a CLI process is working on the session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionStatus {
+    /// A process is up and waiting for the next message.
+    Idle,
+    /// A turn is in progress.
+    Running,
+    /// No process; the next message resumes the conversation.
+    Stopped,
+    /// The last process ended mid-turn.
+    Error,
+}
+
+/// A session as the UI sees it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Session {
+    pub id: Uuid,
+    pub project_id: Uuid,
+    pub account_id: Uuid,
+    pub client: ClientKind,
+    pub title: String,
+    pub model: Option<String>,
+    pub mode: SessionMode,
+    pub worktree_path: Option<PathBuf>,
+    pub branch: Option<String>,
+    /// The CLI's own conversation id, what `--resume` needs.
+    pub cli_session_id: Option<String>,
+    pub status: SessionStatus,
+    pub created_at: i64,
+}
+
+/// What the caller chooses when creating a session.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewSession {
+    pub project_id: Uuid,
+    pub account_id: Uuid,
+    pub client: ClientKind,
+    pub title: String,
+    pub model: Option<String>,
+    #[serde(default)]
+    pub worktree_path: Option<PathBuf>,
+    #[serde(default)]
+    pub branch: Option<String>,
+}
+
+const COLUMNS: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at";
+
+/// Maps a row of `SELECT {COLUMNS}`.
+fn row(r: &rusqlite::Row) -> rusqlite::Result<Session> {
+    Ok(Session {
+        id: uuid_from(&r.get::<_, String>(0)?)?,
+        project_id: uuid_from(&r.get::<_, String>(1)?)?,
+        account_id: uuid_from(&r.get::<_, String>(2)?)?,
+        client: enum_from(&r.get::<_, String>(3)?)?,
+        title: r.get(4)?,
+        model: r.get(5)?,
+        mode: enum_from(&r.get::<_, String>(6)?)?,
+        worktree_path: r.get::<_, Option<String>>(7)?.map(PathBuf::from),
+        branch: r.get(8)?,
+        cli_session_id: r.get(9)?,
+        status: enum_from(&r.get::<_, String>(10)?)?,
+        created_at: r.get(11)?,
+    })
+}
+
+/// Creates a session in chat mode, stopped (no process until the first message).
+pub fn create(db: &Db, new: NewSession) -> Result<Session, StorageError> {
+    let s = Session {
+        id: Uuid::now_v7(),
+        project_id: new.project_id,
+        account_id: new.account_id,
+        client: new.client,
+        title: new.title,
+        model: new.model,
+        mode: SessionMode::Chat,
+        worktree_path: new.worktree_path,
+        branch: new.branch,
+        cli_session_id: None,
+        status: SessionStatus::Stopped,
+        created_at: now_ms(),
+    };
+    db.with(|c| {
+        let wt = s.worktree_path.as_deref().map(path_text).transpose()?;
+        c.execute(
+            &format!("INSERT INTO sessions ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"),
+            params![
+                s.id.to_string(),
+                s.project_id.to_string(),
+                s.account_id.to_string(),
+                enum_text(&s.client),
+                s.title,
+                s.model,
+                enum_text(&s.mode),
+                wt,
+                s.branch,
+                s.cli_session_id,
+                enum_text(&s.status),
+                s.created_at
+            ],
+        )
+    })?;
+    Ok(s)
+}
+
+/// A project's sessions, oldest first.
+pub fn list(db: &Db, project_id: Uuid) -> Result<Vec<Session>, StorageError> {
+    db.with(|c| {
+        let mut st = c.prepare(&format!(
+            "SELECT {COLUMNS} FROM sessions WHERE project_id = ?1 ORDER BY created_at, id"
+        ))?;
+        st.query_map([project_id.to_string()], row)?.collect()
+    })
+}
+
+/// One session, if it exists.
+pub fn get(db: &Db, id: Uuid) -> Result<Option<Session>, StorageError> {
+    db.with(|c| {
+        c.query_row(
+            &format!("SELECT {COLUMNS} FROM sessions WHERE id = ?1"),
+            [id.to_string()],
+            row,
+        )
+        .optional()
+    })
+}
+
+/// Records (or clears) the CLI's conversation id.
+pub fn set_cli_session_id(db: &Db, id: Uuid, cli_id: Option<&str>) -> Result<(), StorageError> {
+    set(db, id, "cli_session_id", cli_id.map(str::to_string))
+}
+
+/// Records the session's status.
+pub fn set_status(db: &Db, id: Uuid, status: SessionStatus) -> Result<(), StorageError> {
+    set(db, id, "status", Some(enum_text(&status)))
+}
+
+/// Renames the session.
+pub fn set_title(db: &Db, id: Uuid, title: &str) -> Result<(), StorageError> {
+    set(db, id, "title", Some(title.to_string()))
+}
+
+/// Sets one text column. `column` is always a literal from this module.
+fn set(db: &Db, id: Uuid, column: &str, value: Option<String>) -> Result<(), StorageError> {
+    db.with(|c| {
+        c.execute(
+            &format!("UPDATE sessions SET {column} = ?2 WHERE id = ?1"),
+            params![id.to_string(), value],
+        )
+    })?;
+    Ok(())
+}
+
+/// Test fixtures shared by the session modules.
+#[cfg(test)]
+pub(crate) mod fixture {
+    use super::*;
+
+    /// A project, an account and a session in `db`.
+    pub fn session(db: &Db) -> Session {
+        let p = crate::projects::add(db, &std::env::temp_dir().join(Uuid::now_v7().to_string()))
+            .unwrap();
+        let a = crate::accounts::create(db, ClientKind::Claude, "Work", "#fff", None).unwrap();
+        create(
+            db,
+            NewSession {
+                project_id: p.id,
+                account_id: a.id,
+                client: ClientKind::Claude,
+                title: "t".into(),
+                model: None,
+                worktree_path: None,
+                branch: None,
+            },
+        )
+        .unwrap()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::storage::test_db;
+
+    #[test]
+    fn session_create_and_update() {
+        let (_d, db) = test_db();
+        let s = fixture::session(&db);
+        assert_eq!(s.status, SessionStatus::Stopped);
+        set_cli_session_id(&db, s.id, Some("abc")).unwrap();
+        set_status(&db, s.id, SessionStatus::Running).unwrap();
+        set_title(&db, s.id, "Fix PATH").unwrap();
+        let got = get(&db, s.id).unwrap().unwrap();
+        assert_eq!(got.cli_session_id.as_deref(), Some("abc"));
+        assert_eq!(got.status, SessionStatus::Running);
+        assert_eq!(got.title, "Fix PATH");
+        assert_eq!(list(&db, s.project_id).unwrap(), vec![got]);
+        set_cli_session_id(&db, s.id, None).unwrap();
+        assert_eq!(get(&db, s.id).unwrap().unwrap().cli_session_id, None);
+    }
+}

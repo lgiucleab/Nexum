@@ -89,6 +89,51 @@ fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// Stores a path as text. Non-UTF-8 paths are refused rather than stored
+/// lossily, which would point at a different folder later.
+pub(crate) fn path_text(p: &std::path::Path) -> rusqlite::Result<&str> {
+    p.to_str().ok_or_else(|| {
+        rusqlite::Error::ToSqlConversionFailure(
+            format!("path is not UTF-8: {}", p.display()).into(),
+        )
+    })
+}
+
+/// A serde unit enum (e.g. `ClientKind::Claude`) as its snake_case text.
+pub(crate) fn enum_text<T: serde::Serialize>(v: &T) -> String {
+    match serde_json::to_value(v) {
+        Ok(serde_json::Value::String(s)) => s,
+        other => panic!("not a unit enum: {other:?}"),
+    }
+}
+
+/// Reads a serde unit enum back from its text.
+pub(crate) fn enum_from<T: serde::de::DeserializeOwned>(s: &str) -> rusqlite::Result<T> {
+    serde_json::from_value(serde_json::Value::String(s.to_string())).map_err(|e| {
+        rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(e))
+    })
+}
+
+/// Reads a UUID stored as text.
+pub(crate) fn uuid_from(s: &str) -> rusqlite::Result<uuid::Uuid> {
+    uuid::Uuid::parse_str(s).map_err(|e| {
+        rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(e))
+    })
+}
+
+/// Current time in Unix milliseconds, the unit every table uses.
+pub(crate) fn now_ms() -> i64 {
+    chrono::Utc::now().timestamp_millis()
+}
+
+/// A fresh database in a temporary folder, for tests.
+#[cfg(test)]
+pub(crate) fn test_db() -> (tempfile::TempDir, Db) {
+    let d = tempfile::tempdir().unwrap();
+    let db = Db::open(&d.path().join("n.db"), &[7; 32]).unwrap();
+    (d, db)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
