@@ -28,6 +28,14 @@
     "command": {
       "empty": "The command is empty."
     },
+    "market": {
+      "invalid_id": "That name can't be used.",
+      "unsupported": "This CLI can't do that.",
+      "command_changed": "This plugin's command changed since you reviewed it. Review it again.",
+      "mixed_providers": "Those accounts belong to different CLIs.",
+      "catalog_failed": "The catalog couldn't be loaded.",
+      "cli_failed": "The CLI reported an error."
+    },
     "git": {
       "missing": "Git isn't installed, or Nexum can't find it.",
       "not_repo": "This folder isn't a git repository.",

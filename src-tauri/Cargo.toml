@@ -33,6 +33,7 @@ hex = "0.4.3"
 getrandom = "0.4.3"
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
 tauri-plugin-dialog = "2"
+sha2 = "0.11.3"
 
 
 # Smaller, faster release binaries (https://tauri.app/concept/size/).

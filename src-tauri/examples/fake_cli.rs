@@ -17,7 +17,8 @@
 //!   Tests check that shutdown ends the whole process tree.
 //! - `crash`: on the first stdin line, prints the fixture's first line and
 //!   exits with code 3 (a CLI dying mid-turn).
-//! - `print`: prints the whole fixture once and exits with `FAKE_CLI_EXIT`
+//! - `print`: prints the whole fixture once (and `FAKE_CLI_STDERR` on
+//!   stderr, when set) and exits with `FAKE_CLI_EXIT`
 //!   (default 0), like a one-shot command such as `claude auth status --json`.
 //! - `garbage`: like `replay`, but first prints invalid UTF-8 on stdout and
 //!   stderr, to test that readers survive it.
@@ -99,6 +100,9 @@ fn main() {
     if mode == "print" {
         out.write_all(fixture.as_bytes()).unwrap();
         out.flush().unwrap();
+        if let Ok(text) = std::env::var("FAKE_CLI_STDERR") {
+            std::io::stderr().write_all(text.as_bytes()).unwrap();
+        }
         let code = std::env::var("FAKE_CLI_EXIT")
             .ok()
             .and_then(|c| c.parse().ok())

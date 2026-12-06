@@ -3,6 +3,9 @@ import { useTranslation } from "react-i18next";
 import { XIcon } from "../../components/icons";
 import { useApp } from "../../stores/app";
 
+/** Codes whose backend message (git's or a CLI's own words) is shown after the text. */
+const RAW_MESSAGE = new Set(["git.failed", "market.cli_failed", "market.catalog_failed"]);
+
 /** The error strip; renders nothing when there is no error. */
 export function ErrorBar() {
   const { t, i18n } = useTranslation();
@@ -17,8 +20,8 @@ export function ErrorBar() {
     >
       <span className="flex-1">
         {t(key)}
-        {/* Git's own words are the useful part of a failure, and only the backend has them. */}
-        {error.code === "git.failed" && error.message && (
+        {/* The tool's own words are the useful part of a failure, and only the backend has them. */}
+        {RAW_MESSAGE.has(error.code) && error.message && (
           <span className="ml-2 font-mono text-[11px]">{error.message}</span>
         )}
       </span>

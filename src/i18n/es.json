@@ -28,6 +28,14 @@
     "command": {
       "empty": "El comando está vacío."
     },
+    "market": {
+      "invalid_id": "Ese nombre no se puede usar.",
+      "unsupported": "Esta CLI no puede hacer eso.",
+      "command_changed": "El comando de este plugin cambió desde que lo revisaste. Revísalo de nuevo.",
+      "mixed_providers": "Esas cuentas son de CLIs distintas.",
+      "catalog_failed": "No se pudo cargar el catálogo.",
+      "cli_failed": "La CLI devolvió un error."
+    },
     "git": {
       "missing": "Git no está instalado o Nexum no lo encuentra.",
       "not_repo": "Esta carpeta no es un repositorio git.",

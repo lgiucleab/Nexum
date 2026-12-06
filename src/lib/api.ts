@@ -25,6 +25,12 @@ export const ERROR_CODES = [
   "git.timeout",
   "git.empty_message",
   "git.no_changes",
+  "market.invalid_id",
+  "market.unsupported",
+  "market.command_changed",
+  "market.mixed_providers",
+  "market.catalog_failed",
+  "market.cli_failed",
 ] as const;
 
 /** Which official CLI. */

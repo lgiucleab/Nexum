@@ -76,6 +76,12 @@ impl From<crate::git::GitError> for ApiError {
     }
 }
 
+impl From<crate::market::MarketError> for ApiError {
+    fn from(e: crate::market::MarketError) -> Self {
+        Self::new(e.code(), e)
+    }
+}
+
 impl From<std::io::Error> for ApiError {
     fn from(e: std::io::Error) -> Self {
         Self::new("storage.io", e)
@@ -99,6 +105,12 @@ pub const ERROR_CODES: &[&str] = &[
     "git.timeout",
     "git.empty_message",
     "git.no_changes",
+    "market.invalid_id",
+    "market.unsupported",
+    "market.command_changed",
+    "market.mixed_providers",
+    "market.catalog_failed",
+    "market.cli_failed",
 ];
 
 /// What the commands work with once the database is open.
