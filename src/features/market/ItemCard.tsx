@@ -61,7 +61,9 @@ export function ItemCard({
             {item.author ?? item.source}
           </span>
         </span>
-        {item.installed ? (
+        {item.installed && item.enabled === false ? (
+          <span className="flex-none text-[11px] text-faint">{t("market.disabledPill")}</span>
+        ) : item.installed ? (
           <span className="flex-none text-[11px] text-green">{t("market.installedPill")}</span>
         ) : (
           popularity && <span className="flex-none text-[11px] text-dim">{popularity}</span>

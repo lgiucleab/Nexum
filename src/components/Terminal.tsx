@@ -33,10 +33,22 @@ const openHomeShell: OpenPty = (cols, rows, onOutput) => ptyOpenShell(null, cols
 /**
  * Shows an interactive terminal: the user's shell, or whatever `open` starts
  * (e.g. an account's sign-in). The PTY is killed when the pane unmounts.
+ * `onExit` hears the process's exit code.
  */
-export function Terminal({ open = openHomeShell }: { open?: OpenPty }) {
+export function Terminal({
+  open = openHomeShell,
+  onExit,
+}: {
+  open?: OpenPty;
+  onExit?: (code: number | null) => void;
+}) {
   const { t } = useTranslation();
   const host = useRef<HTMLDivElement>(null);
+  // A ref, so a new callback does not restart the PTY.
+  const exited = useRef(onExit);
+  useEffect(() => {
+    exited.current = onExit;
+  });
 
   useEffect(() => {
     const term = new XTerm(XTERM_OPTIONS);
@@ -52,7 +64,10 @@ export function Terminal({ open = openHomeShell }: { open?: OpenPty }) {
     const channel = new Channel<PtyMessage>();
     channel.onmessage = (m) => {
       if (m.kind === "data") term.write(base64ToBytes(m.data));
-      else term.write(`\r\n${t("terminal.exited", { code: m.code ?? "?" })}\r\n`);
+      else {
+        term.write(`\r\n${t("terminal.exited", { code: m.code ?? "?" })}\r\n`);
+        exited.current?.(m.code);
+      }
     };
 
     open(term.cols, term.rows, channel)

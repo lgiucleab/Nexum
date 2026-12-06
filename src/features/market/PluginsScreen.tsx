@@ -10,14 +10,19 @@ import { RefreshIcon, SearchIcon } from "../../components/icons";
 import type { Account, CatalogInfo, TerminalAction, View } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useApp } from "../../stores/app";
-import { useMarket } from "../../stores/market";
+import { targetAccounts, useMarket } from "../../stores/market";
 import { AccountDialog } from "../accounts/AccountDialog";
 import { SignInDialog } from "../accounts/SignInDialog";
 import { AccountPicker } from "./AccountPicker";
+import { ConnectorActions } from "./ConnectorActions";
+import { ConsentDialog } from "./ConsentDialog";
 import { DetailPanel } from "./DetailPanel";
+import { InstallFromSource } from "./InstallFromSource";
 import { ItemGrid } from "./ItemGrid";
+import { MarketplacesView } from "./MarketplacesView";
 import { ProviderTabs } from "./ProviderTabs";
 import { SectionNav } from "./SectionNav";
+import { TerminalQueueDialog } from "./TerminalQueueDialog";
 
 /** How long typing must pause before the search runs. */
 const SEARCH_DEBOUNCE_MS = 200;
@@ -92,9 +97,11 @@ export function PluginsScreen() {
   const [query, setQuery] = useState(m.search);
   const [adding, setAdding] = useState(false);
   const [signIn, setSignIn] = useState<Account | null>(null);
-  // shortcut: the terminal run is shown by the Task 13 queue dialog; until then a request is only kept.
-  const [, setTerminal] = useState<TerminalAction | null>(null);
+  const [terminal, setTerminal] = useState<TerminalAction | null>(null);
+  // An npm package typed into the OpenCode field, waiting for the npm warning's OK.
+  const [npmPending, setNpmPending] = useState<string | null>(null);
   const clientName = t(`clients.${m.client}`);
+  const current = accounts.find((a) => a.id === accountId);
 
   // Pick the provider's first account once one exists (also after adding one here).
   const { setClient, setSearch, load, loadMarketplaces } = m;
@@ -156,22 +163,12 @@ export function PluginsScreen() {
               </button>
             </div>
           ) : m.showMarketplaces && withMarketplaces ? (
-            <ul className="flex flex-col px-6 py-3">
-              {m.marketplaces?.length === 0 && (
-                <li className="text-[12.5px] text-faint">{t("market.noMarketplaces")}</li>
-              )}
-              {m.marketplaces?.map((mp) => (
-                <li key={mp.name} className="border-b border-line py-2.5">
-                  <div className="font-semibold">{mp.name}</div>
-                  <div className="font-mono text-[11.5px] text-dim">{mp.source}</div>
-                </li>
-              ))}
-            </ul>
+            <MarketplacesView />
           ) : (
             <>
               <div className="flex items-center gap-2.5 px-6 py-3">
                 <ViewSwitch view={m.view} onChange={m.setView} />
-                <label className="flex max-w-[420px] flex-1 items-center gap-2 rounded-lg border border-line2 px-2.5 py-1.5 text-faint focus-within:border-faint">
+                <label className="flex max-w-[420px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-line2 px-2.5 py-1.5 text-faint focus-within:border-faint">
                   <SearchIcon />
                   <input
                     value={query}
@@ -181,10 +178,34 @@ export function PluginsScreen() {
                     className="min-w-0 flex-1 bg-transparent text-text outline-none placeholder:text-faint"
                   />
                 </label>
+                {m.section === "connectors" && current && (
+                  <ConnectorActions account={current} onDone={() => void load(true)} />
+                )}
                 {m.page?.catalog && (
                   <SourceLine catalog={m.page.catalog} onRefresh={() => void load(true)} />
                 )}
               </div>
+              {m.view === "discover" && (m.client === "gemini" || m.client === "open_code") && (
+                <InstallFromSource
+                  client={m.client}
+                  onInstall={(id) =>
+                    m.client === "gemini" ? setTerminal({ kind: "install", id }) : setNpmPending(id)
+                  }
+                />
+              )}
+              {npmPending && (
+                <div className="mx-6 mb-3 max-w-[560px]">
+                  <ConsentDialog
+                    consent={{ kind: "npm" }}
+                    clientName={clientName}
+                    onConfirm={() => {
+                      setNpmPending(null);
+                      void m.run({ kind: "install", id: npmPending, accept: null });
+                    }}
+                    onCancel={() => setNpmPending(null)}
+                  />
+                </div>
+              )}
               {m.page?.cliMissing && (
                 <p className="mx-6 mb-3 rounded-[10px] border border-amber/45 bg-amber-bg px-3 py-2 text-[12px]">
                   {t("market.cliMissing", { client: clientName })}
@@ -217,6 +238,22 @@ export function PluginsScreen() {
           client={m.client}
           onOpenChange={(o) => !o && setAdding(false)}
           onAdded={(a) => (a.configDir === null ? void refreshAccount(a.id) : setSignIn(a))}
+        />
+      )}
+      {terminal && (
+        <TerminalQueueDialog
+          accounts={targetAccounts(m, allAccounts)}
+          action={terminal}
+          intro={
+            terminal.kind === "install" ? t("market.geminiIntro", { url: terminal.id }) : undefined
+          }
+          hint={terminal.kind === "setup" ? t("market.setupHint") : undefined}
+          onDone={(results) => {
+            if (terminal.kind === "install") m.recordResults(results);
+            setTerminal(null);
+            void load(true);
+            if (m.selected) void m.select(m.selected.item.id);
+          }}
         />
       )}
       {signIn && <SignInDialog account={signIn} onClose={() => setSignIn(null)} />}

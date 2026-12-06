@@ -9,6 +9,7 @@ import type { MarketAction, RunResult, TerminalAction, Verb } from "../../lib/ap
 import { useApp } from "../../stores/app";
 import { targetAccounts, useMarket } from "../../stores/market";
 import { ConsentDialog, type Consent } from "./ConsentDialog";
+import { OpenCodeUninstallDialog } from "./OpenCodeUninstallDialog";
 import { ResultsBar } from "./ResultsBar";
 
 /** A pending consent and the run it confirms. */
@@ -20,6 +21,7 @@ export function DetailPanel({ onTerminal }: { onTerminal: (action: TerminalActio
   const accounts = useApp((s) => s.accounts);
   const m = useMarket();
   const [pending, setPending] = useState<Pending | null>(null);
+  const [ocUninstall, setOcUninstall] = useState(false);
   if (!m.selected) return null;
   const { item, installFlow } = m.selected;
   const targets = targetAccounts(m, accounts);
@@ -70,6 +72,9 @@ export function DetailPanel({ onTerminal }: { onTerminal: (action: TerminalActio
       case "update":
         return void go({ kind: "update", id, accept: null });
       case "uninstall":
+        // OpenCode has no uninstall command: the user edits their config file.
+        if (m.client === "open_code") return setOcUninstall(true);
+        return void go({ kind: verb, id });
       case "enable":
       case "disable":
         return void go({ kind: verb, id });
@@ -150,6 +155,17 @@ export function DetailPanel({ onTerminal }: { onTerminal: (action: TerminalActio
         />
       )}
       {m.results && <ResultsBar results={m.results} accounts={accounts} />}
+      {ocUninstall && targets[0] && (
+        <OpenCodeUninstallDialog
+          accountId={targets[0].id}
+          pkg={item.id}
+          onClose={() => {
+            setOcUninstall(false);
+            void m.load(true);
+            void m.select(item.id);
+          }}
+        />
+      )}
     </aside>
   );
 }
