@@ -3,6 +3,7 @@
 //! public catalogs for Gemini and OpenCode. This file holds the types every
 //! provider shares; `filter` searches them and `runner` calls the CLIs.
 
+pub mod catalog;
 pub mod filter;
 pub mod runner;
 

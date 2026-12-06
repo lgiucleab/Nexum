@@ -1,0 +1,556 @@
+{
+  "objects": [
+    {
+      "downloads": {
+        "monthly": 1141434,
+        "weekly": 302596
+      },
+      "dependents": "0",
+      "updated": "2026-12-06T17:37:57.081Z",
+      "searchScore": 55.560402,
+      "package": {
+        "name": "@magpie-community/opencode-workbuddy-auth",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "workbuddy",
+          "codebuddy"
+        ],
+        "version": "0.2.56",
+        "description": "OpenCode provider plugins for WorkBuddy's plans: WorkBuddy (CodeBuddy, copilot.tencent.com) and WorkBuddy AI (www.workbuddy.ai)",
+        "sanitized_name": "@magpie-community/opencode-workbuddy-auth",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-12-06T17:37:25.709Z",
+        "links": {
+          "homepage": "https://github.com/magpie-community/plugins#readme",
+          "repository": "git+https://github.com/magpie-community/plugins.git",
+          "bugs": "https://github.com/magpie-community/plugins/issues",
+          "npm": "https://www.npmjs.com/package/@magpie-community/opencode-workbuddy-auth"
+        }
+      },
+      "score": {
+        "final": 55.560402,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 981569,
+        "weekly": 264896
+      },
+      "dependents": "18",
+      "updated": "2026-12-06T06:33:04.721Z",
+      "searchScore": 54.927914,
+      "package": {
+        "name": "opencode-poe-auth",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "poe",
+          "oauth",
+          "oauth2",
+          "authentication",
+          "auth",
+          "login",
+          "pkce",
+          "plugin",
+          "ai",
+          "typescript"
+        ],
+        "version": "0.0.4",
+        "description": "Poe OAuth authentication plugin for OpenCode",
+        "sanitized_name": "opencode-poe-auth",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-05-08T14:15:21.383Z",
+        "links": {
+          "homepage": "https://github.com/poe-platform/poe-code/tree/main/packages/opencode-poe-auth",
+          "repository": "git+https://github.com/poe-platform/poe-code.git",
+          "bugs": "https://github.com/poe-platform/poe-code/issues",
+          "npm": "https://www.npmjs.com/package/opencode-poe-auth"
+        }
+      },
+      "score": {
+        "final": 54.927914,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 982332,
+        "weekly": 264710
+      },
+      "dependents": "18",
+      "updated": "2026-12-06T06:33:04.494Z",
+      "searchScore": 53.693855,
+      "package": {
+        "name": "opencode-gitlab-auth",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "gitlab",
+          "gitlab-duo",
+          "oauth",
+          "oauth2",
+          "authentication",
+          "auth",
+          "login",
+          "pkce",
+          "security",
+          "plugin",
+          "personal-access-token",
+          "pat",
+          "developer-tools",
+          "devops",
+          "ai",
+          "typescript"
+        ],
+        "version": "3.0.0",
+        "description": "GitLab OAuth authentication plugin for OpenCode",
+        "sanitized_name": "opencode-gitlab-auth",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-09-21T10:25:43.970Z",
+        "links": {
+          "homepage": "https://gitlab.com/vglafirov/opencode-gitlab-auth#readme",
+          "repository": "git+https://gitlab.com/vglafirov/opencode-gitlab-auth.git",
+          "bugs": "https://gitlab.com/vglafirov/opencode-gitlab-auth/-/issues",
+          "npm": "https://www.npmjs.com/package/opencode-gitlab-auth"
+        }
+      },
+      "score": {
+        "final": 53.693855,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 563649,
+        "weekly": 105932
+      },
+      "dependents": 0,
+      "updated": "2026-12-06T06:27:06.850Z",
+      "searchScore": 51.567463,
+      "package": {
+        "name": "@magpie-community/opencode-zcode-auth",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "magpie",
+          "zcode",
+          "z.ai",
+          "bigmodel",
+          "glm",
+          "coding-plan"
+        ],
+        "version": "0.1.80",
+        "description": "OpenCode provider plugin: signs in to Z.ai's, Z.ai China's (国内) or BigModel's (智谱) GLM Coding Plan as ZCode does, including team seats and ZCode's Start Plan, and claims its gift plans daily",
+        "sanitized_name": "@magpie-community/opencode-zcode-auth",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-12-05T21:41:26.095Z",
+        "links": {
+          "homepage": "https://github.com/magpie-community/plugins#readme",
+          "repository": "git+https://github.com/magpie-community/plugins.git",
+          "bugs": "https://github.com/magpie-community/plugins/issues",
+          "npm": "https://www.npmjs.com/package/@magpie-community/opencode-zcode-auth"
+        }
+      },
+      "score": {
+        "final": 51.567463,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 418110,
+        "weekly": 113144
+      },
+      "dependents": 0,
+      "updated": "2026-12-05T10:22:55.555Z",
+      "searchScore": 51.03799,
+      "package": {
+        "name": "@joe-broadhead/opencode-mem",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "memory",
+          "agent-memory",
+          "team-memory"
+        ],
+        "version": "0.15.14",
+        "description": "Durable private and shared-space memory for OpenCode agents",
+        "sanitized_name": "@joe-broadhead/opencode-mem",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          },
+          {
+            "username": "user",
+            "email": "user@example.com"
+          },
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-11-23T20:29:49.139Z",
+        "links": {
+          "homepage": "https://github.com/joe-broadhead/opencode-mem",
+          "repository": "git+https://github.com/joe-broadhead/opencode-mem.git",
+          "bugs": "https://github.com/joe-broadhead/opencode-mem/issues",
+          "npm": "https://www.npmjs.com/package/@joe-broadhead/opencode-mem"
+        }
+      },
+      "score": {
+        "final": 51.03799,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 382925,
+        "weekly": 178853
+      },
+      "dependents": 0,
+      "updated": "2026-12-06T06:28:04.833Z",
+      "searchScore": 50.982162,
+      "package": {
+        "name": "@magpie-community/opencode-qoder-auth",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "magpie",
+          "qoder",
+          "qoder-cn",
+          "qwenwork",
+          "千问办公"
+        ],
+        "version": "0.2.91",
+        "description": "Qoder and QwenWork (千问办公) subscriptions in OpenCode and magpie: qoder.com, qoder.cn, gateway.qwenwork.cn and the enterprise flagship, VPC and dedicated domains",
+        "sanitized_name": "@magpie-community/opencode-qoder-auth",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-12-05T09:28:33.687Z",
+        "links": {
+          "homepage": "https://github.com/magpie-community/plugins#readme",
+          "repository": "git+https://github.com/magpie-community/plugins.git",
+          "bugs": "https://github.com/magpie-community/plugins/issues",
+          "npm": "https://www.npmjs.com/package/@magpie-community/opencode-qoder-auth"
+        }
+      },
+      "score": {
+        "final": 50.982162,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 355614,
+        "weekly": 85392
+      },
+      "dependents": 0,
+      "updated": "2026-12-05T10:21:11.166Z",
+      "searchScore": 49.921204,
+      "package": {
+        "name": "@joe-broadhead/opencode-messaging",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "a2a",
+          "agent-to-agent",
+          "messaging"
+        ],
+        "version": "0.9.7",
+        "description": "OpenCode plugin for Messaging agent-to-agent messaging and tasks",
+        "sanitized_name": "@joe-broadhead/opencode-messaging",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-11-18T16:53:18.650Z",
+        "links": {
+          "homepage": "https://github.com/joe-broadhead/opencode-messaging#readme",
+          "repository": "git+https://github.com/joe-broadhead/opencode-messaging.git",
+          "bugs": "https://github.com/joe-broadhead/opencode-messaging/issues",
+          "npm": "https://www.npmjs.com/package/@joe-broadhead/opencode-messaging"
+        }
+      },
+      "score": {
+        "final": 49.921204,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 359943,
+        "weekly": 83524
+      },
+      "dependents": 0,
+      "updated": "2026-12-06T06:25:08.308Z",
+      "searchScore": 49.47236,
+      "package": {
+        "name": "@magpie-community/opencode-trae-auth",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "magpie",
+          "trae",
+          "trae-cn",
+          "trae-global",
+          "bytedance"
+        ],
+        "version": "0.2.65",
+        "description": "OpenCode provider plugins for Trae: Trae CN (trae.cn) and Trae Global (trae.ai), free tier included, with Trae's own browser sign-in",
+        "sanitized_name": "@magpie-community/opencode-trae-auth",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-12-04T10:12:26.433Z",
+        "links": {
+          "homepage": "https://github.com/magpie-community/plugins#readme",
+          "repository": "git+https://github.com/magpie-community/plugins.git",
+          "bugs": "https://github.com/magpie-community/plugins/issues",
+          "npm": "https://www.npmjs.com/package/@magpie-community/opencode-trae-auth"
+        }
+      },
+      "score": {
+        "final": 49.47236,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 316720,
+        "weekly": 77947
+      },
+      "dependents": 0,
+      "updated": "2026-12-05T10:20:11.367Z",
+      "searchScore": 48.98846,
+      "package": {
+        "name": "@joe-broadhead/opencode-artifacts",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "toqan",
+          "artifacts"
+        ],
+        "version": "0.8.0",
+        "description": "OpenCode plugin for toqan artifacts: Studio's tools, skill and default permissions in one install",
+        "sanitized_name": "@joe-broadhead/opencode-artifacts",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          },
+          {
+            "username": "user",
+            "email": "user@example.com"
+          },
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-11-23T11:24:19.383Z",
+        "links": {
+          "homepage": "https://github.com/we-the-rebel-alliance/artifacts#readme",
+          "repository": "git+https://github.com/we-the-rebel-alliance/artifacts.git",
+          "bugs": "https://github.com/we-the-rebel-alliance/artifacts/issues",
+          "npm": "https://www.npmjs.com/package/@joe-broadhead/opencode-artifacts"
+        }
+      },
+      "score": {
+        "final": 48.98846,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 248476,
+        "weekly": 152314
+      },
+      "dependents": 0,
+      "updated": "2026-12-06T12:25:06.576Z",
+      "searchScore": 48.440735,
+      "package": {
+        "name": "@magpie-community/opencode-cursor-auth",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "magpie",
+          "cursor"
+        ],
+        "version": "0.2.72",
+        "description": "Cursor subscriptions (Pro, Pro+, Ultra, Teams) in OpenCode and magpie, through the API cursor-agent talks to",
+        "sanitized_name": "@magpie-community/opencode-cursor-auth",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-12-06T12:24:35.346Z",
+        "links": {
+          "homepage": "https://github.com/magpie-community/plugins#readme",
+          "repository": "git+https://github.com/magpie-community/plugins.git",
+          "bugs": "https://github.com/magpie-community/plugins/issues",
+          "npm": "https://www.npmjs.com/package/@magpie-community/opencode-cursor-auth"
+        }
+      },
+      "score": {
+        "final": 48.440735,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    }
+  ],
+  "total": 20,
+  "time": "2026-12-06T18:41:18.368Z"
+}

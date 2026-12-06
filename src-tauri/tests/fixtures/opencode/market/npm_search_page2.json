@@ -1,0 +1,523 @@
+{
+  "objects": [
+    {
+      "downloads": {
+        "monthly": 234669,
+        "weekly": 99554
+      },
+      "dependents": "8",
+      "updated": "2026-12-06T06:36:13.427Z",
+      "searchScore": 48.204643,
+      "package": {
+        "name": "@dietrichgebert/ponytail",
+        "keywords": [
+          "opencode-plugin",
+          "opencode",
+          "ponytail",
+          "pi-package",
+          "pi",
+          "skills",
+          "qoder"
+        ],
+        "version": "5.3.3",
+        "description": "Lazy senior dev mode for AI agents. The best code is the code you never wrote.",
+        "sanitized_name": "@dietrichgebert/ponytail",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-10-29T03:08:20.518Z",
+        "links": {
+          "homepage": "https://github.com/DietrichGebert/ponytail",
+          "repository": "git+https://github.com/DietrichGebert/ponytail.git",
+          "bugs": "https://github.com/DietrichGebert/ponytail/issues",
+          "npm": "https://www.npmjs.com/package/@dietrichgebert/ponytail"
+        }
+      },
+      "score": {
+        "final": 48.204643,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 247360,
+        "weekly": 97183
+      },
+      "dependents": 0,
+      "updated": "2026-12-06T06:30:59.151Z",
+      "searchScore": 48.043293,
+      "package": {
+        "name": "@magpie-community/opencode-kiro-auth",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "magpie",
+          "kiro"
+        ],
+        "version": "0.1.53",
+        "description": "Kiro subscriptions (Free, Pro, Pro+, Power) in OpenCode and magpie",
+        "sanitized_name": "@magpie-community/opencode-kiro-auth",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-12-04T12:56:11.637Z",
+        "links": {
+          "homepage": "https://github.com/magpie-community/plugins#readme",
+          "repository": "git+https://github.com/magpie-community/plugins.git",
+          "bugs": "https://github.com/magpie-community/plugins/issues",
+          "npm": "https://www.npmjs.com/package/@magpie-community/opencode-kiro-auth"
+        }
+      },
+      "score": {
+        "final": 48.043293,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 139963,
+        "weekly": 28057
+      },
+      "dependents": "1",
+      "updated": "2026-12-06T12:56:00.899Z",
+      "searchScore": 46.07047,
+      "package": {
+        "name": "rsshub",
+        "keywords": [
+          "RSS",
+          "magpie-plugin",
+          "mcp",
+          "opencode-plugin"
+        ],
+        "version": "2026.12.6-8825.ga9947d0",
+        "description": "Make RSS Great Again!",
+        "sanitized_name": "rsshub",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "AGPL-3.0",
+        "date": "2026-12-06T12:55:14.335Z",
+        "links": {
+          "homepage": "https://github.com/DIYgod/RSSHub#readme",
+          "repository": "git+https://github.com/DIYgod/RSSHub.git",
+          "bugs": "https://github.com/DIYgod/RSSHub/issues",
+          "npm": "https://www.npmjs.com/package/rsshub"
+        }
+      },
+      "score": {
+        "final": 46.07047,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 115717,
+        "weekly": 79857
+      },
+      "dependents": 0,
+      "updated": "2026-12-06T06:26:30.508Z",
+      "searchScore": 45.25743,
+      "package": {
+        "name": "@magpie-community/opencode-grok-auth",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "grok",
+          "xai",
+          "supergrok"
+        ],
+        "version": "0.2.15",
+        "description": "OpenCode provider plugin: Grok (SuperGrok / X Premium+) through the Grok Build CLI's sign-in",
+        "sanitized_name": "@magpie-community/opencode-grok-auth",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-12-04T12:56:32.403Z",
+        "links": {
+          "homepage": "https://github.com/magpie-community/plugins#readme",
+          "repository": "git+https://github.com/magpie-community/plugins.git",
+          "bugs": "https://github.com/magpie-community/plugins/issues",
+          "npm": "https://www.npmjs.com/package/@magpie-community/opencode-grok-auth"
+        }
+      },
+      "score": {
+        "final": 45.25743,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 94129,
+        "weekly": 54542
+      },
+      "dependents": 0,
+      "updated": "2026-12-05T10:22:10.644Z",
+      "searchScore": 44.825863,
+      "package": {
+        "name": "@magpie-community/opencode-zen-free-auth",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "zen",
+          "free",
+          "magpie"
+        ],
+        "version": "0.1.33",
+        "description": "OpenCode Zen free models through the public credential, with native streaming protocols",
+        "sanitized_name": "@magpie-community/opencode-zen-free-auth",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-12-02T17:06:40.340Z",
+        "links": {
+          "homepage": "https://github.com/magpie-community/plugins#readme",
+          "repository": "git+https://github.com/magpie-community/plugins.git",
+          "bugs": "https://github.com/magpie-community/plugins/issues",
+          "npm": "https://www.npmjs.com/package/@magpie-community/opencode-zen-free-auth"
+        }
+      },
+      "score": {
+        "final": 44.825863,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 79674,
+        "weekly": 27370
+      },
+      "dependents": "1",
+      "updated": "2026-12-06T06:32:47.780Z",
+      "searchScore": 44.13127,
+      "package": {
+        "name": "@tarquinen/opencode-dcp",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "plugin",
+          "context",
+          "pruning",
+          "optimization",
+          "tokens"
+        ],
+        "version": "3.2.2",
+        "description": "OpenCode plugin that optimizes token usage by pruning obsolete tool outputs from conversation context",
+        "sanitized_name": "@tarquinen/opencode-dcp",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "AGPL-3.0-or-later",
+        "date": "2026-12-03T00:13:08.326Z",
+        "links": {
+          "homepage": "https://github.com/Tarquinen/opencode-dynamic-context-pruning#readme",
+          "repository": "git+https://github.com/Tarquinen/opencode-dynamic-context-pruning.git",
+          "bugs": "https://github.com/Tarquinen/opencode-dynamic-context-pruning/issues",
+          "npm": "https://www.npmjs.com/package/@tarquinen/opencode-dcp"
+        }
+      },
+      "score": {
+        "final": 44.13127,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 68962,
+        "weekly": 30979
+      },
+      "dependents": 0,
+      "updated": "2026-12-05T10:18:44.573Z",
+      "searchScore": 42.716763,
+      "package": {
+        "name": "@magpie-community/opencode-devin-auth",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "magpie",
+          "devin",
+          "windsurf"
+        ],
+        "version": "0.1.52",
+        "description": "Devin subscriptions (the devin CLI's account) in OpenCode and magpie",
+        "sanitized_name": "@magpie-community/opencode-devin-auth",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-12-04T06:26:38.058Z",
+        "links": {
+          "homepage": "https://github.com/magpie-community/plugins#readme",
+          "repository": "git+https://github.com/magpie-community/plugins.git",
+          "bugs": "https://github.com/magpie-community/plugins/issues",
+          "npm": "https://www.npmjs.com/package/@magpie-community/opencode-devin-auth"
+        }
+      },
+      "score": {
+        "final": 42.716763,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 47549,
+        "weekly": 11676
+      },
+      "dependents": 0,
+      "updated": "2026-12-06T06:36:04.537Z",
+      "searchScore": 41.980797,
+      "package": {
+        "name": "oh-my-opencode-slim",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "ai",
+          "agents",
+          "orchestration",
+          "llm",
+          "claude",
+          "gpt",
+          "gemini"
+        ],
+        "version": "3.0.9",
+        "description": "Lightweight agent orchestration plugin for OpenCode - a slimmed-down fork of oh-my-opencode",
+        "sanitized_name": "oh-my-opencode-slim",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-12-03T19:49:15.795Z",
+        "links": {
+          "homepage": "https://github.com/alvinunreal/oh-my-opencode-slim#readme",
+          "repository": "git+https://github.com/alvinunreal/oh-my-opencode-slim.git",
+          "bugs": "https://github.com/alvinunreal/oh-my-opencode-slim/issues",
+          "npm": "https://www.npmjs.com/package/oh-my-opencode-slim"
+        }
+      },
+      "score": {
+        "final": 41.980797,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 51707,
+        "weekly": 21188
+      },
+      "dependents": 0,
+      "updated": "2026-12-06T10:58:12.188Z",
+      "searchScore": 41.93287,
+      "package": {
+        "name": "@plannotator/opencode",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "plannotator",
+          "plan-review",
+          "ai-agent",
+          "coding-agent"
+        ],
+        "version": "0.29.21",
+        "description": "Plannotator plugin for OpenCode - interactive plan review with visual annotation",
+        "sanitized_name": "@plannotator/opencode",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT OR Apache-2.0",
+        "date": "2026-12-06T10:57:40.426Z",
+        "links": {
+          "homepage": "https://github.com/backnotprop/plannotator",
+          "repository": "git+https://github.com/backnotprop/plannotator.git",
+          "bugs": "https://github.com/backnotprop/plannotator/issues",
+          "npm": "https://www.npmjs.com/package/@plannotator/opencode"
+        }
+      },
+      "score": {
+        "final": 41.93287,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    },
+    {
+      "downloads": {
+        "monthly": 45956,
+        "weekly": 12215
+      },
+      "dependents": 0,
+      "updated": "2026-12-06T04:07:21.112Z",
+      "searchScore": 41.08374,
+      "package": {
+        "name": "@magpie-community/opencode-minimax-auth",
+        "keywords": [
+          "opencode",
+          "opencode-plugin",
+          "minimax",
+          "mcode",
+          "minimax-code"
+        ],
+        "version": "0.2.13",
+        "description": "OpenCode provider plugins for MiniMax Code accounts: their credits and M Plan, China (minimax-code) and international (minimax-code-global), with MiniMax Code's own device sign-in",
+        "sanitized_name": "@magpie-community/opencode-minimax-auth",
+        "publisher": {
+          "username": "user",
+          "email": "user@example.com"
+        },
+        "maintainers": [
+          {
+            "username": "user",
+            "email": "user@example.com"
+          }
+        ],
+        "license": "MIT",
+        "date": "2026-12-06T04:06:49.824Z",
+        "links": {
+          "homepage": "https://github.com/magpie-community/plugins#readme",
+          "repository": "git+https://github.com/magpie-community/plugins.git",
+          "bugs": "https://github.com/magpie-community/plugins/issues",
+          "npm": "https://www.npmjs.com/package/@magpie-community/opencode-minimax-auth"
+        }
+      },
+      "score": {
+        "final": 41.08374,
+        "detail": {
+          "popularity": 1,
+          "quality": 1,
+          "maintenance": 1
+        }
+      },
+      "flags": {
+        "insecure": 0
+      }
+    }
+  ],
+  "total": 20,
+  "time": "2026-12-06T18:41:19.111Z"
+}
