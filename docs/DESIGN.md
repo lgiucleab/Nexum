@@ -176,6 +176,8 @@ Features:
 
 Built as several plans in order: (1) storage, accounts, projects and sessions in the backend; (2) the window shell and chat; (3) CLI view, terminals and the split grid; (4) worktrees and the git panel.
 
+Status: plans 1a (backend) and 1b (window shell and chat) are built. In 1b the composer also sets the session's effort (`--effort`) and permission mode (Ask before edits, Accept edits, Plan only; the modes that skip prompts are not offered). Changing them stops a running CLI, and the next message resumes the conversation with the new flags. The right panel, diff counts and the CLI half of the Chat/CLI switch arrive with plans 1c and 1d.
+
 Every screen gets a mockup and the owner's OK before it is built; every visible feature gets a dev-mode run and screenshot.
 
 ## 10. Working rules
