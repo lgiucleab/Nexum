@@ -12,6 +12,9 @@ import type {
   AccountStatus,
   AgentEvent,
   ApiError,
+  DiffCounts,
+  GitStatus,
+  GitTarget,
   PermissionDecision,
   Project,
   SavedCommand,
@@ -41,6 +44,8 @@ export type Draft = {
   model: string | null;
   effort: string | null;
   permissionMode: string | null;
+  /** Work in a new git worktree; null = the default (see `worktreeDefault`). */
+  useWorktree: boolean | null;
 };
 
 /** The store's data. */
@@ -66,6 +71,14 @@ export type State = {
   /** Whether each registry terminal (`terminal:`, `command:`, `cli:` key) is running. */
   running: Record<string, boolean>;
   draft: Draft;
+  /** Git status per target (`targetKey`); null = not a repository. */
+  git: Record<string, GitStatus | null | "loading">;
+  /** The last failed git action per target, shown in the Changes panel. */
+  gitOutput: Record<string, ApiError>;
+  /** Lines changed in each project's own folder; null = not a repository. */
+  counts: Record<string, DiffCounts | null>;
+  /** Whether the right (Changes) panel is open. */
+  rightPanel: boolean;
   /** The last failed action, shown in the error bar until dismissed. */
   error: ApiError | null;
 };
@@ -104,7 +117,22 @@ export type Actions = {
   removeAccount(id: string): Promise<void>;
   refreshAccount(id: string): Promise<void>;
   dismissError(): void;
+  refreshGit(target: GitTarget): Promise<void>;
+  /** Refreshes one project's counts, or every project's. */
+  refreshCounts(projectId?: string): Promise<void>;
+  /** Commits every change. False when git refused (its text is in `gitOutput`). */
+  commit(target: GitTarget, message: string): Promise<boolean>;
+  pull(target: GitTarget): Promise<boolean>;
+  push(target: GitTarget): Promise<boolean>;
+  initGit(projectId: string): Promise<void>;
+  /** A commit message from the session's CLI; null when it failed. */
+  writeMessage(sessionId: string): Promise<string | null>;
+  deleteWorktree(sessionId: string): Promise<void>;
+  toggleRightPanel(): void;
 };
+
+/** Where the right panel's open/closed choice is kept. */
+const RIGHT_PANEL_KEY = "nexum.rightPanel";
 
 /** The state before `load`, also used by tests to reset the store. */
 export const initialState: State = {
@@ -120,9 +148,40 @@ export const initialState: State = {
   terminalsByProject: {},
   commands: {},
   running: {},
-  draft: { accountId: null, model: null, effort: null, permissionMode: null },
+  draft: { accountId: null, model: null, effort: null, permissionMode: null, useWorktree: null },
+  git: {},
+  gitOutput: {},
+  counts: {},
+  rightPanel: localStorage.getItem(RIGHT_PANEL_KEY) !== "false",
   error: null,
 };
+
+/** The key a git target's state is stored under. */
+export function targetKey(target: GitTarget): string {
+  return "sessionId" in target ? `s:${target.sessionId}` : `p:${target.projectId}`;
+}
+
+/** What the right panel shows: the focused session, else the active project. */
+export function panelTarget(state: State): GitTarget | null {
+  const c = focusedContent(state);
+  if (c?.kind === "session" && findSession(state, c.id)) return { sessionId: c.id };
+  if (c?.kind === "draft") return { projectId: c.projectId };
+  return state.activeProject ? { projectId: state.activeProject } : null;
+}
+
+/** Whether some session of the project is working, or open in the CLI view. */
+export function anotherActive(state: State, projectId: string): boolean {
+  return (state.sessions[projectId] ?? []).some(
+    (s) => s.status === "running" || s.status === "idle" || state.running[`cli:${s.id}`],
+  );
+}
+
+/** A new session gets a worktree by default when another one is active and
+ * the project is a repository with a commit to branch from. */
+export function worktreeDefault(state: State, projectId: string): boolean {
+  const st = state.git[`p:${projectId}`];
+  return anotherActive(state, projectId) && typeof st === "object" && !!st?.hasCommits;
+}
 
 /** A session found in any project. */
 export function findSession(state: State, id: string): Session | undefined {
@@ -257,6 +316,11 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (!session) return;
       void refreshSessions(session.projectId);
       if (event.type !== "user_message") void get().refreshAccount(session.accountId);
+      // The agent may have changed files.
+      if (event.type === "turn_end") {
+        void get().refreshGit({ sessionId });
+        void get().refreshCounts(session.projectId);
+      }
     }
   }
 
@@ -275,6 +339,7 @@ export const useApp = create<State & Actions>()((set, get) => {
         model: draft.model,
         effort: draft.effort,
         permissionMode: draft.permissionMode,
+        useWorktree: draft.useWorktree ?? worktreeDefault(get(), projectId),
       }),
     );
     if (!session) return undefined;
@@ -289,6 +354,36 @@ export const useApp = create<State & Actions>()((set, get) => {
     if (index >= 0) setLayout(projectId, (x) => place(x, index, content));
     else await get().open(content);
     return session;
+  }
+
+  /** The project a git target's folder belongs to. */
+  function projectOfTarget(target: GitTarget): string | undefined {
+    return "projectId" in target
+      ? target.projectId
+      : findSession(get(), target.sessionId)?.projectId;
+  }
+
+  /** Runs a git action; a failure is kept for the panel, a success clears
+   * it and refreshes the target's status and its project's counts. */
+  async function gitAction(target: GitTarget, run: () => Promise<unknown>): Promise<boolean> {
+    const key = targetKey(target);
+    try {
+      await run();
+    } catch (e) {
+      set((s) => ({ gitOutput: { ...s.gitOutput, [key]: e as ApiError } }));
+      return false;
+    }
+    set((s) => {
+      const rest = { ...s.gitOutput };
+      delete rest[key];
+      return { gitOutput: rest };
+    });
+    const projectId = projectOfTarget(target);
+    await Promise.all([
+      get().refreshGit(target),
+      projectId ? get().refreshCounts(projectId) : undefined,
+    ]);
+    return true;
   }
 
   return {
@@ -576,6 +671,70 @@ export const useApp = create<State & Actions>()((set, get) => {
 
     dismissError() {
       set({ error: null });
+    },
+
+    async refreshGit(target) {
+      const key = targetKey(target);
+      if (!(key in get().git)) set((s) => ({ git: { ...s.git, [key]: "loading" } }));
+      try {
+        const st = await api.gitStatus(target);
+        set((s) => ({ git: { ...s.git, [key]: st } }));
+      } catch (e) {
+        set((s) => ({
+          git: { ...s.git, [key]: s.git[key] === "loading" ? null : s.git[key] },
+          gitOutput: { ...s.gitOutput, [key]: e as ApiError },
+        }));
+      }
+    },
+
+    async refreshCounts(projectId) {
+      const ids = projectId ? [projectId] : get().projects.map((p) => p.id);
+      await Promise.all(
+        ids.map(async (id) => {
+          // A sidebar number is not worth an error: unknown shows as nothing.
+          const c = await api.gitCounts(id).catch(() => null);
+          set((s) => ({ counts: { ...s.counts, [id]: c ?? null } }));
+        }),
+      );
+    },
+
+    commit(target, message) {
+      return gitAction(target, () => api.gitCommit(target, message));
+    },
+
+    pull(target) {
+      return gitAction(target, () => api.gitPull(target));
+    },
+
+    push(target) {
+      return gitAction(target, () => api.gitPush(target));
+    },
+
+    async initGit(projectId) {
+      await gitAction({ projectId }, () => api.gitInit(projectId));
+    },
+
+    async writeMessage(sessionId) {
+      try {
+        return await api.gitWriteMessage(sessionId);
+      } catch (e) {
+        set((s) => ({ gitOutput: { ...s.gitOutput, [`s:${sessionId}`]: e as ApiError } }));
+        return null;
+      }
+    },
+
+    async deleteWorktree(sessionId) {
+      const done = await attempt(() => api.sessionsDeleteWorktree(sessionId).then(() => true));
+      const session = findSession(get(), sessionId);
+      if (!done || !session) return;
+      await refreshSessions(session.projectId);
+      await get().refreshGit({ sessionId });
+    },
+
+    toggleRightPanel() {
+      const open = !get().rightPanel;
+      localStorage.setItem(RIGHT_PANEL_KEY, String(open));
+      set({ rightPanel: open });
     },
   };
 });

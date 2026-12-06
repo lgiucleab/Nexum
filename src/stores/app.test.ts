@@ -1,6 +1,6 @@
 /** Tests for the app store, with the backend API mocked. */
 import { beforeEach, expect, test, vi } from "vitest";
-import type { Account, AgentEvent, Project, Session } from "../lib/api";
+import type { Account, AgentEvent, GitStatus, Project, Session } from "../lib/api";
 
 /** Every API call made, by wrapper name. */
 const calls: Record<string, unknown[][]> = {};
@@ -33,6 +33,14 @@ const NAMES = [
   "commandsRun",
   "layoutsGet",
   "layoutsSave",
+  "gitStatus",
+  "gitCounts",
+  "gitCommit",
+  "gitPull",
+  "gitPush",
+  "gitInit",
+  "gitWriteMessage",
+  "sessionsDeleteWorktree",
 ];
 vi.mock("../lib/api", () =>
   Object.fromEntries(
@@ -83,7 +91,8 @@ vi.mock("../features/terminals/registry", () => ({
   },
 }));
 
-const { useApp, initialState, focusedContent } = await import("./app");
+const { useApp, initialState, focusedContent, panelTarget, worktreeDefault } =
+  await import("./app");
 
 const account: Account = {
   id: "a1",
@@ -181,6 +190,7 @@ test("send from a draft creates the session titled by the first line", async () 
     model: "opus",
     effort: null,
     permissionMode: null,
+    useWorktree: false,
   });
   expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s3", view: "chat" });
   expect(calls.sessionsSend[0].slice(0, 2)).toEqual([
@@ -371,4 +381,93 @@ test("dropping another project's session is ignored", async () => {
   await useApp.getState().load();
   useApp.getState().placeInPane(0, { kind: "session", id: "s9", view: "chat" });
   expect(useApp.getState().layouts.p1.panes).toEqual([null]);
+});
+
+/** A git status with overrides. */
+const status = (extra: Partial<GitStatus> = {}): GitStatus => ({
+  branch: "main",
+  upstream: null,
+  ahead: 0,
+  behind: 0,
+  hasCommits: true,
+  files: [],
+  ...extra,
+});
+
+test("turn_end refreshes the session's git status and project counts", async () => {
+  await useApp.getState().load();
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().send({ sessionId: "s1" }, "hi");
+  impl.gitStatus = () => status({ files: [{ path: "a.rs", code: "M" }] });
+  impl.gitCounts = () => ({ added: 3, removed: 1, untracked: 0 });
+  delete calls.gitStatus;
+  delete calls.gitCounts;
+  channels[0].onmessage({ type: "turn_end", cost_usd: 0, is_error: false });
+  await flush();
+  expect(calls.gitStatus).toEqual([[{ sessionId: "s1" }]]);
+  expect(calls.gitCounts).toEqual([["p1"]]);
+  expect(useApp.getState().git["s:s1"]).toEqual(status({ files: [{ path: "a.rs", code: "M" }] }));
+  expect(useApp.getState().counts.p1).toEqual({ added: 3, removed: 1, untracked: 0 });
+});
+
+test("worktree is pre-selected only when another session is active in a repo with commits", async () => {
+  await useApp.getState().load();
+  const s = () => useApp.getState();
+  useApp.setState({ git: { "p:p1": status() } });
+  expect(worktreeDefault(s(), "p1")).toBe(false); // nothing else running
+  useApp.setState({ sessions: { p1: [session("s1", { status: "running" })] } });
+  expect(worktreeDefault(s(), "p1")).toBe(true);
+  useApp.setState({ git: { "p:p1": status({ hasCommits: false }) } });
+  expect(worktreeDefault(s(), "p1")).toBe(false); // no commit to branch from
+  useApp.setState({ git: { "p:p1": null } });
+  expect(worktreeDefault(s(), "p1")).toBe(false); // not a repository
+  useApp.setState({
+    git: { "p:p1": status() },
+    sessions: { p1: [session("s1")] },
+    running: { "cli:s1": true },
+  });
+  expect(worktreeDefault(s(), "p1")).toBe(true); // a CLI view counts as active
+});
+
+test("draft sends its explicit worktree choice over the default", async () => {
+  await useApp.getState().load();
+  impl.sessionsCreate = () => session("s3");
+  useApp.setState({
+    git: { "p:p1": status() },
+    sessions: { p1: [session("s1", { status: "running" })] },
+  });
+  await useApp.getState().open({ kind: "draft", projectId: "p1" });
+  await useApp.getState().setOptions(null, { accountId: "a1", useWorktree: false });
+  await useApp.getState().send({ draftProjectId: "p1" }, "go");
+  expect((calls.sessionsCreate[0][0] as { useWorktree: boolean }).useWorktree).toBe(false);
+});
+
+test("commit failure keeps git's text for the panel and refreshes nothing else", async () => {
+  await useApp.getState().load();
+  impl.gitCommit = () => Promise.reject({ code: "git.failed", message: "hook rejected" });
+  delete calls.gitStatus;
+  expect(await useApp.getState().commit({ sessionId: "s1" }, "feat: x")).toBe(false);
+  expect(useApp.getState().gitOutput["s:s1"]).toEqual({
+    code: "git.failed",
+    message: "hook rejected",
+  });
+  expect(useApp.getState().error).toBeNull();
+  expect(calls.gitStatus).toBeUndefined();
+  // A later success clears it and refreshes.
+  impl.gitCommit = () => undefined;
+  expect(await useApp.getState().commit({ sessionId: "s1" }, "feat: x")).toBe(true);
+  expect(useApp.getState().gitOutput["s:s1"]).toBeUndefined();
+  expect(calls.gitStatus).toEqual([[{ sessionId: "s1" }]]);
+});
+
+test("panel follows the focused pane", async () => {
+  await useApp.getState().load();
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  expect(panelTarget(useApp.getState())).toEqual({ sessionId: "s1" });
+  await useApp.getState().open({ kind: "draft", projectId: "p1" });
+  expect(panelTarget(useApp.getState())).toEqual({ projectId: "p1" });
+  useApp.getState().placeInPane(useApp.getState().layouts.p1.focus, null);
+  expect(panelTarget(useApp.getState())).toEqual({ projectId: "p1" });
+  useApp.setState({ activeProject: null });
+  expect(panelTarget(useApp.getState())).toBeNull();
 });
