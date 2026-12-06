@@ -35,6 +35,12 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 tauri-plugin-dialog = "2"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "gzip"] }
 tauri-plugin-opener = "2"
+# Sync crypto: aws-lc-rs for the classical half and AES-GCM/HKDF, RustCrypto
+# for seeded ML-KEM-768 and ML-DSA-65 (aws-lc-rs has no seeded ML-KEM keygen).
+aws-lc-rs = "1.19.0"
+ml-kem = { version = "0.3.4", features = ["getrandom", "zeroize"] }
+ml-dsa = { version = "0.1.2", default-features = false, features = ["zeroize"] }
+zeroize = "1.9.2"
 
 
 # Smaller, faster release binaries (https://tauri.app/concept/size/).
@@ -46,6 +52,4 @@ panic = "abort"
 strip = true
 
 [dev-dependencies]
-aws-lc-rs = "1.19.0"
-ml-kem = "0.3.4"
 tempfile = "3.27.0"

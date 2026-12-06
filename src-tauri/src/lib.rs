@@ -14,6 +14,7 @@ pub mod process;
 pub mod projects;
 pub mod sessions;
 pub mod storage;
+pub mod sync;
 pub mod usage;
 
 /// Builds and runs the Tauri application. Called from `main.rs`, and as the
