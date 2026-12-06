@@ -1,0 +1,190 @@
+/**
+ * The plugin marketplace's state: which provider and account it shows, the
+ * section, view and search, the current page of items, the selected item and
+ * the results of the last run. Only this file and `app.ts` talk to the backend.
+ */
+import { create } from "zustand";
+import * as api from "../lib/api";
+import type {
+  Account,
+  ApiError,
+  ClientKind,
+  MarketDetails,
+  ItemsPage,
+  MarketAction,
+  Marketplace,
+  RunResult,
+  Section,
+  View,
+} from "../lib/api";
+import { useApp } from "./app";
+
+/** The market store's data. */
+export type MarketState = {
+  client: ClientKind;
+  /** The chosen account per provider. */
+  accountByClient: Partial<Record<ClientKind, string>>;
+  /** Runs go to every account of `client` instead of the chosen one. */
+  allAccounts: boolean;
+  section: Section;
+  view: View;
+  search: string;
+  page: ItemsPage | null;
+  marketplaces: Marketplace[] | null;
+  showMarketplaces: boolean;
+  selected: MarketDetails | null;
+  /** The last run's per-account results, for the results bar. */
+  results: RunResult[] | null;
+  busy: boolean;
+  error: ApiError | null;
+};
+
+/** The market store's actions. */
+export type MarketActions = {
+  setClient(client: ClientKind): void;
+  setAccount(accountId: string): void;
+  setAllAccounts(all: boolean): void;
+  setSection(section: Section): void;
+  setView(view: View): void;
+  setSearch(search: string): void;
+  setShowMarketplaces(show: boolean): void;
+  /** Loads the page for the current filters; `refresh` skips the caches. */
+  load(refresh?: boolean): Promise<void>;
+  loadMarketplaces(): Promise<void>;
+  /** Opens an item's details; null closes them. */
+  select(id: string | null): Promise<void>;
+  /** Runs `action` in the target accounts, keeps the results and reloads. */
+  run(action: MarketAction): Promise<RunResult[]>;
+  /** Shows results gathered elsewhere (the terminal queue); null hides them. */
+  recordResults(results: RunResult[] | null): void;
+  clearError(): void;
+};
+
+/** The state on start and in tests. */
+export const initialMarket: MarketState = {
+  client: "claude",
+  accountByClient: {},
+  allAccounts: false,
+  section: "all",
+  view: "discover",
+  search: "",
+  page: null,
+  marketplaces: null,
+  showMarketplaces: false,
+  selected: null,
+  results: null,
+  busy: false,
+  error: null,
+};
+
+/** The accounts a run goes to: every account of the provider, or the chosen one. */
+export function targetAccounts(state: MarketState, accounts: Account[]): Account[] {
+  const mine = accounts.filter((a) => a.client === state.client);
+  if (state.allAccounts) return mine;
+  return mine.filter((a) => a.id === state.accountByClient[state.client]);
+}
+
+export const useMarket = create<MarketState & MarketActions>()((set, get) => {
+  /** Bumped per load; a response for an older number is dropped. */
+  let seq = 0;
+  /** The chosen account of the current provider. */
+  const current = () => get().accountByClient[get().client];
+
+  return {
+    ...initialMarket,
+
+    setClient(client) {
+      const first = useApp.getState().accounts.find((a) => a.client === client)?.id;
+      const chosen = get().accountByClient[client] ?? first;
+      set({
+        client,
+        accountByClient: { ...get().accountByClient, [client]: chosen },
+        page: null,
+        selected: null,
+        results: null,
+        marketplaces: null,
+      });
+    },
+    setAccount(accountId) {
+      set({ accountByClient: { ...get().accountByClient, [get().client]: accountId } });
+    },
+    setAllAccounts(allAccounts) {
+      set({ allAccounts });
+    },
+    setSection(section) {
+      set({ section });
+    },
+    setView(view) {
+      set({ view });
+    },
+    setSearch(search) {
+      set({ search });
+    },
+    setShowMarketplaces(showMarketplaces) {
+      set({ showMarketplaces });
+    },
+
+    async load(refresh = false) {
+      const accountId = current();
+      const my = ++seq;
+      if (!accountId) {
+        set({ page: null, busy: false });
+        return;
+      }
+      const { view, section, search } = get();
+      set({ busy: true });
+      try {
+        const page = await api.marketItems(accountId, view, section, search, refresh);
+        if (my === seq) set({ page, busy: false });
+      } catch (e) {
+        if (my === seq) set({ error: e as ApiError, busy: false });
+      }
+    },
+
+    async loadMarketplaces() {
+      const accountId = current();
+      if (!accountId) return;
+      try {
+        set({ marketplaces: await api.marketMarketplaces(accountId) });
+      } catch (e) {
+        set({ error: e as ApiError });
+      }
+    },
+
+    async select(id) {
+      const accountId = current();
+      if (!id || !accountId) {
+        set({ selected: null });
+        return;
+      }
+      try {
+        set({ selected: await api.marketDetails(accountId, id) });
+      } catch (e) {
+        set({ error: e as ApiError });
+      }
+    },
+
+    async run(action) {
+      const ids = targetAccounts(get(), useApp.getState().accounts).map((a) => a.id);
+      if (ids.length === 0) return [];
+      set({ busy: true });
+      let results: RunResult[] = [];
+      try {
+        results = await api.marketRun(ids, action);
+        set({ results });
+      } catch (e) {
+        set({ error: e as ApiError });
+      }
+      set({ busy: false });
+      await get().load();
+      return results;
+    },
+
+    recordResults(results) {
+      set({ results });
+    },
+    clearError() {
+      set({ error: null });
+    },
+  };
+});

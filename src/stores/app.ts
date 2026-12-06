@@ -80,6 +80,8 @@ export type State = {
   counts: Record<string, DiffCounts | null>;
   /** Whether the right (Changes) panel is open. */
   rightPanel: boolean;
+  /** Which screen fills the window: the work grid or the plugin marketplace. */
+  screen: "work" | "plugins";
   /** The last failed action, shown in the error bar until dismissed. */
   error: ApiError | null;
 };
@@ -135,6 +137,8 @@ export type Actions = {
   writeMessage(sessionId: string): Promise<string | null>;
   deleteWorktree(sessionId: string): Promise<void>;
   toggleRightPanel(): void;
+  /** Shows the work grid or the plugin marketplace. */
+  setScreen(screen: State["screen"]): void;
 };
 
 /** Where the right panel's open/closed choice is kept. */
@@ -159,6 +163,7 @@ export const initialState: State = {
   gitOutput: {},
   counts: {},
   rightPanel: localStorage.getItem(RIGHT_PANEL_KEY) !== "false",
+  screen: "work",
   error: null,
 };
 
@@ -773,6 +778,10 @@ export const useApp = create<State & Actions>()((set, get) => {
       const open = !get().rightPanel;
       localStorage.setItem(RIGHT_PANEL_KEY, String(open));
       set({ rightPanel: open });
+    },
+
+    setScreen(screen) {
+      set({ screen });
     },
   };
 });

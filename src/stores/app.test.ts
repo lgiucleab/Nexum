@@ -506,3 +506,9 @@ test("addAccount sends the chosen provider", async () => {
   expect(calls.accountsAdd[0]).toEqual(["codex", "Work", "#fff", false]);
   expect(a?.client).toBe("codex");
 });
+
+test("screen switch", () => {
+  expect(useApp.getState().screen).toBe("work");
+  useApp.getState().setScreen("plugins");
+  expect(useApp.getState().screen).toBe("plugins");
+});
