@@ -3,6 +3,7 @@
 
 use crate::events::AgentEvent;
 use crate::storage::{Db, StorageError, now_ms};
+use crate::sync::outbox::{self, RecordKind};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -27,15 +28,18 @@ pub fn append(
 ) -> Result<i64, StorageError> {
     let payload = serde_json::to_value(event).expect("AgentEvent serializes");
     let kind = payload["type"].as_str().unwrap_or("unknown").to_string();
-    db.with(|c| {
+    let id = Uuid::now_v7();
+    db.tx(|c| {
         // One statement, so the next seq is computed and taken atomically.
-        c.query_row(
+        let seq = c.query_row(
             "INSERT INTO messages (id, session_id, seq, role, kind, payload_json, created_at)
              SELECT ?1, ?2, COALESCE(MAX(seq), 0) + 1, ?3, ?4, ?5, ?6 FROM messages WHERE session_id = ?2
              RETURNING seq",
-            params![Uuid::now_v7().to_string(), session_id.to_string(), role, kind, payload.to_string(), now_ms()],
+            params![id.to_string(), session_id.to_string(), role, kind, payload.to_string(), now_ms()],
             |r| r.get(0),
-        )
+        )?;
+        outbox::enqueue(c, id, RecordKind::Message, false)?;
+        Ok(seq)
     })
 }
 

@@ -7,6 +7,7 @@ pub mod login;
 
 use crate::adapters::{AccountRef, ClientKind};
 use crate::storage::{Db, StorageError, enum_from, enum_text, now_ms, path_text, uuid_from};
+use crate::sync::outbox::{self, RecordKind};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -66,10 +67,12 @@ pub fn create(
         config_dir,
         created_at: now_ms(),
     };
-    db.with(|c| {
+    db.tx(|c| {
         let dir = a.config_dir.as_deref().map(path_text).transpose()?;
         c.execute(
-            &format!("INSERT INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"),
+            &format!(
+                "INSERT INTO accounts ({COLUMNS}, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)"
+            ),
             params![
                 a.id.to_string(),
                 enum_text(&a.client),
@@ -78,7 +81,8 @@ pub fn create(
                 dir,
                 a.created_at
             ],
-        )
+        )?;
+        outbox::enqueue(c, a.id, RecordKind::Account, false)
     })?;
     Ok(a)
 }
@@ -107,11 +111,16 @@ pub fn get(db: &Db, id: Uuid) -> Result<Option<Account>, StorageError> {
 
 /// Renames or recolors an account.
 pub fn update(db: &Db, id: Uuid, name: &str, color: &str) -> Result<(), StorageError> {
-    db.with(|c| {
-        c.execute(
-            "UPDATE accounts SET name = ?2, color = ?3 WHERE id = ?1",
-            params![id.to_string(), name, color],
-        )
+    db.tx(|c| {
+        let n = c.execute(
+            "UPDATE accounts SET name = ?2, color = ?3, updated_at = ?4 WHERE id = ?1",
+            params![id.to_string(), name, color, now_ms()],
+        )?;
+        // Nothing to sync if the account doesn't exist.
+        if n > 0 {
+            outbox::enqueue(c, id, RecordKind::Account, false)?;
+        }
+        Ok(())
     })?;
     Ok(())
 }
@@ -130,7 +139,12 @@ pub fn remove(db: &Db, id: Uuid) -> Result<(), StorageError> {
     if used {
         return Err(StorageError::InUse("account.in_use"));
     }
-    db.with(|c| c.execute("DELETE FROM accounts WHERE id = ?1", [id.to_string()]))?;
+    db.tx(|c| {
+        if c.execute("DELETE FROM accounts WHERE id = ?1", [id.to_string()])? > 0 {
+            outbox::enqueue(c, id, RecordKind::Account, true)?;
+        }
+        Ok(())
+    })?;
     Ok(())
 }
 

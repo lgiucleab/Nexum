@@ -115,8 +115,13 @@ mod tests {
         let p = d.path().join("n.db");
         let store = MemoryKeyStore::default();
         let db = open_or_create(&p, &store).unwrap();
-        db.with(|c| c.execute("INSERT INTO projects VALUES ('p','p','/p',0)", []))
-            .unwrap();
+        db.with(|c| {
+            c.execute(
+                "INSERT INTO projects (id, name, path, created_at) VALUES ('p','p','/p',0)",
+                [],
+            )
+        })
+        .unwrap();
         drop(db);
         let db = open_or_create(&p, &store).unwrap();
         let n: i64 = db

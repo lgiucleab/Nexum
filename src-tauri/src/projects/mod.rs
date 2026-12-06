@@ -3,6 +3,7 @@
 pub mod commands;
 
 use crate::storage::{Db, StorageError, now_ms, path_text, uuid_from};
+use crate::sync::outbox::{self, RecordKind};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -40,11 +41,12 @@ pub fn add(db: &Db, path: &Path) -> Result<Project, StorageError> {
         path: path.to_path_buf(),
         created_at: now_ms(),
     };
-    db.with(|c| {
+    db.tx(|c| {
         c.execute(
-            "INSERT INTO projects (id, name, path, created_at) VALUES (?1, ?2, ?3, ?4)",
+            "INSERT INTO projects (id, name, path, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)",
             params![p.id.to_string(), p.name, path_text(&p.path)?, p.created_at],
-        )
+        )?;
+        outbox::enqueue(c, p.id, RecordKind::Project, false)
     })?;
     Ok(p)
 }
@@ -71,8 +73,15 @@ pub fn get(db: &Db, id: Uuid) -> Result<Option<Project>, StorageError> {
 }
 
 /// Forgets a project and its sessions (the folder itself is untouched).
+/// Only the project's deletion is queued: other devices cascade it to the
+/// children the same way this schema does.
 pub fn remove(db: &Db, id: Uuid) -> Result<(), StorageError> {
-    db.with(|c| c.execute("DELETE FROM projects WHERE id = ?1", [id.to_string()]))?;
+    db.tx(|c| {
+        if c.execute("DELETE FROM projects WHERE id = ?1", [id.to_string()])? > 0 {
+            outbox::enqueue(c, id, RecordKind::Project, true)?;
+        }
+        Ok(())
+    })?;
     Ok(())
 }
 
