@@ -336,3 +336,14 @@ test("every layout change is saved", async () => {
     panes: [null, { kind: "session", id: "s2", view: "chat" }],
   });
 });
+
+test("openCli on a CLI that is still running shows it again", async () => {
+  await useApp.getState().load();
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().openCli("s1");
+  useApp.getState().clearPane(0);
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().openCli("s1");
+  expect(calls.sessionsOpenCli).toHaveLength(1);
+  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "cli" });
+});

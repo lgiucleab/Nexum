@@ -431,25 +431,31 @@ export const useApp = create<State & Actions>()((set, get) => {
       const session = findSession(get(), sessionId);
       if (!session) return;
       const key = `cli:${sessionId}`;
-      let opened = false;
-      await terminals.start(
-        key,
-        reported((c, r, ch) =>
-          api.sessionsOpenCli(sessionId, c, r, ch).then((id) => {
-            opened = true;
-            return id;
-          }),
-        ),
-      );
-      if (!opened) return;
-      // The backend stored this divider; adding it here keeps one copy.
-      if (sessionId in get().events)
-        set((s) => ({
-          events: {
-            ...s.events,
-            [sessionId]: [...s.events[sessionId], { event: { type: "cli_view" }, at: Date.now() }],
-          },
-        }));
+      // A CLI view whose pane was closed is still running: just show it again.
+      if (!terminals.isRunning(key)) {
+        let opened = false;
+        await terminals.start(
+          key,
+          reported((c, r, ch) =>
+            api.sessionsOpenCli(sessionId, c, r, ch).then((id) => {
+              opened = true;
+              return id;
+            }),
+          ),
+        );
+        if (!opened) return;
+        // The backend stored this divider; adding it here keeps one copy.
+        if (sessionId in get().events)
+          set((s) => ({
+            events: {
+              ...s.events,
+              [sessionId]: [
+                ...s.events[sessionId],
+                { event: { type: "cli_view" }, at: Date.now() },
+              ],
+            },
+          }));
+      }
       // Switch the panes already showing the session; else show it in the focused pane.
       const content: PaneContent = { kind: "session", id: sessionId, view: "cli" };
       const layout = get().layouts[session.projectId] ?? EMPTY_LAYOUT;

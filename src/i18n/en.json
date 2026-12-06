@@ -83,7 +83,6 @@
     "stop": "Stop",
     "pickAccount": "Choose account",
     "context": "{{pct}}% context",
-    "cliLater": "The CLI view arrives in the next version",
     "chat": "Chat",
     "cli": "CLI",
     "newSession": "New session",
@@ -140,5 +139,23 @@
       "cancel": "Cancel"
     },
     "cliDivider": "Continued in the CLI view"
+  },
+  "panes": {
+    "dropHere": "Drop a session, terminal or command here",
+    "close": "Close pane",
+    "move": "Drag to move",
+    "terminal": "Terminal",
+    "resetsIn": "{{h}}h {{m}}m",
+    "percent": "{{pct}}%",
+    "stopFirst": "Stop the reply first",
+    "viewSwitch": "Chat or CLI",
+    "run": "Run",
+    "stop": "Stop",
+    "layout": {
+      "label": "Layout",
+      "single": "1",
+      "two": "2",
+      "grid": "2×2"
+    }
   }
 }

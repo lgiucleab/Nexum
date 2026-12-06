@@ -4,7 +4,7 @@
  */
 import { useEffect } from "react";
 import { TooltipProvider } from "./components/ui/tooltip";
-import { ChatView } from "./features/chat/ChatView";
+import { PaneGrid } from "./features/panes/PaneGrid";
 import { Shell } from "./features/shell/Shell";
 import { StartupError } from "./features/shell/StartupError";
 import { useApp } from "./stores/app";
@@ -18,7 +18,7 @@ export default function App() {
   if (ready !== "ok") return <StartupError error={ready} />;
   return (
     <TooltipProvider>
-      <Shell main={<ChatView />} />
+      <Shell main={<PaneGrid />} />
     </TooltipProvider>
   );
 }

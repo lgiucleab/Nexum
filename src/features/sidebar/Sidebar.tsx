@@ -10,6 +10,7 @@ import { PlusIcon, SearchIcon } from "../../components/icons";
 import type { Session } from "../../lib/api";
 import { modHeld, searchShortcut } from "../../lib/platform";
 import { focusedContent, useApp } from "../../stores/app";
+import { dragContent } from "../panes/drag";
 import { buildTranscript, sessionLine, type TimedEvent } from "../chat/transcript";
 import { ProjectGroup } from "./ProjectGroup";
 import { SessionRow } from "./SessionRow";
@@ -38,6 +39,7 @@ function Row(props: { session: Session; shortcut: number | null }) {
       shortcut={props.shortcut}
       active={active}
       onSelect={() => void open({ kind: "session", id: props.session.id, view: "chat" })}
+      onDragStart={(e) => dragContent(e, { kind: "session", id: props.session.id, view: "chat" })}
     />
   );
 }

@@ -99,3 +99,24 @@ export const BranchIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M5 5v6M11 7c0 2.5-6 2-6 4" />
   </Icon>
 );
+
+/** Two columns of dots, for dragging. */
+export const GripIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M6 4h0M10 4h0M6 8h0M10 8h0M6 12h0M10 12h0" strokeWidth="2.2" />
+  </Icon>
+);
+
+/** A right-pointing triangle, for running. */
+export const PlayIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M5 3.5l7 4.5-7 4.5z" fill="currentColor" />
+  </Icon>
+);
+
+/** A terminal prompt, for shells. */
+export const TerminalIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M3 5l3 3-3 3M8 11h5" />
+  </Icon>
+);

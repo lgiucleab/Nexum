@@ -83,7 +83,6 @@
     "stop": "Detener",
     "pickAccount": "Elige una cuenta",
     "context": "{{pct}} % de contexto",
-    "cliLater": "La vista CLI llega en la próxima versión",
     "chat": "Chat",
     "cli": "CLI",
     "newSession": "Nueva sesión",
@@ -140,5 +139,23 @@
       "cancel": "Cancelar"
     },
     "cliDivider": "Continúa en la vista CLI"
+  },
+  "panes": {
+    "dropHere": "Suelta aquí una sesión, terminal o comando",
+    "close": "Cerrar panel",
+    "move": "Arrastra para mover",
+    "terminal": "Terminal",
+    "resetsIn": "{{h}} h {{m}} min",
+    "percent": "{{pct}} %",
+    "stopFirst": "Detén la respuesta primero",
+    "viewSwitch": "Chat o CLI",
+    "run": "Ejecutar",
+    "stop": "Detener",
+    "layout": {
+      "label": "Distribución",
+      "single": "1",
+      "two": "2",
+      "grid": "2×2"
+    }
   }
 }

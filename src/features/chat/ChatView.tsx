@@ -1,18 +1,26 @@
 /**
- * The main area: the selected session's chat, a new-session draft, or an
- * empty state. Wires the store to the header, transcript and composer.
+ * One session's chat (or its CLI view), or a new-session draft. Wires the
+ * store to the header, transcript and composer.
  */
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { findSession, focusedContent, useApp } from "../../stores/app";
+import { findSession, useApp } from "../../stores/app";
+import { ViewSwitch } from "../panes/ViewSwitch";
+import { TerminalView } from "../terminals/TerminalView";
 import { ChatHeader } from "./ChatHeader";
 import { Composer, type Options } from "./Composer";
 import { ChatTranscript } from "./ChatTranscript";
 import { buildTranscript, contextUse } from "./transcript";
 
 /** A centered hint, with an optional action. */
-function Empty({ text, action }: { text: string; action?: { label: string; run: () => void } }) {
+export function Empty({
+  text,
+  action,
+}: {
+  text: string;
+  action?: { label: string; run: () => void };
+}) {
   return (
     <div className="grid flex-1 place-items-center text-dim">
       <div className="flex flex-col items-center gap-3">
@@ -31,36 +39,30 @@ function Empty({ text, action }: { text: string; action?: { label: string; run: 
   );
 }
 
-/** The chat area. */
-export function ChatView() {
+/** Props: the session or draft to show, and whether it sits in a smaller pane. */
+type Props = {
+  content:
+    { kind: "session"; id: string; view: "chat" | "cli" } | { kind: "draft"; projectId: string };
+  /** In a split pane: no full header (the pane has its own header and footer). */
+  compact: boolean;
+};
+
+/** The chat area for one session or draft. */
+export function ChatView({ content, compact }: Props) {
   const { t } = useTranslation();
   const state = useApp();
-  const selected = focusedContent(state);
-  const { accounts, projects, draft, events, send, stop, answer, setOptions, addProject } = state;
-  const session = selected?.kind === "session" ? findSession(state, selected.id) : undefined;
+  const { accounts, draft, events, send, stop, answer, setOptions } = state;
+  const session = content.kind === "session" ? findSession(state, content.id) : undefined;
   const sessionEvents = session ? events[session.id] : undefined;
   const items = useMemo(() => buildTranscript(sessionEvents ?? []), [sessionEvents]);
   const context = useMemo(() => contextUse(sessionEvents ?? []), [sessionEvents]);
   // Option changes on a running session wait here for the user's OK (they stop the reply).
   const [pending, setPending] = useState<Partial<Options> | null>(null);
 
-  if (!projects.length) {
-    return (
-      <Empty
-        text={t("chat.emptyNoProjects")}
-        action={{ label: t("sidebar.addProject"), run: () => void addProject() }}
-      />
-    );
-  }
-  if (
-    !selected ||
-    selected.kind === "terminal" ||
-    selected.kind === "command" ||
-    (selected.kind === "session" && !session)
-  )
-    return <Empty text={t("chat.emptyPick")} />;
+  if (content.kind === "session" && !session) return <Empty text={t("chat.emptyPick")} />;
 
-  const isDraft = selected.kind === "draft";
+  const isDraft = content.kind === "draft";
+  const cli = content.kind === "session" && content.view === "cli";
   const account = accounts.find((a) => a.id === (session ? session.accountId : draft.accountId));
   const running = session?.status === "running";
   const options: Options = session
@@ -69,13 +71,22 @@ export function ChatView() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <ChatHeader
-        client={account?.client ?? "claude"}
-        title={session?.title ?? t("chat.newSession")}
-        account={account}
-        branch={session?.branch ?? null}
-      />
-      {isDraft ? (
+      {!compact && (
+        <ChatHeader
+          client={account?.client ?? "claude"}
+          title={session?.title ?? t("chat.newSession")}
+          account={account}
+          branch={session?.branch ?? null}
+          viewSwitch={
+            session && content.kind === "session" ? (
+              <ViewSwitch session={session} view={content.view} />
+            ) : null
+          }
+        />
+      )}
+      {cli ? (
+        <TerminalView termKey={`cli:${content.id}`} />
+      ) : isDraft ? (
         <Empty text={t("chat.emptyDraft")} />
       ) : (
         <ChatTranscript
@@ -84,26 +95,28 @@ export function ChatView() {
           onAnswer={(id, d) => session && void answer(session.id, id, d)}
         />
       )}
-      <Composer
-        key={selected.kind === "session" ? selected.id : selected.projectId}
-        account={account}
-        accounts={accounts}
-        isDraft={isDraft}
-        running={running}
-        options={options}
-        context={context}
-        onSend={(text) =>
-          send(
-            selected.kind === "draft"
-              ? { draftProjectId: selected.projectId }
-              : { sessionId: selected.id },
-            text,
-          )
-        }
-        onStop={() => session && void stop(session.id)}
-        onOptions={(p) => (running ? setPending(p) : void setOptions(session?.id ?? null, p))}
-        onAccount={(accountId) => void setOptions(null, { accountId })}
-      />
+      {!cli && (
+        <Composer
+          key={content.kind === "session" ? content.id : content.projectId}
+          account={account}
+          accounts={accounts}
+          isDraft={isDraft}
+          running={running}
+          options={options}
+          context={context}
+          onSend={(text) =>
+            send(
+              content.kind === "draft"
+                ? { draftProjectId: content.projectId }
+                : { sessionId: content.id },
+              text,
+            )
+          }
+          onStop={() => session && void stop(session.id)}
+          onOptions={(p) => (running ? setPending(p) : void setOptions(session?.id ?? null, p))}
+          onAccount={(accountId) => void setOptions(null, { accountId })}
+        />
+      )}
       <Dialog open={pending !== null} onOpenChange={(o) => !o && setPending(null)}>
         <DialogContent>
           <DialogTitle>{t("chat.confirmStop.title")}</DialogTitle>

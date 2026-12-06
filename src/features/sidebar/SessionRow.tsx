@@ -2,6 +2,7 @@
  * One session in the sidebar: CLI badge, title, account dot, and a status
  * line (amber when the session is waiting for a permission answer).
  */
+import type { DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ClientBadge } from "../../components/ClientBadge";
 import { Kbd } from "../../components/Kbd";
@@ -18,10 +19,20 @@ type Props = {
   shortcut: number | null;
   active: boolean;
   onSelect: () => void;
+  /** Starts dragging the session onto a pane. */
+  onDragStart?: (e: DragEvent) => void;
 };
 
 /** A clickable session row. */
-export function SessionRow({ session, account, line, shortcut, active, onSelect }: Props) {
+export function SessionRow({
+  session,
+  account,
+  line,
+  shortcut,
+  active,
+  onSelect,
+  onDragStart,
+}: Props) {
   const { t } = useTranslation();
   const color = account?.color ?? "#64646c";
   const branch = session.worktreePath && session.branch ? session.branch : null;
@@ -29,6 +40,8 @@ export function SessionRow({ session, account, line, shortcut, active, onSelect 
     <button
       type="button"
       onClick={onSelect}
+      draggable={onDragStart !== undefined}
+      onDragStart={onDragStart}
       className={cn(
         "mx-2 my-px flex w-[calc(100%-16px)] items-start gap-2.5 rounded-[7px] border border-transparent px-2 py-1.5 text-left",
         active ? "border-line2 bg-panel2" : "hover:bg-panel2/60",

@@ -4,8 +4,9 @@
  * the window. Windows and Linux keep their native title bar instead.
  */
 import { useTranslation } from "react-i18next";
+import { LayoutSwitch } from "../panes/LayoutSwitch";
 
-/** The draggable strip with the app name. */
+/** The draggable strip with the app name and the layout switch. */
 export function Titlebar() {
   const { t } = useTranslation();
   return (
@@ -14,6 +15,9 @@ export function Titlebar() {
       className="flex h-10 flex-none items-center border-b border-line pl-[86px] text-dim"
     >
       <span data-tauri-drag-region>{t("app.title")}</span>
+      <div className="ml-auto pr-3">
+        <LayoutSwitch />
+      </div>
     </header>
   );
 }

@@ -111,3 +111,21 @@ test("kill stops the PTY and forgets the key", async () => {
   await terminals.start("terminal:a", o.open);
   expect(o.opened).toBe(2);
 });
+
+test("a pane attached before the start shows the terminal once it starts", async () => {
+  const o = opener();
+  const el = document.createElement("div");
+  terminals.attach("terminal:a", el);
+  await terminals.start("terminal:a", o.open);
+  expect(el.querySelector("canvas")).not.toBeNull();
+});
+
+test("a pane keeps showing a key that is killed and started again", async () => {
+  const o = opener();
+  const el = document.createElement("div");
+  await terminals.start("terminal:a", o.open);
+  terminals.attach("terminal:a", el);
+  await terminals.kill("terminal:a");
+  await terminals.start("terminal:a", o.open);
+  expect(el.querySelectorAll("canvas")).toHaveLength(1);
+});

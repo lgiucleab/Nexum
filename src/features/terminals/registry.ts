@@ -31,6 +31,8 @@ type Entry = {
 
 const entries = new Map<string, Entry>();
 const listeners = new Set<(key: string, running: boolean) => void>();
+/** Panes that asked to show a key before it started; `start` attaches to them. */
+const waiting = new Map<string, HTMLElement>();
 let parking: HTMLDivElement | null = null;
 
 /**
@@ -58,8 +60,13 @@ function refit(e: Entry) {
   if (e.id) void ptyResize(e.id, e.term.cols, e.term.rows);
 }
 
-/** Disposes a terminal's view (its PTY is handled by the caller). */
-function dispose(e: Entry) {
+/**
+ * Disposes a terminal's view (its PTY is handled by the caller). A pane that
+ * was showing it waits for the key's next start.
+ */
+function dispose(key: string, e: Entry) {
+  const pane = e.host.parentElement;
+  if (pane && pane !== parking) waiting.set(key, pane);
   e.observer?.disconnect();
   e.term.dispose();
   e.host.remove();
@@ -70,7 +77,7 @@ export const terminals = {
   async start(key: string, open: Opener): Promise<void> {
     const old = entries.get(key);
     if (old?.running) return;
-    if (old) dispose(old);
+    if (old) dispose(key, old);
 
     const term = new XTerm(XTERM_OPTIONS);
     const fit = new FitAddon();
@@ -83,6 +90,11 @@ export const terminals = {
     const e: Entry = { term, fit, host, id: null, running: true, killed: false, observer: null };
     entries.set(key, e);
     term.onData((data) => e.id && void ptyWrite(e.id, data));
+    const pane = waiting.get(key);
+    if (pane) {
+      waiting.delete(key);
+      terminals.attach(key, pane);
+    }
 
     const channel = new Channel<PtyMessage>();
     channel.onmessage = (m) => {
@@ -112,7 +124,7 @@ export const terminals = {
   /** Shows the terminal inside `el` (moves the xterm DOM node; the PTY keeps running). */
   attach(key: string, el: HTMLElement): void {
     const e = entries.get(key);
-    if (!e) return;
+    if (!e) return void waiting.set(key, el);
     e.observer?.disconnect();
     el.appendChild(e.host);
     refit(e);
@@ -124,7 +136,7 @@ export const terminals = {
   /** Takes the terminal off screen without stopping it. */
   detach(key: string): void {
     const e = entries.get(key);
-    if (!e) return;
+    if (!e) return void waiting.delete(key);
     e.observer?.disconnect();
     e.observer = null;
     park().appendChild(e.host);
@@ -138,7 +150,7 @@ export const terminals = {
     e.killed = true;
     const wasRunning = e.running;
     e.running = false;
-    dispose(e);
+    dispose(key, e);
     if (wasRunning) notify(key, false);
     if (e.id) await ptyKill(e.id);
   },
