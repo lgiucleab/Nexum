@@ -7,11 +7,12 @@ use crate::adapters::{
     AdapterError, AgentAdapter, AgentSession, ClientKind, SpawnOptions, Spawned,
 };
 use crate::events::{AgentEvent, PermissionDecision};
+use crate::git::{self, worktree};
 use crate::storage::{Db, StorageError};
 use crate::{accounts, projects, sessions, usage};
 use serde_json::Value;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
@@ -37,6 +38,8 @@ pub enum ServiceError {
     InCliView(Uuid),
     #[error(transparent)]
     Git(#[from] crate::git::GitError),
+    #[error("session {0} is running")]
+    Busy(Uuid),
 }
 
 impl ServiceError {
@@ -49,6 +52,7 @@ impl ServiceError {
             Self::Adapter(_) => "cli.failed",
             Self::Storage(e) => e.code(),
             Self::Git(e) => e.code(),
+            Self::Busy(_) => "session.busy",
         }
     }
 }
@@ -123,6 +127,74 @@ impl SessionService {
     /// The live state of a session, created on first use.
     fn live(&self, id: Uuid) -> Arc<Live> {
         self.live.lock().unwrap().entry(id).or_default().clone()
+    }
+
+    /// Creates a session. With `use_worktree`, it first gets its own git
+    /// worktree at `<data_dir>/worktrees/<id>` on a new `nexum/` branch;
+    /// if anything fails, nothing is left behind.
+    pub async fn create(
+        &self,
+        mut new: sessions::NewSession,
+        data_dir: &Path,
+    ) -> Result<Session, ServiceError> {
+        if !new.use_worktree {
+            return Ok(sessions::create(&self.db, new)?);
+        }
+        let repo = projects::get(&self.db, new.project_id)?
+            .ok_or(ServiceError::NotFound(new.project_id))?
+            .path;
+        let path = data_dir.join("worktrees").join(Uuid::now_v7().to_string());
+        std::fs::create_dir_all(data_dir.join("worktrees")).map_err(StorageError::from)?;
+        // Listed once, so the name check needs no git call per candidate.
+        let taken: std::collections::HashSet<String> = git::run(
+            &repo,
+            &[
+                "for-each-ref",
+                "--format=%(refname:short)",
+                "refs/heads/nexum/",
+            ],
+            git::READ_TIMEOUT,
+        )
+        .await?
+        .lines()
+        .map(str::to_string)
+        .collect();
+        let branch = worktree::branch_name(&new.title, |b| taken.contains(b));
+        if let Err(e) = worktree::add(&repo, &path, &branch).await {
+            let _ = std::fs::remove_dir_all(&path); // in case git left a partial folder
+            return Err(e.into());
+        }
+        new.worktree_path = Some(path.clone());
+        new.branch = Some(branch.clone());
+        match sessions::create(&self.db, new) {
+            Ok(session) => Ok(session),
+            Err(e) => {
+                let _ = worktree::remove(&repo, &path, &branch).await;
+                Err(e.into())
+            }
+        }
+    }
+
+    /// Removes a session's worktree and branch, uncommitted work included.
+    /// Refused while its CLI runs or its CLI view is open.
+    pub async fn delete_worktree(&self, session_id: Uuid) -> Result<(), ServiceError> {
+        let session =
+            sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+        let (Some(path), Some(branch)) = (&session.worktree_path, &session.branch) else {
+            return Ok(());
+        };
+        let live = self.live(session_id);
+        // Held to the end, so no send can start a CLI in the folder meanwhile.
+        let process = live.process.lock().await;
+        if process.is_some() || self.in_cli.lock().unwrap().contains_key(&session_id) {
+            return Err(ServiceError::Busy(session_id));
+        }
+        let repo = projects::get(&self.db, session.project_id)?
+            .ok_or(ServiceError::NotFound(session.project_id))?
+            .path;
+        worktree::remove(&repo, path, branch).await?;
+        sessions::clear_worktree(&self.db, session_id)?;
+        Ok(())
     }
 
     /// Sends `text` to a session, starting (or resuming) its CLI if needed.

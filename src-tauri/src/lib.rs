@@ -61,6 +61,7 @@ pub fn run() {
             commands::commands_run,
             commands::layouts_get,
             commands::layouts_save,
+            commands::sessions_delete_worktree,
             commands::git_status,
             commands::git_counts,
             commands::git_commit,

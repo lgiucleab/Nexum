@@ -91,6 +91,7 @@ impl Env {
                 branch: None,
                 effort: None,
                 permission_mode: None,
+                use_worktree: false,
             },
         )
         .unwrap()
@@ -570,4 +571,144 @@ async fn a_stale_cli_exit_does_not_unlock_a_newer_cli_view() {
         sessions::get(&e.db, s.id).unwrap().unwrap().mode,
         sessions::SessionMode::Chat
     );
+}
+
+/// Runs git in `dir` for test setup, with a local identity only.
+fn git(dir: &std::path::Path, args: &[&str]) {
+    let out = std::process::Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+impl Env {
+    /// A project folder that is a git repository (with one commit unless
+    /// `unborn`), an account, and a `NewSession` for them asking for a worktree.
+    fn worktree_request(&self, unborn: bool) -> NewSession {
+        let folder = self._dir.path().join(uuid::Uuid::now_v7().to_string());
+        std::fs::create_dir_all(&folder).unwrap();
+        git(&folder, &["init", "-q", "-b", "main"]);
+        git(&folder, &["config", "user.name", "Nexum Test"]);
+        git(&folder, &["config", "user.email", "test@example.invalid"]);
+        git(&folder, &["config", "commit.gpgsign", "false"]);
+        if !unborn {
+            std::fs::write(folder.join("a.txt"), "a\n").unwrap();
+            git(&folder, &["add", "-A"]);
+            git(&folder, &["commit", "-q", "-m", "first"]);
+        }
+        let p = projects::add(&self.db, &folder).unwrap();
+        let a = accounts::create(&self.db, ClientKind::Claude, "Work", "#fff", None).unwrap();
+        NewSession {
+            project_id: p.id,
+            account_id: a.id,
+            client: ClientKind::Claude,
+            title: "Fix the thing".into(),
+            model: None,
+            worktree_path: None,
+            branch: None,
+            effort: None,
+            permission_mode: None,
+            use_worktree: true,
+        }
+    }
+
+    /// Entries in `<data dir>/worktrees` (missing folder = none).
+    fn worktree_entries(&self) -> usize {
+        std::fs::read_dir(self._dir.path().join("worktrees")).map_or(0, |d| d.count())
+    }
+}
+
+#[tokio::test]
+async fn create_with_worktree_records_path_and_branch() {
+    let dir_log = tempfile::tempdir().unwrap();
+    let cwd_log = dir_log.path().join("cwd.log");
+    let e = env_with(
+        &["multi_turn.jsonl"],
+        &[("FAKE_CLI_CWD_LOG", cwd_log.to_str().unwrap())],
+    );
+    let s = e
+        .svc
+        .create(e.worktree_request(false), e._dir.path())
+        .await
+        .unwrap();
+    let wt = s.worktree_path.clone().expect("worktree path");
+    assert!(wt.starts_with(e._dir.path().join("worktrees")), "{wt:?}");
+    assert!(wt.join("a.txt").exists());
+    assert_eq!(s.branch.as_deref(), Some("nexum/fix-the-thing"));
+    assert_eq!(
+        sessions::get(&e.db, s.id).unwrap().unwrap().worktree_path,
+        Some(wt.clone())
+    );
+    let (sink, got) = collector();
+    e.svc.send(s.id, "hi", sink).await.unwrap();
+    assert!(wait_for(&got, 10, turn_ended(1)).await, "no TurnEnd");
+    let cwd = std::fs::read_to_string(&cwd_log).unwrap();
+    assert_eq!(
+        PathBuf::from(cwd.trim()).canonicalize().unwrap(),
+        wt.canonicalize().unwrap()
+    );
+}
+
+#[tokio::test]
+async fn failed_worktree_creates_no_session() {
+    let e = env(&[]);
+    let req = e.worktree_request(true);
+    let project = req.project_id;
+    let err = e.svc.create(req, e._dir.path()).await.unwrap_err();
+    assert_eq!(err.code(), "git.failed");
+    assert!(sessions::list(&e.db, project).unwrap().is_empty());
+    assert_eq!(e.worktree_entries(), 0);
+}
+
+#[tokio::test]
+async fn delete_worktree_refuses_busy_session() {
+    let e = env(&["hang"]);
+    let s = e
+        .svc
+        .create(e.worktree_request(false), e._dir.path())
+        .await
+        .unwrap();
+    let wt = s.worktree_path.clone().unwrap();
+    let (sink, _got) = collector();
+    e.svc.send(s.id, "hang", sink).await.unwrap();
+    assert_eq!(
+        e.svc.delete_worktree(s.id).await.unwrap_err().code(),
+        "session.busy"
+    );
+    assert!(wt.exists());
+    e.svc.stop(s.id).await.unwrap();
+    e.svc.open_cli(s.id).await.unwrap();
+    assert_eq!(
+        e.svc.delete_worktree(s.id).await.unwrap_err().code(),
+        "session.busy"
+    );
+    assert!(wt.exists());
+}
+
+#[tokio::test]
+async fn delete_worktree_clears_session_fields() {
+    let e = env(&["multi_turn.jsonl"]);
+    let s = e
+        .svc
+        .create(e.worktree_request(false), e._dir.path())
+        .await
+        .unwrap();
+    let wt = s.worktree_path.clone().unwrap();
+    let (sink, got) = collector();
+    e.svc.send(s.id, "hi", sink).await.unwrap();
+    assert!(wait_for(&got, 10, turn_ended(1)).await, "no TurnEnd");
+    e.svc.stop(s.id).await.unwrap();
+    e.svc.delete_worktree(s.id).await.unwrap();
+    let after = sessions::get(&e.db, s.id).unwrap().unwrap();
+    assert_eq!(
+        (after.worktree_path, after.branch, after.cli_session_id),
+        (None, None, None)
+    );
+    assert!(!wt.exists());
 }

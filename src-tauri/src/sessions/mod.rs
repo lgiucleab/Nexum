@@ -74,6 +74,9 @@ pub struct NewSession {
     pub effort: Option<String>,
     #[serde(default)]
     pub permission_mode: Option<String>,
+    /// Work in a new git worktree on its own `nexum/` branch.
+    #[serde(default)]
+    pub use_worktree: bool,
 }
 
 const COLUMNS: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode";
@@ -200,6 +203,18 @@ pub fn set_options(
     Ok(())
 }
 
+/// Forgets a removed worktree: its folder, its branch, and the CLI's
+/// conversation id (the conversation lived in that folder, so it can't resume).
+pub fn clear_worktree(db: &Db, id: Uuid) -> Result<(), StorageError> {
+    db.with(|c| {
+        c.execute(
+            "UPDATE sessions SET worktree_path = NULL, branch = NULL, cli_session_id = NULL WHERE id = ?1",
+            [id.to_string()],
+        )
+    })?;
+    Ok(())
+}
+
 /// Sets one text column. `column` is always a literal from this module.
 fn set(db: &Db, id: Uuid, column: &str, value: Option<String>) -> Result<(), StorageError> {
     db.with(|c| {
@@ -233,6 +248,7 @@ pub(crate) mod fixture {
                 branch: None,
                 effort: None,
                 permission_mode: None,
+                use_worktree: false,
             },
         )
         .unwrap()

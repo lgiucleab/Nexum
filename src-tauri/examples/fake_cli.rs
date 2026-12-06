@@ -28,7 +28,8 @@
 //! widen race windows in tests.
 //!
 //! In every mode, if `FAKE_CLI_ARGV_LOG` is set, one line with the arguments
-//! and the `CLAUDE_CONFIG_DIR` value is appended to it on startup.
+//! and the `CLAUDE_CONFIG_DIR` value is appended to it on startup, and if
+//! `FAKE_CLI_CWD_LOG` is set, the working folder is written to it.
 
 use std::io::{BufRead, Write};
 
@@ -49,6 +50,9 @@ fn main() {
             .open(p)
             .unwrap();
         writeln!(f, "{} | CLAUDE_CONFIG_DIR={cfg}", args.join(" ")).unwrap();
+    }
+    if let Some(p) = std::env::var_os("FAKE_CLI_CWD_LOG") {
+        std::fs::write(p, std::env::current_dir().unwrap().display().to_string()).unwrap();
     }
     if mode == "spawn-child" {
         // Deliberately never waited on: it must outlive us unless Nexum kills the tree.

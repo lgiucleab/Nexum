@@ -4,6 +4,7 @@
 //! hanging.
 
 pub mod status;
+pub mod worktree;
 
 use serde::Serialize;
 pub use status::{ChangedFile, GitStatus};

@@ -16,6 +16,7 @@ export const ERROR_CODES = [
   "storage.io",
   "account.in_use",
   "session.not_found",
+  "session.busy",
   "cli.missing",
   "cli.failed",
   "git.missing",
@@ -73,6 +74,8 @@ export type NewSession = {
   model: string | null;
   effort: string | null;
   permissionMode: string | null;
+  /** Work in a new git worktree on its own `nexum/` branch. */
+  useWorktree?: boolean;
 };
 
 /** The user's answer to a permission request. */
@@ -167,6 +170,9 @@ export const projectsAdd = (path: string) => call<Project>("projects_add", { pat
 export const projectsRemove = (id: string) => call<void>("projects_remove", { id });
 
 export const sessionsList = (projectId: string) => call<Session[]>("sessions_list", { projectId });
+/** Removes a session's worktree and branch, uncommitted work included. */
+export const sessionsDeleteWorktree = (id: string) =>
+  call<void>("sessions_delete_worktree", { id });
 export const sessionsCreate = (session: NewSession) =>
   call<Session>("sessions_create", { new: session });
 export const sessionsMessages = (id: string) => call<StoredMessage[]>("sessions_messages", { id });

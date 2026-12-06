@@ -89,6 +89,7 @@ pub const ERROR_CODES: &[&str] = &[
     "storage.io",
     "account.in_use",
     "session.not_found",
+    "session.busy",
     "cli.missing",
     "cli.failed",
     "git.missing",
@@ -416,8 +417,21 @@ pub fn sessions_list(
 
 /// Creates a session (no process until the first message).
 #[tauri::command]
-pub fn sessions_create(state: State<'_, AppState>, new: NewSession) -> Result<Session, ApiError> {
-    Ok(sessions::create(&state.ready()?.db, new)?)
+pub async fn sessions_create(
+    state: State<'_, AppState>,
+    new: NewSession,
+) -> Result<Session, ApiError> {
+    let r = state.ready()?;
+    Ok(r.sessions.create(new, &r.data_dir).await?)
+}
+
+/// Removes a session's worktree and branch (refused while it runs).
+#[tauri::command]
+pub async fn sessions_delete_worktree(
+    state: State<'_, AppState>,
+    id: Uuid,
+) -> Result<(), ApiError> {
+    Ok(state.ready()?.sessions.delete_worktree(id).await?)
 }
 
 /// A session's stored history.

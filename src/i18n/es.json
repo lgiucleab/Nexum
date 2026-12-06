@@ -14,7 +14,8 @@
     },
     "session": {
       "not_found": "Ese elemento ya no existe.",
-      "in_cli_view": "Esa sesión está abierta en la vista CLI. Ciérrala para volver al chat."
+      "in_cli_view": "Esa sesión está abierta en la vista CLI. Ciérrala para volver al chat.",
+      "busy": "Esa sesión está en marcha. Detenla primero."
     },
     "cli": {
       "missing": "La CLI no está instalada o Nexum no la encuentra.",
