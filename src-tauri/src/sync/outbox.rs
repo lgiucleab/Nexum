@@ -21,6 +21,9 @@ pub enum RecordKind {
     TrustList,
     /// The per-epoch sync keys (see `sync::keys::EpochKeys`).
     EpochKeys,
+    /// A kind from a newer Nexum, read from a remote body. Never queued.
+    #[serde(other)]
+    Unknown,
 }
 
 /// Queues record `id` for the next push; `deleted` queues a deletion marker.

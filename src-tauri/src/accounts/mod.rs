@@ -10,7 +10,7 @@ use crate::storage::{Db, StorageError, enum_from, enum_text, now_ms, path_text, 
 use crate::sync::outbox::{self, RecordKind};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 /// An account as the UI sees it.
@@ -50,6 +50,19 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Account> {
 }
 
 const COLUMNS: &str = "id, client, name, color, config_dir, created_at";
+
+/// The config folder a new account gets: `None` for the CLI's default login,
+/// else a fresh empty folder. The folder name is its own id, unrelated to the
+/// account's, so it can be made before the row exists.
+pub fn new_config_dir(
+    data_dir: &Path,
+    use_default_login: bool,
+) -> std::io::Result<Option<PathBuf>> {
+    if use_default_login {
+        return Ok(None);
+    }
+    claude::new_account_dir(data_dir, Uuid::now_v7()).map(Some)
+}
 
 /// Adds an account.
 pub fn create(

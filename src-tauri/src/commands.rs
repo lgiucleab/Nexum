@@ -3,7 +3,7 @@
 //! translated there (`errors.<code>` in the i18n files), the English message
 //! is only for logs.
 
-use crate::accounts::claude::{AccountStatus, new_account_dir};
+use crate::accounts::claude::AccountStatus;
 use crate::accounts::login::{auth_status, login_command};
 use crate::accounts::{self, Account};
 use crate::adapters::claude::ClaudeAdapter;
@@ -167,13 +167,7 @@ pub fn add_account(
     color: &str,
     use_default_login: bool,
 ) -> Result<Account, ApiError> {
-    // The folder name is its own id, unrelated to the account's, so it can
-    // be made before the row exists.
-    let dir = if use_default_login {
-        None
-    } else {
-        Some(new_account_dir(data_dir, Uuid::now_v7())?)
-    };
+    let dir = accounts::new_config_dir(data_dir, use_default_login)?;
     Ok(accounts::create(db, client, name, color, dir)?)
 }
 

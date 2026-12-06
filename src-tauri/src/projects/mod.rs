@@ -2,8 +2,9 @@
 
 pub mod commands;
 
-use crate::storage::{Db, StorageError, enum_from, now_ms, path_text, uuid_from};
+use crate::storage::{Db, StorageError, now_ms, path_text, uuid_from};
 use crate::sync::outbox::{self, RecordKind};
+use crate::sync::records;
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -80,23 +81,11 @@ pub fn remove(db: &Db, id: Uuid) -> Result<(), StorageError> {
     db.tx(|c| {
         // Collected before the DELETE: the cascade destroys the child rows,
         // and with them the only record of their ids.
-        let children: Vec<(String, RecordKind)> = {
-            let mut st = c.prepare(
-                "SELECT id, 'session' FROM sessions WHERE project_id = ?1
-                 UNION ALL SELECT m.id, 'message' FROM messages m
-                     JOIN sessions s ON s.id = m.session_id WHERE s.project_id = ?1
-                 UNION ALL SELECT id, 'command' FROM commands WHERE project_id = ?1
-                 UNION ALL SELECT id, 'layout' FROM layouts WHERE project_id = ?1",
-            )?;
-            st.query_map([id.to_string()], |r| {
-                Ok((r.get(0)?, enum_from(&r.get::<_, String>(1)?)?))
-            })?
-            .collect::<rusqlite::Result<_>>()?
-        };
+        let children = records::children(c, id, RecordKind::Project)?;
         if c.execute("DELETE FROM projects WHERE id = ?1", [id.to_string()])? > 0 {
             outbox::enqueue(c, id, RecordKind::Project, true)?;
             for (child, kind) in children {
-                outbox::enqueue(c, uuid_from(&child)?, kind, true)?;
+                outbox::enqueue(c, child, kind, true)?;
             }
         }
         Ok(())
