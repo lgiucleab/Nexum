@@ -25,6 +25,8 @@ async-trait = "0.1.92"
 which = "8.0.7"
 uuid = { version = "1.29.3", features = ["v7", "serde"] }
 chrono = { version = "0.4.45", features = ["serde"] }
+portable-pty = "0.9.0"
+base64 = "0.23.1"
 
 
 # Smaller, faster release binaries (https://tauri.app/concept/size/).

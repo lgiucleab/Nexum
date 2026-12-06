@@ -8,6 +8,7 @@
 
 pub mod claude;
 pub mod discovery;
+pub mod pty;
 
 use crate::events::{AgentEvent, PermissionDecision, UsageInfo};
 use async_trait::async_trait;

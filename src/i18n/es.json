@@ -2,5 +2,21 @@
   "app": {
     "title": "Nexum",
     "tagline": "Fase 0: prototipos de validación"
+  },
+  "debug": {
+    "chat": {
+      "title": "Chat (Claude Code, cuenta por defecto)",
+      "projectPlaceholder": "Carpeta del proyecto, p. ej. /Users/yo/code/app",
+      "start": "Iniciar",
+      "messagePlaceholder": "Mensaje",
+      "send": "Enviar",
+      "allow": "Permitir",
+      "deny": "Denegar"
+    },
+    "terminal": {
+      "title": "Terminal",
+      "exited": "[el proceso terminó con código {{code}}]",
+      "failed": "No se pudo abrir la terminal"
+    }
   }
 }

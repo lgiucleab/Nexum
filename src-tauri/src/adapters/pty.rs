@@ -1,0 +1,287 @@
+//! PTY service: runs a program (a shell, or a CLI in terminal mode) inside a
+//! pseudo-terminal and streams its output. portable-pty uses ConPTY on
+//! Windows and openpty on macOS/Linux, so the same code works on all three.
+//! The service is independent of Tauri: output goes to a caller-provided sink,
+//! which the Tauri layer turns into events and tests turn into channels.
+
+use super::AdapterError;
+use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
+use std::collections::HashMap;
+use std::ffi::OsString;
+use std::io::{Read, Write};
+use std::path::Path;
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::Duration;
+
+/// Something a PTY produced.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PtyEvent {
+    /// Raw bytes from the terminal (may split UTF-8 sequences; xterm.js handles that).
+    Data(Vec<u8>),
+    /// The program ended, with its exit code when known.
+    Exit(Option<u32>),
+}
+
+/// Receives the events of one PTY. Called from a background thread.
+pub type PtySink = Box<dyn Fn(PtyEvent) + Send + Sync>;
+
+/// Owns every open PTY, keyed by id.
+#[derive(Default)]
+pub struct PtyService {
+    // Shared with each PTY's waiter thread, which removes the entry on exit.
+    ptys: Arc<Mutex<HashMap<String, PtyHandle>>>,
+}
+
+/// The parts of one PTY that later calls need. Dropping it closes the PTY.
+struct PtyHandle {
+    master: Box<dyn MasterPty + Send>,
+    writer: Box<dyn Write + Send>,
+    killer: Box<dyn ChildKiller + Send + Sync>,
+}
+
+/// Turns any displayable error into an adapter error.
+fn pty_err(e: impl std::fmt::Display) -> AdapterError {
+    AdapterError::Spawn(format!("pty: {e}"))
+}
+
+impl PtyService {
+    /// Starts `program` in a new PTY of `cols`×`rows` and returns its id.
+    #[allow(clippy::too_many_arguments)]
+    pub fn open(
+        &self,
+        program: &Path,
+        args: &[OsString],
+        cwd: &Path,
+        env: &[(OsString, OsString)],
+        cols: u16,
+        rows: u16,
+        sink: PtySink,
+    ) -> Result<String, AdapterError> {
+        let pair = native_pty_system()
+            .openpty(PtySize {
+                rows,
+                cols,
+                pixel_width: 0,
+                pixel_height: 0,
+            })
+            .map_err(pty_err)?;
+        let mut cmd = CommandBuilder::new(program);
+        cmd.args(args);
+        cmd.cwd(cwd);
+        for (k, v) in env {
+            cmd.env(k, v);
+        }
+        let mut child = pair.slave.spawn_command(cmd).map_err(pty_err)?;
+        // The child holds its own copy of the slave side; keeping ours open
+        // would stop the reader from ever seeing end-of-file on Unix.
+        drop(pair.slave);
+        let mut reader = pair.master.try_clone_reader().map_err(pty_err)?;
+        let writer = pair.master.take_writer().map_err(pty_err)?;
+        let killer = child.clone_killer();
+        let id = uuid::Uuid::now_v7().to_string();
+        self.ptys.lock().unwrap().insert(
+            id.clone(),
+            PtyHandle {
+                master: pair.master,
+                writer,
+                killer,
+            },
+        );
+
+        // Waiter: learns the exit code. On Windows, ConPTY keeps the reader
+        // open until the pseudo-console itself is closed, so after the child
+        // exits we give the reader a moment to drain and then drop the handle.
+        let (code_tx, code_rx) = mpsc::channel();
+        let (ptys, waiter_id) = (self.ptys.clone(), id.clone());
+        std::thread::spawn(move || {
+            let code = child.wait().ok().map(|s| s.exit_code());
+            let _ = code_tx.send(code);
+            if cfg!(windows) {
+                std::thread::sleep(Duration::from_millis(250));
+                ptys.lock().unwrap().remove(&waiter_id);
+            }
+        });
+
+        // Reader: forwards output until end-of-file, then reports the exit.
+        let (ptys, reader_id) = (self.ptys.clone(), id.clone());
+        std::thread::spawn(move || {
+            let mut buf = [0u8; 8192];
+            loop {
+                match reader.read(&mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => sink(PtyEvent::Data(buf[..n].to_vec())),
+                }
+            }
+            let code = code_rx.recv_timeout(Duration::from_secs(5)).ok().flatten();
+            ptys.lock().unwrap().remove(&reader_id);
+            sink(PtyEvent::Exit(code));
+        });
+        Ok(id)
+    }
+
+    /// Runs `f` on the PTY `id`, or fails if it does not exist (any more).
+    fn with<T>(
+        &self,
+        id: &str,
+        f: impl FnOnce(&mut PtyHandle) -> Result<T, AdapterError>,
+    ) -> Result<T, AdapterError> {
+        let mut ptys = self.ptys.lock().unwrap();
+        let handle = ptys
+            .get_mut(id)
+            .ok_or_else(|| AdapterError::Protocol(format!("no PTY {id}")))?;
+        f(handle)
+    }
+
+    /// Sends keystrokes / bytes to the program.
+    pub fn write(&self, id: &str, bytes: &[u8]) -> Result<(), AdapterError> {
+        self.with(id, |h| {
+            h.writer.write_all(bytes)?;
+            h.writer.flush()?;
+            Ok(())
+        })
+    }
+
+    /// Changes the terminal size (the program gets SIGWINCH / a ConPTY resize).
+    pub fn resize(&self, id: &str, cols: u16, rows: u16) -> Result<(), AdapterError> {
+        self.with(id, |h| {
+            h.master
+                .resize(PtySize {
+                    rows,
+                    cols,
+                    pixel_width: 0,
+                    pixel_height: 0,
+                })
+                .map_err(pty_err)
+        })
+    }
+
+    /// Kills the program; the sink then receives `Exit`.
+    pub fn kill(&self, id: &str) -> Result<(), AdapterError> {
+        let mut handle = self
+            .ptys
+            .lock()
+            .unwrap()
+            .remove(id)
+            .ok_or_else(|| AdapterError::Protocol(format!("no PTY {id}")))?;
+        handle.killer.kill()?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    /// Opens `program args` and returns the service, id and event receiver.
+    fn open(program: &str, args: &[&str]) -> (PtyService, String, mpsc::Receiver<PtyEvent>) {
+        let svc = PtyService::default();
+        let (tx, rx) = mpsc::channel();
+        let tx = Mutex::new(tx);
+        let id = svc
+            .open(
+                &PathBuf::from(program),
+                &args.iter().map(OsString::from).collect::<Vec<_>>(),
+                &std::env::temp_dir(),
+                &[],
+                80,
+                24,
+                Box::new(move |e| {
+                    let _ = tx.lock().unwrap().send(e);
+                }),
+            )
+            .unwrap();
+        (svc, id, rx)
+    }
+
+    /// Collects output until `Exit` or the timeout; returns (text, exited).
+    fn drain(rx: &mpsc::Receiver<PtyEvent>, timeout: Duration) -> (String, bool) {
+        let deadline = std::time::Instant::now() + timeout;
+        let mut out = Vec::new();
+        while let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) {
+            match rx.recv_timeout(left) {
+                Ok(PtyEvent::Data(d)) => out.extend(d),
+                Ok(PtyEvent::Exit(_)) => return (String::from_utf8_lossy(&out).into(), true),
+                Err(_) => break,
+            }
+        }
+        (String::from_utf8_lossy(&out).into(), false)
+    }
+
+    /// A program that prints "hi" and exits, on each OS.
+    fn echo_hi() -> (&'static str, Vec<&'static str>) {
+        if cfg!(windows) {
+            ("cmd.exe", vec!["/c", "echo hi"])
+        } else {
+            ("/bin/echo", vec!["hi"])
+        }
+    }
+
+    /// A program that runs for ~30 s, on each OS.
+    fn long_running() -> (&'static str, Vec<&'static str>) {
+        if cfg!(windows) {
+            ("cmd.exe", vec!["/c", "ping -n 30 127.0.0.1"])
+        } else {
+            ("/bin/sleep", vec!["30"])
+        }
+    }
+
+    #[test]
+    fn pty_echo_round_trip() {
+        let (prog, args) = echo_hi();
+        let (_svc, _id, rx) = open(prog, &args);
+        let (text, exited) = drain(&rx, Duration::from_secs(10));
+        assert!(text.contains("hi"), "output was {text:?}");
+        assert!(exited);
+    }
+
+    #[test]
+    fn pty_resize_ok() {
+        let (prog, args) = long_running();
+        let (svc, id, _rx) = open(prog, &args);
+        svc.resize(&id, 120, 40).unwrap();
+        assert!(svc.resize("missing", 10, 10).is_err());
+        svc.kill(&id).unwrap();
+    }
+
+    #[test]
+    fn pty_write_reaches_program() {
+        // `cat` (or `more` on Windows) echoes what it reads.
+        let (prog, args): (&str, Vec<&str>) = if cfg!(windows) {
+            ("cmd.exe", vec!["/q", "/k", "echo ready"])
+        } else {
+            ("/bin/cat", vec![])
+        };
+        let (svc, id, rx) = open(prog, &args);
+        svc.write(
+            &id,
+            if cfg!(windows) {
+                b"echo typed\r\n"
+            } else {
+                b"typed\n"
+            },
+        )
+        .unwrap();
+        std::thread::sleep(Duration::from_millis(800));
+        svc.kill(&id).unwrap();
+        let (text, _) = drain(&rx, Duration::from_secs(5));
+        assert!(text.contains("typed"), "output was {text:?}");
+    }
+
+    #[test]
+    fn pty_kill_ends_process() {
+        let (prog, args) = long_running();
+        let (svc, id, rx) = open(prog, &args);
+        let start = std::time::Instant::now();
+        svc.kill(&id).unwrap();
+        let (_, exited) = drain(&rx, Duration::from_secs(3));
+        assert!(exited, "no Exit event within 3 s");
+        assert!(start.elapsed() < Duration::from_secs(3));
+        assert!(
+            svc.write(&id, b"x").is_err(),
+            "killed PTY should be forgotten"
+        );
+    }
+}
