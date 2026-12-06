@@ -278,3 +278,29 @@ async fn session_survives_invalid_utf8_lines() {
     assert!(saw_unknown && saw_warning);
     spawned.session.shutdown().await.unwrap();
 }
+
+/// A run that times out (one-shot CLI, git) must not leave anything it
+/// started running: the helper kills the whole tree.
+#[tokio::test]
+async fn timed_out_run_kills_whole_process_tree() {
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("pid");
+    let mut cmd = tokio::process::Command::new(fake_cli());
+    cmd.env("FAKE_CLI_MODE", "spawn-child")
+        .env("FAKE_CLI_CHILD_PID_LOG", &log)
+        .current_dir(dir.path());
+    let err = nexum_lib::process::output_within(cmd, Some("input".into()), Duration::from_secs(2))
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err, nexum_lib::process::RunError::Timeout),
+        "{err:?}"
+    );
+    let pid: u32 = std::fs::read_to_string(&log)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!process_alive(pid), "grandchild {pid} survived the timeout");
+}

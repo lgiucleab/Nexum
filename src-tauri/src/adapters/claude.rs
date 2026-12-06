@@ -21,6 +21,7 @@ use super::{
     Spawned, discovery,
 };
 use crate::events::{AgentEvent, PermissionDecision, UsageInfo};
+use crate::process::{RunError, output_within, spawn_tree};
 use async_trait::async_trait;
 use process_wrap::tokio::*;
 use serde_json::Value;
@@ -84,33 +85,22 @@ impl AgentAdapter for ClaudeAdapter {
         prompt: &str,
         stdin: &str,
     ) -> Result<String, AdapterError> {
-        use tokio::io::AsyncWriteExt;
         let cli = discovery::find_cli(ClientKind::Claude, self.cli_override.as_deref())
             .ok_or(AdapterError::CliNotFound(ClientKind::Claude))?;
         let mut cmd = tokio::process::Command::new(&cli);
         cmd.args(one_shot_args(prompt))
             .current_dir(dir)
             .envs(child_env(&cli, account))
-            .envs(self.extra_env.iter().map(|(k, v)| (k, v)))
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            .kill_on_drop(true);
-        #[cfg(windows)]
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-        let mut child = cmd
-            .spawn()
-            .map_err(|e| AdapterError::Spawn(e.to_string()))?;
-        let mut pipe = child.stdin.take().expect("stdin is piped");
-        let input = stdin.to_string();
-        // Written alongside the wait, so a CLI that fills stdout first can't deadlock us.
-        let writer = tokio::spawn(async move {
-            let _ = pipe.write_all(input.as_bytes()).await;
-        });
-        let out = tokio::time::timeout(ONE_SHOT_TIMEOUT, child.wait_with_output())
+            .envs(self.extra_env.iter().map(|(k, v)| (k, v)));
+        // Past the limit the whole tree goes: on Windows the real CLI is a
+        // grandchild of the npm shim, and would otherwise keep using the account.
+        let out = output_within(cmd, Some(stdin.to_string()), ONE_SHOT_TIMEOUT)
             .await
-            .map_err(|_| AdapterError::Spawn("the CLI took too long".into()))??;
-        let _ = writer.await;
+            .map_err(|e| match e {
+                RunError::Io(e) => AdapterError::Io(e),
+                RunError::Timeout => AdapterError::Spawn("the CLI took too long".into()),
+                RunError::Spawn(e) => AdapterError::Spawn(e.to_string()),
+            })?;
         if !out.status.success() {
             let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
             return Err(AdapterError::Spawn(err));
@@ -132,7 +122,7 @@ impl AgentAdapter for ClaudeAdapter {
             .ok_or(AdapterError::CliNotFound(ClientKind::Claude))?;
         let mut cmd = build_command(&cli, account, project_dir, &options);
         cmd.envs(self.extra_env.iter().map(|(k, v)| (k, v)));
-        let mut child = spawn_tree(cmd)?;
+        let mut child = spawn_tree(cmd).map_err(|e| AdapterError::Spawn(e.to_string()))?;
         let stdin = child.stdin().take();
         let stdout = child.stdout().take().expect("stdout is piped");
         let stderr = child.stderr().take().expect("stderr is piped");
@@ -207,26 +197,6 @@ impl AgentAdapter for ClaudeAdapter {
 /// The CLI process (and everything it starts), shared between the session
 /// and the task that reports its exit.
 type SharedChild = Arc<tokio::sync::Mutex<Box<dyn ChildWrapper>>>;
-
-/// Spawns `cmd` so its whole process tree can be ended at once: a process
-/// group on macOS/Linux, a Job Object on Windows (which also covers npm
-/// `.cmd` shims, where the real CLI is a grandchild of cmd.exe). On Windows
-/// the console window is hidden, since Nexum is a GUI app.
-fn spawn_tree(cmd: tokio::process::Command) -> Result<Box<dyn ChildWrapper>, AdapterError> {
-    let mut wrapped = CommandWrap::from(cmd);
-    #[cfg(unix)]
-    wrapped.wrap(ProcessGroup::leader());
-    #[cfg(windows)]
-    {
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        wrapped.wrap(CreationFlags(CREATE_NO_WINDOW));
-        wrapped.wrap(JobObject);
-    }
-    wrapped.wrap(KillOnDrop);
-    wrapped
-        .spawn()
-        .map_err(|e| AdapterError::Spawn(e.to_string()))
-}
 
 /// Reads `pipe` line by line, maps each line to events and sends them.
 /// Invalid UTF-8 is replaced instead of ending the loop, and the pipe keeps

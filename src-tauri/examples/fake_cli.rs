@@ -12,7 +12,8 @@
 //! - `hang`: prints one line, then ignores stdin and sleeps forever, to test
 //!   that shutdown kills a CLI that does not exit on its own.
 //! - `spawn-child`: starts a copy of itself in `hang` mode (like an agent
-//!   starting a dev server), reports `child-pid <pid>` on stderr, then hangs.
+//!   starting a dev server), reports `child-pid <pid>` on stderr (and in
+//!   `FAKE_CLI_CHILD_PID_LOG` when set), then hangs.
 //!   Tests check that shutdown ends the whole process tree.
 //! - `crash`: on the first stdin line, prints the fixture's first line and
 //!   exits with code 3 (a CLI dying mid-turn).
@@ -66,6 +67,9 @@ fn main() {
             .spawn()
             .expect("spawn child");
         eprintln!("child-pid {}", child.id());
+        if let Some(p) = std::env::var_os("FAKE_CLI_CHILD_PID_LOG") {
+            std::fs::write(p, child.id().to_string()).unwrap();
+        }
         std::io::stderr().flush().unwrap();
         loop {
             std::thread::sleep(std::time::Duration::from_secs(60));

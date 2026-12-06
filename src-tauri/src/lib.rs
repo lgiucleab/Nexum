@@ -8,6 +8,7 @@ pub mod commands;
 pub mod events;
 pub mod git;
 pub mod layouts;
+pub mod process;
 pub mod projects;
 pub mod sessions;
 pub mod storage;

@@ -6,6 +6,7 @@
 pub mod status;
 pub mod worktree;
 
+use crate::process::{RunError, output_within};
 use serde::Serialize;
 pub use status::{ChangedFile, GitStatus};
 use std::ffi::OsStr;
@@ -83,13 +84,7 @@ where
         // Reads must not take the index lock a running agent may need.
         .env("GIT_OPTIONAL_LOCKS", "0")
         // English, stable output for the parsers.
-        .env("LC_ALL", "C")
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .kill_on_drop(true);
-    #[cfg(windows)]
-    cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console flash
+        .env("LC_ALL", "C");
     cmd
 }
 
@@ -101,7 +96,6 @@ async fn run_full(
     timeout: Duration,
     stdin: Option<&str>,
 ) -> Result<String, GitError> {
-    use tokio::io::AsyncWriteExt;
     // Spawning in a missing folder also fails with NotFound: not "git is missing".
     if !dir.is_dir() {
         return Err(GitError::Failed(format!(
@@ -109,23 +103,16 @@ async fn run_full(
             dir.display()
         )));
     }
-    let mut cmd = command_for(program, dir, args);
-    if stdin.is_some() {
-        cmd.stdin(std::process::Stdio::piped());
-    }
-    let mut child = cmd.spawn().map_err(|e| match e.kind() {
-        std::io::ErrorKind::NotFound => GitError::Missing,
-        _ => GitError::Failed(e.to_string()),
-    })?;
-    if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
-        pipe.write_all(text.as_bytes())
-            .await
-            .map_err(|e| GitError::Failed(e.to_string()))?;
-    }
-    let out = tokio::time::timeout(timeout, child.wait_with_output())
+    // As a process tree, so a timeout also stops git's ssh/https helpers and
+    // hooks, which could otherwise keep holding locks.
+    let cmd = command_for(program, dir, args);
+    let out = output_within(cmd, stdin.map(str::to_string), timeout)
         .await
-        .map_err(|_| GitError::Timeout)?
-        .map_err(|e| GitError::Failed(e.to_string()))?;
+        .map_err(|e| match e {
+            RunError::Spawn(e) if e.kind() == std::io::ErrorKind::NotFound => GitError::Missing,
+            RunError::Spawn(e) | RunError::Io(e) => GitError::Failed(e.to_string()),
+            RunError::Timeout => GitError::Timeout,
+        })?;
     if out.status.success() {
         return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
     }
