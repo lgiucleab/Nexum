@@ -19,16 +19,33 @@ pub fn run() {
     adapters::discovery::adopt_login_shell_path();
     tauri::Builder::default()
         .manage(adapters::pty::PtyService::default())
-        .manage(commands::ChatSessions::default())
+        .setup(|app| {
+            use tauri::Manager;
+            let data_dir = app.path().app_data_dir()?;
+            app.manage(commands::AppState::open(data_dir));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
+            commands::app_status,
             commands::pty_open_shell,
             commands::pty_write,
             commands::pty_resize,
             commands::pty_kill,
-            commands::chat_start,
-            commands::chat_send,
-            commands::chat_answer_permission,
-            commands::chat_stop,
+            commands::accounts_list,
+            commands::accounts_add,
+            commands::accounts_update,
+            commands::accounts_remove,
+            commands::accounts_status,
+            commands::accounts_login,
+            commands::projects_list,
+            commands::projects_add,
+            commands::projects_remove,
+            commands::sessions_list,
+            commands::sessions_create,
+            commands::sessions_messages,
+            commands::sessions_send,
+            commands::sessions_answer_permission,
+            commands::sessions_stop,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
@@ -37,8 +54,9 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
                 app.state::<adapters::pty::PtyService>().kill_all();
-                let chats = app.state::<commands::ChatSessions>();
-                tauri::async_runtime::block_on(chats.shutdown_all());
+                if let Ok(ready) = &app.state::<commands::AppState>().0 {
+                    tauri::async_runtime::block_on(ready.sessions.shutdown_all());
+                }
             }
         });
 }

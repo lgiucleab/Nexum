@@ -1,0 +1,158 @@
+/**
+ * Typed wrappers over the backend's Tauri commands (src-tauri/src/commands.rs).
+ * Types mirror the Rust serde types. Every rejection is an `ApiError` whose
+ * `code` is translated with `t(\`errors.${code}\`)`.
+ */
+import { Channel, invoke } from "@tauri-apps/api/core";
+
+/** An error from the backend. `message` is English, for logs only. */
+export type ApiError = { code: string; message: string };
+
+/** Every code the backend sends (mirrors `ERROR_CODES` in commands.rs). */
+export const ERROR_CODES = [
+  "storage.key_unavailable",
+  "storage.wrong_key",
+  "storage.sql",
+  "storage.io",
+  "session.not_found",
+  "cli.missing",
+  "cli.failed",
+] as const;
+
+/** Which official CLI. */
+export type ClientKind = "claude" | "codex" | "gemini" | "open_code";
+
+/** An account (`accounts::Account`). `configDir` null = the CLI's default login. */
+export type Account = {
+  id: string;
+  client: ClientKind;
+  name: string;
+  color: string;
+  configDir: string | null;
+  createdAt: number;
+};
+
+/** Sign-in state as the CLI reports it. */
+export type AccountStatus = { signedIn: boolean; method: string | null };
+
+/** A project folder. */
+export type Project = { id: string; name: string; path: string; createdAt: number };
+
+/** A session (`sessions::Session`). */
+export type Session = {
+  id: string;
+  projectId: string;
+  accountId: string;
+  client: ClientKind;
+  title: string;
+  model: string | null;
+  mode: "chat" | "cli";
+  worktreePath: string | null;
+  branch: string | null;
+  cliSessionId: string | null;
+  status: "idle" | "running" | "stopped" | "error";
+  createdAt: number;
+};
+
+/** What a new session needs. */
+export type NewSession = {
+  projectId: string;
+  accountId: string;
+  client: ClientKind;
+  title: string;
+  model: string | null;
+};
+
+/** The user's answer to a permission request. */
+export type PermissionDecision = "allow" | "deny" | "always_allow";
+
+/** A normalized CLI event (`events::AgentEvent`; fields stay snake_case). */
+export type AgentEvent =
+  | { type: "session_started"; cli_session_id: string; model: string | null }
+  | { type: "text_delta"; text: string }
+  | { type: "tool_call"; id: string; name: string; input: unknown }
+  | { type: "tool_result"; id: string; output: string; is_error: boolean }
+  | { type: "diff"; path: string; unified: string }
+  | { type: "permission_request"; id: string; tool: string; input: unknown }
+  | {
+      type: "usage";
+      five_hour_pct: number | null;
+      five_hour_resets_at: string | null;
+      seven_day_pct: number | null;
+      seven_day_resets_at: string | null;
+    }
+  | { type: "turn_end"; cost_usd: number | null; is_error: boolean }
+  | { type: "exited"; code: number | null }
+  | { type: "error"; message: string }
+  | { type: "user_message"; text: string }
+  | { type: "permission_answered"; id: string; decision: PermissionDecision; automatic: boolean }
+  | { type: "unknown"; raw: string };
+
+/** One stored history entry. */
+export type StoredMessage = { seq: number; role: string; event: AgentEvent; createdAt: number };
+
+/** A message on a terminal channel (base64 bytes, or the exit code). */
+export type PtyMessage = { kind: "data"; data: string } | { kind: "exit"; code: number | null };
+
+/** Turns any rejection into an `ApiError`. */
+function toApiError(e: unknown): ApiError {
+  if (typeof e === "object" && e !== null && "code" in e && "message" in e) return e as ApiError;
+  return { code: "unknown", message: String(e) };
+}
+
+/** Calls a command, normalizing its errors. */
+async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(command, args);
+  } catch (e) {
+    throw toApiError(e);
+  }
+}
+
+/** Resolves if the backend opened its database; rejects with the reason otherwise. */
+export const appStatus = () => call<void>("app_status");
+
+export const accountsList = () => call<Account[]>("accounts_list");
+export const accountsAdd = (
+  client: ClientKind,
+  name: string,
+  color: string,
+  useDefaultLogin: boolean,
+) => call<Account>("accounts_add", { client, name, color, useDefaultLogin });
+export const accountsUpdate = (id: string, name: string, color: string) =>
+  call<void>("accounts_update", { id, name, color });
+export const accountsRemove = (id: string) => call<void>("accounts_remove", { id });
+export const accountsStatus = (id: string) => call<AccountStatus>("accounts_status", { id });
+/** Starts `claude auth login` for the account in a terminal; returns the PTY id. */
+export const accountsLogin = (
+  id: string,
+  cols: number,
+  rows: number,
+  onOutput: Channel<PtyMessage>,
+) => call<string>("accounts_login", { id, cols, rows, onOutput });
+
+export const projectsList = () => call<Project[]>("projects_list");
+export const projectsAdd = (path: string) => call<Project>("projects_add", { path });
+export const projectsRemove = (id: string) => call<void>("projects_remove", { id });
+
+export const sessionsList = (projectId: string) => call<Session[]>("sessions_list", { projectId });
+export const sessionsCreate = (session: NewSession) =>
+  call<Session>("sessions_create", { new: session });
+export const sessionsMessages = (id: string) => call<StoredMessage[]>("sessions_messages", { id });
+/** Sends a message; the session's live events arrive on `onEvent`. */
+export const sessionsSend = (id: string, text: string, onEvent: Channel<AgentEvent>) =>
+  call<void>("sessions_send", { id, text, onEvent });
+export const sessionsAnswerPermission = (
+  id: string,
+  requestId: string,
+  decision: PermissionDecision,
+) => call<void>("sessions_answer_permission", { id, requestId, decision });
+export const sessionsStop = (id: string) => call<void>("sessions_stop", { id });
+
+/** Opens the user's shell in a terminal; returns the PTY id. */
+export const ptyOpenShell = (cols: number, rows: number, onOutput: Channel<PtyMessage>) =>
+  call<string>("pty_open_shell", { cols, rows, onOutput });
+export const ptyWrite = (id: string, data: string) => call<void>("pty_write", { id, data });
+export const ptyResize = (id: string, cols: number, rows: number) =>
+  call<void>("pty_resize", { id, cols, rows });
+export const ptyKill = (id: string) => call<void>("pty_kill", { id });

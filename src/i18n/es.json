@@ -1,11 +1,11 @@
 {
   "app": {
     "title": "Nexum",
-    "tagline": "Fase 0: prototipos de validación"
+    "tagline": "Fase 1a: banco de pruebas del backend"
   },
   "debug": {
     "chat": {
-      "title": "Chat (Claude Code, cuenta por defecto)",
+      "title": "Chat",
       "projectPlaceholder": "Carpeta del proyecto, p. ej. /Users/yo/code/app",
       "start": "Iniciar",
       "messagePlaceholder": "Mensaje",
@@ -17,6 +17,41 @@
       "title": "Terminal",
       "exited": "[el proceso terminó con código {{code}}]",
       "failed": "No se pudo abrir la terminal"
+    },
+    "bench": {
+      "defaultName": "Inicio de sesión existente",
+      "accountName": "Cuenta {{n}}",
+      "pickAccount": "Cuenta…",
+      "addDefault": "Añadir sesión existente",
+      "addAccount": "Añadir cuenta",
+      "signIn": "Iniciar sesión",
+      "status": "Ver estado",
+      "signedIn": "Sesión iniciada ({{method}})",
+      "signedOut": "Sin sesión iniciada",
+      "addProject": "Añadir proyecto",
+      "pickProject": "Proyecto…",
+      "pickSession": "Sesión…",
+      "newSession": "Nueva sesión",
+      "untitled": "Nueva sesión",
+      "alwaysAllow": "Permitir siempre",
+      "stop": "Detener",
+      "sessionLabel": "{{title}} · {{account}}"
     }
+  },
+  "errors": {
+    "storage": {
+      "key_unavailable": "Nexum no pudo leer la clave de su base de datos del almacén seguro del sistema. Desbloquéalo (o permite el acceso) y reinicia Nexum.",
+      "wrong_key": "La clave de la base de datos de Nexum no coincide con su base de datos. Tus datos no se han modificado.",
+      "sql": "Nexum no pudo leer ni guardar sus datos.",
+      "io": "Nexum no pudo abrir un archivo o carpeta que necesita."
+    },
+    "session": {
+      "not_found": "Ese elemento ya no existe."
+    },
+    "cli": {
+      "missing": "La CLI no está instalada o Nexum no la encuentra.",
+      "failed": "La CLI no pudo iniciarse o se detuvo inesperadamente."
+    },
+    "unknown": "Algo ha fallado."
   }
 }

@@ -3,19 +3,23 @@
  * running in a backend PTY (portable-pty). Keystrokes go to `pty_write`,
  * output comes back on a Tauri channel, and the PTY follows the view's size.
  */
-import { Channel, invoke } from "@tauri-apps/api/core";
+import { Channel } from "@tauri-apps/api/core";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { ptyKill, ptyOpenShell, ptyResize, ptyWrite, type PtyMessage } from "../../lib/api";
 import { base64ToBytes } from "../../lib/base64";
 
-/** A message on the PTY channel (mirrors `PtyMessage` in commands.rs). */
-type PtyMessage = { kind: "data"; data: string } | { kind: "exit"; code: number | null };
+/** Starts a program in a PTY sized `cols`×`rows`; returns its id. */
+type OpenPty = (cols: number, rows: number, onOutput: Channel<PtyMessage>) => Promise<string>;
 
-/** Shows an interactive shell. The PTY is killed when the pane unmounts. */
-export function TerminalPane() {
+/**
+ * Shows an interactive terminal: the user's shell, or whatever `open` starts
+ * (e.g. an account's sign-in). The PTY is killed when the pane unmounts.
+ */
+export function TerminalPane({ open = ptyOpenShell }: { open?: OpenPty }) {
   const { t } = useTranslation();
   const host = useRef<HTMLDivElement>(null);
 
@@ -41,17 +45,19 @@ export function TerminalPane() {
       else term.write(`\r\n${t("debug.terminal.exited", { code: m.code ?? "?" })}\r\n`);
     };
 
-    invoke<string>("pty_open_shell", { cols: term.cols, rows: term.rows, onOutput: channel })
+    open(term.cols, term.rows, channel)
       .then((ptyId) => {
-        if (disposed) return void invoke("pty_kill", { id: ptyId });
+        if (disposed) return void ptyKill(ptyId);
         id = ptyId;
       })
-      .catch((e) => term.write(`${t("debug.terminal.failed")}: ${e}\r\n`));
+      .catch((e: { code: string }) =>
+        term.write(`${t("debug.terminal.failed")}: ${t(`errors.${e.code}`)}\r\n`),
+      );
 
-    const input = term.onData((data) => id && void invoke("pty_write", { id, data }));
+    const input = term.onData((data) => id && void ptyWrite(id, data));
     const observer = new ResizeObserver(() => {
       fit.fit();
-      if (id) void invoke("pty_resize", { id, cols: term.cols, rows: term.rows });
+      if (id) void ptyResize(id, term.cols, term.rows);
     });
     observer.observe(host.current!);
 
@@ -59,10 +65,10 @@ export function TerminalPane() {
       disposed = true;
       observer.disconnect();
       input.dispose();
-      if (id) void invoke("pty_kill", { id });
+      if (id) void ptyKill(id);
       term.dispose();
     };
-  }, [t]);
+  }, [t, open]);
 
   return <div ref={host} className="h-full w-full overflow-hidden p-2" />;
 }

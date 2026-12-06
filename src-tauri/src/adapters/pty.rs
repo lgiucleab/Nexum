@@ -78,9 +78,17 @@ impl PtyService {
         }
         let child: SharedChild =
             Arc::new(Mutex::new(pair.slave.spawn_command(cmd).map_err(pty_err)?));
-        // The child holds its own copy of the slave side; keeping ours open
-        // would stop the reader from ever seeing end-of-file on Unix.
-        drop(pair.slave);
+        // On Unix, closing the last slave handle hangs up the terminal, and
+        // macOS then discards output the reader has not read yet. So our copy
+        // stays open until the child has exited and the reader had a moment
+        // to drain; closing it then gives the reader its end-of-file.
+        // Windows (ConPTY) does not need this.
+        let slave = if cfg!(windows) {
+            drop(pair.slave);
+            None
+        } else {
+            Some(pair.slave)
+        };
         let mut reader = pair.master.try_clone_reader().map_err(pty_err)?;
         let writer = pair.master.take_writer().map_err(pty_err)?;
         let id = uuid::Uuid::now_v7().to_string();
@@ -109,6 +117,10 @@ impl PtyService {
                 std::thread::sleep(Duration::from_millis(50));
             };
             let _ = code_tx.send(code);
+            if let Some(slave) = slave {
+                std::thread::sleep(Duration::from_millis(100));
+                drop(slave);
+            }
             if cfg!(windows) {
                 std::thread::sleep(Duration::from_millis(250));
                 ptys.lock().unwrap().remove(&waiter_id);

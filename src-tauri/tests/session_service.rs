@@ -301,3 +301,22 @@ async fn sessions_do_not_block_each_other() {
     assert!(wait_for(&got_b, 5, turn_ended(1)).await, "B never finished");
     e.svc.shutdown_all().await;
 }
+
+#[tokio::test]
+async fn shutdown_all_stops_every_session() {
+    let e = env(&["hang", "hang"]);
+    let (a, b) = (e.session(), e.session());
+    for s in [&a, &b] {
+        let (sink, _) = collector();
+        e.svc.send(s.id, "hang", sink).await.unwrap();
+    }
+    tokio::time::timeout(Duration::from_secs(10), e.svc.shutdown_all())
+        .await
+        .expect("shutdown_all hung");
+    for s in [&a, &b] {
+        assert_eq!(
+            sessions::get(&e.db, s.id).unwrap().unwrap().status,
+            sessions::SessionStatus::Stopped
+        );
+    }
+}

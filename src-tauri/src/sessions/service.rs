@@ -39,8 +39,8 @@ impl ServiceError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::NotFound(_) => "session.not_found",
-            Self::Adapter(AdapterError::CliNotFound(_)) => "session.cli_missing",
-            Self::Adapter(_) => "session.spawn_failed",
+            Self::Adapter(AdapterError::CliNotFound(_)) => "cli.missing",
+            Self::Adapter(_) => "cli.failed",
             Self::Storage(e) => e.code(),
         }
     }

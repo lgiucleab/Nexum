@@ -1,73 +1,184 @@
 /**
- * Chat pane for spikes 1–3: starts a Claude Code session (default login) in a
- * folder, sends messages, and lists every normalized event as it arrives.
- * Permission requests get Allow / Deny buttons.
+ * Test bench for the phase 1a backend: accounts (add, sign in, status),
+ * projects, sessions, and a raw chat event log with stored history.
+ * Throwaway UI until the real window (plan 1b); not the final design.
  */
-import { Channel, invoke } from "@tauri-apps/api/core";
-import { useState } from "react";
+import { Channel } from "@tauri-apps/api/core";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import * as api from "../../lib/api";
+import type {
+  Account,
+  AgentEvent,
+  ApiError,
+  PermissionDecision,
+  Project,
+  Session,
+} from "../../lib/api";
 
-/** A normalized event from the backend (see `AgentEvent` in events.rs). */
-type AgentEvent = { type: string; [key: string]: unknown };
+const input =
+  "rounded-md border border-neutral-800 bg-neutral-900 px-2 py-1 text-sm outline-none focus:border-neutral-600";
+const button = "rounded-md border border-neutral-700 px-2 py-1 text-sm disabled:opacity-40";
 
-/** Raw event log with a message box. */
-export function EventLog() {
+/** The bench. `onLogin` shows an account's sign-in in the terminal pane. */
+export function EventLog({ onLogin }: { onLogin: (accountId: string) => void }) {
   const { t } = useTranslation();
-  const [projectDir, setProjectDir] = useState("");
-  const [chatId, setChatId] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accountId, setAccountId] = useState("");
+  const [status, setStatus] = useState<string | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectId, setProjectId] = useState("");
+  const [path, setPath] = useState("");
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [sessionId, setSessionId] = useState("");
   const [events, setEvents] = useState<AgentEvent[]>([]);
+  const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [answered, setAnswered] = useState<Set<string>>(new Set());
 
-  /** Starts a session in `projectDir`; events stream into the list. */
-  async function start() {
+  /** Shows a backend error in the user's language. */
+  const fail = useCallback(
+    (e: ApiError) => setError(t(`errors.${e.code}`, { defaultValue: e.message })),
+    [t],
+  );
+
+  const loadAccounts = useCallback(() => api.accountsList().then(setAccounts).catch(fail), [fail]);
+  const loadProjects = useCallback(() => api.projectsList().then(setProjects).catch(fail), [fail]);
+
+  useEffect(() => {
+    void loadAccounts();
+    void loadProjects();
+  }, [loadAccounts, loadProjects]);
+
+  useEffect(() => {
+    if (projectId) void api.sessionsList(projectId).then(setSessions).catch(fail);
+  }, [projectId, fail]);
+
+  useEffect(() => {
+    if (sessionId)
+      void api
+        .sessionsMessages(sessionId)
+        .then((history) => setEvents(history.map((m) => m.event)))
+        .catch(fail);
+  }, [sessionId, fail]);
+
+  /** Adds a Claude account: the existing login, or a new empty one. */
+  async function addAccount(useDefaultLogin: boolean) {
+    const name = useDefaultLogin
+      ? t("debug.bench.defaultName")
+      : t("debug.bench.accountName", { n: accounts.length + 1 });
+    await api.accountsAdd("claude", name, "#d97757", useDefaultLogin).catch(fail);
+    await loadAccounts();
+  }
+
+  /** Asks the account's CLI whether it is signed in. */
+  async function checkStatus() {
+    setStatus(null);
+    const s = await api.accountsStatus(accountId).catch(fail);
+    if (s)
+      setStatus(
+        s.signedIn
+          ? t("debug.bench.signedIn", { method: s.method ?? "" })
+          : t("debug.bench.signedOut"),
+      );
+  }
+
+  async function addProject() {
+    const p = await api.projectsAdd(path).catch(fail);
+    if (p) setProjectId(p.id);
+    await loadProjects();
+  }
+
+  async function newSession() {
+    const s = await api
+      .sessionsCreate({
+        projectId,
+        accountId,
+        client: "claude",
+        title: t("debug.bench.untitled"),
+        model: null,
+      })
+      .catch(fail);
+    if (!s) return;
+    setSessions((prev) => [...prev, s]);
+    setSessionId(s.id);
+  }
+
+  async function send() {
+    if (!sessionId || !message.trim()) return;
     setError(null);
     const channel = new Channel<AgentEvent>();
     channel.onmessage = (e) => setEvents((prev) => [...prev, e]);
-    try {
-      setChatId(await invoke<string>("chat_start", { projectDir, onEvent: channel }));
-    } catch (e) {
-      setError(String(e));
-    }
-  }
-
-  /** Sends the message box contents. */
-  async function send() {
-    if (!chatId || !message.trim()) return;
-    setEvents((prev) => [...prev, { type: "user_message", text: message }]);
+    const text = message;
     setMessage("");
-    await invoke("chat_send", { id: chatId, text: message }).catch((e) => setError(String(e)));
+    await api.sessionsSend(sessionId, text, channel).catch(fail);
   }
 
-  /** Answers a permission request once. */
-  async function answer(requestId: string, decision: "allow" | "deny") {
-    setAnswered((prev) => new Set(prev).add(requestId));
-    await invoke("chat_answer_permission", { id: chatId, requestId, decision }).catch((e) =>
-      setError(String(e)),
-    );
+  async function answer(requestId: string, decision: PermissionDecision) {
+    await api.sessionsAnswerPermission(sessionId, requestId, decision).catch(fail);
   }
+
+  const answered = new Set(events.flatMap((e) => (e.type === "permission_answered" ? [e.id] : [])));
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex gap-2 border-b border-neutral-800 p-3">
+    <div className="flex h-full flex-col text-sm">
+      <div className="flex flex-wrap items-center gap-2 border-b border-neutral-800 p-2">
+        <select className={input} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+          <option value="">{t("debug.bench.pickAccount")}</option>
+          {accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+        <button className={button} onClick={() => addAccount(true)}>
+          {t("debug.bench.addDefault")}
+        </button>
+        <button className={button} onClick={() => addAccount(false)}>
+          {t("debug.bench.addAccount")}
+        </button>
+        <button className={button} disabled={!accountId} onClick={() => onLogin(accountId)}>
+          {t("debug.bench.signIn")}
+        </button>
+        <button className={button} disabled={!accountId} onClick={checkStatus}>
+          {t("debug.bench.status")}
+        </button>
+        {status && <span className="text-neutral-400">{status}</span>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 border-b border-neutral-800 p-2">
         <input
-          className="flex-1 rounded-md border border-neutral-800 bg-neutral-900 px-3 py-1.5 text-sm outline-none focus:border-neutral-600"
+          className={`${input} flex-1`}
           placeholder={t("debug.chat.projectPlaceholder")}
-          value={projectDir}
-          onChange={(e) => setProjectDir(e.target.value)}
-          disabled={chatId !== null}
+          value={path}
+          onChange={(e) => setPath(e.target.value)}
         />
-        <button
-          className="rounded-md bg-neutral-100 px-3 py-1.5 text-sm font-medium text-neutral-900 disabled:opacity-40"
-          onClick={start}
-          disabled={chatId !== null || !projectDir.trim()}
-        >
-          {t("debug.chat.start")}
+        <button className={button} disabled={!path.trim()} onClick={addProject}>
+          {t("debug.bench.addProject")}
+        </button>
+        <select className={input} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+          <option value="">{t("debug.bench.pickProject")}</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <select className={input} value={sessionId} onChange={(e) => setSessionId(e.target.value)}>
+          <option value="">{t("debug.bench.pickSession")}</option>
+          {sessions.map((s) => (
+            <option key={s.id} value={s.id}>
+              {t("debug.bench.sessionLabel", {
+                title: s.title,
+                account: accounts.find((a) => a.id === s.accountId)?.name ?? "",
+              })}
+            </option>
+          ))}
+        </select>
+        <button className={button} disabled={!projectId || !accountId} onClick={newSession}>
+          {t("debug.bench.newSession")}
         </button>
       </div>
       {error && (
-        <p className="border-b border-red-900 bg-red-950 px-3 py-2 text-sm text-red-300">{error}</p>
+        <p className="border-b border-red-900 bg-red-950 px-3 py-2 text-red-300">{error}</p>
       )}
       <ol className="flex-1 space-y-1 overflow-y-auto p-3 font-mono text-xs">
         {events.map((e, i) => (
@@ -78,17 +189,23 @@ export function EventLog() {
             <span className="break-all text-neutral-400">
               {JSON.stringify({ ...e, type: undefined })}
             </span>
-            {e.type === "permission_request" && !answered.has(String(e.id)) && (
+            {e.type === "permission_request" && !answered.has(e.id) && (
               <span className="ml-2 inline-flex gap-1">
                 <button
                   className="rounded bg-emerald-700 px-2 py-0.5 text-white"
-                  onClick={() => answer(String(e.id), "allow")}
+                  onClick={() => answer(e.id, "allow")}
                 >
                   {t("debug.chat.allow")}
                 </button>
                 <button
+                  className="rounded bg-emerald-900 px-2 py-0.5 text-white"
+                  onClick={() => answer(e.id, "always_allow")}
+                >
+                  {t("debug.bench.alwaysAllow")}
+                </button>
+                <button
                   className="rounded bg-red-800 px-2 py-0.5 text-white"
-                  onClick={() => answer(String(e.id), "deny")}
+                  onClick={() => answer(e.id, "deny")}
                 >
                   {t("debug.chat.deny")}
                 </button>
@@ -98,25 +215,29 @@ export function EventLog() {
         ))}
       </ol>
       <form
-        className="flex gap-2 border-t border-neutral-800 p-3"
+        className="flex gap-2 border-t border-neutral-800 p-2"
         onSubmit={(e) => {
           e.preventDefault();
           void send();
         }}
       >
         <input
-          className="flex-1 rounded-md border border-neutral-800 bg-neutral-900 px-3 py-1.5 text-sm outline-none focus:border-neutral-600"
+          className={`${input} flex-1`}
           placeholder={t("debug.chat.messagePlaceholder")}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          disabled={chatId === null}
+          disabled={!sessionId}
         />
-        <button
-          type="submit"
-          className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm disabled:opacity-40"
-          disabled={chatId === null || !message.trim()}
-        >
+        <button type="submit" className={button} disabled={!sessionId || !message.trim()}>
           {t("debug.chat.send")}
+        </button>
+        <button
+          type="button"
+          className={button}
+          disabled={!sessionId}
+          onClick={() => api.sessionsStop(sessionId).catch(fail)}
+        >
+          {t("debug.bench.stop")}
         </button>
       </form>
     </div>

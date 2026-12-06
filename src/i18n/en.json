@@ -1,11 +1,11 @@
 {
   "app": {
     "title": "Nexum",
-    "tagline": "Phase 0: validation prototypes"
+    "tagline": "Phase 1a: backend test bench"
   },
   "debug": {
     "chat": {
-      "title": "Chat (Claude Code, default account)",
+      "title": "Chat",
       "projectPlaceholder": "Project folder, e.g. /Users/me/code/app",
       "start": "Start",
       "messagePlaceholder": "Message",
@@ -17,6 +17,41 @@
       "title": "Terminal",
       "exited": "[process exited with code {{code}}]",
       "failed": "Could not open the terminal"
+    },
+    "bench": {
+      "defaultName": "Default login",
+      "accountName": "Account {{n}}",
+      "pickAccount": "Account…",
+      "addDefault": "Add default login",
+      "addAccount": "Add account",
+      "signIn": "Sign in",
+      "status": "Check status",
+      "signedIn": "Signed in ({{method}})",
+      "signedOut": "Not signed in",
+      "addProject": "Add project",
+      "pickProject": "Project…",
+      "pickSession": "Session…",
+      "newSession": "New session",
+      "untitled": "New session",
+      "alwaysAllow": "Always allow",
+      "stop": "Stop",
+      "sessionLabel": "{{title}} · {{account}}"
     }
+  },
+  "errors": {
+    "storage": {
+      "key_unavailable": "Nexum couldn't read its database key from the system's secure storage. Unlock it (or allow access) and restart Nexum.",
+      "wrong_key": "Nexum's database key doesn't match its database. Your data was not changed.",
+      "sql": "Nexum couldn't read or save its data.",
+      "io": "Nexum couldn't open a file or folder it needs."
+    },
+    "session": {
+      "not_found": "That item no longer exists."
+    },
+    "cli": {
+      "missing": "The CLI isn't installed, or Nexum can't find it.",
+      "failed": "The CLI couldn't start or stopped unexpectedly."
+    },
+    "unknown": "Something went wrong."
   }
 }

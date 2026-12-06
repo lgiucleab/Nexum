@@ -1,19 +1,149 @@
-//! Tauri commands for the phase 0 debug screen: a shell in a PTY and a raw
-//! Claude chat session. Output is streamed to the frontend through Tauri
-//! `Channel`s passed in by the caller, so no output is lost between starting
-//! a process and subscribing to its events.
+//! Tauri commands: thin wrappers over accounts, projects, sessions and the
+//! PTY. Every error reaches the frontend as `{ code, message }`; the code is
+//! translated there (`errors.<code>` in the i18n files), the English message
+//! is only for logs.
 
+use crate::accounts::claude::{AccountStatus, auth_status, login_command, new_account_dir};
+use crate::accounts::{self, Account};
 use crate::adapters::claude::ClaudeAdapter;
+use crate::adapters::discovery::find_cli;
 use crate::adapters::pty::{PtyEvent, PtyService};
-use crate::adapters::{AccountRef, AgentAdapter, AgentSession, ClientKind, SpawnOptions};
+use crate::adapters::{AdapterError, AgentAdapter, ClientKind};
 use crate::events::{AgentEvent, PermissionDecision};
+use crate::projects::{self, Project};
+use crate::sessions::messages::{self, StoredMessage};
+use crate::sessions::service::{ServiceError, SessionService};
+use crate::sessions::{self, NewSession, Session};
+use crate::storage::key::{OsKeyStore, open_or_create};
+use crate::storage::{Db, StorageError};
 use base64::Engine;
 use serde::Serialize;
-use std::collections::HashMap;
-use std::path::PathBuf;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use tauri::State;
 use tauri::ipc::Channel;
-use tokio::sync::Mutex;
+use uuid::Uuid;
+
+/// An error as the frontend receives it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ApiError {
+    pub code: String,
+    pub message: String,
+}
+
+impl ApiError {
+    /// An error with `code` and an English log message.
+    fn new(code: &str, message: impl std::fmt::Display) -> Self {
+        Self {
+            code: code.into(),
+            message: message.to_string(),
+        }
+    }
+}
+
+impl From<StorageError> for ApiError {
+    fn from(e: StorageError) -> Self {
+        Self::new(e.code(), e)
+    }
+}
+
+impl From<ServiceError> for ApiError {
+    fn from(e: ServiceError) -> Self {
+        Self::new(e.code(), e)
+    }
+}
+
+impl From<AdapterError> for ApiError {
+    fn from(e: AdapterError) -> Self {
+        let code = if matches!(e, AdapterError::CliNotFound(_)) {
+            "cli.missing"
+        } else {
+            "cli.failed"
+        };
+        Self::new(code, e)
+    }
+}
+
+impl From<std::io::Error> for ApiError {
+    fn from(e: std::io::Error) -> Self {
+        Self::new("storage.io", e)
+    }
+}
+
+/// Every error code the backend can send (each needs `errors.<code>` text).
+pub const ERROR_CODES: &[&str] = &[
+    "storage.key_unavailable",
+    "storage.wrong_key",
+    "storage.sql",
+    "storage.io",
+    "session.not_found",
+    "cli.missing",
+    "cli.failed",
+];
+
+/// What the commands work with once the database is open.
+pub struct Ready {
+    pub db: Arc<Db>,
+    /// Nexum's data folder (database, account folders).
+    pub data_dir: PathBuf,
+    pub sessions: SessionService,
+}
+
+/// App state. A startup failure (e.g. the OS secret store refused) is kept
+/// and returned by every command, so the window can show it translated.
+pub struct AppState(pub Result<Ready, ApiError>);
+
+impl AppState {
+    /// Opens (or creates) the database in `data_dir`.
+    pub fn open(data_dir: PathBuf) -> Self {
+        Self(Self::try_open(data_dir))
+    }
+
+    fn try_open(data_dir: PathBuf) -> Result<Ready, ApiError> {
+        std::fs::create_dir_all(&data_dir)?;
+        let db = Arc::new(open_or_create(&data_dir.join("nexum.db"), &OsKeyStore)?);
+        let sessions = SessionService::new(db.clone(), Arc::new(adapter_for));
+        Ok(Ready {
+            db,
+            data_dir,
+            sessions,
+        })
+    }
+
+    /// The open state, or the startup error.
+    fn ready(&self) -> Result<&Ready, ApiError> {
+        self.0.as_ref().map_err(Clone::clone)
+    }
+}
+
+/// The adapter for a client. Phase 1 drives Claude Code only.
+fn adapter_for(client: ClientKind) -> Result<Box<dyn AgentAdapter>, AdapterError> {
+    match client {
+        ClientKind::Claude => Ok(Box::new(ClaudeAdapter::default())),
+        _ => Err(AdapterError::Unsupported("only Claude Code in phase 1")),
+    }
+}
+
+/// Adds an account. `use_default_login` = the CLI's existing login (no
+/// folder); otherwise Nexum creates an empty folder for a new sign-in.
+pub fn add_account(
+    db: &Db,
+    data_dir: &Path,
+    client: ClientKind,
+    name: &str,
+    color: &str,
+    use_default_login: bool,
+) -> Result<Account, ApiError> {
+    // The folder name is its own id, unrelated to the account's, so it can
+    // be made before the row exists.
+    let dir = if use_default_login {
+        None
+    } else {
+        Some(new_account_dir(data_dir, Uuid::now_v7())?)
+    };
+    Ok(accounts::create(db, client, name, color, dir)?)
+}
 
 /// A message on a PTY channel. Bytes are base64 because terminal output is
 /// not guaranteed to be valid UTF-8 at chunk boundaries.
@@ -22,25 +152,6 @@ use tokio::sync::Mutex;
 pub enum PtyMessage {
     Data { data: String },
     Exit { code: Option<u32> },
-}
-
-/// Open chat sessions, keyed by an id handed to the frontend.
-#[derive(Default)]
-pub struct ChatSessions(Mutex<HashMap<String, Box<dyn AgentSession>>>);
-
-impl ChatSessions {
-    /// Shuts down every open session. Called when the app quits, so no CLI
-    /// process outlives Nexum.
-    pub async fn shutdown_all(&self) {
-        // In parallel: each shutdown may wait a few seconds for its CLI.
-        let mut tasks = tokio::task::JoinSet::new();
-        for (_, mut s) in self.0.lock().await.drain() {
-            tasks.spawn(async move {
-                let _ = s.shutdown().await;
-            });
-        }
-        tasks.join_all().await;
-    }
 }
 
 /// The user's default shell: `$SHELL` on macOS/Linux, `%COMSPEC%` on Windows.
@@ -52,26 +163,29 @@ fn default_shell() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(if cfg!(windows) { "cmd.exe" } else { "/bin/sh" }))
 }
 
-/// The user's home folder, used as the shell's starting folder.
+/// The user's home folder, used as the terminal's starting folder.
 fn home_dir() -> PathBuf {
     std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
 }
 
-/// Opens the user's shell in a PTY and streams its output to `on_output`.
-#[tauri::command]
-pub fn pty_open_shell(
-    pty: State<'_, PtyService>,
+/// Starts `program` in a PTY and streams its output to `on_output`.
+fn open_pty(
+    pty: &PtyService,
+    program: &Path,
+    args: &[OsString],
+    env: &[(OsString, OsString)],
     cols: u16,
     rows: u16,
     on_output: Channel<PtyMessage>,
-) -> Result<String, String> {
-    // Tell the shell it is talking to a capable terminal (xterm.js).
-    let env = [("TERM".into(), "xterm-256color".into())];
+) -> Result<String, ApiError> {
+    // Tell the program it is talking to a capable terminal (xterm.js).
+    let mut env = env.to_vec();
+    env.push(("TERM".into(), "xterm-256color".into()));
     pty.open(
-        &default_shell(),
-        &[],
+        program,
+        args,
         &home_dir(),
         &env,
         cols,
@@ -86,13 +200,30 @@ pub fn pty_open_shell(
             let _ = on_output.send(msg);
         }),
     )
-    .map_err(|e| e.to_string())
+    .map_err(ApiError::from)
+}
+
+/// Fails early if the app could not open its database.
+#[tauri::command]
+pub fn app_status(state: State<'_, AppState>) -> Result<(), ApiError> {
+    state.ready().map(|_| ())
+}
+
+/// Opens the user's shell in a PTY.
+#[tauri::command]
+pub fn pty_open_shell(
+    pty: State<'_, PtyService>,
+    cols: u16,
+    rows: u16,
+    on_output: Channel<PtyMessage>,
+) -> Result<String, ApiError> {
+    open_pty(&pty, &default_shell(), &[], &[], cols, rows, on_output)
 }
 
 /// Sends typed input to a PTY.
 #[tauri::command]
-pub fn pty_write(pty: State<'_, PtyService>, id: String, data: String) -> Result<(), String> {
-    pty.write(&id, data.as_bytes()).map_err(|e| e.to_string())
+pub fn pty_write(pty: State<'_, PtyService>, id: String, data: String) -> Result<(), ApiError> {
+    Ok(pty.write(&id, data.as_bytes())?)
 }
 
 /// Resizes a PTY to match the terminal view.
@@ -102,139 +233,236 @@ pub fn pty_resize(
     id: String,
     cols: u16,
     rows: u16,
-) -> Result<(), String> {
-    pty.resize(&id, cols, rows).map_err(|e| e.to_string())
+) -> Result<(), ApiError> {
+    Ok(pty.resize(&id, cols, rows)?)
 }
 
 /// Kills a PTY's program.
 #[tauri::command]
-pub fn pty_kill(pty: State<'_, PtyService>, id: String) -> Result<(), String> {
-    pty.kill(&id).map_err(|e| e.to_string())
+pub fn pty_kill(pty: State<'_, PtyService>, id: String) -> Result<(), ApiError> {
+    Ok(pty.kill(&id)?)
 }
 
-/// Starts a Claude session with the default login in `project_dir` and
-/// streams its normalized events to `on_event`.
+/// Every account.
 #[tauri::command]
-pub async fn chat_start(
-    chats: State<'_, ChatSessions>,
-    project_dir: String,
-    on_event: Channel<AgentEvent>,
-) -> Result<String, String> {
-    let account = AccountRef {
-        id: uuid::Uuid::now_v7(),
-        client: ClientKind::Claude,
-        config_dir: None,
-    };
-    let spawned = ClaudeAdapter::default()
-        .spawn(
-            &account,
-            &PathBuf::from(project_dir),
-            SpawnOptions::default(),
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    let mut events = spawned.events;
-    tokio::spawn(async move {
-        while let Some(e) = events.recv().await {
-            if on_event.send(e).is_err() {
-                break; // the window is gone
-            }
-        }
-    });
-    let id = uuid::Uuid::now_v7().to_string();
-    chats.0.lock().await.insert(id.clone(), spawned.session);
-    Ok(id)
+pub fn accounts_list(state: State<'_, AppState>) -> Result<Vec<Account>, ApiError> {
+    Ok(accounts::list(&state.ready()?.db)?)
 }
 
-/// Sends a user message to a chat session.
+/// Adds an account (see [`add_account`]).
 #[tauri::command]
-pub async fn chat_send(
-    chats: State<'_, ChatSessions>,
-    id: String,
+pub fn accounts_add(
+    state: State<'_, AppState>,
+    client: ClientKind,
+    name: String,
+    color: String,
+    use_default_login: bool,
+) -> Result<Account, ApiError> {
+    let r = state.ready()?;
+    add_account(&r.db, &r.data_dir, client, &name, &color, use_default_login)
+}
+
+/// Renames or recolors an account.
+#[tauri::command]
+pub fn accounts_update(
+    state: State<'_, AppState>,
+    id: Uuid,
+    name: String,
+    color: String,
+) -> Result<(), ApiError> {
+    Ok(accounts::update(&state.ready()?.db, id, &name, &color)?)
+}
+
+/// Forgets an account (its folder stays on disk).
+#[tauri::command]
+pub fn accounts_remove(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
+    Ok(accounts::remove(&state.ready()?.db, id)?)
+}
+
+/// Looks up an account or fails with `session.not_found`-style code.
+fn account(r: &Ready, id: Uuid) -> Result<Account, ApiError> {
+    accounts::get(&r.db, id)?.ok_or_else(|| ServiceError::NotFound(id).into())
+}
+
+/// Asks the account's CLI whether it is signed in.
+#[tauri::command]
+pub async fn accounts_status(
+    state: State<'_, AppState>,
+    id: Uuid,
+) -> Result<AccountStatus, ApiError> {
+    let a = account(state.ready()?, id)?;
+    let cli = find_cli(a.client, None).ok_or(AdapterError::CliNotFound(a.client))?;
+    Ok(auth_status(&cli, &a.to_ref(), &[]).await?)
+}
+
+/// Starts the account's sign-in (`claude auth login`) in a PTY.
+#[tauri::command]
+pub fn accounts_login(
+    state: State<'_, AppState>,
+    pty: State<'_, PtyService>,
+    id: Uuid,
+    cols: u16,
+    rows: u16,
+    on_output: Channel<PtyMessage>,
+) -> Result<String, ApiError> {
+    let a = account(state.ready()?, id)?;
+    let cli = find_cli(a.client, None).ok_or(AdapterError::CliNotFound(a.client))?;
+    let spec = login_command(&cli, &a.to_ref());
+    open_pty(
+        &pty,
+        &spec.program,
+        &spec.args,
+        &spec.env,
+        cols,
+        rows,
+        on_output,
+    )
+}
+
+/// Every project.
+#[tauri::command]
+pub fn projects_list(state: State<'_, AppState>) -> Result<Vec<Project>, ApiError> {
+    Ok(projects::list(&state.ready()?.db)?)
+}
+
+/// Adds a project folder.
+#[tauri::command]
+pub fn projects_add(state: State<'_, AppState>, path: PathBuf) -> Result<Project, ApiError> {
+    if !path.is_dir() {
+        return Err(ApiError::new(
+            "storage.io",
+            format!("not a folder: {}", path.display()),
+        ));
+    }
+    Ok(projects::add(&state.ready()?.db, &path)?)
+}
+
+/// Forgets a project (the folder is untouched).
+#[tauri::command]
+pub fn projects_remove(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
+    Ok(projects::remove(&state.ready()?.db, id)?)
+}
+
+/// A project's sessions.
+#[tauri::command]
+pub fn sessions_list(
+    state: State<'_, AppState>,
+    project_id: Uuid,
+) -> Result<Vec<Session>, ApiError> {
+    Ok(sessions::list(&state.ready()?.db, project_id)?)
+}
+
+/// Creates a session (no process until the first message).
+#[tauri::command]
+pub fn sessions_create(state: State<'_, AppState>, new: NewSession) -> Result<Session, ApiError> {
+    Ok(sessions::create(&state.ready()?.db, new)?)
+}
+
+/// A session's stored history.
+#[tauri::command]
+pub fn sessions_messages(
+    state: State<'_, AppState>,
+    id: Uuid,
+) -> Result<Vec<StoredMessage>, ApiError> {
+    Ok(messages::list(&state.ready()?.db, id)?)
+}
+
+/// Sends a message; the session's events stream to `on_event`.
+#[tauri::command]
+pub async fn sessions_send(
+    state: State<'_, AppState>,
+    id: Uuid,
     text: String,
-) -> Result<(), String> {
-    let mut map = chats.0.lock().await;
-    let session = map.get_mut(&id).ok_or_else(|| format!("no chat {id}"))?;
-    session
-        .send_message(&text, &[])
-        .await
-        .map_err(|e| e.to_string())
+    on_event: Channel<AgentEvent>,
+) -> Result<(), ApiError> {
+    let sink = Arc::new(move |e: &AgentEvent| {
+        let _ = on_event.send(e.clone());
+    });
+    Ok(state.ready()?.sessions.send(id, &text, sink).await?)
 }
 
-/// Answers a permission request in a chat session.
+/// Answers a pending permission request.
 #[tauri::command]
-pub async fn chat_answer_permission(
-    chats: State<'_, ChatSessions>,
-    id: String,
+pub async fn sessions_answer_permission(
+    state: State<'_, AppState>,
+    id: Uuid,
     request_id: String,
     decision: PermissionDecision,
-) -> Result<(), String> {
-    let mut map = chats.0.lock().await;
-    let session = map.get_mut(&id).ok_or_else(|| format!("no chat {id}"))?;
-    session
-        .answer_permission(&request_id, decision)
-        .await
-        .map_err(|e| e.to_string())
+) -> Result<(), ApiError> {
+    Ok(state
+        .ready()?
+        .sessions
+        .answer_permission(id, &request_id, decision)
+        .await?)
 }
 
-/// Ends a chat session and its CLI process.
+/// Ends a session's CLI process.
 #[tauri::command]
-pub async fn chat_stop(chats: State<'_, ChatSessions>, id: String) -> Result<(), String> {
-    let session = chats.0.lock().await.remove(&id);
-    match session {
-        Some(mut s) => s.shutdown().await.map_err(|e| e.to_string()),
-        None => Err(format!("no chat {id}")),
-    }
+pub async fn sessions_stop(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
+    Ok(state.ready()?.sessions.stop(id).await?)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::adapters::AdapterError;
-    use crate::events::UsageInfo;
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use crate::storage::test_db;
 
-    /// A session that only counts how often it was shut down.
-    struct CountingSession(Arc<AtomicUsize>);
-
-    #[async_trait::async_trait]
-    impl AgentSession for CountingSession {
-        async fn send_message(&mut self, _: &str, _: &[PathBuf]) -> Result<(), AdapterError> {
-            Ok(())
-        }
-        async fn answer_permission(
-            &mut self,
-            _: &str,
-            _: PermissionDecision,
-        ) -> Result<(), AdapterError> {
-            Ok(())
-        }
-        fn usage(&self) -> Option<UsageInfo> {
-            None
-        }
-        async fn interrupt(&mut self) -> Result<(), AdapterError> {
-            Ok(())
-        }
-        async fn shutdown(&mut self) -> Result<(), AdapterError> {
-            self.0.fetch_add(1, Ordering::SeqCst);
-            Ok(())
-        }
+    #[test]
+    fn errors_serialize_with_code() {
+        let e = ApiError::from(StorageError::WrongKey);
+        let json = serde_json::to_value(&e).unwrap();
+        assert_eq!(json["code"], "storage.wrong_key");
+        assert!(json["message"].is_string());
     }
 
-    #[tokio::test]
-    async fn shutdown_all_stops_every_chat() {
-        let count = Arc::new(AtomicUsize::new(0));
-        let chats = ChatSessions::default();
-        for id in ["a", "b"] {
-            chats
-                .0
-                .lock()
-                .await
-                .insert(id.into(), Box::new(CountingSession(count.clone())));
+    #[test]
+    fn accounts_add_default_has_no_dir() {
+        let (d, db) = test_db();
+        let a = add_account(&db, d.path(), ClientKind::Claude, "Work", "#d97757", true).unwrap();
+        assert_eq!(a.config_dir, None);
+        assert!(!d.path().join("accounts").exists());
+    }
+
+    #[test]
+    fn accounts_add_creates_folder() {
+        let (d, db) = test_db();
+        let a = add_account(
+            &db,
+            d.path(),
+            ClientKind::Claude,
+            "Personal",
+            "#a78bfa",
+            false,
+        )
+        .unwrap();
+        let dir = a.config_dir.expect("own folder");
+        assert!(dir.is_dir());
+        assert!(dir.starts_with(d.path().join("accounts")));
+        assert_eq!(
+            accounts::list(&db).unwrap(),
+            vec![Account {
+                config_dir: Some(dir),
+                ..a
+            }]
+        );
+    }
+
+    #[test]
+    fn every_error_code_has_en_and_es_text() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/i18n");
+        for lang in ["en", "es"] {
+            let text = std::fs::read_to_string(root.join(format!("{lang}.json"))).unwrap();
+            let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+            for code in ERROR_CODES {
+                let mut node = &json["errors"];
+                for part in code.split('.') {
+                    node = &node[part];
+                }
+                assert!(
+                    node.as_str().is_some_and(|s| !s.is_empty()),
+                    "{lang}: errors.{code} missing"
+                );
+            }
         }
-        chats.shutdown_all().await;
-        assert_eq!(count.load(Ordering::SeqCst), 2);
-        assert!(chats.0.lock().await.is_empty());
     }
 }
