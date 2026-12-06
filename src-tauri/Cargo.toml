@@ -46,4 +46,6 @@ panic = "abort"
 strip = true
 
 [dev-dependencies]
+aws-lc-rs = "1.19.0"
+ml-kem = "0.3.4"
 tempfile = "3.27.0"
