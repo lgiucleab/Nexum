@@ -13,7 +13,7 @@ Nexum is an AGPL-3.0 Tauri 2 desktop app that launches the official AI coding CL
 
 ## Stack
 
-- Backend: Tauri 2, Rust (tokio, serde, portable-pty, git2, notify, rusqlite with SQLCipher from phase 1).
+- Backend: Tauri 2, Rust (tokio, serde, portable-pty, notify, rusqlite with SQLCipher from phase 1); git through the user's `git` CLI (no git2).
 - Frontend: React + TypeScript + Vite, Tailwind, shadcn/ui, Zustand, Monaco, xterm.js, react-i18next.
 - Package manager: **bun**. Tests: `cargo test`, Vitest.
 
