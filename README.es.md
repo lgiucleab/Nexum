@@ -6,7 +6,7 @@ Nexum es una aplicación de escritorio de código abierto para programar con var
 
 No habla con ningún proveedor de modelos por su cuenta. Lanza las CLI oficiales que ya tienes instaladas (Claude Code, Codex CLI, Gemini CLI, OpenCode) y las muestra como un chat, un IDE o una terminal. Cada cuenta vive en su propia carpeta de configuración, así que dos cuentas pueden trabajar a la vez, en proyectos distintos o en el mismo (cada sesión tiene su propio git worktree).
 
-> **Estado:** fase 0 (prototipos de validación). Todavía no se puede usar. Consulta [docs/DESIGN.md](docs/DESIGN.md) y [docs/SPIKES.md](docs/SPIKES.md) (en inglés).
+> **Estado:** las fases 1 (núcleo) y 2 (marketplace de plugins) están construidas; aún no hay versión publicada. Cada proveedor tiene un marketplace de plugins con vistas Descubrir e Instalados, skills y conectores, e instala en una cuenta o en todas las cuentas de ese proveedor. Consulta [docs/DESIGN.md](docs/DESIGN.md) y [docs/SPIKES.md](docs/SPIKES.md) (en inglés).
 
 ## Principios
 

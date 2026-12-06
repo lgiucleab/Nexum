@@ -6,7 +6,7 @@ Nexum is an open source desktop app for coding with several AI coding clients an
 
 It does not talk to any model provider itself. It launches the official CLIs you already have installed (Claude Code, Codex CLI, Gemini CLI, OpenCode) and shows them as a chat, an IDE or a terminal. Each account lives in its own config folder, so two accounts can work at the same time, on different projects or on the same one (each session gets its own git worktree).
 
-> **Status:** phase 0 (validation prototypes). Not usable yet. See [docs/DESIGN.md](docs/DESIGN.md) and [docs/SPIKES.md](docs/SPIKES.md).
+> **Status:** phases 1 (core) and 2 (plugin marketplace) are built; no release yet. Each provider has a plugin marketplace with Discover and Installed views, skills and connectors, installing into one account or all accounts of that provider. See [docs/DESIGN.md](docs/DESIGN.md) and [docs/SPIKES.md](docs/SPIKES.md).
 
 ## Principles
 
