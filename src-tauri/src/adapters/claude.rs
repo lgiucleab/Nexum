@@ -494,9 +494,14 @@ pub fn parse_line(line: &str) -> Vec<AgentEvent> {
                     message: errors.join("\n"),
                 });
             }
-            // Context use: everything the model saw plus what it wrote, out of
-            // the largest window among the models that took part.
-            let u = &v["usage"];
+            // Context use: everything the model saw plus what it wrote in the
+            // turn's last call, out of the largest window among the models used.
+            // `usage` adds up every API call of the turn; the last call alone is
+            // what the context now holds. `iterations` lists the calls.
+            let u = v["usage"]["iterations"]
+                .as_array()
+                .and_then(|calls| calls.last())
+                .unwrap_or(&v["usage"]);
             let context_tokens = [
                 "input_tokens",
                 "cache_creation_input_tokens",
@@ -817,6 +822,16 @@ mod tests {
         assert_eq!(duration_ms, Some(2313));
         assert_eq!(context_tokens, Some(2 + 38478 + 3));
         assert_eq!(context_window, Some(1_000_000));
+    }
+
+    #[test]
+    fn context_counts_only_the_last_call_of_a_tool_turn() {
+        // perm_allow's turn makes several API calls; the totals add them all up.
+        let context = parse_all(PERM_ALLOW).into_iter().find_map(|e| match e {
+            AgentEvent::TurnEnd { context_tokens, .. } => Some(context_tokens),
+            _ => None,
+        });
+        assert_eq!(context, Some(Some(2 + 8943 + 44705 + 48)));
     }
 
     #[test]

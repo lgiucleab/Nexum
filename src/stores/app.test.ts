@@ -214,3 +214,24 @@ test("removing an account in use shows the error and keeps it", async () => {
   expect(useApp.getState().error?.code).toBe("account.in_use");
   expect(useApp.getState().accounts).toEqual([account]);
 });
+
+test("selecting a session twice while its history loads keeps one copy", async () => {
+  await useApp.getState().load();
+  impl.sessionsMessages = () => [
+    { seq: 1, role: "user", event: { type: "user_message", text: "old" }, createdAt: 5 },
+  ];
+  await Promise.all([
+    useApp.getState().select({ kind: "session", id: "s1" }),
+    useApp.getState().select({ kind: "session", id: "s1" }),
+  ]);
+  expect(useApp.getState().events.s1).toHaveLength(1);
+});
+
+test("a failed send re-reads the session so it does not look running", async () => {
+  await useApp.getState().load();
+  await useApp.getState().select({ kind: "session", id: "s1" });
+  const before = calls.sessionsList.length;
+  impl.sessionsSend = () => Promise.reject({ code: "cli.missing", message: "no claude" });
+  await useApp.getState().send("hi");
+  expect(calls.sessionsList.length).toBe(before + 1);
+});

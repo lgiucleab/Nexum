@@ -6,7 +6,8 @@ import { useApp } from "../../stores/app";
 /** The error strip; renders nothing when there is no error. */
 export function ErrorBar() {
   const { t, i18n } = useTranslation();
-  const { error, dismissError } = useApp();
+  const error = useApp((s) => s.error);
+  const dismissError = useApp((s) => s.dismissError);
   if (!error) return null;
   const key = i18n.exists(`errors.${error.code}`) ? `errors.${error.code}` : "errors.unknown";
   return (

@@ -90,6 +90,9 @@ export function findSession(state: State, id: string): Session | undefined {
 
 /** The app store. */
 export const useApp = create<State & Actions>()((set, get) => {
+  /** Sessions whose history is being fetched, so a second select does not load it twice. */
+  const loading = new Set<string>();
+
   /** Runs an action; a rejection lands in the error bar instead of throwing. */
   async function attempt<T>(run: () => Promise<T>): Promise<T | undefined> {
     try {
@@ -175,8 +178,11 @@ export const useApp = create<State & Actions>()((set, get) => {
 
     async select(sel) {
       set({ selected: sel });
-      if (sel?.kind !== "session" || sel.id in get().events) return;
-      const history = await attempt(() => api.sessionsMessages(sel.id));
+      if (sel?.kind !== "session" || sel.id in get().events || loading.has(sel.id)) return;
+      loading.add(sel.id);
+      const history = await attempt(() => api.sessionsMessages(sel.id)).finally(() =>
+        loading.delete(sel.id),
+      );
       if (!history) return;
       // Keep any live event that arrived while the history was loading.
       set((s) => ({
@@ -193,9 +199,14 @@ export const useApp = create<State & Actions>()((set, get) => {
       const sessionId = id;
       const channel = new Channel<AgentEvent>();
       channel.onmessage = (event) => onEvent(sessionId, event);
-      return (
-        (await attempt(() => api.sessionsSend(sessionId, text, channel).then(() => true))) ?? false
-      );
+      const sent =
+        (await attempt(() => api.sessionsSend(sessionId, text, channel).then(() => true))) ?? false;
+      if (!sent) {
+        // The backend may have marked the session running before the start failed.
+        const session = findSession(get(), sessionId);
+        if (session) await refreshSessions(session.projectId);
+      }
+      return sent;
     },
 
     async answer(requestId, decision) {

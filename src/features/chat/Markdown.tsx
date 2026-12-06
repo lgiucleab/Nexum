@@ -2,6 +2,7 @@
  * The CLI's reply as Markdown (GitHub flavor). Fenced code uses CodeBlock;
  * links show their address on hover but do not open (no opener plugin yet).
  */
+import { memo } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Tip } from "../../components/ui/tooltip";
@@ -42,8 +43,11 @@ const components: Components = {
   ),
 };
 
-/** Renders `text` as Markdown. */
-export function Markdown({ text }: { text: string }) {
+/**
+ * Renders `text` as Markdown. Memoized on the text: while a reply streams,
+ * only the reply that changed is parsed again, not every earlier one.
+ */
+export const Markdown = memo(function Markdown({ text }: { text: string }) {
   return (
     <div className="flex flex-col gap-2.5 select-text">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
@@ -51,4 +55,4 @@ export function Markdown({ text }: { text: string }) {
       </ReactMarkdown>
     </div>
   );
-}
+});

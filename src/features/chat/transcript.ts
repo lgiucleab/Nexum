@@ -174,13 +174,21 @@ export function buildTranscript(events: TimedEvent[]): Item[] {
   return items;
 }
 
+/**
+ * The last element matching `test`. Array.findLast would do, but older macOS
+ * Safari (before 15.4) lacks it and Tauri's webview there is that Safari.
+ */
+function lastOf<T>(list: T[], test: (t: T) => boolean): T | undefined {
+  for (let i = list.length - 1; i >= 0; i--) if (test(list[i])) return list[i];
+}
+
 /** The sidebar's status line: a pending permission first, else the last reply's first line. */
 export function sessionLine(
   items: Item[],
 ): { kind: "needs"; tool: string } | { kind: "text"; text: string } | null {
   const open = items.find((i) => i.kind === "permission" && i.state === "open");
   if (open?.kind === "permission") return { kind: "needs", tool: open.tool };
-  const text = items.findLast((i) => i.kind === "text");
+  const text = lastOf(items, (i) => i.kind === "text");
   if (text?.kind !== "text") return null;
   const line = text.text
     .split("\n")
@@ -191,7 +199,7 @@ export function sessionLine(
 
 /** How full the context window is after the last turn, 0..1; null when the CLI did not say. */
 export function contextUse(events: TimedEvent[]): number | null {
-  const last = events.findLast((t) => t.event.type === "turn_end")?.event;
+  const last = lastOf(events, (t) => t.event.type === "turn_end")?.event;
   if (last?.type !== "turn_end" || !last.context_tokens || !last.context_window) return null;
   return last.context_tokens / last.context_window;
 }

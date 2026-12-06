@@ -21,15 +21,21 @@ function useLine(events: TimedEvent[] | undefined) {
 
 /** A row with its own memoized status line. */
 function Row(props: { session: Session; shortcut: number | null }) {
-  const { accounts, events, selected, select } = useApp();
-  const line = useLine(events[props.session.id]);
+  // Narrow selectors: a row re-renders only when its own session's events change.
+  const sessionEvents = useApp((s) => s.events[props.session.id]);
+  const account = useApp((s) => s.accounts.find((a) => a.id === props.session.accountId));
+  const active = useApp(
+    (s) => s.selected?.kind === "session" && s.selected.id === props.session.id,
+  );
+  const select = useApp((s) => s.select);
+  const line = useLine(sessionEvents);
   return (
     <SessionRow
       session={props.session}
-      account={accounts.find((a) => a.id === props.session.accountId)}
+      account={account}
       line={line}
       shortcut={props.shortcut}
-      active={selected?.kind === "session" && selected.id === props.session.id}
+      active={active}
       onSelect={() => void select({ kind: "session", id: props.session.id })}
     />
   );
@@ -38,7 +44,11 @@ function Row(props: { session: Session; shortcut: number | null }) {
 /** The sidebar column. */
 export function Sidebar() {
   const { t } = useTranslation();
-  const { projects, sessions, selected, select, addProject } = useApp();
+  const projects = useApp((s) => s.projects);
+  const sessions = useApp((s) => s.sessions);
+  const selected = useApp((s) => s.selected);
+  const select = useApp((s) => s.select);
+  const addProject = useApp((s) => s.addProject);
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
 

@@ -24,7 +24,11 @@ import { SignInDialog } from "./SignInDialog";
 /** The rail column. */
 export function Rail() {
   const { t } = useTranslation();
-  const { accounts, status, usage, refreshAccount, removeAccount } = useApp();
+  const accounts = useApp((s) => s.accounts);
+  const status = useApp((s) => s.status);
+  const usage = useApp((s) => s.usage);
+  const refreshAccount = useApp((s) => s.refreshAccount);
+  const removeAccount = useApp((s) => s.removeAccount);
   const [dialog, setDialog] = useState<{ editing: Account | null } | null>(null);
   const [signIn, setSignIn] = useState<Account | null>(null);
 

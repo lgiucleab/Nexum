@@ -465,3 +465,22 @@ async fn set_options_restarts_with_new_flags() {
     assert!(lines[1].contains("--effort low"), "{argv}");
     assert!(lines[1].contains("--resume"), "{argv}");
 }
+
+#[tokio::test]
+async fn stop_tells_the_ui_the_cli_exited() {
+    let e = env(&["multi_turn.jsonl"]);
+    let s = e.session();
+    let (sink, got) = collector();
+    e.svc.send(s.id, "hi", sink).await.unwrap();
+    assert!(wait_for(&got, 10, turn_ended(1)).await);
+    e.svc.stop(s.id).await.unwrap();
+    // Without Exited the live chat keeps open permission cards clickable.
+    assert!(
+        wait_for(&got, 10, |es| es
+            .iter()
+            .any(|e| matches!(e, AgentEvent::Exited { .. })))
+        .await,
+        "{:?}",
+        got.lock().unwrap()
+    );
+}

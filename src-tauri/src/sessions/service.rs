@@ -491,6 +491,12 @@ impl Pump {
                     self.live.pending.lock().unwrap().clear();
                     drop(process);
                     self.live.emit(&e);
+                } else if process.is_none() {
+                    // Stopped by the user (stop or an option change): nothing newer
+                    // runs, so the UI still needs to hear that the CLI is gone, or
+                    // its open permission cards would stay clickable.
+                    drop(process);
+                    self.live.emit(&e);
                 }
                 return false;
             }
