@@ -19,6 +19,14 @@ export type OpenPty = (
   onOutput: Channel<PtyMessage>,
 ) => Promise<string>;
 
+/** How every Nexum terminal looks (this one and the registry's). */
+export const XTERM_OPTIONS: ConstructorParameters<typeof XTerm>[0] = {
+  fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+  fontSize: 12,
+  cursorBlink: true,
+  theme: { background: "#0b0b0c", foreground: "#d4d4d8", cursor: "#9a9aa2" },
+};
+
 /** The user's shell in the home folder. */
 const openHomeShell: OpenPty = (cols, rows, onOutput) => ptyOpenShell(null, cols, rows, onOutput);
 
@@ -31,12 +39,7 @@ export function Terminal({ open = openHomeShell }: { open?: OpenPty }) {
   const host = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const term = new XTerm({
-      fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-      fontSize: 12,
-      cursorBlink: true,
-      theme: { background: "#0b0b0c", foreground: "#d4d4d8", cursor: "#9a9aa2" },
-    });
+    const term = new XTerm(XTERM_OPTIONS);
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(host.current!);

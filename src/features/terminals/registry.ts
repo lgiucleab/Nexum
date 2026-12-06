@@ -1,0 +1,155 @@
+/**
+ * Terminal registry: every terminal Nexum runs (shells, saved commands, CLI
+ * views) lives here, outside React. A pane only borrows a terminal's DOM
+ * node, so moving a terminal between panes, changing the layout or switching
+ * projects never restarts its program.
+ */
+import { Channel } from "@tauri-apps/api/core";
+import { FitAddon } from "@xterm/addon-fit";
+import { Terminal as XTerm } from "@xterm/xterm";
+import "@xterm/xterm/css/xterm.css";
+import { XTERM_OPTIONS } from "../../components/Terminal";
+import i18n from "../../i18n";
+import { ptyKill, ptyResize, ptyWrite, type PtyMessage } from "../../lib/api";
+import { base64ToBytes } from "../../lib/base64";
+
+/** Starts a program in a PTY; returns its id. */
+export type Opener = (cols: number, rows: number, ch: Channel<PtyMessage>) => Promise<string>;
+
+/** One terminal: its xterm, the element it draws in, and its PTY. */
+type Entry = {
+  term: XTerm;
+  fit: FitAddon;
+  host: HTMLDivElement;
+  /** The PTY id once it opened; null before that and after it exited. */
+  id: string | null;
+  running: boolean;
+  /** Set by `kill`: a PTY that finishes opening afterwards is killed at once. */
+  killed: boolean;
+  observer: ResizeObserver | null;
+};
+
+const entries = new Map<string, Entry>();
+const listeners = new Set<(key: string, running: boolean) => void>();
+let parking: HTMLDivElement | null = null;
+
+/**
+ * Where detached terminals wait: off screen but laid out, so xterm keeps a
+ * size to measure and output written meanwhile is not lost.
+ */
+function park(): HTMLDivElement {
+  if (!parking) {
+    parking = document.createElement("div");
+    parking.style.cssText = "position:fixed;left:-10000px;top:0;width:800px;height:600px";
+    parking.setAttribute("aria-hidden", "true");
+    document.body.appendChild(parking);
+  }
+  return parking;
+}
+
+/** Tells every subscriber that `key` started or stopped. */
+function notify(key: string, running: boolean) {
+  for (const fn of listeners) fn(key, running);
+}
+
+/** Fits the terminal to its element and tells the PTY the new size. */
+function refit(e: Entry) {
+  e.fit.fit();
+  if (e.id) void ptyResize(e.id, e.term.cols, e.term.rows);
+}
+
+/** Disposes a terminal's view (its PTY is handled by the caller). */
+function dispose(e: Entry) {
+  e.observer?.disconnect();
+  e.term.dispose();
+  e.host.remove();
+}
+
+export const terminals = {
+  /** Starts `key` once; a second start of a live key does nothing. An exited key starts afresh. */
+  async start(key: string, open: Opener): Promise<void> {
+    const old = entries.get(key);
+    if (old?.running) return;
+    if (old) dispose(old);
+
+    const term = new XTerm(XTERM_OPTIONS);
+    const fit = new FitAddon();
+    term.loadAddon(fit);
+    const host = document.createElement("div");
+    host.className = "h-full w-full overflow-hidden p-2";
+    park().appendChild(host);
+    term.open(host);
+    fit.fit();
+    const e: Entry = { term, fit, host, id: null, running: true, killed: false, observer: null };
+    entries.set(key, e);
+    term.onData((data) => e.id && void ptyWrite(e.id, data));
+
+    const channel = new Channel<PtyMessage>();
+    channel.onmessage = (m) => {
+      if (m.kind === "data") return term.write(base64ToBytes(m.data));
+      term.write(`\r\n${i18n.t("terminal.exited", { code: m.code ?? "?" })}\r\n`);
+      e.id = null;
+      if (!e.running) return;
+      e.running = false;
+      notify(key, false);
+    };
+    notify(key, true);
+    try {
+      const id = await open(term.cols, term.rows, channel);
+      if (e.killed) return void ptyKill(id);
+      e.id = id;
+    } catch (err) {
+      term.write(
+        `${i18n.t("terminal.failed")}: ${i18n.t(`errors.${(err as { code: string }).code}`)}\r\n`,
+      );
+      if (e.running && !e.killed) {
+        e.running = false;
+        notify(key, false);
+      }
+    }
+  },
+
+  /** Shows the terminal inside `el` (moves the xterm DOM node; the PTY keeps running). */
+  attach(key: string, el: HTMLElement): void {
+    const e = entries.get(key);
+    if (!e) return;
+    e.observer?.disconnect();
+    el.appendChild(e.host);
+    refit(e);
+    e.observer = new ResizeObserver(() => refit(e));
+    e.observer.observe(el);
+    e.term.focus();
+  },
+
+  /** Takes the terminal off screen without stopping it. */
+  detach(key: string): void {
+    const e = entries.get(key);
+    if (!e) return;
+    e.observer?.disconnect();
+    e.observer = null;
+    park().appendChild(e.host);
+  },
+
+  /** Kills the PTY and forgets the terminal. */
+  async kill(key: string): Promise<void> {
+    const e = entries.get(key);
+    if (!e) return;
+    entries.delete(key);
+    e.killed = true;
+    const wasRunning = e.running;
+    e.running = false;
+    dispose(e);
+    if (wasRunning) notify(key, false);
+    if (e.id) await ptyKill(e.id);
+  },
+
+  isRunning(key: string): boolean {
+    return entries.get(key)?.running ?? false;
+  },
+
+  /** Called with (key, running) whenever a PTY starts or exits. Returns the unsubscribe. */
+  subscribe(fn: (key: string, running: boolean) => void): () => void {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  },
+};
