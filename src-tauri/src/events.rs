@@ -51,6 +51,16 @@ pub enum AgentEvent {
     Exited { code: Option<i32> },
     /// Something went wrong (CLI stderr, crash, protocol problem).
     Error { message: String },
+    /// What the user sent. Produced by Nexum (not the CLI) so the stored
+    /// history holds both sides of the conversation.
+    UserMessage { text: String },
+    /// How a permission request was answered; `automatic` when an "always
+    /// allow" rule answered it. Produced by Nexum, stored in the history.
+    PermissionAnswered {
+        id: String,
+        decision: PermissionDecision,
+        automatic: bool,
+    },
     /// A line the adapter does not understand yet. Kept instead of dropped so a
     /// CLI upgrade that adds new event types never breaks a session.
     Unknown { raw: String },

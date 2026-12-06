@@ -3,6 +3,7 @@
 
 pub mod messages;
 pub mod rules;
+pub mod service;
 
 use crate::adapters::ClientKind;
 use crate::storage::{Db, StorageError, enum_from, enum_text, now_ms, path_text, uuid_from};

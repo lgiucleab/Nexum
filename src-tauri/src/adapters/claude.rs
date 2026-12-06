@@ -478,10 +478,27 @@ pub fn parse_line(line: &str) -> Vec<AgentEvent> {
         }
         // Acknowledgements of our own control requests (e.g. interrupt).
         Some("control_response") => vec![],
-        Some("result") => vec![AgentEvent::TurnEnd {
-            cost_usd: v["total_cost_usd"].as_f64(),
-            is_error: v["is_error"].as_bool().unwrap_or(false),
-        }],
+        Some("result") => {
+            // Failures before the turn starts (e.g. an unknown `--resume` id)
+            // only explain themselves in `errors`.
+            let errors: Vec<&str> = v["errors"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
+            let mut events = Vec::new();
+            if !errors.is_empty() {
+                events.push(AgentEvent::Error {
+                    message: errors.join("\n"),
+                });
+            }
+            events.push(AgentEvent::TurnEnd {
+                cost_usd: v["total_cost_usd"].as_f64(),
+                is_error: v["is_error"].as_bool().unwrap_or(false),
+            });
+            events
+        }
         _ => unknown(),
     }
 }
@@ -550,13 +567,28 @@ mod tests {
     const TOOL_USE: &str = include_str!("../../tests/fixtures/claude/tool_use.jsonl");
     const PERM_ALLOW: &str = include_str!("../../tests/fixtures/claude/perm_allow.jsonl");
     const PERM_DENY: &str = include_str!("../../tests/fixtures/claude/perm_deny.jsonl");
-    const ALL_FIXTURES: [(&str, &str); 5] = [
+    const RESUME_MISSING: &str = include_str!("../../tests/fixtures/claude/resume_missing.jsonl");
+    const ALL_FIXTURES: [(&str, &str); 6] = [
         ("multi_turn", MULTI_TURN),
         ("resume", RESUME),
         ("tool_use", TOOL_USE),
         ("perm_allow", PERM_ALLOW),
         ("perm_deny", PERM_DENY),
+        ("resume_missing", RESUME_MISSING),
     ];
+
+    #[test]
+    fn result_errors_become_an_error_event() {
+        let events = parse_all(RESUME_MISSING);
+        assert!(
+            matches!(&events[0], AgentEvent::Error { message } if message.contains("No conversation found")),
+            "{events:?}"
+        );
+        assert!(matches!(
+            events[1],
+            AgentEvent::TurnEnd { is_error: true, .. }
+        ));
+    }
 
     /// Parses every line of a fixture into one flat event list.
     fn parse_all(fixture: &str) -> Vec<AgentEvent> {

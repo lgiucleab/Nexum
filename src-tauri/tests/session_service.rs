@@ -1,0 +1,303 @@
+//! SessionService against the fake CLI: history, resume, "always allow"
+//! rules, usage, stale resumes and independence between sessions.
+
+mod common;
+
+use nexum_lib::adapters::claude::ClaudeAdapter;
+use nexum_lib::adapters::{AgentAdapter, ClientKind};
+use nexum_lib::events::AgentEvent;
+use nexum_lib::sessions::service::{EventSink, SessionService};
+use nexum_lib::sessions::{self, NewSession, Session, messages, rules};
+use nexum_lib::storage::Db;
+use nexum_lib::{accounts, projects, usage};
+use std::ffi::OsString;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+/// One service with one project, account and session, driving `fake_cli`.
+struct Env {
+    _dir: tempfile::TempDir,
+    db: Arc<Db>,
+    svc: SessionService,
+    argv: PathBuf,
+    stdin: PathBuf,
+}
+
+/// `fixtures` are the per-spawn fixture names (or `hang`).
+fn env(fixtures: &[&str]) -> Env {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Arc::new(Db::open(&dir.path().join("n.db"), &[7; 32]).unwrap());
+    let argv = dir.path().join("argv.log");
+    let stdin = dir.path().join("stdin.log");
+    let list: Vec<String> = fixtures
+        .iter()
+        .map(|f| {
+            if *f == "hang" {
+                "hang".into()
+            } else {
+                common::claude_fixture(f).display().to_string()
+            }
+        })
+        .collect();
+    let extra: Vec<(OsString, OsString)> = vec![
+        ("FAKE_CLI_FIXTURE".into(), list.join(";").into()),
+        ("FAKE_CLI_COUNTER".into(), dir.path().join("count").into()),
+        ("FAKE_CLI_ARGV_LOG".into(), argv.clone().into()),
+        ("FAKE_CLI_STDIN_LOG".into(), stdin.clone().into()),
+    ];
+    let factory = Arc::new(move |_client: ClientKind| {
+        Ok(Box::new(ClaudeAdapter {
+            cli_override: Some(common::fake_cli()),
+            extra_env: extra.clone(),
+        }) as Box<dyn AgentAdapter>)
+    });
+    let svc = SessionService::new(db.clone(), factory);
+    Env {
+        _dir: dir,
+        db,
+        svc,
+        argv,
+        stdin,
+    }
+}
+
+impl Env {
+    /// A new session on a new project folder with a default-login account.
+    fn session(&self) -> Session {
+        let folder = self._dir.path().join(uuid::Uuid::now_v7().to_string());
+        std::fs::create_dir_all(&folder).unwrap();
+        let p = projects::add(&self.db, &folder).unwrap();
+        let a = accounts::create(&self.db, ClientKind::Claude, "Work", "#fff", None).unwrap();
+        sessions::create(
+            &self.db,
+            NewSession {
+                project_id: p.id,
+                account_id: a.id,
+                client: ClientKind::Claude,
+                title: "t".into(),
+                model: None,
+                worktree_path: None,
+                branch: None,
+            },
+        )
+        .unwrap()
+    }
+}
+
+/// A sink collecting every event it receives.
+fn collector() -> (EventSink, Arc<Mutex<Vec<AgentEvent>>>) {
+    let got = Arc::new(Mutex::new(Vec::new()));
+    let g = got.clone();
+    (
+        Arc::new(move |e: &AgentEvent| g.lock().unwrap().push(e.clone())),
+        got,
+    )
+}
+
+/// Waits up to `secs` for `pred` to hold on the collected events.
+async fn wait_for(
+    got: &Arc<Mutex<Vec<AgentEvent>>>,
+    secs: u64,
+    pred: impl Fn(&[AgentEvent]) -> bool,
+) -> bool {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(secs);
+    while tokio::time::Instant::now() < deadline {
+        if pred(&got.lock().unwrap()) {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    false
+}
+
+fn turn_ended(n: usize) -> impl Fn(&[AgentEvent]) -> bool {
+    move |es| {
+        es.iter()
+            .filter(|e| matches!(e, AgentEvent::TurnEnd { .. }))
+            .count()
+            >= n
+    }
+}
+
+fn kinds(db: &Db, s: &Session) -> Vec<String> {
+    messages::list(db, s.id)
+        .unwrap()
+        .into_iter()
+        .map(|m| {
+            serde_json::to_value(&m.event).unwrap()["type"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn send_spawns_and_persists_events() {
+    let e = env(&["multi_turn.jsonl"]);
+    let s = e.session();
+    let (sink, got) = collector();
+    e.svc.send(s.id, "hi", sink).await.unwrap();
+    assert!(wait_for(&got, 10, turn_ended(1)).await, "no TurnEnd");
+    let k = kinds(&e.db, &s);
+    assert_eq!(k.first().map(String::as_str), Some("user_message"));
+    assert!(
+        k.contains(&"session_started".into()) && k.contains(&"turn_end".into()),
+        "{k:?}"
+    );
+    assert_eq!(
+        k.iter().filter(|x| *x == "text_delta").count(),
+        1,
+        "deltas combined: {k:?}"
+    );
+    // The stored text is everything the sink streamed.
+    let streamed: String = got
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|e| {
+            if let AgentEvent::TextDelta { text } = e {
+                Some(text.clone())
+            } else {
+                None
+            }
+        })
+        .collect();
+    let stored = messages::list(&e.db, s.id)
+        .unwrap()
+        .into_iter()
+        .find_map(|m| match m.event {
+            AgentEvent::TextDelta { text } => Some(text),
+            _ => None,
+        });
+    assert_eq!(stored, Some(streamed));
+    let after = sessions::get(&e.db, s.id).unwrap().unwrap();
+    assert_eq!(
+        after.cli_session_id.as_deref(),
+        Some("a3f1a58a-747b-4804-a9f4-5fd38450585f")
+    );
+    assert_eq!(after.status, sessions::SessionStatus::Idle);
+}
+
+#[tokio::test]
+async fn send_after_exit_resumes() {
+    let e = env(&["multi_turn.jsonl", "resume.jsonl"]);
+    let s = e.session();
+    let (sink, got) = collector();
+    e.svc.send(s.id, "hi", sink.clone()).await.unwrap();
+    assert!(wait_for(&got, 10, turn_ended(1)).await);
+    e.svc.stop(s.id).await.unwrap();
+    assert_eq!(
+        sessions::get(&e.db, s.id).unwrap().unwrap().status,
+        sessions::SessionStatus::Stopped
+    );
+    e.svc.send(s.id, "continue", sink).await.unwrap();
+    assert!(
+        wait_for(&got, 10, turn_ended(2)).await,
+        "resumed turn did not end"
+    );
+    let argv = std::fs::read_to_string(&e.argv).unwrap();
+    let lines: Vec<&str> = argv.lines().collect();
+    assert_eq!(lines.len(), 2, "{argv}");
+    assert!(!lines[0].contains("--resume"));
+    assert!(
+        lines[1].contains("--resume a3f1a58a-747b-4804-a9f4-5fd38450585f"),
+        "{argv}"
+    );
+}
+
+#[tokio::test]
+async fn always_allow_rule_auto_answers() {
+    let e = env(&["perm_allow.jsonl"]);
+    let s = e.session();
+    rules::add(&e.db, s.project_id, ClientKind::Claude, "Write", "*").unwrap();
+    let (sink, got) = collector();
+    e.svc.send(s.id, "write perm.txt", sink).await.unwrap();
+    assert!(wait_for(&got, 10, turn_ended(1)).await);
+    let events = got.lock().unwrap().clone();
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, AgentEvent::PermissionRequest { .. })),
+        "{events:?}"
+    );
+    assert!(events.iter().any(|e| matches!(
+        e,
+        AgentEvent::PermissionAnswered {
+            automatic: true,
+            ..
+        }
+    )));
+    let sent = std::fs::read_to_string(&e.stdin).unwrap();
+    assert!(
+        sent.contains("control_response") && sent.contains("\"allow\""),
+        "{sent}"
+    );
+}
+
+#[tokio::test]
+async fn usage_is_recorded() {
+    let e = env(&["multi_turn.jsonl"]);
+    let s = e.session();
+    let (sink, got) = collector();
+    e.svc.send(s.id, "hi", sink).await.unwrap();
+    assert!(wait_for(&got, 10, turn_ended(1)).await);
+    assert!(usage::latest(&e.db, s.account_id).unwrap().is_some());
+}
+
+#[tokio::test]
+async fn stale_resume_starts_fresh() {
+    let e = env(&["resume_missing.jsonl", "multi_turn.jsonl"]);
+    let s = e.session();
+    sessions::set_cli_session_id(&e.db, s.id, Some("0199a0e2-0000-7000-8000-000000000000"))
+        .unwrap();
+    let (sink, got) = collector();
+    e.svc.send(s.id, "hi", sink).await.unwrap();
+    assert!(
+        wait_for(&got, 10, |es| es.iter().any(|e| matches!(
+            e,
+            AgentEvent::TurnEnd {
+                is_error: false,
+                ..
+            }
+        )))
+        .await
+    );
+    let after = sessions::get(&e.db, s.id).unwrap().unwrap();
+    assert_eq!(
+        after.cli_session_id.as_deref(),
+        Some("a3f1a58a-747b-4804-a9f4-5fd38450585f")
+    );
+    let stored = messages::list(&e.db, s.id).unwrap();
+    assert!(stored.iter().any(|m| matches!(&m.event, AgentEvent::Error { message } if message.contains("No conversation found"))));
+    let argv = std::fs::read_to_string(&e.argv).unwrap();
+    let lines: Vec<&str> = argv.lines().collect();
+    assert!(lines[0].contains("--resume 0199a0e2"), "{argv}");
+    assert!(!lines[1].contains("--resume"), "{argv}");
+}
+
+#[tokio::test]
+async fn sessions_do_not_block_each_other() {
+    let e = env(&["hang", "multi_turn.jsonl"]);
+    let (a, b) = (e.session(), e.session());
+    let (sink_a, _) = collector();
+    e.svc.send(a.id, "hang", sink_a).await.unwrap();
+    // The fake CLIs pick their script by start order: let A start first.
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while std::fs::read_to_string(&e.argv)
+        .map(|l| l.lines().count())
+        .unwrap_or(0)
+        < 1
+    {
+        assert!(std::time::Instant::now() < deadline, "A never started");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let (sink_b, got_b) = collector();
+    tokio::time::timeout(Duration::from_secs(5), e.svc.send(b.id, "hi", sink_b))
+        .await
+        .expect("send B blocked")
+        .unwrap();
+    assert!(wait_for(&got_b, 5, turn_ended(1)).await, "B never finished");
+    e.svc.shutdown_all().await;
+}

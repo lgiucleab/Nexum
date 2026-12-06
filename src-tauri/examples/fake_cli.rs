@@ -19,6 +19,11 @@
 //! - `garbage`: like `replay`, but first prints invalid UTF-8 on stdout and
 //!   stderr, to test that readers survive it.
 //!
+//! `FAKE_CLI_FIXTURE` may list several fixtures separated by `;`: with
+//! `FAKE_CLI_COUNTER` set to a file path, spawn N uses entry N (the last one
+//! repeats), so one test can script several CLI runs. The entry `hang`
+//! switches that run to `hang` mode.
+//!
 //! In every mode, if `FAKE_CLI_ARGV_LOG` is set, one line with the arguments
 //! and the `CLAUDE_CONFIG_DIR` value is appended to it on startup.
 
@@ -26,7 +31,11 @@ use std::io::{BufRead, Write};
 
 /// Entry point of the fake CLI.
 fn main() {
-    let mode = std::env::var("FAKE_CLI_MODE").unwrap_or_else(|_| "replay".into());
+    let mut mode = std::env::var("FAKE_CLI_MODE").unwrap_or_else(|_| "replay".into());
+    let fixture_path = pick_fixture();
+    if fixture_path.as_deref() == Some("hang") {
+        mode = "hang".into();
+    }
     let mut out = std::io::stdout();
     if let Some(p) = std::env::var_os("FAKE_CLI_ARGV_LOG") {
         let args: Vec<String> = std::env::args().skip(1).collect();
@@ -65,8 +74,8 @@ fn main() {
             std::thread::sleep(std::time::Duration::from_secs(60));
         }
     }
-    let fixture = std::fs::read_to_string(std::env::var("FAKE_CLI_FIXTURE").expect("fixture"))
-        .expect("readable fixture");
+    let fixture =
+        std::fs::read_to_string(fixture_path.expect("fixture")).expect("readable fixture");
     if mode == "print" {
         out.write_all(fixture.as_bytes()).unwrap();
         out.flush().unwrap();
@@ -102,4 +111,23 @@ fn main() {
         }
         out.flush().unwrap();
     }
+}
+
+/// The fixture for this run: the `FAKE_CLI_FIXTURE` entry picked by the
+/// spawn counter (see the module docs).
+fn pick_fixture() -> Option<String> {
+    let list = std::env::var("FAKE_CLI_FIXTURE").ok()?;
+    let entries: Vec<&str> = list.split(';').collect();
+    let n = match std::env::var_os("FAKE_CLI_COUNTER") {
+        Some(counter) => {
+            let n: usize = std::fs::read_to_string(&counter)
+                .ok()
+                .and_then(|c| c.trim().parse().ok())
+                .unwrap_or(0);
+            std::fs::write(&counter, (n + 1).to_string()).unwrap();
+            n
+        }
+        None => 0,
+    };
+    Some(entries[n.min(entries.len() - 1)].to_string())
 }
