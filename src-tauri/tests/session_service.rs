@@ -745,3 +745,25 @@ async fn write_commit_message_without_changes() {
     assert_eq!(err.code(), "git.no_changes");
     assert!(!e._dir.path().join("count").exists(), "the CLI ran");
 }
+
+#[tokio::test]
+async fn worktree_for_a_subfolder_project_starts_in_the_subfolder() {
+    let e = env(&[]);
+    let req = e.worktree_request(false);
+    let root = projects::get(&e.db, req.project_id).unwrap().unwrap().path;
+    std::fs::create_dir_all(root.join("packages/app")).unwrap();
+    std::fs::write(root.join("packages/app/main.rs"), "fn main() {}\n").unwrap();
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-q", "-m", "app"]);
+    let sub = projects::add(&e.db, &root.join("packages/app")).unwrap();
+    let req = NewSession {
+        project_id: sub.id,
+        ..req
+    };
+    let s = e.svc.create(req, e._dir.path()).await.unwrap();
+    let wt = s.worktree_path.clone().unwrap();
+    assert!(wt.ends_with("packages/app"), "{wt:?}");
+    assert!(wt.join("main.rs").exists());
+    e.svc.delete_worktree(s.id).await.unwrap();
+    assert_eq!(e.worktree_entries(), 0);
+}

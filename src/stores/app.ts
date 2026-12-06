@@ -225,6 +225,8 @@ function projectOf(state: State, c: PaneContent): string | undefined {
 
 /** The app store. */
 export const useApp = create<State & Actions>()((set, get) => {
+  /** Targets whose `gitOutput` came from reading the status (a later read clears it). */
+  const statusErrors = new Set<string>();
   /** Sessions whose history is being fetched, so a second select does not load it twice. */
   const loading = new Set<string>();
 
@@ -384,6 +386,7 @@ export const useApp = create<State & Actions>()((set, get) => {
     try {
       await run();
     } catch (e) {
+      statusErrors.delete(key);
       set((s) => ({ gitOutput: { ...s.gitOutput, [key]: e as ApiError } }));
       return false;
     }
@@ -692,12 +695,20 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (!(key in get().git)) set((s) => ({ git: { ...s.git, [key]: "loading" } }));
       try {
         const st = await api.gitStatus(target);
-        set((s) => ({ git: { ...s.git, [key]: st } }));
+        const stale = statusErrors.delete(key);
+        set((s) => {
+          const gitOutput = { ...s.gitOutput };
+          if (stale) delete gitOutput[key];
+          return { git: { ...s.git, [key]: st }, gitOutput };
+        });
       } catch (e) {
-        set((s) => ({
-          git: { ...s.git, [key]: s.git[key] === "loading" ? null : s.git[key] },
-          gitOutput: { ...s.gitOutput, [key]: e as ApiError },
-        }));
+        statusErrors.add(key);
+        // Unknown, not "not a repository": null would offer `git init` for a missing git.
+        set((s) => {
+          const git = { ...s.git };
+          if (git[key] === "loading") delete git[key];
+          return { git, gitOutput: { ...s.gitOutput, [key]: e as ApiError } };
+        });
       }
     },
 

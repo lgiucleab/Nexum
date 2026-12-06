@@ -163,11 +163,16 @@ impl SessionService {
         .map(str::to_string)
         .collect();
         let branch = worktree::branch_name(&new.title, |b| taken.contains(b));
-        if let Err(e) = worktree::add(&repo, &path, &branch).await {
-            let _ = std::fs::remove_dir_all(&path); // in case git left a partial folder
-            return Err(e.into());
-        }
-        new.worktree_path = Some(path.clone());
+        // A project in a subfolder of its repository works in the same
+        // subfolder of the worktree, not at the checkout's root.
+        let prefix = git::run(&repo, &["rev-parse", "--show-prefix"], git::READ_TIMEOUT).await?;
+        worktree::add(&repo, &path, &branch).await?;
+        let prefix = prefix.trim().trim_end_matches('/');
+        new.worktree_path = Some(if prefix.is_empty() {
+            path.clone()
+        } else {
+            path.join(prefix)
+        });
         new.branch = Some(branch.clone());
         match sessions::create(&self.db, new) {
             Ok(session) => Ok(session),
@@ -213,7 +218,13 @@ impl SessionService {
         let repo = projects::get(&self.db, session.project_id)?
             .ok_or(ServiceError::NotFound(session.project_id))?
             .path;
-        worktree::remove(&repo, path, branch).await?;
+        // The stored folder may be a subfolder of the checkout (see `create`).
+        let root = match git::run(path, &["rev-parse", "--show-toplevel"], git::READ_TIMEOUT).await
+        {
+            Ok(top) => PathBuf::from(top.trim()),
+            Err(_) => path.clone(),
+        };
+        worktree::remove(&repo, &root, branch).await?;
         sessions::clear_worktree(&self.db, session_id)?;
         Ok(())
     }

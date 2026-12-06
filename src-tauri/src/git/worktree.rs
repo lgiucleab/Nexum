@@ -1,7 +1,7 @@
 //! Git worktrees for sessions: each one gets its own folder and a `nexum/`
 //! branch, so agents working in parallel never touch the same files.
 
-use super::{GitError, READ_TIMEOUT, run};
+use super::{GitError, READ_TIMEOUT, WRITE_TIMEOUT, run};
 use std::ffi::OsStr;
 use std::path::Path;
 
@@ -47,8 +47,13 @@ pub async fn branch_exists(repo: &Path, branch: &str) -> bool {
     .is_ok()
 }
 
-/// Creates a worktree at `path` on a new `branch` from HEAD.
+/// Creates a worktree at `path` on a new `branch` from HEAD. If git fails
+/// after making the branch (a checkout error, a timeout), the branch and
+/// any partial folder are removed again; an existing branch is never touched.
 pub async fn add(repo: &Path, path: &Path, branch: &str) -> Result<(), GitError> {
+    if branch_exists(repo, branch).await {
+        return Err(GitError::Failed(format!("branch {branch} already exists")));
+    }
     let args: [&OsStr; 6] = [
         "worktree".as_ref(),
         "add".as_ref(),
@@ -57,7 +62,12 @@ pub async fn add(repo: &Path, path: &Path, branch: &str) -> Result<(), GitError>
         path.as_os_str(),
         "HEAD".as_ref(),
     ];
-    run(repo, &args, READ_TIMEOUT).await.map(|_| ())
+    if let Err(e) = run(repo, &args, WRITE_TIMEOUT).await {
+        let _ = remove(repo, path, branch).await;
+        let _ = std::fs::remove_dir_all(path);
+        return Err(e);
+    }
+    Ok(())
 }
 
 /// Removes the worktree at `path` and deletes its branch, uncommitted work
@@ -70,7 +80,7 @@ pub async fn remove(repo: &Path, path: &Path, branch: &str) -> Result<(), GitErr
             "--force".as_ref(),
             path.as_os_str(),
         ];
-        run(repo, &args, READ_TIMEOUT).await?;
+        run(repo, &args, WRITE_TIMEOUT).await?;
     }
     if branch_exists(repo, branch).await {
         run(repo, &["branch", "-D", branch], READ_TIMEOUT).await?;
@@ -135,6 +145,36 @@ mod tests {
         // Removing again (folder already gone) is not an error.
         remove(repo.path(), &path, "nexum/x").await.unwrap();
         git(repo.path(), &["status"]);
+    }
+
+    #[tokio::test]
+    async fn failed_add_leaves_no_branch() {
+        let repo = repo_with_commit();
+        // A required smudge filter that fails: git makes the branch, then the checkout fails.
+        git(repo.path(), &["config", "filter.bad.clean", "cat"]);
+        git(repo.path(), &["config", "filter.bad.smudge", "false"]);
+        git(repo.path(), &["config", "filter.bad.required", "true"]);
+        std::fs::write(repo.path().join(".gitattributes"), "*.txt filter=bad\n").unwrap();
+        git(repo.path(), &["add", "-A"]);
+        git(repo.path(), &["commit", "-q", "-m", "attrs"]);
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("wt");
+        assert!(add(repo.path(), &path, "nexum/x").await.is_err());
+        assert!(!has_branch(repo.path(), "nexum/x"));
+        assert!(!path.exists());
+    }
+
+    #[tokio::test]
+    async fn add_never_deletes_an_existing_branch() {
+        let repo = repo_with_commit();
+        git(repo.path(), &["branch", "nexum/x"]);
+        let d = tempfile::tempdir().unwrap();
+        assert!(
+            add(repo.path(), &d.path().join("wt"), "nexum/x")
+                .await
+                .is_err()
+        );
+        assert!(has_branch(repo.path(), "nexum/x"));
     }
 
     #[tokio::test]

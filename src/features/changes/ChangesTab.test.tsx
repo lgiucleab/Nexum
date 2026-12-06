@@ -113,3 +113,10 @@ test("files show name, folder and status letter", () => {
   expect(screen.getByText("M")).toHaveClass("text-amber");
   expect(screen.getByText("?")).toHaveClass("text-green");
 });
+
+test("git errors show their text instead of the init offer", () => {
+  useApp.setState({ gitOutput: { "p:p1": { code: "git.missing", message: "spawn failed" } } });
+  render(<ChangesTab />);
+  expect(screen.getByText(/Git isn't installed/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Initialize git" })).toBeNull();
+});

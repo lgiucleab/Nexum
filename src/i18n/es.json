@@ -31,7 +31,7 @@
     "git": {
       "missing": "Git no está instalado o Nexum no lo encuentra.",
       "not_repo": "Esta carpeta no es un repositorio git.",
-      "failed": "Git no pudo hacerlo. Los detalles están en el panel Cambios.",
+      "failed": "Git no pudo hacerlo.",
       "timeout": "Git tardó demasiado y se detuvo.",
       "empty_message": "Escribe primero un mensaje de commit.",
       "no_changes": "No hay cambios para hacer commit."

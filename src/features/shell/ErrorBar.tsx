@@ -15,7 +15,13 @@ export function ErrorBar() {
       role="alert"
       className="flex flex-none items-center gap-2 border-b border-red/30 bg-red/10 px-3.5 py-1.5 text-[12px] text-[#fecaca]"
     >
-      <span className="flex-1">{t(key)}</span>
+      <span className="flex-1">
+        {t(key)}
+        {/* Git's own words are the useful part of a failure, and only the backend has them. */}
+        {error.code === "git.failed" && error.message && (
+          <span className="ml-2 font-mono text-[11px]">{error.message}</span>
+        )}
+      </span>
       <button
         type="button"
         onClick={dismissError}

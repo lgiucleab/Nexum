@@ -8,7 +8,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { BranchIcon, CheckIcon, ChevronIcon, XIcon } from "../../components/icons";
-import type { GitTarget } from "../../lib/api";
+import type { TFunction } from "i18next";
+import type { ApiError, GitTarget } from "../../lib/api";
 import { findSession, panelTarget, targetKey, useApp } from "../../stores/app";
 import { ChangedFiles } from "./ChangedFiles";
 import { WorktreeCard } from "./WorktreeCard";
@@ -59,6 +60,8 @@ function Changes({ target }: { target: GitTarget }) {
     }
   }
 
+  if ((st === undefined || st === "loading") && error)
+    return <GitError text={errorText(error, t)} target={target} />;
   if (st === undefined || st === "loading")
     return <p className="px-3.5 py-2 text-[12px] text-faint">{t("changes.loading")}</p>;
   if (st === null)
@@ -164,15 +167,16 @@ function Changes({ target }: { target: GitTarget }) {
           {t("changes.push")}
         </button>
       </div>
-      {error && (
-        <GitError
-          text={error.code === "git.failed" ? error.message : t(`errors.${error.code}`)}
-          target={target}
-        />
-      )}
+      {error && <GitError text={errorText(error, t)} target={target} />}
       {sessionId && <WorktreeCard sessionId={sessionId} />}
     </div>
   );
+}
+
+/** Git's or the CLI's own text for a failure, else the translated message. */
+function errorText(error: ApiError, t: TFunction): string {
+  const own = (error.code === "git.failed" || error.code === "cli.failed") && error.message;
+  return own || t(`errors.${error.code}`);
 }
 
 /** Git's last error for the target, dismissable. */

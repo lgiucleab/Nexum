@@ -14,6 +14,9 @@ use std::time::Duration;
 
 /// How long a local read may take.
 pub const READ_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long commands that write may take (hooks, signing, big checkouts):
+/// killing them midway would leave `.git/index.lock` behind.
+pub const WRITE_TIMEOUT: Duration = Duration::from_secs(120);
 /// How long pull and push may take (network).
 pub const NETWORK_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -99,6 +102,13 @@ async fn run_full(
     stdin: Option<&str>,
 ) -> Result<String, GitError> {
     use tokio::io::AsyncWriteExt;
+    // Spawning in a missing folder also fails with NotFound: not "git is missing".
+    if !dir.is_dir() {
+        return Err(GitError::Failed(format!(
+            "folder not found: {}",
+            dir.display()
+        )));
+    }
     let mut cmd = command_for(program, dir, args);
     if stdin.is_some() {
         cmd.stdin(std::process::Stdio::piped());
@@ -252,9 +262,9 @@ pub async fn diff_for_message(dir: &Path) -> Result<String, GitError> {
 /// Stages everything and commits it; the message goes through stdin so
 /// newlines and quotes reach git untouched.
 pub async fn commit_all(dir: &Path, message: &str) -> Result<(), GitError> {
-    run(dir, &["add", "-A"], READ_TIMEOUT).await?;
+    run(dir, &["add", "-A"], WRITE_TIMEOUT).await?;
     let args: Vec<&OsStr> = ["commit", "-q", "-F", "-"].iter().map(OsStr::new).collect();
-    run_full(OsStr::new(GIT), dir, &args, READ_TIMEOUT, Some(message))
+    run_full(OsStr::new(GIT), dir, &args, WRITE_TIMEOUT, Some(message))
         .await
         .map(|_| ())
 }
@@ -421,6 +431,14 @@ mod tests {
             .get_envs()
             .find(|(k, _)| *k == "GIT_TERMINAL_PROMPT");
         assert_eq!(prompt.and_then(|(_, v)| v), Some(std::ffi::OsStr::new("0")));
+    }
+
+    #[tokio::test]
+    async fn missing_folder_is_not_missing_git() {
+        let d = tempfile::tempdir().unwrap();
+        let gone = d.path().join("gone");
+        let err = status(&gone).await.unwrap_err();
+        assert!(matches!(err, GitError::Failed(_)), "{err:?}");
     }
 
     #[tokio::test]

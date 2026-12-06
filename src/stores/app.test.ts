@@ -471,3 +471,15 @@ test("panel follows the focused pane", async () => {
   useApp.setState({ activeProject: null });
   expect(panelTarget(useApp.getState())).toBeNull();
 });
+
+test("a status error is not shown as not a repository", async () => {
+  await useApp.getState().load();
+  impl.gitStatus = () => Promise.reject({ code: "git.missing", message: "no git" });
+  await useApp.getState().refreshGit({ projectId: "p1" });
+  expect(useApp.getState().git["p:p1"]).toBeUndefined();
+  expect(useApp.getState().gitOutput["p:p1"]?.code).toBe("git.missing");
+  // A later success clears the stale error.
+  impl.gitStatus = () => status();
+  await useApp.getState().refreshGit({ projectId: "p1" });
+  expect(useApp.getState().gitOutput["p:p1"]).toBeUndefined();
+});
