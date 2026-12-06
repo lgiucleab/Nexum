@@ -23,7 +23,7 @@ export function ProjectGroup({ project, drafting, onNewSession, children }: Prop
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         className="flex w-full items-center gap-1 px-3.5 pt-2 pb-1 text-left font-semibold"
-        title={project.path}
+        title={project.path ?? undefined}
       >
         <ChevronIcon className={cn("text-faint transition-transform", open && "rotate-90")} />
         <span className="truncate">{project.name}</span>

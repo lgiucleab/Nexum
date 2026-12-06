@@ -252,8 +252,8 @@ pub fn app_status(state: State<'_, AppState>) -> Result<(), ApiError> {
 /// The folder a project's terminals start in.
 fn project_dir(ready: &Ready, id: Uuid) -> Result<PathBuf, ApiError> {
     Ok(projects::get(&ready.db, id)?
-        .ok_or(ServiceError::NotFound(id))?
-        .path)
+        .and_then(|p| p.path)
+        .ok_or(ServiceError::NotFound(id))?)
 }
 
 /// Opens the user's shell in a PTY, in the project's folder when one is

@@ -144,8 +144,8 @@ impl SessionService {
             return Ok(sessions::create(&self.db, new)?);
         }
         let repo = projects::get(&self.db, new.project_id)?
-            .ok_or(ServiceError::NotFound(new.project_id))?
-            .path;
+            .and_then(|p| p.path)
+            .ok_or(ServiceError::NotFound(new.project_id))?;
         let path = data_dir.join("worktrees").join(Uuid::now_v7().to_string());
         std::fs::create_dir_all(data_dir.join("worktrees")).map_err(StorageError::from)?;
         // Listed once, so the name check needs no git call per candidate.
@@ -216,8 +216,8 @@ impl SessionService {
             return Err(ServiceError::Busy(session_id));
         }
         let repo = projects::get(&self.db, session.project_id)?
-            .ok_or(ServiceError::NotFound(session.project_id))?
-            .path;
+            .and_then(|p| p.path)
+            .ok_or(ServiceError::NotFound(session.project_id))?;
         // The stored folder may be a subfolder of the checkout (see `create`).
         let root = match git::run(path, &["rev-parse", "--show-toplevel"], git::READ_TIMEOUT).await
         {
@@ -350,9 +350,10 @@ impl SessionService {
         if let Some(w) = &session.worktree_path {
             return Ok(w.clone());
         }
-        let project = projects::get(&self.db, session.project_id)?
-            .ok_or(ServiceError::NotFound(session.project_id))?;
-        Ok(project.path)
+        // A project synced from another device has no folder here yet.
+        projects::get(&self.db, session.project_id)?
+            .and_then(|p| p.path)
+            .ok_or(ServiceError::NotFound(session.project_id))
     }
 
     /// Answers a pending permission request; `AlwaysAllow` also stores a rule.

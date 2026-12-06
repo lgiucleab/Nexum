@@ -51,7 +51,7 @@ export type Account = {
 export type AccountStatus = { signedIn: boolean; method: string | null };
 
 /** A project folder. */
-export type Project = { id: string; name: string; path: string; createdAt: number };
+export type Project = { id: string; name: string; path: string | null; createdAt: number };
 
 /** A session (`sessions::Session`). */
 export type Session = {

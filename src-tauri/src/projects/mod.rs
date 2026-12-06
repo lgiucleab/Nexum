@@ -15,7 +15,8 @@ use uuid::Uuid;
 pub struct Project {
     pub id: Uuid,
     pub name: String,
-    pub path: PathBuf,
+    /// `None` = synced from another device, no folder chosen here yet.
+    pub path: Option<PathBuf>,
     pub created_at: i64,
 }
 
@@ -24,7 +25,7 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Project> {
     Ok(Project {
         id: uuid_from(&r.get::<_, String>(0)?)?,
         name: r.get(1)?,
-        path: PathBuf::from(r.get::<_, String>(2)?),
+        path: r.get::<_, Option<String>>(2)?.map(PathBuf::from),
         created_at: r.get(3)?,
     })
 }
@@ -38,13 +39,13 @@ pub fn add(db: &Db, path: &Path) -> Result<Project, StorageError> {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| path.display().to_string()),
-        path: path.to_path_buf(),
+        path: Some(path.to_path_buf()),
         created_at: now_ms(),
     };
     db.tx(|c| {
         c.execute(
             "INSERT INTO projects (id, name, path, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)",
-            params![p.id.to_string(), p.name, path_text(&p.path)?, p.created_at],
+            params![p.id.to_string(), p.name, path_text(path)?, p.created_at],
         )?;
         outbox::enqueue(c, p.id, RecordKind::Project, false)
     })?;

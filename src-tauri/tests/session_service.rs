@@ -225,7 +225,11 @@ async fn always_allow_rule_auto_answers() {
     let e = env(&["@perm.jsonl"]);
     let s = e.session();
     // The recording writes /PROJECT/perm.txt: point it inside this project.
-    let folder = projects::get(&e.db, s.project_id).unwrap().unwrap().path;
+    let folder = projects::get(&e.db, s.project_id)
+        .unwrap()
+        .unwrap()
+        .path
+        .unwrap();
     let inside = serde_json::to_string(&folder.join("perm.txt")).unwrap();
     let fixture = std::fs::read_to_string(common::claude_fixture("perm_allow.jsonl")).unwrap();
     std::fs::write(
@@ -750,7 +754,11 @@ async fn write_commit_message_without_changes() {
 async fn worktree_for_a_subfolder_project_starts_in_the_subfolder() {
     let e = env(&[]);
     let req = e.worktree_request(false);
-    let root = projects::get(&e.db, req.project_id).unwrap().unwrap().path;
+    let root = projects::get(&e.db, req.project_id)
+        .unwrap()
+        .unwrap()
+        .path
+        .unwrap();
     std::fs::create_dir_all(root.join("packages/app")).unwrap();
     std::fs::write(root.join("packages/app/main.rs"), "fn main() {}\n").unwrap();
     git(&root, &["add", "-A"]);
