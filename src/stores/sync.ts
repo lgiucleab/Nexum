@@ -18,6 +18,7 @@ import type {
   SyncStatus,
 } from "../lib/api";
 import { useApp } from "./app";
+import { useSetup } from "./setup";
 
 /** How often pending approvals and the join are checked. */
 const POLL_MS = 5000;
@@ -35,6 +36,8 @@ export type SyncState = {
   mergePairs: MergePair[] | null;
   /** The next successful sync should offer the merge (after a join or recovery). */
   mergeDue: boolean;
+  /** The next successful sync (after the merge) should check this device's CLIs. */
+  setupDue: boolean;
   progress: { pushed: number; total: number } | null;
   /** When the last cycle succeeded (this session). */
   lastSync: number | null;
@@ -66,6 +69,8 @@ export type SyncActions = {
   wipe(): Promise<void>;
   startAgain(): Promise<void>;
   loadMerge(): Promise<void>;
+  /** After each successful sync: the merge first, then the new-device setup. */
+  synced(): Promise<void>;
   merge(picks: MergePair[]): Promise<void>;
   /** Starts listening to engine events and polling; returns a stop function. */
   init(): () => void;
@@ -81,6 +86,7 @@ export const initialSync: SyncState = {
   devices: [],
   mergePairs: null,
   mergeDue: false,
+  setupDue: false,
   progress: null,
   lastSync: null,
   stopped: null,
@@ -195,7 +201,7 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
 
     async finishJoin() {
       await busy(api.syncJoinFinish);
-      set({ joinState: null, mergeDue: true, stopped: null });
+      set({ joinState: null, mergeDue: true, setupDue: true, stopped: null });
       await get().refresh();
     },
 
@@ -223,7 +229,7 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
       set({ busy: true });
       try {
         await api.syncRecover(text);
-        set({ mergeDue: true, stopped: null });
+        set({ mergeDue: true, setupDue: true, stopped: null });
         await get().refresh();
         return true;
       } catch (e) {
@@ -264,6 +270,15 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
       }
     },
 
+    async synced() {
+      set({ lastSync: Date.now(), progress: null });
+      if (get().mergeDue) await get().loadMerge();
+      else if (get().setupDue) {
+        set({ setupDue: false });
+        await useSetup.getState().autoOpen();
+      }
+    },
+
     async merge(picks) {
       await busy(() => api.syncMerge(picks));
       set({ mergePairs: null });
@@ -282,10 +297,7 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
           fail(e.payload);
         }),
         listen("sync://changed", () => void useApp.getState().load()),
-        listen("sync://synced", () => {
-          set({ lastSync: Date.now(), progress: null });
-          if (get().mergeDue) void get().loadMerge();
-        }),
+        listen("sync://synced", () => void get().synced()),
       ];
       let tick = 0;
       const timer = setInterval(() => {
@@ -295,7 +307,10 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
         const active = get().dialogOpen || get().pending.length > 0;
         if (active || ++tick % 6 === 0) void get().loadPending();
       }, POLL_MS);
-      void get().refresh();
+      // On start, a signed-in device checks its CLIs once.
+      void get()
+        .refresh()
+        .then(() => ready() && useSetup.getState().autoOpen());
       return () => {
         clearInterval(timer);
         for (const u of unlisten) void u.then((f) => f());
