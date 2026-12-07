@@ -195,6 +195,18 @@ async fn callback_with_right_state_gives_the_code() {
 }
 
 #[tokio::test]
+async fn repeated_callback_still_gets_the_page_and_first_code_wins() {
+    // Browsers sometimes load the redirect twice (a prefetch, then the real
+    // navigation); the second load must not hit a closed port.
+    let (addr, rx) = listen_once(0..=0, "Close this tab").await.unwrap();
+    hit(addr, "/callback?code=first&state=s1").await;
+    let again = hit(addr, "/callback?code=second&state=s1").await;
+    assert!(again.starts_with("HTTP/1.1 200"), "{again}");
+    assert!(again.contains("Close this tab"));
+    assert_eq!(rx.await.unwrap().code_for("s1").unwrap(), "first");
+}
+
+#[tokio::test]
 async fn listener_binds_loopback_only() {
     let (addr, _rx) = listen_once(0..=0, "ok").await.unwrap();
     assert!(addr.ip().is_loopback());

@@ -37,6 +37,9 @@ pub const REDIRECT_PORTS: RangeInclusive<u16> = 53682..=53691;
 const REFRESH_MARGIN_S: i64 = 60;
 /// How long the loopback listener waits for the browser.
 pub const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+
+/// How long the listener keeps answering after the first callback.
+const CALLBACK_LINGER: Duration = Duration::from_secs(30);
 /// Name of the token row in `sync_secrets`.
 const TOKENS: &str = "session_tokens";
 /// How long one sign-in server call may take.
@@ -112,8 +115,9 @@ impl Callback {
 
 /// Listens on 127.0.0.1 only, on the first free port in `ports` (`0..=0` =
 /// any port), for one `GET /callback`. It answers that request with
-/// `page_text` (translated by the frontend) and other paths with 404, then
-/// stops. Gives up after `SIGN_IN_TIMEOUT` (the receiver then errors).
+/// `page_text` (translated by the frontend) and other paths with 404, sends
+/// the first callback, then keeps answering repeats for `CALLBACK_LINGER`
+/// before it stops. Gives up after `SIGN_IN_TIMEOUT` (the receiver then errors).
 pub async fn listen_once(
     ports: RangeInclusive<u16>,
     page_text: &str,
@@ -134,44 +138,56 @@ pub async fn listen_once(
     );
     let (tx, rx) = oneshot::channel();
     tokio::spawn(async move {
-        let _ = tokio::time::timeout(SIGN_IN_TIMEOUT, async {
+        let first = tokio::time::timeout(SIGN_IN_TIMEOUT, async {
             loop {
-                let Ok((mut sock, _)) = listener.accept().await else {
-                    continue;
-                };
-                let Some(target) = read_target(&mut sock).await else {
-                    continue;
-                };
-                let Ok(url) = Url::parse(&format!("http://127.0.0.1{target}")) else {
-                    continue;
-                };
-                if url.path() != "/callback" {
-                    let _ = sock
-                        .write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
-                        .await;
-                    continue;
+                if let Some(cb) = serve_one(&listener, &page).await {
+                    return cb;
                 }
-                let mut cb = Callback::default();
-                for (k, v) in url.query_pairs() {
-                    match &*k {
-                        "code" => cb.code = Some(v.into_owned()),
-                        "state" => cb.state = Some(v.into_owned()),
-                        "error" => cb.error = Some(v.into_owned()),
-                        _ => {}
-                    }
-                }
-                let resp = format!(
-                    "HTTP/1.1 200 OK\r\ncontent-type: text/html; charset=utf-8\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{page}",
-                    page.len()
-                );
-                let _ = sock.write_all(resp.as_bytes()).await;
-                let _ = tx.send(cb);
-                return;
+            }
+        })
+        .await;
+        let Ok(cb) = first else { return };
+        let _ = tx.send(cb);
+        // Browsers sometimes load the redirect twice (a prefetch, then the
+        // real navigation): keep answering with the same page for a while.
+        // Only the first code is used.
+        let _ = tokio::time::timeout(CALLBACK_LINGER, async {
+            loop {
+                serve_one(&listener, &page).await;
             }
         })
         .await;
     });
     Ok((addr, rx))
+}
+
+/// Answers one request: `/callback` gets `page` and its query is returned;
+/// anything else gets 404 and `None`.
+async fn serve_one(listener: &TcpListener, page: &str) -> Option<Callback> {
+    let (mut sock, _) = listener.accept().await.ok()?;
+    let target = read_target(&mut sock).await?;
+    let url = Url::parse(&format!("http://127.0.0.1{target}")).ok()?;
+    if url.path() != "/callback" {
+        let _ = sock
+            .write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+            .await;
+        return None;
+    }
+    let mut cb = Callback::default();
+    for (k, v) in url.query_pairs() {
+        match &*k {
+            "code" => cb.code = Some(v.into_owned()),
+            "state" => cb.state = Some(v.into_owned()),
+            "error" => cb.error = Some(v.into_owned()),
+            _ => {}
+        }
+    }
+    let resp = format!(
+        "HTTP/1.1 200 OK\r\ncontent-type: text/html; charset=utf-8\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{page}",
+        page.len()
+    );
+    let _ = sock.write_all(resp.as_bytes()).await;
+    Some(cb)
 }
 
 /// The request target of an HTTP request line, read with a short timeout.
