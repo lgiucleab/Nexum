@@ -22,6 +22,7 @@ import { ApproveDevice } from "../sync/ApproveDevice";
 import { SyncDialog } from "../sync/SyncSettings";
 import { AccountDialog } from "./AccountDialog";
 import { AccountRing } from "./AccountRing";
+import { useSetup } from "../../stores/setup";
 import { SignInDialog } from "./SignInDialog";
 
 /** The rail column. */
@@ -36,6 +37,12 @@ export function Rail() {
   const setScreen = useApp((s) => s.setScreen);
   const [dialog, setDialog] = useState<{ editing: Account | null } | null>(null);
   const [signIn, setSignIn] = useState<Account | null>(null);
+  /** Signs in, or opens "Set up this device" when the CLI is missing here. */
+  const startSignIn = (a: Account) =>
+    void useSetup
+      .getState()
+      .readyToSignIn(a.client)
+      .then((ok) => ok && setSignIn(a));
   const setSyncOpen = useSync((s) => s.setDialogOpen);
 
   /** Whether the account is known to have no login on this device. */
@@ -85,7 +92,7 @@ export function Rail() {
           </Tip>
           <DropdownMenuContent side="right" align="start">
             <DropdownMenuLabel>{a.name}</DropdownMenuLabel>
-            <DropdownMenuItem onSelect={() => setSignIn(a)}>
+            <DropdownMenuItem onSelect={() => startSignIn(a)}>
               {t(signedOut(a) ? "accounts.signInHere" : "accounts.signIn")}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void refreshAccount(a.id)}>
@@ -140,6 +147,9 @@ export function Rail() {
           <DropdownMenuItem onSelect={() => setLanguage("es")}>{t("settings.es")}</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setSyncOpen(true)}>{t("sync.menu")}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => useSetup.getState().show()}>
+            {t("setup.openFromSettings")}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {dialog && (
@@ -148,7 +158,7 @@ export function Rail() {
           editing={dialog.editing}
           onOpenChange={(o) => !o && setDialog(null)}
           // The default login may already be signed in; check it instead of asking again.
-          onAdded={(a) => (a.configDir === null ? void refreshAccount(a.id) : setSignIn(a))}
+          onAdded={(a) => (a.configDir === null ? void refreshAccount(a.id) : startSignIn(a))}
         />
       )}
       {signIn && <SignInDialog account={signIn} onClose={() => setSignIn(null)} />}

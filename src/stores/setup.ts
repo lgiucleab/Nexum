@@ -51,6 +51,11 @@ export type SetupStore = {
   markSignedIn(accountId: string): void;
   /** Re-checks one CLI (after an install ends) and updates its rows. */
   recheck(client: ClientKind): Promise<void>;
+  /**
+   * Before a sign-in: true if `client`'s CLI is installed here. If not, opens
+   * this dialog (where it can be installed) and returns false.
+   */
+  readyToSignIn(client: ClientKind): Promise<boolean>;
   /** Sets a CLI's rows to `installing` while its install terminal runs. */
   setInstalling(client: ClientKind): void;
 };
@@ -115,6 +120,12 @@ export const useSetup = create<SetupStore>()((set, get) => ({
     );
     const byId = new Map(fresh.map((r) => [r.account.id, r]));
     set({ rows: get().rows.map((r) => byId.get(r.account.id) ?? r) });
+  },
+
+  async readyToSignIn(client) {
+    if ((await api.clientsCheck(client)).installed) return true;
+    get().show();
+    return false;
   },
 
   setInstalling(client) {

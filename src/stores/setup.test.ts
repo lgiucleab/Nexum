@@ -124,3 +124,16 @@ test("closes when every account is signed in", async () => {
   useSetup.getState().markSignedIn("g");
   expect(useSetup.getState().open).toBe(false);
 });
+
+test("signing in with a missing CLI opens setup instead", async () => {
+  useApp.setState({ accounts: [acct("a", "codex")] });
+  checks = { codex: missing };
+  expect(await useSetup.getState().readyToSignIn("codex")).toBe(false);
+  expect(useSetup.getState().open).toBe(true);
+});
+
+test("signing in with an installed CLI goes ahead", async () => {
+  checks = { claude: installed };
+  expect(await useSetup.getState().readyToSignIn("claude")).toBe(true);
+  expect(useSetup.getState().open).toBe(false);
+});
