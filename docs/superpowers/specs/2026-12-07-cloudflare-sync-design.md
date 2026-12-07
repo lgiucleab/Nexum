@@ -24,7 +24,7 @@ The owner wants the whole sync backend on Cloudflare: storage, live "pull now" p
 ## Anti-goals
 
 - Any paid Cloudflare feature, or anything that bills automatically when a limit is passed.
-- The server seeing content, names, emails or anything it doesn't need. The Worker stores only the provider's numeric/opaque user id.
+- The server seeing synced content or anything it doesn't need. Better Auth stores only what its user table requires (provider id, email, name); sync storage holds ciphertext only.
 - Secrets (OAuth client secrets, the token-signing secret) in chat, the repo, `sync.toml` or logs.
 
 ## Constraints
@@ -103,7 +103,7 @@ The owner wants the whole sync backend on Cloudflare: storage, live "pull now" p
 
 ### Client changes (Rust)
 
-- `sync.toml` becomes one public line, `sync_url = "https://nexum-sync.….workers.dev"`, and `SyncConfig` has one field.
+- `sync.toml` becomes two public lines, `sync_url` and `client_id` (the Nexum OAuth client registered in Better Auth).
 - `auth.rs`:
   - The Clerk URLs become Better Auth's authorize, token and revoke endpoints.
   - Revoke on sign-out.
