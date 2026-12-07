@@ -2,7 +2,8 @@
 //! Store writes call `enqueue` in the same transaction as the change, so a
 //! record is queued if and only if its change was committed.
 
-use crate::storage::{enum_text, now_ms};
+use super::records;
+use crate::storage::{enum_text, now_ms, stamp_after};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -29,6 +30,12 @@ pub enum RecordKind {
 /// Queues record `id` for the next push; `deleted` queues a deletion marker.
 /// One entry per record: a later change replaces the earlier entry, since the
 /// push always sends the record's current state. A no-op while sync is off.
+///
+/// A deletion must be queued BEFORE the row is deleted: its `queued_at`
+/// becomes the marker's `updated_at`, stamped after the row's stored version
+/// (see `storage::stamp_after`), so the marker outranks a copy pulled from a
+/// device whose clock runs ahead. A deletion for a row that doesn't exist is
+/// not queued (there was nothing to delete).
 pub fn enqueue(
     conn: &Connection,
     id: Uuid,
@@ -38,11 +45,19 @@ pub fn enqueue(
     if !is_enabled(conn)? {
         return Ok(());
     }
+    let queued_at = if deleted {
+        match records::version(conn, id, kind)? {
+            Some(v) => stamp_after(Some(v)),
+            None => return Ok(()),
+        }
+    } else {
+        now_ms()
+    };
     conn.execute(
         "INSERT INTO sync_outbox (record_id, kind, deleted, queued_at) VALUES (?1, ?2, ?3, ?4)
          ON CONFLICT (record_id) DO UPDATE SET
              kind = excluded.kind, deleted = excluded.deleted, queued_at = excluded.queued_at",
-        params![id.to_string(), enum_text(&kind), deleted, now_ms()],
+        params![id.to_string(), enum_text(&kind), deleted, queued_at],
     )?;
     Ok(())
 }

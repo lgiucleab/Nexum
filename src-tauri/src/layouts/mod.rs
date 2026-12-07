@@ -1,7 +1,7 @@
 //! Split-grid layouts, one per project: which session, terminal or command
 //! each pane shows. The panes are kept as JSON the frontend owns.
 
-use crate::storage::{Db, StorageError, now_ms, uuid_from};
+use crate::storage::{Db, StorageError, next_stamp, uuid_from};
 use crate::sync::outbox::{self, RecordKind};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -52,7 +52,13 @@ pub fn save(db: &Db, layout: &Layout) -> Result<(), StorageError> {
              ON CONFLICT (project_id) DO UPDATE SET
                  kind = excluded.kind, panes_json = excluded.panes_json, updated_at = excluded.updated_at
              RETURNING id",
-            params![Uuid::now_v7().to_string(), layout.project_id.to_string(), layout.kind, panes, now_ms()],
+            params![
+                Uuid::now_v7().to_string(),
+                layout.project_id.to_string(),
+                layout.kind,
+                panes,
+                next_stamp(c, "layouts", "project_id", &layout.project_id.to_string())?
+            ],
             |r| r.get(0),
         )?;
         outbox::enqueue(c, uuid_from(&id)?, RecordKind::Layout, false)

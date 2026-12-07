@@ -27,7 +27,7 @@ use uuid::Uuid;
 
 use super::SyncError;
 use super::crypto::{KemKeyPair, SignKeyPair, open, seal};
-use super::keys::{EpochKeys, TrustPin, VerifiedTrust, accept_handout};
+use super::keys::{EpochKeys, Handout, TrustPin, VerifiedTrust, accept_handout};
 use super::outbox::RecordKind;
 use super::records::{self, Body, RemoteRecord, record_aad};
 use super::transport::{PULL_MAX, PUSH_MAX, SyncTransport};
@@ -162,6 +162,26 @@ pub struct PullReport {
 /// and the rows with nothing to send.
 type SealedBatch<'a> = (u32, Vec<(&'a Queued, RemoteRecord)>, Vec<&'a Queued>);
 
+/// What `fetch_handouts` found for the wanted epoch.
+enum Handed {
+    /// Its key is held now.
+    Held,
+    /// No handout for it is addressed to this device.
+    Missing,
+    /// A handout exists but failed its checks, even with a fresh trust list.
+    Unverified,
+}
+
+/// One pulled record after `open_all`.
+enum Opened {
+    /// Decrypted and parsed.
+    Body(Body),
+    /// No key for its epoch.
+    NoKey,
+    /// Decrypted, but the body is JSON this version can't read.
+    Unreadable,
+}
+
 /// One outbox row.
 struct Queued {
     id: Uuid,
@@ -200,7 +220,8 @@ impl Engine {
 
     /// Syncs on every signal until the channel closes (`Ok`) or the data was
     /// wiped or this device removed (`Err`). Other errors are reported to the
-    /// sink and the loop waits for the next signal.
+    /// sink and the loop waits for the next signal. A failed push still pulls,
+    /// so a push problem never stops this device from receiving changes.
     pub async fn run(&self, mut signals: mpsc::Receiver<Signal>) -> Result<(), SyncError> {
         loop {
             // shortcut: polls every 120 s whether or not Realtime is up (an
@@ -210,14 +231,13 @@ impl Engine {
             }
             // Coalesce a burst (say, many local changes) into one cycle.
             while signals.try_recv().is_ok() {}
-            let result = match self.push_once().await {
-                Ok(_) => self.pull_once().await.map(|_| ()),
-                Err(e) => Err(e),
-            };
-            if let Err(e) = result {
-                self.sink.error(&e);
-                if matches!(e, SyncError::Wiped | SyncError::Removed) {
-                    return Err(e);
+            let pushed = self.push_once().await.map(|_| ());
+            for result in [pushed, self.pull_once().await.map(|_| ())] {
+                if let Err(e) = result {
+                    self.sink.error(&e);
+                    if matches!(e, SyncError::Wiped | SyncError::Removed) {
+                        return Err(e);
+                    }
                 }
             }
         }
@@ -270,8 +290,10 @@ impl Engine {
                 let current = self.transport.state().await?.current_epoch;
                 if current > epoch {
                     if !retried {
-                        if !self.fetch_handouts(current).await? {
-                            return Err(SyncError::Removed);
+                        match self.fetch_handouts(current).await? {
+                            Handed::Held => {}
+                            Handed::Missing => return Err(SyncError::Removed),
+                            Handed::Unverified => return Err(SyncError::Untrusted),
                         }
                         retried = true;
                         // Re-read the same window: the refused rows are still
@@ -280,7 +302,11 @@ impl Engine {
                     }
                 } else if current == epoch {
                     // Same epoch: refused by last-writer-wins or a final
-                    // deletion. The server's copy wins and comes back by pull.
+                    // deletion. Every local stamp is after the version it
+                    // replaces (`storage::stamp_after`), so this only happens
+                    // when another device wrote the record later (or deleted
+                    // it); that write got a newer change number, so it comes
+                    // back by pull and the local edit is rightly dropped.
                     self.db.tx(|c| dequeue(c, &refused))?;
                 }
             }
@@ -346,7 +372,8 @@ impl Engine {
 
     /// Encodes and seals `rows` under the newest epoch. Returns the epoch, the
     /// sealed records with their rows, and rows with nothing to send (the row
-    /// is gone, or a kind that is never queued).
+    /// is gone, or a kind that is never queued). A row that fails to encode
+    /// is reported to the sink and left queued, so it can't block the rest.
     fn seal_batch<'a>(&self, me: Uuid, rows: &'a [Queued]) -> Result<SealedBatch<'a>, SyncError> {
         // Bodies first, keys after: the database and key locks are never held
         // together, so they can't deadlock.
@@ -364,7 +391,8 @@ impl Engine {
                     },
                 };
                 match body {
-                    Some(b) => bodies.push((q, b)),
+                    Some(Ok(b)) => bodies.push((q, b)),
+                    Some(Err(e)) => self.sink.error(&e),
                     None => skip.push(q),
                 }
             }
@@ -377,7 +405,6 @@ impl Engine {
             .ok_or(SyncError::Removed)?;
         let mut sealed = Vec::with_capacity(bodies.len());
         for (q, body) in bodies {
-            let body: Body = body?;
             let plain = serde_json::to_vec(&body).expect("record body serializes");
             sealed.push((
                 q,
@@ -394,37 +421,86 @@ impl Engine {
     }
 
     /// Fetches this device's handouts and accepts those for epochs it lacks.
-    /// Handouts that fail the trust or signature check are ignored (the
-    /// server can withhold keys but not plant one). Returns whether `epoch`
-    /// is now held.
-    async fn fetch_handouts(&self, epoch: u32) -> Result<bool, SyncError> {
+    /// If one fails the signer check, the trust list may just be stale (a
+    /// device paired since): it is re-read from the server, verified against
+    /// the pinned root and history, and the handouts are tried again.
+    /// Handouts that still fail are ignored (the server can withhold keys but
+    /// not plant one).
+    async fn fetch_handouts(&self, epoch: u32) -> Result<Handed, SyncError> {
         let Some(me) = self.device_id() else {
-            return Ok(false);
+            return Ok(Handed::Missing);
         };
-        let handouts = self.transport.handouts(me).await?;
+        let handouts: Vec<Handout> = self
+            .transport
+            .handouts(me)
+            .await?
+            .into_iter()
+            .filter(|h| h.device == me)
+            .collect();
+        if self.accept_handouts(&handouts) {
+            self.refresh_trust().await?;
+            self.accept_handouts(&handouts);
+        }
+        let held = self
+            .read_keys()
+            .as_ref()
+            .is_some_and(|k| k.epochs.get(epoch).is_ok());
+        Ok(if held {
+            Handed::Held
+        } else if handouts.iter().any(|h| h.epoch == epoch) {
+            Handed::Unverified
+        } else {
+            Handed::Missing
+        })
+    }
+
+    /// Accepts the handouts for epochs not yet held. Returns whether any
+    /// failed its check.
+    fn accept_handouts(&self, handouts: &[Handout]) -> bool {
         let mut guard = self.keys.write().unwrap_or_else(|p| p.into_inner());
         let Some(k) = guard.as_mut() else {
-            return Ok(false);
+            return false;
         };
+        let mut failed = false;
         for h in handouts {
-            if h.device == k.device_id
-                && k.epochs.get(h.epoch).is_err()
-                && let Ok((e, key)) = accept_handout(&h, &k.trust, &k.kem)
-            {
-                k.epochs.insert(e, key);
+            if k.epochs.get(h.epoch).is_ok() {
+                continue;
+            }
+            match accept_handout(h, &k.trust, &k.kem) {
+                Ok((e, key)) => k.epochs.insert(e, key),
+                Err(_) => failed = true,
             }
         }
-        Ok(k.epochs.get(epoch).is_ok())
+        failed
+    }
+
+    /// Re-reads the trust list from the server and, if it verifies against
+    /// the root and extends the pinned history, makes it the trust and pin.
+    /// A list that is older or forked is `Untrusted`.
+    async fn refresh_trust(&self) -> Result<(), SyncError> {
+        let Some(list) = self.transport.trust_get().await? else {
+            return Ok(());
+        };
+        let mut guard = self.keys.write().unwrap_or_else(|p| p.into_inner());
+        let Some(k) = guard.as_mut() else {
+            return Ok(());
+        };
+        list.check_extends(&k.pin)
+            .map_err(|_| SyncError::Untrusted)?;
+        let root = k.trust.recovery().sign.clone();
+        k.trust = list.verify(&root).map_err(|_| SyncError::Untrusted)?;
+        k.pin = list.pin();
+        Ok(())
     }
 
     /// Opens every record. A record whose epoch key is missing (even after
-    /// fetching handouts) comes back with no body, to be parked. A record that
-    /// fails to decrypt is `Untrusted`; one that decrypts to unreadable JSON
-    /// is dropped (a trusted device wrote it, so it can't be fixed by retrying).
+    /// fetching handouts) is `NoKey`, to be parked. A record that fails to
+    /// decrypt is `Untrusted`; one that decrypts to JSON this version can't
+    /// read is `Unreadable`, to be parked as unknown (kept, never fatal).
     async fn open_all(
         &self,
         remote: Vec<RemoteRecord>,
-    ) -> Result<Vec<(RemoteRecord, Option<Body>)>, SyncError> {
+    ) -> Result<Vec<(RemoteRecord, Opened)>, SyncError> {
         let missing: BTreeSet<u32> = {
             let keys = self.read_keys();
             let Some(k) = keys.as_ref() else {
@@ -446,37 +522,47 @@ impl Engine {
         let mut out = Vec::with_capacity(remote.len());
         for r in remote {
             let Ok(key) = k.epochs.get(r.epoch) else {
-                out.push((r, None));
+                out.push((r, Opened::NoKey));
                 continue;
             };
             let plain = open(key, &record_aad(r.id, r.epoch), &r.sealed)
                 .map_err(|_| SyncError::Untrusted)?;
-            if let Ok(body) = serde_json::from_slice::<Body>(&plain) {
-                out.push((r, Some(body)));
-            }
+            let opened = match serde_json::from_slice::<Body>(&plain) {
+                Ok(body) => Opened::Body(body),
+                Err(_) => Opened::Unreadable,
+            };
+            out.push((r, opened));
         }
         Ok(out)
     }
 
-    /// Applies opened records; those with no body are parked as
-    /// `noepoch:<id>`. A record `apply` refuses as invalid (a header that
-    /// disagrees with its body) is skipped so one bad row can't stall sync.
+    /// Applies opened records. Those with no key are parked as
+    /// `noepoch:<id>` (the record), unreadable ones as `unknown:<id>` (the
+    /// record, still sealed, with a null body). A record `apply` refuses as
+    /// invalid (a header that disagrees with its body) is skipped so one bad
+    /// row can't stall sync.
     fn apply_all(
         &self,
         c: &Connection,
-        opened: Vec<(RemoteRecord, Option<Body>)>,
+        opened: Vec<(RemoteRecord, Opened)>,
     ) -> Result<usize, SyncError> {
         let mut n = 0;
-        for (remote, body) in opened {
+        for (remote, opened) in opened {
             let key = format!("noepoch:{}", remote.id);
-            let Some(body) = body else {
-                let value = serde_json::to_string(&remote).expect("record serializes");
-                c.execute(
-                    "INSERT INTO sync_state (key, value) VALUES (?1, ?2)
-                     ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-                    params![key, value],
-                )?;
-                continue;
+            let body = match opened {
+                Opened::Body(body) => body,
+                Opened::NoKey => {
+                    let value = serde_json::to_string(&remote).expect("record serializes");
+                    put_state(c, &key, &value)?;
+                    continue;
+                }
+                Opened::Unreadable => {
+                    c.execute("DELETE FROM sync_state WHERE key = ?1", [&key])?;
+                    let value = serde_json::json!({ "remote": remote, "body": null });
+                    put_state(c, &format!("unknown:{}", remote.id), &value.to_string())?;
+                    n += 1;
+                    continue;
+                }
             };
             c.execute("DELETE FROM sync_state WHERE key = ?1", [&key])?;
             match records::apply(c, &self.data_dir, remote, body) {
@@ -504,7 +590,7 @@ impl Engine {
             .open_all(parked)
             .await?
             .into_iter()
-            .filter(|(_, b)| b.is_some())
+            .filter(|(_, o)| !matches!(o, Opened::NoKey))
             .collect();
         if opened.is_empty() {
             return Ok(0);
@@ -535,16 +621,17 @@ impl Engine {
     }
 
     /// Compares the server's clock with this one. Beyond 5 minutes it warns
-    /// once per process and, if the server is ahead, moves this device's
-    /// stamps forward to the server's time (never backwards).
+    /// once per process and, if the server is ahead, makes new stamps follow
+    /// the server's time. Within 5 minutes the offset is cleared again, so a
+    /// clock fixed later (NTP) stops being shifted.
     fn check_skew(&self, server_now: i64) {
         let skew = server_now - chrono::Utc::now().timestamp_millis();
         if skew.abs() <= SKEW_WARN_MS {
+            storage::set_clock_offset(0);
             return;
         }
-        if skew > 0 {
-            storage::raise_clock_offset(skew);
-        }
+        // Negative (server behind) clamps to 0: local time is already later.
+        storage::set_clock_offset(skew);
         if !SKEW_WARNED.swap(true, Ordering::SeqCst) {
             self.sink.warning(Warning::ClockSkew);
         }
@@ -591,10 +678,15 @@ fn state_i64(c: &Connection, key: &str) -> rusqlite::Result<Option<i64>> {
 
 /// Stores an integer `sync_state` value.
 fn set_state(c: &Connection, key: &str, value: i64) -> rusqlite::Result<()> {
+    put_state(c, key, &value.to_string())
+}
+
+/// Stores a `sync_state` value.
+fn put_state(c: &Connection, key: &str, value: &str) -> rusqlite::Result<()> {
     c.execute(
         "INSERT INTO sync_state (key, value) VALUES (?1, ?2)
          ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-        params![key, value.to_string()],
+        params![key, value],
     )?;
     Ok(())
 }

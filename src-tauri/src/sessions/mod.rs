@@ -6,7 +6,9 @@ pub mod rules;
 pub mod service;
 
 use crate::adapters::ClientKind;
-use crate::storage::{Db, StorageError, enum_from, enum_text, now_ms, path_text, uuid_from};
+use crate::storage::{
+    Db, StorageError, enum_from, enum_text, next_stamp, now_ms, path_text, uuid_from,
+};
 use crate::sync::outbox::{self, RecordKind};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -201,7 +203,13 @@ pub fn set_options(
     db.tx(|c| {
         let n = c.execute(
             "UPDATE sessions SET model = ?2, effort = ?3, permission_mode = ?4, updated_at = ?5 WHERE id = ?1",
-            params![id.to_string(), model, effort, permission_mode, now_ms()],
+            params![
+                id.to_string(),
+                model,
+                effort,
+                permission_mode,
+                next_stamp(c, "sessions", "id", &id.to_string())?
+            ],
         )?;
         if n > 0 {
             outbox::enqueue(c, id, RecordKind::Session, false)?;
@@ -243,7 +251,11 @@ fn set(
         }
         let n = c.execute(
             &format!("UPDATE sessions SET {column} = ?2, updated_at = ?3 WHERE id = ?1"),
-            params![id.to_string(), value, now_ms()],
+            params![
+                id.to_string(),
+                value,
+                next_stamp(c, "sessions", "id", &id.to_string())?
+            ],
         )?;
         if n > 0 {
             outbox::enqueue(c, id, RecordKind::Session, false)?;

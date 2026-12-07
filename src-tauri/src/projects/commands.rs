@@ -77,9 +77,9 @@ pub fn get(db: &Db, id: Uuid) -> Result<Option<SavedCommand>, StorageError> {
 /// Forgets a saved command.
 pub fn remove(db: &Db, id: Uuid) -> Result<(), StorageError> {
     db.tx(|c| {
-        if c.execute("DELETE FROM commands WHERE id = ?1", [id.to_string()])? > 0 {
-            outbox::enqueue(c, id, RecordKind::Command, true)?;
-        }
+        // Queued first: the marker's stamp builds on the row's stored version.
+        outbox::enqueue(c, id, RecordKind::Command, true)?;
+        c.execute("DELETE FROM commands WHERE id = ?1", [id.to_string()])?;
         Ok(())
     })?;
     Ok(())

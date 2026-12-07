@@ -6,7 +6,9 @@ pub mod claude;
 pub mod login;
 
 use crate::adapters::{AccountRef, ClientKind};
-use crate::storage::{Db, StorageError, enum_from, enum_text, now_ms, path_text, uuid_from};
+use crate::storage::{
+    Db, StorageError, enum_from, enum_text, next_stamp, now_ms, path_text, uuid_from,
+};
 use crate::sync::outbox::{self, RecordKind};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -127,7 +129,12 @@ pub fn update(db: &Db, id: Uuid, name: &str, color: &str) -> Result<(), StorageE
     db.tx(|c| {
         let n = c.execute(
             "UPDATE accounts SET name = ?2, color = ?3, updated_at = ?4 WHERE id = ?1",
-            params![id.to_string(), name, color, now_ms()],
+            params![
+                id.to_string(),
+                name,
+                color,
+                next_stamp(c, "accounts", "id", &id.to_string())?
+            ],
         )?;
         // Nothing to sync if the account doesn't exist.
         if n > 0 {
@@ -153,9 +160,9 @@ pub fn remove(db: &Db, id: Uuid) -> Result<(), StorageError> {
         return Err(StorageError::InUse("account.in_use"));
     }
     db.tx(|c| {
-        if c.execute("DELETE FROM accounts WHERE id = ?1", [id.to_string()])? > 0 {
-            outbox::enqueue(c, id, RecordKind::Account, true)?;
-        }
+        // Queued first: the marker's stamp builds on the row's stored version.
+        outbox::enqueue(c, id, RecordKind::Account, true)?;
+        c.execute("DELETE FROM accounts WHERE id = ?1", [id.to_string()])?;
         Ok(())
     })?;
     Ok(())

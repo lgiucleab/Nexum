@@ -81,13 +81,14 @@ pub fn remove(db: &Db, id: Uuid) -> Result<(), StorageError> {
     db.tx(|c| {
         // Collected before the DELETE: the cascade destroys the child rows,
         // and with them the only record of their ids.
+        // Markers are queued before the DELETE too, since their stamp builds
+        // on each row's stored version; a missing project queues nothing.
         let children = records::children(c, id, RecordKind::Project)?;
-        if c.execute("DELETE FROM projects WHERE id = ?1", [id.to_string()])? > 0 {
-            outbox::enqueue(c, id, RecordKind::Project, true)?;
-            for (child, kind) in children {
-                outbox::enqueue(c, child, kind, true)?;
-            }
+        outbox::enqueue(c, id, RecordKind::Project, true)?;
+        for (child, kind) in children {
+            outbox::enqueue(c, child, kind, true)?;
         }
+        c.execute("DELETE FROM projects WHERE id = ?1", [id.to_string()])?;
         Ok(())
     })?;
     Ok(())

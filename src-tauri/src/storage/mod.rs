@@ -164,8 +164,9 @@ pub(crate) fn uuid_from(s: &str) -> rusqlite::Result<uuid::Uuid> {
     })
 }
 
-/// How far the sync server's clock is ahead of this one, in milliseconds
-/// (0 unless the sync engine saw a skew of more than 5 minutes).
+/// How far the sync server's clock is ahead of this one, in milliseconds:
+/// the latest skew the sync engine measured, or 0 when that is within 5
+/// minutes or the server is behind.
 static CLOCK_OFFSET_MS: AtomicI64 = AtomicI64::new(0);
 
 /// Current time in Unix milliseconds, the unit every table uses. Includes the
@@ -175,10 +176,40 @@ pub(crate) fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis() + CLOCK_OFFSET_MS.load(Ordering::Relaxed)
 }
 
-/// Raises the clock offset to `ms` if that is larger. It never lowers it,
-/// so this device's stamps never go backwards.
-pub(crate) fn raise_clock_offset(ms: i64) {
-    CLOCK_OFFSET_MS.fetch_max(ms, Ordering::Relaxed);
+/// Sets the clock offset to the latest measured skew (negative counts as 0).
+/// It can go down again (say, after NTP fixes the clock); stamps still never
+/// go backwards per record, because `stamp_after` builds on the stored one.
+pub(crate) fn set_clock_offset(ms: i64) {
+    CLOCK_OFFSET_MS.store(ms.max(0), Ordering::Relaxed);
+}
+
+/// The stamp for a new version of a record whose stored version is `stored`:
+/// now, but always after the stored one. A copy pulled from a device whose
+/// clock runs ahead would otherwise outrank every local edit, and the server
+/// would refuse them as older.
+pub(crate) fn stamp_after(stored: Option<i64>) -> i64 {
+    let now = now_ms();
+    stored.map_or(now, |s| now.max(s + 1))
+}
+
+/// `stamp_after` the stored `updated_at` of the row of `table` whose
+/// `key_col` is `key` (now, if there is no such row). `table` and `key_col`
+/// are always literals from the store modules. Every enqueuing update uses it.
+pub(crate) fn next_stamp(
+    conn: &Connection,
+    table: &str,
+    key_col: &str,
+    key: &str,
+) -> rusqlite::Result<i64> {
+    use rusqlite::OptionalExtension;
+    let stored = conn
+        .query_row(
+            &format!("SELECT updated_at FROM {table} WHERE {key_col} = ?1"),
+            [key],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(stamp_after(stored))
 }
 
 /// A fresh database in a temporary folder, for tests.

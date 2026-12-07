@@ -283,21 +283,7 @@ pub fn encode(
             return Err(SyncError::Invalid(format!("{kind:?} is not a row record")));
         }
     };
-    // Messages are append-only and have no `updated_at`: their creation
-    // time is their only version.
-    let (table, column) = match kind {
-        RecordKind::Account => ("accounts", "updated_at"),
-        RecordKind::Project => ("projects", "updated_at"),
-        RecordKind::Session => ("sessions", "updated_at"),
-        RecordKind::Message => ("messages", "created_at"),
-        RecordKind::Command => ("commands", "updated_at"),
-        _ => ("layouts", "updated_at"),
-    };
-    let updated_at = conn.query_row(
-        &format!("SELECT {column} FROM {table} WHERE id = ?1"),
-        [id.to_string()],
-        |r| r.get(0),
-    )?;
+    let updated_at = version(conn, id, kind)?.ok_or(SyncError::Missing(id))?;
     Ok(Body {
         v: BODY_VERSION,
         kind,
@@ -305,6 +291,27 @@ pub fn encode(
         updated_at,
         fields,
     })
+}
+
+/// The stored version (`updated_at`) of local record `id`, or `None` if the
+/// row is gone or `kind` has no row. Messages are append-only and have no
+/// `updated_at`: their creation time is their only version.
+pub fn version(conn: &Connection, id: Uuid, kind: RecordKind) -> rusqlite::Result<Option<i64>> {
+    let (table, column) = match kind {
+        RecordKind::Account => ("accounts", "updated_at"),
+        RecordKind::Project => ("projects", "updated_at"),
+        RecordKind::Session => ("sessions", "updated_at"),
+        RecordKind::Message => ("messages", "created_at"),
+        RecordKind::Command => ("commands", "updated_at"),
+        RecordKind::Layout => ("layouts", "updated_at"),
+        RecordKind::TrustList | RecordKind::EpochKeys | RecordKind::Unknown => return Ok(None),
+    };
+    conn.query_row(
+        &format!("SELECT {column} FROM {table} WHERE id = ?1"),
+        [id.to_string()],
+        |r| r.get(0),
+    )
+    .optional()
 }
 
 /// The body of a deletion marker (the id is bound by the seal's AAD): no fields, only the
