@@ -41,6 +41,9 @@ export function makeAuth(env: Env) {
         consentPage: "/consent",
         accessTokenExpiresIn: ACCESS_TTL_S,
         refreshTokenExpiresIn: REFRESH_TTL_S,
+        // A refresh answer lost on the way (timeout, app quit) can be fetched
+        // again with the old token for a minute, instead of signing the user out.
+        refreshTokenReuseInterval: 60,
         resources: [resourceOf(env)],
         // One client (the app), so no per-client resource links.
         enforcePerClientResources: false,

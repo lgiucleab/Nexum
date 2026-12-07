@@ -30,6 +30,8 @@ struct Provider {
     revoked: Vec<String>,
     /// Answer revoke with 500.
     revoke_fails: bool,
+    /// Answer userinfo with 500.
+    userinfo_fails: bool,
 }
 
 /// Starts a fake provider (Better Auth's token, userinfo and revoke paths) and returns its base URL.
@@ -74,6 +76,7 @@ async fn fake_provider(state: Arc<Mutex<Provider>>) -> String {
                             json!({"access_token": "a2", "refresh_token": "r2",
                                    "expires_in": 3600, "token_type": "bearer"})
                         }
+                        ("/api/auth/oauth2/userinfo", _) if c.userinfo_fails => json!("fail"),
                         ("/api/auth/oauth2/userinfo", _) => json!({"email": "user@example.com"}),
                         ("/api/auth/oauth2/revoke", _) if c.revoke_fails => json!("fail"),
                         ("/api/auth/oauth2/revoke", _) => {
@@ -271,6 +274,25 @@ async fn token_refreshes_before_expiry() {
         fake.lock().unwrap().refreshes,
         1,
         "one refresh, then cached"
+    );
+}
+
+#[tokio::test]
+async fn refresh_does_not_depend_on_userinfo_and_keeps_the_email() {
+    // The server has already rotated the refresh token when it answers; a
+    // userinfo failure after that must not lose the new tokens.
+    let (_d, db, auth, fake) = signed_in(Provider {
+        first_expires_in: 30,
+        ..Default::default()
+    })
+    .await;
+    fake.lock().unwrap().userinfo_fails = true;
+    assert_eq!(auth.token().await.unwrap(), "a2");
+    let again = AppAuth::new(auth.config().clone(), db).unwrap();
+    assert_eq!(again.token().await.unwrap(), "a2", "r2 and a2 were stored");
+    assert_eq!(
+        again.status().await.unwrap().email.as_deref(),
+        Some("user@example.com")
     );
 }
 

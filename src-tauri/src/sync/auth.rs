@@ -303,14 +303,17 @@ impl AppAuth {
     pub async fn exchange(&self, code: &str, verifier: &str, port: u16) -> Result<(), SyncError> {
         let redirect = redirect_uri(port);
         let tokens = self
-            .token_call(&[
-                ("grant_type", "authorization_code"),
-                ("code", code),
-                ("redirect_uri", &redirect),
-                ("client_id", &self.cfg.client_id),
-                ("code_verifier", verifier),
-                ("resource", &self.cfg.resource()),
-            ])
+            .token_call(
+                &[
+                    ("grant_type", "authorization_code"),
+                    ("code", code),
+                    ("redirect_uri", &redirect),
+                    ("client_id", &self.cfg.client_id),
+                    ("code_verifier", verifier),
+                    ("resource", &self.cfg.resource()),
+                ],
+                true,
+            )
             .await?
             .ok_or_else(|| SyncError::SignInFailed("code refused".into()))?;
         let mut cache = self.cache.lock().await;
@@ -389,9 +392,14 @@ impl AppAuth {
         secret_put(&self.db, TOKENS, &t.to_bytes())
     }
 
-    /// POSTs a token grant and, on success, reads userinfo for the new access
-    /// token. `Ok(None)` = the server refused the grant (HTTP 400/401).
-    async fn token_call(&self, form: &[(&str, &str)]) -> Result<Option<Tokens>, SyncError> {
+    /// POSTs a token grant and, on success and when `with_email`, reads
+    /// userinfo for the new access token. `Ok(None)` = the server refused the
+    /// grant (HTTP 400/401).
+    async fn token_call(
+        &self,
+        form: &[(&str, &str)],
+        with_email: bool,
+    ) -> Result<Option<Tokens>, SyncError> {
         let net = |e: reqwest::Error| SyncError::Network(e.to_string());
         let resp = self.post_form(&endpoint(&self.cfg, "token"), form).await?;
         let status = resp.status();
@@ -408,6 +416,14 @@ impl AppAuth {
             .as_str()
             .ok_or_else(|| SyncError::Server("token: no access_token".into()))?
             .to_string();
+        if !with_email {
+            return Ok(Some(Tokens {
+                access,
+                refresh: v["refresh_token"].as_str().map(String::from),
+                expires_at: now_s() + v["expires_in"].as_i64().unwrap_or(0),
+                email: None,
+            }));
+        }
         let info: Value = self
             .http
             .get(endpoint(&self.cfg, "userinfo"))
@@ -448,13 +464,19 @@ impl TokenSource for AppAuth {
         };
         let client_id = self.cfg.client_id.clone();
         let resource = self.cfg.resource();
+        let email = t.email.clone();
+        // No userinfo here: the server has already rotated the refresh token,
+        // so nothing may stand between its answer and saving the new tokens.
         let fresh = self
-            .token_call(&[
-                ("grant_type", "refresh_token"),
-                ("refresh_token", &refresh),
-                ("client_id", &client_id),
-                ("resource", &resource),
-            ])
+            .token_call(
+                &[
+                    ("grant_type", "refresh_token"),
+                    ("refresh_token", &refresh),
+                    ("client_id", &client_id),
+                    ("resource", &resource),
+                ],
+                false,
+            )
             .await?;
         let Some(mut fresh) = fresh else {
             secret_delete(&self.db, TOKENS)?;
@@ -463,6 +485,7 @@ impl TokenSource for AppAuth {
         };
         // Keep the old refresh token if the server didn't rotate it.
         fresh.refresh = fresh.refresh.or(Some(refresh));
+        fresh.email = email;
         self.save(&fresh)?;
         let access = fresh.access.clone();
         *cache = Some(fresh);

@@ -11,7 +11,7 @@
 //! webpki roots, so no OpenSSL or OS certificate store is needed.
 
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -75,7 +75,7 @@ async fn session(url: &str, tokens: &dyn TokenSource, tx: &mpsc::Sender<()>) -> 
         return false;
     };
     let mut heartbeat = tokio::time::interval_at(Instant::now() + HEARTBEAT, HEARTBEAT);
-    let reopen_at = refresh_deadline(expiry(&token));
+    let reopen_at = refresh_deadline(lifetime(&token));
     loop {
         tokio::select! {
             msg = ws.next() => match msg {
@@ -112,23 +112,23 @@ fn socket_url(cfg: &SyncConfig) -> String {
     format!("{base}/v1/live")
 }
 
-/// When to reopen with a fresh token: a minute before `exp` (Unix seconds),
-/// at least 5 s from now; 4 minutes from now if the token has no expiry.
-fn refresh_deadline(exp: Option<i64>) -> Instant {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64);
-    let secs = exp.map_or(240, |e| (e - REFRESH_EARLY_SECS - now).max(5));
+/// When to reopen with a fresh token: a minute before the token's lifetime
+/// runs out, counted from now, at least 5 s; 4 minutes if the lifetime is
+/// unknown. The lifetime (`exp - iat`) is used instead of `exp` against the
+/// local clock, so a client clock ahead of the server's does not make every
+/// session end after 5 s.
+fn refresh_deadline(lifetime: Option<i64>) -> Instant {
+    let secs = lifetime.map_or(240, |l| (l - REFRESH_EARLY_SECS).max(5));
     Instant::now() + Duration::from_secs(secs as u64)
 }
 
-/// The `exp` claim of a JWT. Decoded, not verified: it is our own access
-/// token, and the server verifies it.
-fn expiry(token: &str) -> Option<i64> {
+/// `exp - iat` of a JWT, in seconds. Decoded, not verified: it is our own
+/// access token, and the server verifies it.
+fn lifetime(token: &str) -> Option<i64> {
     let payload = token.split('.').nth(1)?;
     let bytes = URL_SAFE_NO_PAD.decode(payload.trim_end_matches('=')).ok()?;
     let v: Value = serde_json::from_slice(&bytes).ok()?;
-    v["exp"].as_i64()
+    Some(v["exp"].as_i64()? - v["iat"].as_i64()?)
 }
 
 #[cfg(test)]
@@ -138,6 +138,7 @@ mod tests {
     use async_trait::async_trait;
     use serde_json::json;
     use std::sync::Mutex;
+    use std::time::{SystemTime, UNIX_EPOCH};
     use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
     use tokio_tungstenite::tungstenite::protocol::CloseFrame;
     use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
@@ -162,9 +163,25 @@ mod tests {
     }
 
     #[test]
-    fn exp_is_read_from_the_token() {
-        assert_eq!(expiry(&token(1)), Some(4_000_000_000));
-        assert_eq!(expiry("not-a-jwt"), None);
+    fn deadline_uses_the_token_lifetime_not_the_local_clock() {
+        // Our clock an hour ahead of the server's: `exp` is already in our past.
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64;
+        let payload =
+            URL_SAFE_NO_PAD.encode(json!({ "iat": now - 4500, "exp": now - 3600 }).to_string());
+        let left = refresh_deadline(lifetime(&format!("h.{payload}.s"))) - Instant::now();
+        assert!(
+            left > Duration::from_secs(800) && left <= Duration::from_secs(840),
+            "{left:?}"
+        );
+    }
+
+    #[test]
+    fn lifetime_needs_exp_and_iat() {
+        assert_eq!(lifetime(&token(1)), None);
+        assert_eq!(lifetime("not-a-jwt"), None);
     }
 
     #[test]
