@@ -3,6 +3,9 @@
 /** True on macOS, where shortcuts use ⌘ and the title bar overlays the window. */
 export const isMac = /Mac/.test(navigator.userAgent);
 
+/** True on Windows (PowerShell commands, `%APPDATA%` paths). */
+export const isWindows = /Windows/.test(navigator.userAgent);
+
 /** How the shortcut modifier is written on this OS (keyboard glyphs, not language). */
 export const modLabel = isMac ? "⌘" : "Ctrl+";
 

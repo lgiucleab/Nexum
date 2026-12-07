@@ -7,6 +7,7 @@ pub mod migrations;
 use rusqlite::Connection;
 use std::path::Path;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicI64, Ordering};
 
 /// Errors from the database layer. `code()` is what the UI translates.
 #[derive(Debug, thiserror::Error)]
@@ -76,20 +77,59 @@ impl Db {
 }
 
 /// Applies every migration newer than the database's `user_version`, each in
-/// its own transaction.
+/// its own transaction, following SQLite's table-rebuild procedure
+/// (sqlite.org/lang_altertable.html#otheralter): foreign keys off while a
+/// migration runs, so rebuilding a parent table doesn't cascade-delete its
+/// children; `foreign_key_check` before each commit; foreign keys on again.
 fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     let current: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    for (i, sql) in migrations::MIGRATIONS
-        .iter()
-        .enumerate()
-        .skip(current as usize)
-    {
-        let tx = conn.transaction()?;
-        tx.execute_batch(sql)?;
-        tx.pragma_update(None, "user_version", i as i64 + 1)?;
-        tx.commit()?;
+    if current as usize >= migrations::MIGRATIONS.len() {
+        return Ok(());
     }
-    Ok(())
+    // The pragma is ignored inside a transaction, so it is set out here.
+    conn.pragma_update(None, "foreign_keys", false)?;
+    let result = (|| {
+        for (i, sql) in migrations::MIGRATIONS
+            .iter()
+            .enumerate()
+            .skip(current as usize)
+        {
+            let tx = conn.transaction()?;
+            tx.execute_batch(sql)?;
+            let broken: i64 =
+                tx.query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| {
+                    r.get(0)
+                })?;
+            if broken > 0 {
+                // Dropping `tx` rolls this migration back.
+                return Err(rusqlite::Error::SqliteFailure(
+                    rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY),
+                    Some(format!("migration {} broke {broken} foreign keys", i + 1)),
+                ));
+            }
+            tx.pragma_update(None, "user_version", i as i64 + 1)?;
+            tx.commit()?;
+        }
+        Ok(())
+    })();
+    conn.pragma_update(None, "foreign_keys", true)?;
+    result
+}
+
+impl Db {
+    /// Runs `f` inside one transaction: committed if `f` succeeds, rolled
+    /// back otherwise. Synced writes use it so the row change and its outbox
+    /// entry land together.
+    pub fn tx<T>(
+        &self,
+        f: impl FnOnce(&Connection) -> rusqlite::Result<T>,
+    ) -> Result<T, StorageError> {
+        let mut conn = self.conn.lock().unwrap_or_else(|p| p.into_inner());
+        let tx = conn.transaction()?;
+        let v = f(&tx)?;
+        tx.commit()?;
+        Ok(v)
+    }
 }
 
 /// Stores a path as text. Non-UTF-8 paths are refused rather than stored
@@ -124,9 +164,52 @@ pub(crate) fn uuid_from(s: &str) -> rusqlite::Result<uuid::Uuid> {
     })
 }
 
-/// Current time in Unix milliseconds, the unit every table uses.
+/// How far the sync server's clock is ahead of this one, in milliseconds:
+/// the latest skew the sync engine measured, or 0 when that is within 5
+/// minutes or the server is behind.
+static CLOCK_OFFSET_MS: AtomicI64 = AtomicI64::new(0);
+
+/// Current time in Unix milliseconds, the unit every table uses. Includes the
+/// sync clock offset, so a device whose clock runs behind doesn't stamp its
+/// changes older than they are and lose every last-writer-wins race.
 pub(crate) fn now_ms() -> i64 {
-    chrono::Utc::now().timestamp_millis()
+    chrono::Utc::now().timestamp_millis() + CLOCK_OFFSET_MS.load(Ordering::Relaxed)
+}
+
+/// Sets the clock offset to the latest measured skew (negative counts as 0).
+/// It can go down again (say, after NTP fixes the clock); stamps still never
+/// go backwards per record, because `stamp_after` builds on the stored one.
+pub(crate) fn set_clock_offset(ms: i64) {
+    CLOCK_OFFSET_MS.store(ms.max(0), Ordering::Relaxed);
+}
+
+/// The stamp for a new version of a record whose stored version is `stored`:
+/// now, but always after the stored one. A copy pulled from a device whose
+/// clock runs ahead would otherwise outrank every local edit, and the server
+/// would refuse them as older.
+pub(crate) fn stamp_after(stored: Option<i64>) -> i64 {
+    let now = now_ms();
+    stored.map_or(now, |s| now.max(s + 1))
+}
+
+/// `stamp_after` the stored `updated_at` of the row of `table` whose
+/// `key_col` is `key` (now, if there is no such row). `table` and `key_col`
+/// are always literals from the store modules. Every enqueuing update uses it.
+pub(crate) fn next_stamp(
+    conn: &Connection,
+    table: &str,
+    key_col: &str,
+    key: &str,
+) -> rusqlite::Result<i64> {
+    use rusqlite::OptionalExtension;
+    let stored = conn
+        .query_row(
+            &format!("SELECT updated_at FROM {table} WHERE {key_col} = ?1"),
+            [key],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(stamp_after(stored))
 }
 
 /// A fresh database in a temporary folder, for tests.
@@ -212,9 +295,10 @@ mod tests {
         let db = Db::open(&d.path().join("n.db"), &KEY).unwrap();
         let r = db.with(|c| {
             c.execute_batch(
-                "INSERT INTO projects VALUES ('p','p','/p',0);
-                 INSERT INTO accounts VALUES ('a','claude','a','#fff',NULL,0);
-                 INSERT INTO sessions VALUES ('s','p','a','claude','t',NULL,'chat',NULL,NULL,NULL,'idle',0);
+                "INSERT INTO projects (id, name, path, created_at) VALUES ('p','p','/p',0);
+                 INSERT INTO accounts (id, client, name, color, created_at) VALUES ('a','claude','a','#fff',0);
+                 INSERT INTO sessions (id, project_id, account_id, client, title, mode, status, created_at)
+                     VALUES ('s','p','a','claude','t','chat','idle',0);
                  INSERT INTO messages VALUES ('m1','s',1,'assistant','text','{}',0);",
             )?;
             c.execute("INSERT INTO messages VALUES ('m2','s',1,'assistant','text','{}',0)", [])

@@ -32,6 +32,16 @@ export const ERROR_CODES = [
   "market.mixed_providers",
   "market.catalog_failed",
   "market.cli_failed",
+  "sync.signed_out",
+  "sync.disabled",
+  "sync.network",
+  "sync.untrusted",
+  "sync.wiped",
+  "sync.removed",
+  "sync.server",
+  "sync.sign_in_failed",
+  "sync.wrong_recovery_key",
+  "sync.code_mismatch",
 ] as const;
 
 /** Which official CLI. */
@@ -51,7 +61,7 @@ export type Account = {
 export type AccountStatus = { signedIn: boolean; method: string | null };
 
 /** A project folder. */
-export type Project = { id: string; name: string; path: string; createdAt: number };
+export type Project = { id: string; name: string; path: string | null; createdAt: number };
 
 /** A session (`sessions::Session`). */
 export type Session = {
@@ -71,6 +81,8 @@ export type Session = {
   effort: string | null;
   /** `--permission-mode` value; null = the CLI's default. */
   permissionMode: string | null;
+  /** The device a synced session was made on; null = this one (then it is read-only here). */
+  originDevice: string | null;
 };
 
 /** What a new session needs. */
@@ -240,6 +252,26 @@ export const accountsUpdate = (id: string, name: string, color: string) =>
 export const accountsRemove = (id: string) => call<void>("accounts_remove", { id });
 /** The account's sign-in status; `null` when its CLI cannot tell (Gemini, OpenCode). */
 export const accountsStatus = (id: string) => call<AccountStatus | null>("accounts_status", { id });
+/** One official, no-admin way to install a CLI; `command` is the exact text shown and run. */
+export type InstallMethod =
+  { kind: "script"; command: string } | { kind: "npm"; package: string; command: string };
+/** Whether a CLI is installed here, and how to install it if not (`method` null = show steps). */
+export type ClientCheck = {
+  installed: boolean;
+  method: InstallMethod | null;
+  node: "ok" | "missing" | "old" | "not-writable";
+  /** Every official command for this OS, in order, for the manual steps. */
+  commands: string[];
+};
+/** Checks one CLI on this device. */
+export const clientsCheck = (client: ClientKind) => call<ClientCheck>("clients_check", { client });
+/** Installs the CLI in a terminal with the method Rust picks; returns the PTY id. */
+export const clientsInstall = (
+  client: ClientKind,
+  cols: number,
+  rows: number,
+  onOutput: Channel<PtyMessage>,
+) => call<string>("clients_install", { client, cols, rows, onOutput });
 /** Starts the account's CLI login in a terminal; returns the PTY id. */
 export const accountsLogin = (
   id: string,
@@ -281,6 +313,11 @@ export const usageLatest = (accountId: string) =>
   call<UsageSnapshot | null>("usage_latest", { accountId });
 /** Opens the OS folder picker; null when cancelled. */
 export const projectsPickFolder = () => call<string | null>("projects_pick_folder");
+/** Picks this device's folder for a synced project; false = cancelled. */
+export const projectsSetPath = (id: string) => call<boolean>("projects_set_path", { id });
+/** "Continue here": a new session plus its first message (a summary of `sessionId`). */
+export const sessionsContinueHere = (sessionId: string, accountId: string) =>
+  call<{ session: Session; text: string }>("sessions_continue_here", { sessionId, accountId });
 
 /** Opens the user's shell in a terminal, in the project's folder (else home); returns the PTY id. */
 export const ptyOpenShell = (
@@ -381,3 +418,55 @@ export const marketOpenOpencodeConfig = (accountId: string) =>
   call<void>("market_open_opencode_config", { accountId });
 export const marketForget = (accountId: string, packageName: string) =>
   call<void>("market_forget", { accountId, package: packageName });
+
+// ------------------------------------------------------------------ sync
+
+/** The Nexum account and this device's sync state (`sync::commands::SyncStatus`). */
+export type SyncStatus = {
+  /** This build has the sync identifiers. */
+  configured: boolean;
+  signedIn: boolean;
+  email: string | null;
+  /** Signed in and sync is allowed for the account. */
+  enabled: boolean;
+  /** This device holds sync keys. */
+  deviceReady: boolean;
+  /** Not set up here: whether the account already syncs elsewhere. */
+  accountHasData: boolean | null;
+};
+/** The joining device's progress (`sync::devices::JoinState`). */
+export type JoinState = {
+  step: "waiting" | "code" | "approved" | "rejected";
+  code: string | null;
+};
+/** A device waiting for approval (`sync::devices::Pending`). */
+export type PendingDevice = { id: string; code: string | null; tampered: boolean };
+/** A trusted device (`sync::devices::DeviceInfo`). */
+export type DeviceInfo = { id: string; thisDevice: boolean };
+/** A likely duplicate after joining (`sync::merge::MergePair`). */
+export type MergePair = {
+  kind: "project" | "account";
+  local: string;
+  remote: string;
+  name: string;
+};
+
+export const syncStatus = () => call<SyncStatus>("sync_status");
+export const syncSignIn = (closeText: string) => call<SyncStatus>("sync_sign_in", { closeText });
+export const syncSignOut = () => call<void>("sync_sign_out");
+export const syncSetup = () => call<string>("sync_setup");
+export const syncSetupConfirm = (lastGroup: string) =>
+  call<void>("sync_setup_confirm", { lastGroup });
+export const syncJoinRequest = () => call<void>("sync_join_request");
+export const syncJoinPoll = () => call<JoinState>("sync_join_poll");
+export const syncJoinFinish = () => call<void>("sync_join_finish");
+export const syncPending = () => call<PendingDevice[]>("sync_pending");
+export const syncApprove = (id: string) => call<void>("sync_approve", { id });
+export const syncReject = (id: string) => call<void>("sync_reject", { id });
+export const syncRecover = (text: string) => call<void>("sync_recover", { text });
+export const syncDevices = () => call<DeviceInfo[]>("sync_devices");
+export const syncRemoveDevice = (id: string) => call<void>("sync_remove_device", { id });
+export const syncWipe = () => call<void>("sync_wipe");
+export const syncStartAgain = () => call<string>("sync_start_again");
+export const syncMergeCandidates = () => call<MergePair[]>("sync_merge_candidates");
+export const syncMerge = (picks: MergePair[]) => call<void>("sync_merge", { picks });

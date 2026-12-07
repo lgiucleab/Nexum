@@ -35,6 +35,19 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
         working-directory: src-tauri
 
+  worker:
+    # The sync server (Cloudflare Worker): typecheck and tests in the Workers runtime.
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run test
+
   test:
     strategy:
       fail-fast: false

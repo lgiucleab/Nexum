@@ -149,3 +149,26 @@ export const RefreshIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3" />
   </Icon>
 );
+
+/** A right arrow, for "becomes". */
+export const ArrowRightIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M3 8h10M9 4l4 4-4 4" />
+  </Icon>
+);
+
+/** A padlock, for encryption. */
+export const LockIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
+    <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+  </Icon>
+);
+
+/** A laptop, for devices. */
+export const DeviceIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <rect x="3" y="3.5" width="10" height="7" rx="1" />
+    <path d="M1.5 13h13" />
+  </Icon>
+);

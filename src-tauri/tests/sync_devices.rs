@@ -1,0 +1,458 @@
+//! Device flows (`sync::devices`) on one `FakeServer`: first setup, pairing
+//! with the verification code, recovery, removal with key rotation, and how
+//! the engine behaves for devices that were offline across a rotation.
+
+mod sync_support;
+
+use std::path::PathBuf;
+use std::sync::{Arc, RwLock};
+
+use async_trait::async_trait;
+use nexum_lib::projects;
+use nexum_lib::storage::Db;
+use nexum_lib::sync::SyncError;
+use nexum_lib::sync::crypto::{
+    DevicePublic, KemKeyPair, PairingNonce, SignKeyPair, SignPublic, commitment,
+};
+use nexum_lib::sync::devices::{Devices, JoinStep};
+use nexum_lib::sync::engine::{Engine, KeyHandle, RecordingSink};
+use nexum_lib::sync::fake_server::{FakeServer, FakeUser};
+use nexum_lib::sync::keys::{Handout, TrustList};
+use nexum_lib::sync::records::RemoteRecord;
+use nexum_lib::sync::transport::{DeviceRequest, PullPage, PushResult, SyncState, SyncTransport};
+use sync_support::{KEY, tmp_path};
+use uuid::Uuid;
+
+/// One device: its database, device flows and engine on a shared server.
+struct Node {
+    _dir: tempfile::TempDir,
+    db: Arc<Db>,
+    devices: Devices,
+    engine: Engine,
+}
+
+/// A device of `user` talking to `server` through `transport`.
+fn node_with(transport: Arc<dyn SyncTransport>) -> Node {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Arc::new(Db::open(&dir.path().join("n.db"), &KEY).unwrap());
+    let keys: KeyHandle = Arc::new(RwLock::new(None));
+    let devices = Devices::new(db.clone(), transport.clone(), keys.clone());
+    let engine = Engine::new(
+        db.clone(),
+        dir.path().to_path_buf(),
+        transport,
+        keys,
+        Arc::new(RecordingSink::default()),
+    );
+    Node {
+        _dir: dir,
+        db,
+        devices,
+        engine,
+    }
+}
+
+fn node(server: &Arc<FakeServer>) -> Node {
+    node_with(Arc::new(server.user("u")))
+}
+
+/// The first device, set up and confirmed. Returns it and the recovery key text.
+async fn first(server: &Arc<FakeServer>) -> (Node, String) {
+    let a = node(server);
+    let text = a.devices.setup().await.unwrap();
+    let last = text.rsplit('-').next().unwrap().to_lowercase();
+    a.devices.setup_confirm(&last).unwrap();
+    (a, text)
+}
+
+/// Pairs `new` through `by` (the user compares equal codes and approves).
+async fn pair(by: &Node, new: &Node) {
+    new.devices.join_request().await.unwrap();
+    assert_eq!(
+        new.devices.join_poll().await.unwrap().step,
+        JoinStep::Waiting
+    );
+    let p = by.devices.pending().await.unwrap();
+    assert_eq!(p.len(), 1);
+    let code_new = new.devices.join_poll().await.unwrap().code.unwrap();
+    let p = by.devices.pending().await.unwrap();
+    assert_eq!(p[0].code.as_deref(), Some(code_new.as_str()));
+    by.devices.approve(p[0].id).await.unwrap();
+    assert_eq!(
+        new.devices.join_poll().await.unwrap().step,
+        JoinStep::Approved
+    );
+    new.devices.join_finish().await.unwrap();
+}
+
+fn project_names(db: &Db) -> Vec<String> {
+    projects::list(db)
+        .unwrap()
+        .into_iter()
+        .map(|p| p.name)
+        .collect()
+}
+
+/// Adds a project named after `name` and returns its name.
+fn add_project(db: &Db, name: &str) -> String {
+    let path: PathBuf = tmp_path(name);
+    projects::add(db, &path).unwrap().name
+}
+
+#[tokio::test]
+async fn pairing_end_to_end() {
+    let server = FakeServer::new();
+    let (a, _) = first(&server).await;
+    let b = node(&server);
+    pair(&a, &b).await;
+
+    let name = add_project(&a.db, "shared");
+    a.engine.push_once().await.unwrap();
+    b.engine.pull_once().await.unwrap();
+    assert!(project_names(&b.db).contains(&name));
+
+    // Both list two trusted devices; each knows which one it is.
+    let list = b.devices.list().await.unwrap();
+    assert_eq!(list.len(), 2);
+    assert_eq!(list.iter().filter(|d| d.this_device).count(), 1);
+
+    // Keys survive a restart: a new `Devices` on B's database loads them.
+    let keys: KeyHandle = Arc::new(RwLock::new(None));
+    let again = Devices::new(b.db.clone(), Arc::new(server.user("u")), keys.clone());
+    assert!(again.load().unwrap());
+    assert!(keys.read().unwrap().is_some());
+}
+
+#[tokio::test]
+async fn setup_refuses_an_account_that_has_data_and_checks_the_last_group() {
+    let server = FakeServer::new();
+    let (_a, _) = first(&server).await;
+    let b = node(&server);
+    assert!(matches!(
+        b.devices.setup().await,
+        Err(SyncError::Conflict(_))
+    ));
+
+    let c = node(&FakeServer::new());
+    c.devices.setup().await.unwrap();
+    assert!(matches!(
+        c.devices.setup_confirm("ZZZZ"),
+        Err(SyncError::WrongRecoveryKey)
+    ));
+}
+
+/// A server that swaps the joining device's keys (and commitment and
+/// revealed nonce, consistently) for its own when the approver reads them.
+struct Mitm {
+    inner: FakeUser,
+    fake: DevicePublic,
+    nonce: PairingNonce,
+}
+
+impl Mitm {
+    fn new(inner: FakeUser) -> Self {
+        let kem = KemKeyPair::generate();
+        let sign = SignKeyPair::generate();
+        Self {
+            inner,
+            fake: DevicePublic {
+                id: Uuid::now_v7(),
+                kem: kem.public,
+                sign: sign.public,
+            },
+            nonce: PairingNonce::generate(),
+        }
+    }
+}
+
+#[async_trait]
+impl SyncTransport for Mitm {
+    async fn devices(&self) -> Result<Vec<DeviceRequest>, SyncError> {
+        let mut v = self.inner.devices().await?;
+        for r in &mut v {
+            r.device = DevicePublic {
+                id: r.device.id,
+                ..self.fake.clone()
+            };
+            r.commitment = commitment(&r.device, &self.nonce);
+            if r.revealed_nonce.is_some() {
+                r.revealed_nonce = Some(self.nonce.clone());
+            }
+        }
+        Ok(v)
+    }
+    async fn push(&self, g: i64, r: &[RemoteRecord]) -> Result<PushResult, SyncError> {
+        self.inner.push(g, r).await
+    }
+    async fn pull(&self, after: i64, limit: u32) -> Result<PullPage, SyncError> {
+        self.inner.pull(after, limit).await
+    }
+    async fn rotate(&self, e: u32, h: &[Handout], r: &Handout) -> Result<(), SyncError> {
+        self.inner.rotate(e, h, r).await
+    }
+    async fn trust_get(&self) -> Result<Option<TrustList>, SyncError> {
+        self.inner.trust_get().await
+    }
+    async fn trust_put(&self, v: u64, l: &TrustList) -> Result<(), SyncError> {
+        self.inner.trust_put(v, l).await
+    }
+    async fn request_device(&self, d: &DevicePublic, c: &[u8; 32]) -> Result<Uuid, SyncError> {
+        self.inner.request_device(d, c).await
+    }
+    async fn answer_device(
+        &self,
+        r: Uuid,
+        a: &SignPublic,
+        n: &PairingNonce,
+    ) -> Result<(), SyncError> {
+        self.inner.answer_device(r, a, n).await
+    }
+    async fn reveal_device(&self, r: Uuid, n: &PairingNonce) -> Result<(), SyncError> {
+        self.inner.reveal_device(r, n).await
+    }
+    async fn approve_device(&self, r: Uuid, h: &[Handout]) -> Result<(), SyncError> {
+        self.inner.approve_device(r, h).await
+    }
+    async fn reject_device(&self, r: Uuid) -> Result<(), SyncError> {
+        self.inner.reject_device(r).await
+    }
+    async fn remove_device(&self, d: Uuid) -> Result<(), SyncError> {
+        self.inner.remove_device(d).await
+    }
+    async fn handouts(&self, d: Uuid) -> Result<Vec<Handout>, SyncError> {
+        self.inner.handouts(d).await
+    }
+    async fn recovery_get(&self) -> Result<Option<DevicePublic>, SyncError> {
+        self.inner.recovery_get().await
+    }
+    async fn recovery_put(&self, p: &DevicePublic) -> Result<(), SyncError> {
+        self.inner.recovery_put(p).await
+    }
+    async fn state(&self) -> Result<SyncState, SyncError> {
+        self.inner.state().await
+    }
+    async fn wipe(&self) -> Result<(), SyncError> {
+        self.inner.wipe().await
+    }
+}
+
+#[tokio::test]
+async fn server_swapped_key_shows_different_codes() {
+    let server = FakeServer::new();
+    let a = node_with(Arc::new(Mitm::new(server.user("u"))));
+    a.devices.setup().await.unwrap();
+    let b = node(&server);
+    b.devices.join_request().await.unwrap();
+    a.devices.pending().await.unwrap();
+    let code_b = b.devices.join_poll().await.unwrap().code.unwrap();
+    let code_a = a.devices.pending().await.unwrap()[0].code.clone().unwrap();
+    assert_ne!(code_a, code_b, "a swapped key must show a different code");
+}
+
+#[tokio::test]
+async fn approve_twice_is_noop() {
+    let server = FakeServer::new();
+    let (a, _) = first(&server).await;
+    let b = node(&server);
+    pair(&a, &b).await;
+    let id = a.devices.pending().await.unwrap();
+    assert!(id.is_empty(), "approved requests are no longer pending");
+    let req = server.user("u").devices().await.unwrap()[0].id;
+    let before = server.user("u").trust_get().await.unwrap().unwrap().version;
+    a.devices.approve(req).await.unwrap();
+    let after = server.user("u").trust_get().await.unwrap().unwrap().version;
+    assert_eq!(before, after, "no second trust entry");
+}
+
+#[tokio::test]
+async fn two_pending_devices_get_distinct_codes() {
+    let server = FakeServer::new();
+    let (a, _) = first(&server).await;
+    let (b, c) = (node(&server), node(&server));
+    b.devices.join_request().await.unwrap();
+    c.devices.join_request().await.unwrap();
+    a.devices.pending().await.unwrap();
+    let code_b = b.devices.join_poll().await.unwrap().code.unwrap();
+    let code_c = c.devices.join_poll().await.unwrap().code.unwrap();
+    assert_ne!(code_b, code_c);
+    let mut seen: Vec<String> = a
+        .devices
+        .pending()
+        .await
+        .unwrap()
+        .into_iter()
+        .filter_map(|p| p.code)
+        .collect();
+    seen.sort();
+    let mut want = vec![code_b, code_c];
+    want.sort();
+    assert_eq!(seen, want);
+}
+
+#[tokio::test]
+async fn recover_with_no_device_left() {
+    let server = FakeServer::new();
+    let (a, text) = first(&server).await;
+    let name = add_project(&a.db, "kept");
+    a.engine.push_once().await.unwrap();
+    drop(a); // every device is lost
+
+    let fresh = node(&server);
+    fresh.devices.recover(&text).await.unwrap();
+    fresh.engine.pull_once().await.unwrap();
+    assert!(project_names(&fresh.db).contains(&name));
+}
+
+#[tokio::test]
+async fn wrong_recovery_key_is_refused() {
+    let server = FakeServer::new();
+    let (_a, _) = first(&server).await;
+    let (_other, other_text) = first(&FakeServer::new()).await;
+    let fresh = node(&server);
+    assert!(matches!(
+        fresh.devices.recover(&other_text).await,
+        Err(SyncError::WrongRecoveryKey)
+    ));
+    assert!(matches!(
+        fresh.devices.recover("not a key").await,
+        Err(SyncError::WrongRecoveryKey)
+    ));
+}
+
+#[tokio::test]
+async fn tampered_recovery_public_key_is_detected() {
+    let server = FakeServer::new();
+    let (_a, text) = first(&server).await;
+    // The server swaps the stored recovery publics for its own.
+    let kem = KemKeyPair::generate();
+    let sign = SignKeyPair::generate();
+    server
+        .user("u")
+        .recovery_put(&DevicePublic {
+            id: Uuid::nil(),
+            kem: kem.public,
+            sign: sign.public,
+        })
+        .await
+        .unwrap();
+    let fresh = node(&server);
+    assert!(matches!(
+        fresh.devices.recover(&text).await,
+        Err(SyncError::Untrusted)
+    ));
+}
+
+#[tokio::test]
+async fn removed_device_cannot_read_new_or_write() {
+    let server = FakeServer::new();
+    let (a, _) = first(&server).await;
+    let b = node(&server);
+    pair(&a, &b).await;
+    let b_id = b
+        .devices
+        .list()
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|d| d.this_device)
+        .unwrap()
+        .id;
+
+    a.devices.remove(b_id).await.unwrap();
+    assert_eq!(a.devices.list().await.unwrap().len(), 1);
+
+    let secret = add_project(&a.db, "after-removal");
+    a.engine.push_once().await.unwrap();
+    let _ = b.engine.pull_once().await;
+    assert!(
+        !project_names(&b.db).contains(&secret),
+        "B can't read new data"
+    );
+
+    add_project(&b.db, "from-removed");
+    assert!(matches!(
+        b.engine.push_once().await,
+        Err(SyncError::Removed)
+    ));
+}
+
+#[tokio::test]
+async fn offline_trusted_device_reencrypts_after_rotation() {
+    let server = FakeServer::new();
+    let (a, _) = first(&server).await;
+    let (b, c) = (node(&server), node(&server));
+    pair(&a, &b).await;
+    pair(&a, &c).await;
+    let c_id = c
+        .devices
+        .list()
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|d| d.this_device)
+        .unwrap()
+        .id;
+
+    // B queues a change while offline, then A removes C (new epoch).
+    let name = add_project(&b.db, "offline-edit");
+    a.devices.remove(c_id).await.unwrap();
+
+    b.engine.push_once().await.unwrap();
+    a.engine.pull_once().await.unwrap();
+    assert!(project_names(&a.db).contains(&name));
+}
+
+#[tokio::test]
+async fn removed_offline_device_shows_removed() {
+    let server = FakeServer::new();
+    let (a, _) = first(&server).await;
+    let b = node(&server);
+    pair(&a, &b).await;
+    let b_id = b
+        .devices
+        .list()
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|d| d.this_device)
+        .unwrap()
+        .id;
+
+    add_project(&b.db, "queued-offline");
+    a.devices.remove(b_id).await.unwrap();
+    let err = b.engine.push_once().await.unwrap_err();
+    assert!(matches!(err, SyncError::Removed));
+    assert_eq!(err.code(), "sync.removed");
+}
+
+#[tokio::test]
+async fn wipe_then_start_again() {
+    let server = FakeServer::new();
+    let (a, _) = first(&server).await;
+    add_project(&a.db, "old");
+    a.engine.push_once().await.unwrap();
+    a.devices.wipe().await.unwrap();
+    assert!(server.user("u").trust_get().await.unwrap().is_none());
+    let text = a.devices.setup().await.unwrap();
+    assert!(!text.is_empty());
+    let last = text.rsplit('-').next().unwrap();
+    a.devices.setup_confirm(last).unwrap();
+    add_project(&a.db, "new");
+    a.engine.push_once().await.unwrap();
+}
+
+#[tokio::test]
+async fn data_from_before_setup_uploads() {
+    let server = FakeServer::new();
+    let a = node(&server);
+    let name = add_project(&a.db, "before-setup");
+    let text = a.devices.setup().await.unwrap();
+    a.devices
+        .setup_confirm(text.rsplit('-').next().unwrap())
+        .unwrap();
+    a.engine.push_once().await.unwrap();
+    let b = node(&server);
+    pair(&a, &b).await;
+    b.engine.pull_once().await.unwrap();
+    assert!(project_names(&b.db).contains(&name));
+}

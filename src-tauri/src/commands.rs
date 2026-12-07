@@ -3,11 +3,12 @@
 //! translated there (`errors.<code>` in the i18n files), the English message
 //! is only for logs.
 
-use crate::accounts::claude::{AccountStatus, new_account_dir};
+use crate::accounts::claude::AccountStatus;
 use crate::accounts::login::{auth_status, login_command};
 use crate::accounts::{self, Account};
 use crate::adapters::claude::ClaudeAdapter;
 use crate::adapters::discovery::find_cli;
+use crate::adapters::install;
 use crate::adapters::pty::{PtyEvent, PtyService, command_args};
 use crate::adapters::{AdapterError, AgentAdapter, ClientKind};
 use crate::events::{AgentEvent, PermissionDecision};
@@ -20,6 +21,7 @@ use crate::sessions::service::{ServiceError, SessionService};
 use crate::sessions::{self, NewSession, Session};
 use crate::storage::key::{OsKeyStore, open_or_create};
 use crate::storage::{Db, StorageError};
+use crate::sync::commands::SyncParts;
 use crate::usage::{self, UsageSnapshot};
 use base64::Engine;
 use serde::Serialize;
@@ -82,6 +84,19 @@ impl From<crate::market::MarketError> for ApiError {
     }
 }
 
+impl From<crate::sync::SyncError> for ApiError {
+    fn from(e: crate::sync::SyncError) -> Self {
+        Self::from_sync(&e)
+    }
+}
+
+impl ApiError {
+    /// A sync error as the frontend receives it (also used for events).
+    pub(crate) fn from_sync(e: &crate::sync::SyncError) -> Self {
+        Self::new(e.code(), e)
+    }
+}
+
 impl From<std::io::Error> for ApiError {
     fn from(e: std::io::Error) -> Self {
         Self::new("storage.io", e)
@@ -112,6 +127,16 @@ pub const ERROR_CODES: &[&str] = &[
     "market.mixed_providers",
     "market.catalog_failed",
     "market.cli_failed",
+    "sync.signed_out",
+    "sync.disabled",
+    "sync.network",
+    "sync.untrusted",
+    "sync.wiped",
+    "sync.removed",
+    "sync.server",
+    "sync.sign_in_failed",
+    "sync.wrong_recovery_key",
+    "sync.code_mismatch",
 ];
 
 /// What the commands work with once the database is open.
@@ -120,6 +145,9 @@ pub struct Ready {
     /// Nexum's data folder (database, account folders).
     pub data_dir: PathBuf,
     pub sessions: SessionService,
+    /// The Nexum account for sync; `None` when this build has no `sync.toml` values.
+    /// Sync; `None` when this build has no `sync.toml` values.
+    pub sync: Option<SyncParts>,
 }
 
 /// App state. A startup failure (e.g. the OS secret store refused) is kept
@@ -136,10 +164,12 @@ impl AppState {
         std::fs::create_dir_all(&data_dir)?;
         let db = Arc::new(open_or_create(&data_dir.join("nexum.db"), &OsKeyStore)?);
         let sessions = SessionService::new(db.clone(), Arc::new(adapter_for));
+        let sync = SyncParts::new(db.clone());
         Ok(Ready {
             db,
             data_dir,
             sessions,
+            sync,
         })
     }
 
@@ -167,13 +197,7 @@ pub fn add_account(
     color: &str,
     use_default_login: bool,
 ) -> Result<Account, ApiError> {
-    // The folder name is its own id, unrelated to the account's, so it can
-    // be made before the row exists.
-    let dir = if use_default_login {
-        None
-    } else {
-        Some(new_account_dir(data_dir, Uuid::now_v7())?)
-    };
+    let dir = accounts::new_config_dir(data_dir, use_default_login)?;
     Ok(accounts::create(db, client, name, color, dir)?)
 }
 
@@ -252,8 +276,8 @@ pub fn app_status(state: State<'_, AppState>) -> Result<(), ApiError> {
 /// The folder a project's terminals start in.
 fn project_dir(ready: &Ready, id: Uuid) -> Result<PathBuf, ApiError> {
     Ok(projects::get(&ready.db, id)?
-        .ok_or(ServiceError::NotFound(id))?
-        .path)
+        .and_then(|p| p.path)
+        .ok_or(ServiceError::NotFound(id))?)
 }
 
 /// Opens the user's shell in a PTY, in the project's folder when one is
@@ -363,6 +387,88 @@ pub async fn accounts_status(
     Ok(auth_status(&cli, &a.to_ref(), &[]).await?)
 }
 
+/// What the setup dialog needs to know about one CLI on this device.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientCheck {
+    pub installed: bool,
+    /// How to install it without admin rights; `None` = show the steps.
+    pub method: Option<install::Method>,
+    pub node: install::NodeState,
+    /// Every official command for this OS, in order, for the manual steps.
+    pub commands: Vec<String>,
+}
+
+/// Is `client` installed, and if not, which install method works here?
+/// Runs off the main thread (`async`): the probe can take a few seconds.
+// shortcut: no cache, since probe runs only for missing CLIs on an explicit dialog open; add one if the dialog ever re-checks in a loop.
+#[tauri::command(async)]
+pub fn clients_check(client: ClientKind) -> ClientCheck {
+    if find_cli(client, None).is_some() {
+        return ClientCheck {
+            installed: true,
+            method: None,
+            node: install::NodeState::Ok,
+            commands: Vec::new(),
+        };
+    }
+    let (method, node) = install::pick(client, &install::probe());
+    ClientCheck {
+        installed: false,
+        method,
+        node,
+        commands: install::methods(client, cfg!(windows))
+            .iter()
+            .map(|m| m.text())
+            .collect(),
+    }
+}
+
+/// Installs `client` in a visible PTY with the method this machine allows.
+/// The command is recomputed here from the compiled-in table: the webview
+/// never sends command text. The exit code arrives as `PtyMessage::Exit`.
+#[tauri::command]
+pub fn clients_install(
+    pty: State<'_, PtyService>,
+    client: ClientKind,
+    cols: u16,
+    rows: u16,
+    on_output: Channel<PtyMessage>,
+) -> Result<String, ApiError> {
+    let no_method = || ApiError::new("clients.no_method", "no install method without admin");
+    let method = install::pick(client, &install::probe())
+        .0
+        .ok_or_else(no_method)?;
+    let (program, args): (PathBuf, Vec<OsString>) = match method {
+        install::Method::Script { command } if cfg!(windows) => (
+            "powershell".into(),
+            ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command"]
+                .into_iter()
+                .map(OsString::from)
+                .chain([command.into()])
+                .collect(),
+        ),
+        install::Method::Script { command } => {
+            ("/bin/sh".into(), vec!["-c".into(), command.into()])
+        }
+        install::Method::Npm { package, .. } => (
+            which::which("npm").map_err(|_| no_method())?,
+            vec!["install".into(), "-g".into(), package.into()],
+        ),
+    };
+    open_pty(
+        &pty,
+        &program,
+        &args,
+        &[],
+        &home_dir(),
+        cols,
+        rows,
+        on_output,
+        None,
+    )
+}
+
 /// Starts the account's sign-in (the CLI's own login) in a PTY.
 #[tauri::command]
 pub fn accounts_login(
@@ -451,6 +557,44 @@ pub async fn sessions_delete_worktree(
     id: Uuid,
 ) -> Result<(), ApiError> {
     Ok(state.ready()?.sessions.delete_worktree(id).await?)
+}
+
+/// What `sessions_continue_here` returns: the new session and its first message.
+#[derive(serde::Serialize)]
+pub struct Continued {
+    pub session: Session,
+    pub text: String,
+}
+
+/// "Continue here" for a session from another device (see
+/// `SessionService::continue_here`). Uses `account_id`'s usage once.
+#[tauri::command]
+pub async fn sessions_continue_here(
+    state: State<'_, AppState>,
+    session_id: Uuid,
+    account_id: Uuid,
+) -> Result<Continued, ApiError> {
+    let (session, text) = state
+        .ready()?
+        .sessions
+        .continue_here(session_id, account_id)
+        .await?;
+    Ok(Continued { session, text })
+}
+
+/// Picks this device's folder for a synced project that has none yet. The
+/// picker runs here so the frontend never sends a path. False = cancelled.
+#[tauri::command]
+pub async fn projects_set_path(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    id: Uuid,
+) -> Result<bool, ApiError> {
+    let Some(path) = projects_pick_folder(app).await else {
+        return Ok(false);
+    };
+    projects::set_path(&state.ready()?.db, id, &path)?;
+    Ok(true)
 }
 
 /// A session's stored history.

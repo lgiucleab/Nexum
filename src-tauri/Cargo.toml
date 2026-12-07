@@ -35,6 +35,14 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 tauri-plugin-dialog = "2"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "gzip"] }
 tauri-plugin-opener = "2"
+# Sync crypto: aws-lc-rs for the classical half and AES-GCM/HKDF, RustCrypto
+# for seeded ML-KEM-768 and ML-DSA-65 (aws-lc-rs has no seeded ML-KEM keygen).
+aws-lc-rs = "1.19.0"
+ml-kem = { version = "0.3.4", features = ["getrandom", "zeroize"] }
+ml-dsa = { version = "0.1.2", default-features = false, features = ["zeroize"] }
+zeroize = "1.9.2"
+tokio-tungstenite = { version = "0.30.0", features = ["connect", "rustls-tls-webpki-roots"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 
 
 # Smaller, faster release binaries (https://tauri.app/concept/size/).
@@ -45,5 +53,13 @@ opt-level = 3
 panic = "abort"
 strip = true
 
+[features]
+# Builds the in-memory sync server (`sync::fake_server`) into the library, for
+# integration tests and later end-to-end tests of the sync engine.
+fake-sync = []
+
 [dev-dependencies]
 tempfile = "3.27.0"
+# Turns `fake-sync` on for this crate's own tests, so a plain `cargo test`
+# runs tests/sync_contract.rs.
+nexum = { path = ".", features = ["fake-sync"] }

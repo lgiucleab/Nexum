@@ -14,6 +14,7 @@ pub mod process;
 pub mod projects;
 pub mod sessions;
 pub mod storage;
+pub mod sync;
 pub mod usage;
 
 /// Builds and runs the Tauri application. Called from `main.rs`, and as the
@@ -33,6 +34,7 @@ pub fn run() {
             use tauri::Manager;
             let data_dir = app.path().app_data_dir()?;
             app.manage(commands::AppState::open(data_dir));
+            sync::commands::start(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -54,6 +56,8 @@ pub fn run() {
             commands::accounts_update,
             commands::accounts_remove,
             commands::accounts_status,
+            commands::clients_check,
+            commands::clients_install,
             commands::accounts_login,
             commands::projects_list,
             commands::projects_add,
@@ -67,6 +71,8 @@ pub fn run() {
             commands::sessions_set_options,
             commands::usage_latest,
             commands::projects_pick_folder,
+            commands::projects_set_path,
+            commands::sessions_continue_here,
             commands::sessions_open_cli,
             commands::sessions_close_cli,
             commands::commands_list,
@@ -83,7 +89,36 @@ pub fn run() {
             commands::git_push,
             commands::git_init,
             commands::git_write_message,
+            sync::commands::sync_sign_in,
+            sync::commands::sync_sign_out,
+            sync::commands::sync_status,
+            sync::commands::sync_setup,
+            sync::commands::sync_setup_confirm,
+            sync::commands::sync_join_request,
+            sync::commands::sync_join_poll,
+            sync::commands::sync_join_finish,
+            sync::commands::sync_pending,
+            sync::commands::sync_approve,
+            sync::commands::sync_reject,
+            sync::commands::sync_recover,
+            sync::commands::sync_devices,
+            sync::commands::sync_remove_device,
+            sync::commands::sync_wipe,
+            sync::commands::sync_start_again,
+            sync::commands::sync_merge_candidates,
+            sync::commands::sync_merge,
         ])
+        // Window focus is a reason to sync now.
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Focused(true) = event {
+                use tauri::Manager;
+                if let Ok(ready) = &window.app_handle().state::<commands::AppState>().0
+                    && let Some(sync) = &ready.sync
+                {
+                    sync.signal(sync::engine::Signal::Focus);
+                }
+            }
+        })
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {

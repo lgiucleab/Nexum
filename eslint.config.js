@@ -9,7 +9,16 @@ import react from "eslint-plugin-react";
 import globals from "globals";
 
 export default tseslint.config(
-  { ignores: ["dist", "src-tauri/target", "src-tauri/gen", "node_modules", ".superpowers"] },
+  {
+    ignores: [
+      "dist",
+      "worker/.wrangler",
+      "src-tauri/target",
+      "src-tauri/gen",
+      "node_modules",
+      ".superpowers",
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

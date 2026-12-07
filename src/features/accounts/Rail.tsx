@@ -1,6 +1,6 @@
 /**
  * The left rail: Nexum's mark, one ring per account (with its menu), add
- * account, the plugins screen, and settings (language).
+ * account, the plugins screen, and settings (language, sync).
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,8 +17,12 @@ import { Tip } from "../../components/ui/tooltip";
 import type { Account } from "../../lib/api";
 import { setLanguage } from "../../i18n";
 import { useApp } from "../../stores/app";
+import { useSync } from "../../stores/sync";
+import { ApproveDevice } from "../sync/ApproveDevice";
+import { SyncDialog } from "../sync/SyncSettings";
 import { AccountDialog } from "./AccountDialog";
 import { AccountRing } from "./AccountRing";
+import { useSetup } from "../../stores/setup";
 import { SignInDialog } from "./SignInDialog";
 
 /** The rail column. */
@@ -33,6 +37,19 @@ export function Rail() {
   const setScreen = useApp((s) => s.setScreen);
   const [dialog, setDialog] = useState<{ editing: Account | null } | null>(null);
   const [signIn, setSignIn] = useState<Account | null>(null);
+  /** Signs in, or opens "Set up this device" when the CLI is missing here. */
+  const startSignIn = (a: Account) =>
+    void useSetup
+      .getState()
+      .readyToSignIn(a.client)
+      .then((ok) => ok && setSignIn(a));
+  const setSyncOpen = useSync((s) => s.setDialogOpen);
+
+  /** Whether the account is known to have no login on this device. */
+  const signedOut = (a: Account) => {
+    const s = status[a.id];
+    return s !== undefined && s !== "unknown" && !s.signedIn;
+  };
 
   /** The tooltip under an account's ring. */
   const label = (a: Account) => {
@@ -42,7 +59,7 @@ export function Rail() {
         ? "accounts.statusUnknown"
         : s.signedIn
           ? "accounts.signedIn"
-          : "accounts.signedOut";
+          : "accounts.signedOutHere";
     const pct = Math.round(usage[a.id]?.usage.five_hour_pct ?? 0);
     return (
       <>
@@ -75,8 +92,8 @@ export function Rail() {
           </Tip>
           <DropdownMenuContent side="right" align="start">
             <DropdownMenuLabel>{a.name}</DropdownMenuLabel>
-            <DropdownMenuItem onSelect={() => setSignIn(a)}>
-              {t("accounts.signIn")}
+            <DropdownMenuItem onSelect={() => startSignIn(a)}>
+              {t(signedOut(a) ? "accounts.signInHere" : "accounts.signIn")}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void refreshAccount(a.id)}>
               {t("accounts.checkStatus")}
@@ -128,6 +145,11 @@ export function Rail() {
           <DropdownMenuLabel>{t("settings.language")}</DropdownMenuLabel>
           <DropdownMenuItem onSelect={() => setLanguage("en")}>{t("settings.en")}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setLanguage("es")}>{t("settings.es")}</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setSyncOpen(true)}>{t("sync.menu")}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => useSetup.getState().show()}>
+            {t("setup.openFromSettings")}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {dialog && (
@@ -136,10 +158,12 @@ export function Rail() {
           editing={dialog.editing}
           onOpenChange={(o) => !o && setDialog(null)}
           // The default login may already be signed in; check it instead of asking again.
-          onAdded={(a) => (a.configDir === null ? void refreshAccount(a.id) : setSignIn(a))}
+          onAdded={(a) => (a.configDir === null ? void refreshAccount(a.id) : startSignIn(a))}
         />
       )}
       {signIn && <SignInDialog account={signIn} onClose={() => setSignIn(null)} />}
+      <SyncDialog />
+      <ApproveDevice />
     </nav>
   );
 }

@@ -105,6 +105,40 @@ pub const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (account_id, package)
     );
     "#,
+    // 5: sync-ready schema. `projects` is rebuilt (SQLite can't drop NOT NULL
+    // in place) so `path` is nullable: a project synced from another device has
+    // no folder here until the user picks one. The runner turns foreign keys
+    // off around this, or dropping the old table would cascade-delete every
+    // session, command and layout (sqlite.org/lang_altertable.html#otheralter).
+    r#"
+    CREATE TABLE projects_new (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        path TEXT UNIQUE,           -- NULL = no folder chosen on this device
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL DEFAULT 0
+    );
+    INSERT INTO projects_new (id, name, path, created_at)
+        SELECT id, name, path, created_at FROM projects;
+    DROP TABLE projects;
+    ALTER TABLE projects_new RENAME TO projects;
+    ALTER TABLE accounts ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE accounts ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;  -- deleted elsewhere, still used here
+    ALTER TABLE sessions ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE sessions ADD COLUMN origin_device TEXT;                 -- NULL = made on this device
+    ALTER TABLE commands ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE layouts ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE sync_outbox (
+        record_id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        deleted INTEGER NOT NULL,
+        queued_at INTEGER NOT NULL
+    );
+    CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    -- Device private keys and the sign-in refresh token; the whole file is
+    -- already SQLCipher-encrypted with its key in the OS secret store.
+    CREATE TABLE sync_secrets (name TEXT PRIMARY KEY, value BLOB NOT NULL);
+    "#,
 ];
 
 /// The schema version a fully migrated database has.

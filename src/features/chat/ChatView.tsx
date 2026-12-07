@@ -18,6 +18,7 @@ import { TerminalView } from "../terminals/TerminalView";
 import { ChatHeader } from "./ChatHeader";
 import { Composer, type Options } from "./Composer";
 import { ChatTranscript } from "./ChatTranscript";
+import { ContinueHere } from "./ContinueHere";
 import { buildTranscript, contextUse } from "./transcript";
 
 /** A centered hint, with an optional action. */
@@ -108,6 +109,8 @@ export function ChatView({ content, compact }: Props) {
   const cli = content.kind === "session" && content.view === "cli";
   const account = accounts.find((a) => a.id === (session ? session.accountId : draft.accountId));
   const running = session?.status === "running";
+  // Made on another device: read-only here, no CLI view.
+  const remote = session?.originDevice ? session : null;
   const options: Options = session
     ? { model: session.model, effort: session.effort, permissionMode: session.permissionMode }
     : { model: draft.model, effort: draft.effort, permissionMode: draft.permissionMode };
@@ -121,7 +124,16 @@ export function ChatView({ content, compact }: Props) {
           account={account}
           branch={session?.branch ?? null}
           viewSwitch={
-            session && content.kind === "session" ? (
+            remote ? (
+              <span className="flex gap-1.5 text-[11px] text-dim">
+                <span className="rounded-full border border-line2 px-2 py-px">
+                  {t("sidebar.fromOther")}
+                </span>
+                <span className="rounded-full border border-line2 px-2 py-px">
+                  {t("chat.remote.readOnly")}
+                </span>
+              </span>
+            ) : session && content.kind === "session" ? (
               <ViewSwitch session={session} view={content.view} />
             ) : null
           }
@@ -139,12 +151,14 @@ export function ChatView({ content, compact }: Props) {
         />
       )}
       {draftProject && <WorktreeNotice projectId={draftProject} />}
-      {!cli && (
+      {remote && !cli && <ContinueHere session={remote} />}
+      {!cli && !remote && (
         <Composer
           key={content.kind === "session" ? content.id : content.projectId}
           account={account}
           accounts={chatAccounts(accounts)}
           isDraft={isDraft}
+          initialText={content.kind === "session" ? state.prefill[content.id] : undefined}
           running={running}
           options={options}
           context={context}

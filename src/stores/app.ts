@@ -84,6 +84,10 @@ export type State = {
   screen: "work" | "plugins";
   /** The last failed action, shown in the error bar until dismissed. */
   error: ApiError | null;
+  /** Text a session's composer starts with ("Continue here" puts its summary there). */
+  prefill: Record<string, string>;
+  /** Session whose "Continue here" summary is being made. */
+  continuing: string | null;
 };
 
 /** What the window can do. */
@@ -114,6 +118,10 @@ export type Actions = {
   /** Changes a session's options, or the draft's when `sessionId` is null. */
   setOptions(sessionId: string | null, p: Partial<Draft>): Promise<void>;
   addProject(): Promise<void>;
+  /** Picks this device's folder for a synced project that has none. */
+  chooseFolder(projectId: string): Promise<void>;
+  /** Continues a session from another device in a new session on `accountId`. */
+  continueHere(sessionId: string, accountId: string): Promise<void>;
   /** Adds a Claude account; null when it failed. */
   addAccount(
     client: ClientKind,
@@ -165,6 +173,8 @@ export const initialState: State = {
   rightPanel: localStorage.getItem(RIGHT_PANEL_KEY) !== "false",
   screen: "work",
   error: null,
+  prefill: {},
+  continuing: null,
 };
 
 /** The accounts a new chat session may use: only Claude has a chat adapter so far. */
@@ -667,6 +677,27 @@ export const useApp = create<State & Actions>()((set, get) => {
         commands: { ...s.commands, [project.id]: [] },
       }));
       await get().open({ kind: "draft", projectId: project.id });
+    },
+
+    async chooseFolder(projectId) {
+      if (!(await attempt(() => api.projectsSetPath(projectId)))) return;
+      const projects = await attempt(() => api.projectsList());
+      if (projects) set({ projects });
+      void get().refreshCounts(projectId);
+    },
+
+    async continueHere(sessionId, accountId) {
+      set({ continuing: sessionId });
+      const r = await attempt(() => api.sessionsContinueHere(sessionId, accountId));
+      set({ continuing: null });
+      if (!r) return;
+      const p = r.session.projectId;
+      set((s) => ({
+        sessions: { ...s.sessions, [p]: [...(s.sessions[p] ?? []), r.session] },
+        events: { ...s.events, [r.session.id]: [] },
+        prefill: { ...s.prefill, [r.session.id]: r.text },
+      }));
+      await get().open({ kind: "session", id: r.session.id, view: "chat" });
     },
 
     async addAccount(client, name, color, useDefaultLogin) {

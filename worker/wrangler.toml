@@ -1,0 +1,28 @@
+# Cloudflare config for the Nexum sync Worker (free plan only: no paid
+# bindings). Secrets are set with `wrangler secret put`, never written here.
+name = "nexum-sync"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[durable_objects.bindings]]
+name = "USER"
+class_name = "UserSync"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["UserSync"]
+
+# Better Auth's users and sessions. database_id is public; set at deploy.
+[[d1_databases]]
+binding = "AUTH_DB"
+database_name = "nexum-auth"
+database_id = "11783c32-5f83-4158-8c58-b36e523cecb7"
+migrations_dir = "migrations"
+
+# Public values. The client secrets and BETTER_AUTH_SECRET are Worker secrets.
+[vars]
+BASE_URL = "https://nexum-sync.mickeyjunior.workers.dev"
+NEXUM_CLIENT_ID = "nexum-desktop"
+GITHUB_CLIENT_ID = "Ov23liPqn41NIToBJvae"
+GOOGLE_CLIENT_ID = "969477119848-b2u2dgnohtf376tafbh566pieo76t2vk.apps.googleusercontent.com"

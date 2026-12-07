@@ -1,0 +1,6 @@
+# Public values of the Nexum sync server, built into the app at compile time
+# (see SyncConfig in src/sync/transport.rs): the Worker's URL and the app's
+# OAuth client id. Public by design, never secrets. An empty value turns sync
+# off ("not configured").
+sync_url = "https://nexum-sync.mickeyjunior.workers.dev"
+client_id = "nexum-desktop"

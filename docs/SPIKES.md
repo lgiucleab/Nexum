@@ -114,6 +114,22 @@ Note: the CLI also prints third-party warnings on stderr (here an MCP SDK notice
 - On Windows, ConPTY keeps the output pipe open until the pseudo-console is closed, even after the program exits. The service closes it 250 ms after the child exits (Windows only) so the reader drains and reports the exit.
 - The shell is `$SHELL` (macOS/Linux) or `%COMSPEC%` (Windows), never an assumed bash. Phase 1 lets the user choose (e.g. PowerShell).
 
+## Sync
+
+### Seeded ML-KEM-768 key pair
+
+**Result: works, with the RustCrypto `ml-kem` crate (0.3.4).** aws-lc-rs 1.19 only has `kem::DecapsulationKey::generate` (random); it has no way to build a key from a seed. `ml_kem::DecapsulationKey::<MlKem768>::from_seed(seed)` takes the 64-byte seed (FIPS 203 `d || z`). Test `src-tauri/tests/spike_mlkem_seed.rs`: the same 64-byte seed twice gives identical 1184-byte public keys, and a seed that differs in one bit gives a different key (passes). `ml-kem` is therefore the dependency to add (it is a dev-dependency for now, together with `aws-lc-rs`, which the auth spike uses for SHA-256). The crate has not been independently audited; keep that in mind for the sync design.
+
+### Clerk token in Supabase
+
+**Superseded 2026-12-07.** Plan B below (the `sync-token` Edge Function) was built and used. The owner then moved sync to Cloudflare's free plan: Better Auth inside the sync Worker signs the user in with GitHub or Google and issues a JWT scoped to `/v1`, so no token exchange is needed. `spike_sync_auth.rs` now signs in against the Worker (`NEXUM_SYNC_TEST_URL`) and calls `/v1/state`. Design: `docs/superpowers/specs/2026-12-07-cloudflare-sync-design.md`. The text below is the historical record.
+
+**Status: written, awaiting the owner's Clerk and Supabase projects (not run).** `src-tauri/tests/spike_sync_auth.rs` (`#[ignore]`) prints a Clerk PKCE sign-in URL, catches the redirect on `127.0.0.1:<random port>/callback`, exchanges the code, then calls Supabase (since Task 6: an empty `rpc/sync_push`, which changes no synced data, and a select on `users_state` from `supabase/migrations/0002_sync.sql`, which replaced the spike table; RLS on `auth.jwt()->>'sub'`) with (a) the OAuth access token and (b) a Native API session token (`/v1/client/sessions/<id>/tokens`, needs the optional session id and client JWT variables). It skips when `NEXUM_SYNC_TEST_*` variables are missing. Expected: at least one kind gives an insert plus a select that returns only the owner's row.
+
+Ruling already made: the client defaults to Clerk session tokens (Supabase's documented Clerk third-party auth path).
+
+**Plan B if neither token kind works:** an Edge Function that receives a Clerk token, verifies it against Clerk's JWKS (issuer and expiry checked), and mints a 10-minute Supabase JWT whose `sub` is the Clerk user id. The client calls it before sync and refreshes when the JWT expires. This function would become part of Task 6.
+
 ## Proposed design changes
 
 For the owner's OK before phase 1. Each item says what changes in `docs/DESIGN.md`.

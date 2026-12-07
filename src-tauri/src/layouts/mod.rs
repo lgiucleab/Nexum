@@ -1,7 +1,8 @@
 //! Split-grid layouts, one per project: which session, terminal or command
 //! each pane shows. The panes are kept as JSON the frontend owns.
 
-use crate::storage::{Db, StorageError, uuid_from};
+use crate::storage::{Db, StorageError, next_stamp, uuid_from};
+use crate::sync::outbox::{self, RecordKind};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -44,12 +45,23 @@ pub fn get(db: &Db, project_id: Uuid) -> Result<Option<Layout>, StorageError> {
 /// Saves the layout, replacing the project's previous one.
 pub fn save(db: &Db, layout: &Layout) -> Result<(), StorageError> {
     let panes = layout.panes.to_string();
-    db.with(|c| {
-        c.execute(
-            "INSERT INTO layouts (id, project_id, kind, panes_json) VALUES (?1, ?2, ?3, ?4)
-             ON CONFLICT (project_id) DO UPDATE SET kind = excluded.kind, panes_json = excluded.panes_json",
-            params![Uuid::now_v7().to_string(), layout.project_id.to_string(), layout.kind, panes],
-        )
+    db.tx(|c| {
+        // On replace the row keeps its first id, so the synced record is stable.
+        let id: String = c.query_row(
+            "INSERT INTO layouts (id, project_id, kind, panes_json, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (project_id) DO UPDATE SET
+                 kind = excluded.kind, panes_json = excluded.panes_json, updated_at = excluded.updated_at
+             RETURNING id",
+            params![
+                Uuid::now_v7().to_string(),
+                layout.project_id.to_string(),
+                layout.kind,
+                panes,
+                next_stamp(c, "layouts", "project_id", &layout.project_id.to_string())?
+            ],
+            |r| r.get(0),
+        )?;
+        outbox::enqueue(c, uuid_from(&id)?, RecordKind::Layout, false)
     })?;
     Ok(())
 }

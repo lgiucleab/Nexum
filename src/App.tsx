@@ -6,12 +6,14 @@
  */
 import { useEffect } from "react";
 import { TooltipProvider } from "./components/ui/tooltip";
+import { SetupDevice } from "./features/accounts/SetupDevice";
 import { PluginsScreen } from "./features/market/PluginsScreen";
 import { PaneGrid } from "./features/panes/PaneGrid";
 import { Shell } from "./features/shell/Shell";
 import { StartupError } from "./features/shell/StartupError";
 import { cn } from "./lib/cn";
 import { useApp } from "./stores/app";
+import { useSync } from "./stores/sync";
 
 /** Top-level application component. */
 export default function App() {
@@ -19,6 +21,8 @@ export default function App() {
   const load = useApp((s) => s.load);
   const plugins = useApp((s) => s.screen === "plugins");
   useEffect(() => void load(), [load]);
+  // Sync events and polling run once the backend is up.
+  useEffect(() => (ready === "ok" ? useSync.getState().init() : undefined), [ready]);
   if (ready === "loading") return null;
   if (ready !== "ok") return <StartupError error={ready} />;
   return (
@@ -36,6 +40,7 @@ export default function App() {
           </>
         }
       />
+      <SetupDevice />
     </TooltipProvider>
   );
 }

@@ -57,6 +57,11 @@ export function SessionRow({
               style={{ background: color }}
             />
           </span>
+          {session.originDevice && (
+            <span className="flex-none rounded-full border border-line2 px-1.5 text-[10.5px] whitespace-nowrap text-faint">
+              {t("sidebar.fromOther")}
+            </span>
+          )}
           {shortcut !== null && <Kbd>{modLabel + shortcut}</Kbd>}
         </span>
         {line?.kind === "needs" && (

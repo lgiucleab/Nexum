@@ -2,6 +2,7 @@
 //! run on demand in the project folder through the user's shell.
 
 use crate::storage::{Db, StorageError, now_ms, uuid_from};
+use crate::sync::outbox::{self, RecordKind};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -34,16 +35,18 @@ pub fn add(db: &Db, project_id: Uuid, command: &str) -> Result<SavedCommand, Sto
         command: command.to_string(),
         created_at: now_ms(),
     };
-    db.with(|conn| {
+    db.tx(|conn| {
         conn.execute(
-            "INSERT INTO commands (id, project_id, command, created_at) VALUES (?1, ?2, ?3, ?4)",
+            "INSERT INTO commands (id, project_id, command, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?4)",
             params![
                 c.id.to_string(),
                 project_id.to_string(),
                 c.command,
                 c.created_at
             ],
-        )
+        )?;
+        outbox::enqueue(conn, c.id, RecordKind::Command, false)
     })?;
     Ok(c)
 }
@@ -73,7 +76,12 @@ pub fn get(db: &Db, id: Uuid) -> Result<Option<SavedCommand>, StorageError> {
 
 /// Forgets a saved command.
 pub fn remove(db: &Db, id: Uuid) -> Result<(), StorageError> {
-    db.with(|c| c.execute("DELETE FROM commands WHERE id = ?1", [id.to_string()]))?;
+    db.tx(|c| {
+        // Queued first: the marker's stamp builds on the row's stored version.
+        outbox::enqueue(c, id, RecordKind::Command, true)?;
+        c.execute("DELETE FROM commands WHERE id = ?1", [id.to_string()])?;
+        Ok(())
+    })?;
     Ok(())
 }
 

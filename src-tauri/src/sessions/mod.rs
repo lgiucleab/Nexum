@@ -6,7 +6,10 @@ pub mod rules;
 pub mod service;
 
 use crate::adapters::ClientKind;
-use crate::storage::{Db, StorageError, enum_from, enum_text, now_ms, path_text, uuid_from};
+use crate::storage::{
+    Db, StorageError, enum_from, enum_text, next_stamp, now_ms, path_text, uuid_from,
+};
+use crate::sync::outbox::{self, RecordKind};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -55,6 +58,9 @@ pub struct Session {
     pub effort: Option<String>,
     /// Permission mode passed to the CLI; None = its default.
     pub permission_mode: Option<String>,
+    /// The device a synced session was made on; None = made on this one.
+    /// Such a session is read-only here (see "Continue here").
+    pub origin_device: Option<Uuid>,
 }
 
 /// What the caller chooses when creating a session.
@@ -79,7 +85,7 @@ pub struct NewSession {
     pub use_worktree: bool,
 }
 
-const COLUMNS: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode";
+const COLUMNS: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode, origin_device";
 
 /// Maps a row of `SELECT {COLUMNS}`.
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Session> {
@@ -98,6 +104,10 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Session> {
         created_at: r.get(11)?,
         effort: r.get(12)?,
         permission_mode: r.get(13)?,
+        origin_device: r
+            .get::<_, Option<String>>(14)?
+            .map(|t| uuid_from(&t))
+            .transpose()?,
     })
 }
 
@@ -118,11 +128,12 @@ pub fn create(db: &Db, new: NewSession) -> Result<Session, StorageError> {
         created_at: now_ms(),
         effort: new.effort,
         permission_mode: new.permission_mode,
+        origin_device: None,
     };
-    db.with(|c| {
+    db.tx(|c| {
         let wt = s.worktree_path.as_deref().map(path_text).transpose()?;
         c.execute(
-            &format!("INSERT INTO sessions ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"),
+            &format!("INSERT INTO sessions ({COLUMNS}, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, NULL, ?12)"),
             params![
                 s.id.to_string(),
                 s.project_id.to_string(),
@@ -139,7 +150,8 @@ pub fn create(db: &Db, new: NewSession) -> Result<Session, StorageError> {
                 s.effort,
                 s.permission_mode
             ],
-        )
+        )?;
+        outbox::enqueue(c, s.id, RecordKind::Session, false)
     })?;
     Ok(s)
 }
@@ -166,24 +178,26 @@ pub fn get(db: &Db, id: Uuid) -> Result<Option<Session>, StorageError> {
     })
 }
 
-/// Records (or clears) the CLI's conversation id.
+/// Records (or clears) the CLI's conversation id. Local only: never synced.
 pub fn set_cli_session_id(db: &Db, id: Uuid, cli_id: Option<&str>) -> Result<(), StorageError> {
-    set(db, id, "cli_session_id", cli_id.map(str::to_string))
+    set(db, id, "cli_session_id", cli_id.map(str::to_string), false)
 }
 
 /// Records whether the session is shown as a chat or in the CLI view.
+/// Synced: the spec keeps only `status`, `cli_session_id` and
+/// `worktree_path` local.
 pub fn set_mode(db: &Db, id: Uuid, mode: SessionMode) -> Result<(), StorageError> {
-    set(db, id, "mode", Some(enum_text(&mode)))
+    set(db, id, "mode", Some(enum_text(&mode)), true)
 }
 
-/// Records the session's status.
+/// Records the session's status. Local only: never synced.
 pub fn set_status(db: &Db, id: Uuid, status: SessionStatus) -> Result<(), StorageError> {
-    set(db, id, "status", Some(enum_text(&status)))
+    set(db, id, "status", Some(enum_text(&status)), false)
 }
 
 /// Renames the session.
 pub fn set_title(db: &Db, id: Uuid, title: &str) -> Result<(), StorageError> {
-    set(db, id, "title", Some(title.to_string()))
+    set(db, id, "title", Some(title.to_string()), true)
 }
 
 /// Sets the options the CLI is started with; they apply from the next spawn.
@@ -194,17 +208,28 @@ pub fn set_options(
     effort: Option<String>,
     permission_mode: Option<String>,
 ) -> Result<(), StorageError> {
-    db.with(|c| {
-        c.execute(
-            "UPDATE sessions SET model = ?2, effort = ?3, permission_mode = ?4 WHERE id = ?1",
-            params![id.to_string(), model, effort, permission_mode],
-        )
+    db.tx(|c| {
+        let n = c.execute(
+            "UPDATE sessions SET model = ?2, effort = ?3, permission_mode = ?4, updated_at = ?5 WHERE id = ?1",
+            params![
+                id.to_string(),
+                model,
+                effort,
+                permission_mode,
+                next_stamp(c, "sessions", "id", &id.to_string())?
+            ],
+        )?;
+        if n > 0 {
+            outbox::enqueue(c, id, RecordKind::Session, false)?;
+        }
+        Ok(())
     })?;
     Ok(())
 }
 
 /// Forgets a removed worktree: its folder, its branch, and the CLI's
 /// conversation id (the conversation lived in that folder, so it can't resume).
+/// Local only: the worktree is per device, so nothing is queued.
 pub fn clear_worktree(db: &Db, id: Uuid) -> Result<(), StorageError> {
     db.with(|c| {
         c.execute(
@@ -216,14 +241,35 @@ pub fn clear_worktree(db: &Db, id: Uuid) -> Result<(), StorageError> {
 }
 
 /// Sets one text column. `column` is always a literal from this module.
-fn set(db: &Db, id: Uuid, column: &str, value: Option<String>) -> Result<(), StorageError> {
-    db.with(|c| {
-        c.execute(
-            &format!("UPDATE sessions SET {column} = ?2 WHERE id = ?1"),
-            params![id.to_string(), value],
-        )
-    })?;
-    Ok(())
+/// `synced` columns also stamp `updated_at` and queue the session for sync.
+fn set(
+    db: &Db,
+    id: Uuid,
+    column: &str,
+    value: Option<String>,
+    synced: bool,
+) -> Result<(), StorageError> {
+    db.tx(|c| {
+        if !synced {
+            c.execute(
+                &format!("UPDATE sessions SET {column} = ?2 WHERE id = ?1"),
+                params![id.to_string(), value],
+            )?;
+            return Ok(());
+        }
+        let n = c.execute(
+            &format!("UPDATE sessions SET {column} = ?2, updated_at = ?3 WHERE id = ?1"),
+            params![
+                id.to_string(),
+                value,
+                next_stamp(c, "sessions", "id", &id.to_string())?
+            ],
+        )?;
+        if n > 0 {
+            outbox::enqueue(c, id, RecordKind::Session, false)?;
+        }
+        Ok(())
+    })
 }
 
 /// Test fixtures shared by the session modules.

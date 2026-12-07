@@ -27,6 +27,8 @@ export type ComposerProps = {
   options: Options;
   /** Context use 0..1, or null when unknown. */
   context: number | null;
+  /** What the box starts with ("Continue here" puts its summary there). */
+  initialText?: string;
   /** Sends the text; resolves false when it failed (the text is kept). */
   onSend: (text: string) => Promise<boolean>;
   onStop: () => void;
@@ -46,7 +48,7 @@ const MODES = [null, "acceptEdits", "plan"] as const;
 /** The composer. */
 export function Composer(p: ComposerProps) {
   const { t } = useTranslation();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(p.initialText ?? "");
   const canSend = text.trim() !== "" && !(p.isDraft && !p.account);
 
   /** Sends and clears the box, unless sending failed. */

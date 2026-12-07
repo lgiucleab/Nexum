@@ -225,7 +225,11 @@ async fn always_allow_rule_auto_answers() {
     let e = env(&["@perm.jsonl"]);
     let s = e.session();
     // The recording writes /PROJECT/perm.txt: point it inside this project.
-    let folder = projects::get(&e.db, s.project_id).unwrap().unwrap().path;
+    let folder = projects::get(&e.db, s.project_id)
+        .unwrap()
+        .unwrap()
+        .path
+        .unwrap();
     let inside = serde_json::to_string(&folder.join("perm.txt")).unwrap();
     let fixture = std::fs::read_to_string(common::claude_fixture("perm_allow.jsonl")).unwrap();
     std::fs::write(
@@ -750,7 +754,11 @@ async fn write_commit_message_without_changes() {
 async fn worktree_for_a_subfolder_project_starts_in_the_subfolder() {
     let e = env(&[]);
     let req = e.worktree_request(false);
-    let root = projects::get(&e.db, req.project_id).unwrap().unwrap().path;
+    let root = projects::get(&e.db, req.project_id)
+        .unwrap()
+        .unwrap()
+        .path
+        .unwrap();
     std::fs::create_dir_all(root.join("packages/app")).unwrap();
     std::fs::write(root.join("packages/app/main.rs"), "fn main() {}\n").unwrap();
     git(&root, &["add", "-A"]);
@@ -766,4 +774,55 @@ async fn worktree_for_a_subfolder_project_starts_in_the_subfolder() {
     assert!(wt.join("main.rs").exists());
     e.svc.delete_worktree(s.id).await.unwrap();
     assert_eq!(e.worktree_entries(), 0);
+}
+
+#[tokio::test]
+async fn continue_here_creates_session_with_summary() {
+    let e = env(&["commit_message.txt"]);
+    let old = e.session();
+    messages::append(
+        &e.db,
+        old.id,
+        "user",
+        &AgentEvent::UserMessage {
+            text: "Fix the rail".into(),
+        },
+    )
+    .unwrap();
+    messages::append(
+        &e.db,
+        old.id,
+        "assistant",
+        &AgentEvent::TextDelta {
+            text: "Done, ".into(),
+        },
+    )
+    .unwrap();
+    messages::append(
+        &e.db,
+        old.id,
+        "assistant",
+        &AgentEvent::TextDelta {
+            text: "it works.".into(),
+        },
+    )
+    .unwrap();
+    let other = accounts::create(&e.db, ClientKind::Claude, "Home", "#000", None).unwrap();
+
+    let (new, text) = e.svc.continue_here(old.id, other.id).await.unwrap();
+
+    assert_ne!(new.id, old.id);
+    assert_eq!((new.project_id, new.account_id), (old.project_id, other.id));
+    assert_eq!(new.origin_device, None);
+    // The fake CLI's one-shot answer is the summary, under the prefix.
+    assert!(
+        text.starts_with("Context from a conversation on another device:\n\nFix PATH lookup"),
+        "{text}"
+    );
+    let stdin = std::fs::read_to_string(&e.stdin).unwrap();
+    assert!(
+        stdin.contains("User: Fix the rail\n\nAssistant: Done, it works."),
+        "{stdin}"
+    );
+    assert_eq!(sessions::list(&e.db, old.project_id).unwrap().len(), 2);
 }
