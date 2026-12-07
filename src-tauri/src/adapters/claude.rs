@@ -139,12 +139,10 @@ impl AgentAdapter for ClaudeAdapter {
         let (out_tx, out_usage, out_pending, out_child) =
             (tx.clone(), usage.clone(), pending.clone(), child.clone());
         tokio::spawn(async move {
-            let mut spent = 0.0;
             for_each_line(
                 stdout,
                 |line| {
-                    let mut events = parse_line(line);
-                    per_turn_cost(&mut events, &mut spent);
+                    let events = parse_line(line);
                     for event in &events {
                         match event {
                             AgentEvent::Usage(u) => *out_usage.lock().unwrap() = Some(u.clone()),
@@ -463,28 +461,6 @@ pub fn encode_permission_response(
     format!("{line}\n")
 }
 
-/// Turns the CLI's running `total_cost_usd` into each turn's own cost.
-/// `spent` is the total seen so far by this process (start at 0 per process:
-/// a resumed conversation's new process counts from 0 again).
-pub fn per_turn_cost(events: &mut [AgentEvent], spent: &mut f64) {
-    for event in events {
-        if let AgentEvent::TurnEnd {
-            cost_usd: Some(cost),
-            ..
-        } = event
-        {
-            let total = *cost;
-            // A total below what was seen means the count restarted.
-            *cost = if total >= *spent {
-                total - *spent
-            } else {
-                total
-            };
-            *spent = total;
-        }
-    }
-}
-
 /// Translates one stdout line into zero or more normalized events.
 pub fn parse_line(line: &str) -> Vec<AgentEvent> {
     let line = line.trim();
@@ -589,8 +565,18 @@ pub fn parse_line(line: &str) -> Vec<AgentEvent> {
                 .flat_map(|m| m.values())
                 .filter_map(|m| m["contextWindow"].as_u64())
                 .max();
+            // `total_cost_usd` is the conversation's running total, carried
+            // across resumes; the per-model costs since the last result are
+            // this turn's own.
+            // shortcut: falls back to the running total when the field is
+            // missing (older CLIs), which over-counts; drop it once unsupported.
+            let since_last = v["model_usage_since_last_result"].as_object().map(|m| {
+                m.values()
+                    .filter_map(|u| u["costUSD"].as_f64())
+                    .sum::<f64>()
+            });
             events.push(AgentEvent::TurnEnd {
-                cost_usd: v["total_cost_usd"].as_f64(),
+                cost_usd: since_last.or(v["total_cost_usd"].as_f64()),
                 is_error: v["is_error"].as_bool().unwrap_or(false),
                 duration_ms: v["duration_ms"].as_u64(),
                 context_tokens,
@@ -694,21 +680,30 @@ mod tests {
         fixture.lines().flat_map(parse_line).collect()
     }
 
-    #[test]
-    fn turn_cost_is_per_turn_not_cumulative() {
-        let mut events = parse_all(MULTI_TURN);
-        let mut spent = 0.0;
-        per_turn_cost(&mut events, &mut spent);
-        let costs: Vec<f64> = events
+    /// The `TurnEnd` costs of a recording, as Nexum sees them.
+    fn turn_costs(fixture: &str) -> Vec<f64> {
+        parse_all(fixture)
             .iter()
             .filter_map(|e| match e {
                 AgentEvent::TurnEnd { cost_usd, .. } => *cost_usd,
                 _ => None,
             })
-            .collect();
+            .collect()
+    }
+
+    #[test]
+    fn turn_cost_is_per_turn_not_cumulative() {
+        let costs = turn_costs(MULTI_TURN);
         assert_eq!(costs.len(), 2);
         assert!((costs[0] - 0.307892).abs() < 1e-9, "{costs:?}");
         assert!((costs[1] - 0.1625562).abs() < 1e-9, "{costs:?}");
+    }
+
+    #[test]
+    fn a_resumed_conversation_counts_only_its_new_turn() {
+        // The CLI's running total carries the earlier process's 0.47 over.
+        let costs = turn_costs(RESUME);
+        assert!((costs[0] - 0.128462).abs() < 1e-9, "{costs:?}");
     }
 
     /// Joins text deltas per turn (split at each `TurnEnd`).
