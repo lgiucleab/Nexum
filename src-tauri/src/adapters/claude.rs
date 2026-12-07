@@ -139,10 +139,12 @@ impl AgentAdapter for ClaudeAdapter {
         let (out_tx, out_usage, out_pending, out_child) =
             (tx.clone(), usage.clone(), pending.clone(), child.clone());
         tokio::spawn(async move {
+            let mut spent = 0.0;
             for_each_line(
                 stdout,
                 |line| {
-                    let events = parse_line(line);
+                    let mut events = parse_line(line);
+                    per_turn_cost(&mut events, &mut spent);
                     for event in &events {
                         match event {
                             AgentEvent::Usage(u) => *out_usage.lock().unwrap() = Some(u.clone()),
@@ -461,6 +463,24 @@ pub fn encode_permission_response(
     format!("{line}\n")
 }
 
+/// Turns the CLI's running `total_cost_usd` into each turn's own cost.
+/// `spent` is the total seen so far by this process (start at 0 per process:
+/// a resumed conversation's new process counts from 0 again).
+pub fn per_turn_cost(events: &mut [AgentEvent], spent: &mut f64) {
+    for event in events {
+        if let AgentEvent::TurnEnd {
+            cost_usd: Some(cost),
+            ..
+        } = event
+        {
+            let total = *cost;
+            // A total below what was seen means the count restarted.
+            *cost = if total >= *spent { total - *spent } else { total };
+            *spent = total;
+        }
+    }
+}
+
 /// Translates one stdout line into zero or more normalized events.
 pub fn parse_line(line: &str) -> Vec<AgentEvent> {
     let line = line.trim();
@@ -668,6 +688,23 @@ mod tests {
     /// Parses every line of a fixture into one flat event list.
     fn parse_all(fixture: &str) -> Vec<AgentEvent> {
         fixture.lines().flat_map(parse_line).collect()
+    }
+
+    #[test]
+    fn turn_cost_is_per_turn_not_cumulative() {
+        let mut events = parse_all(MULTI_TURN);
+        let mut spent = 0.0;
+        per_turn_cost(&mut events, &mut spent);
+        let costs: Vec<f64> = events
+            .iter()
+            .filter_map(|e| match e {
+                AgentEvent::TurnEnd { cost_usd, .. } => *cost_usd,
+                _ => None,
+            })
+            .collect();
+        assert_eq!(costs.len(), 2);
+        assert!((costs[0] - 0.307892).abs() < 1e-9, "{costs:?}");
+        assert!((costs[1] - 0.1625562).abs() < 1e-9, "{costs:?}");
     }
 
     /// Joins text deltas per turn (split at each `TurnEnd`).
