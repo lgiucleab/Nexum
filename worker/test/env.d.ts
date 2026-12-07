@@ -1,9 +1,10 @@
-/** Types the `cloudflare:test` env with this Worker's bindings. */
+/** Types the test env with this Worker's bindings plus the test migrations. */
 import type { Env as WorkerEnv } from "../src/env";
 
 declare global {
   namespace Cloudflare {
-    // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- declaration merging
-    interface Env extends WorkerEnv {}
+    interface Env extends WorkerEnv {
+      TEST_MIGRATIONS: import("cloudflare:test").D1Migration[];
+    }
   }
 }

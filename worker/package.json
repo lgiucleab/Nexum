@@ -14,5 +14,10 @@
     "typescript": "^7.0.2",
     "vitest": "^5",
     "wrangler": "^4.171.1"
+  },
+  "dependencies": {
+    "@better-auth/oauth-provider": "1.7.30",
+    "better-auth": "1.7.30",
+    "jose": "^6.3.0"
   }
 }

@@ -1,9 +1,20 @@
 /**
  * The Worker's bindings, shared by the routes and the Durable Object.
+ * Secrets come from `wrangler secret put` (never the repo).
  */
 import type { UserSync } from "./user";
 
-/** Bindings from wrangler.toml (and secrets, added with the auth task). */
+/** Bindings, vars and secrets from wrangler.toml and the secret store. */
 export interface Env {
   USER: DurableObjectNamespace<UserSync>;
+  AUTH_DB: D1Database;
+  /** Public URL of this Worker, without a trailing slash. */
+  BASE_URL: string;
+  /** The desktop app's OAuth client id (public). */
+  NEXUM_CLIENT_ID: string;
+  GITHUB_CLIENT_ID: string;
+  GOOGLE_CLIENT_ID: string;
+  BETTER_AUTH_SECRET: string;
+  GITHUB_CLIENT_SECRET: string;
+  GOOGLE_CLIENT_SECRET: string;
 }

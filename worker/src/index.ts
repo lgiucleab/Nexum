@@ -1,3 +1,81 @@
-/** Worker entry (routes come in the auth task). */
+/**
+ * The Nexum sync Worker. Routes:
+ * - `/api/auth/*`: Better Auth (GitHub/Google sign-in, the OAuth provider
+ *   the desktop app signs in through, JWKS).
+ * - `GET /login`, `GET /consent`: the pages Better Auth sends the browser to.
+ * - `POST /v1/<fn>`: a sync call, forwarded to the caller's `UserSync`.
+ * - `GET /v1/live`: the caller's "pull now" WebSocket.
+ * Sync routes need a valid access token; the user is its `sub`.
+ */
+import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
+import { issuerOf, makeAuth, resourceOf, type Auth } from "./auth";
+import type { Env } from "./env";
+import { HttpError } from "./errors";
+import { consentPage, loginPage, pickLang } from "./pages";
+import { verifyAccess, type Claims } from "./verify";
+
 export { UserSync } from "./user";
-export default { fetch: () => new Response("not found", { status: 404 }) };
+
+let auth: Auth | null = null;
+
+/** The Better Auth instance, built once per isolate. */
+const authFor = (env: Env) => (auth ??= makeAuth(env));
+
+/** Verifies the request's bearer token. */
+async function caller(req: Request, env: Env): Promise<Claims> {
+  const header = req.headers.get("authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!token) throw new HttpError(401, "unauthorized");
+  const keys = async () => (await authFor(env).api.getJwks()) as never;
+  return verifyAccess(token, keys, issuerOf(env), resourceOf(env), env.NEXUM_CLIENT_ID);
+}
+
+/** The caller's Durable Object. */
+const stubFor = (env: Env, sub: string) => env.USER.get(env.USER.idFromName(sub));
+
+/** Routes one request. */
+async function route(req: Request, env: Env): Promise<Response> {
+  const url = new URL(req.url);
+  const path = url.pathname;
+  if (path.startsWith("/api/auth/")) return authFor(env).handler(req);
+  if (req.method === "GET" && path === "/login")
+    return loginPage(pickLang(req.headers.get("accept-language")));
+  if (req.method === "GET" && path === "/consent") {
+    // Render only for a query Better Auth signed (it posts it back on Allow).
+    const ctx = await authFor(env).$context;
+    if (!(await verifyOAuthQueryParams(url.search.slice(1), ctx.secret)))
+      return new Response("invalid request", { status: 400 });
+    return consentPage(pickLang(req.headers.get("accept-language")));
+  }
+  if (req.method === "GET" && path === "/v1/live") {
+    const { sub, exp } = await caller(req, env);
+    const headers = new Headers(req.headers);
+    headers.set("x-token-exp", String(exp));
+    return stubFor(env, sub).fetch(new Request(req, { headers }));
+  }
+  const fn = path.match(/^\/v1\/([a-z_]+)$/)?.[1];
+  if (req.method === "POST" && fn) {
+    const { sub } = await caller(req, env);
+    let args: unknown;
+    try {
+      args = await req.json();
+    } catch {
+      throw new HttpError(400, "body must be JSON");
+    }
+    return stubFor(env, sub).call(fn, args);
+  }
+  return new Response("not found", { status: 404 });
+}
+
+export default {
+  /** Entry point: routes, and turns refusals into `{message}` JSON. */
+  async fetch(req: Request, env: Env): Promise<Response> {
+    try {
+      return await route(req, env);
+    } catch (e) {
+      if (e instanceof HttpError)
+        return Response.json({ message: e.message }, { status: e.status });
+      throw e;
+    }
+  },
+} satisfies ExportedHandler<Env>;
