@@ -6,7 +6,8 @@
 //! `transport` is the server interface and its Supabase client, and
 //! `fake_server` (tests and the `fake-sync` feature) the same rules in memory;
 //! `engine` pushes, pulls and applies, and `realtime` is the "pull now" socket.
-//! `auth` signs in to the Nexum account (Clerk) and `commands` exposes sync
+//! `devices` holds setup, pairing, recovery and removal; `merge` the
+//! first-join merge. `auth` signs in to the Nexum account (Clerk) and `commands` exposes sync
 //! to the frontend. `secret_*` read and write the `sync_secrets` table.
 
 pub mod auth;
@@ -17,6 +18,7 @@ pub mod engine;
 #[cfg(any(test, feature = "fake-sync"))]
 pub mod fake_server;
 pub mod keys;
+pub mod merge;
 pub mod outbox;
 pub mod realtime;
 pub mod records;

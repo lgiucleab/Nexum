@@ -31,8 +31,8 @@ use super::engine::{DeviceKeys, KeyHandle};
 use super::keys::{
     EntryState, EpochKeys, Handout, TrustList, VerifiedTrust, accept_handout, make_handout, rotate,
 };
-use super::outbox;
 use super::transport::{DeviceRequest, RequestState, SyncTransport};
+use super::{merge, outbox};
 use crate::storage::Db;
 
 /// `sync_secrets` rows that hold this device's keys.
@@ -277,9 +277,18 @@ impl Devices {
         Ok(())
     }
 
-    /// Turns change capture on.
-    fn enable(&self) -> Result<(), SyncError> {
-        self.db.with(|c| outbox::set_enabled(c, true))?;
+    /// Turns change capture on. A first device queues all its data; a
+    /// joining one remembers its own ids so the merge screen can pair them
+    /// with synced ones (its data uploads when the merge finishes).
+    fn enable(&self, first_device: bool) -> Result<(), SyncError> {
+        self.db.tx(|c| {
+            outbox::set_enabled(c, true)?;
+            if first_device {
+                merge::enqueue_existing(c)
+            } else {
+                merge::mark_local(c)
+            }
+        })?;
         Ok(())
     }
 
@@ -355,7 +364,7 @@ impl Devices {
             return Err(SyncError::WrongRecoveryKey);
         }
         *pending = None;
-        self.enable()
+        self.enable(true)
     }
 
     // ------------------------------------------------------ joining device
@@ -498,7 +507,7 @@ impl Devices {
             &list,
             generation,
         )?;
-        self.enable()
+        self.enable(false)
     }
 
     // ---------------------------------------------------- approving device
@@ -694,7 +703,7 @@ impl Devices {
             &list,
             generation,
         )?;
-        self.enable()
+        self.enable(false)
     }
 
     // --------------------------------------------------------- device list

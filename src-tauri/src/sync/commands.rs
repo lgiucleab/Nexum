@@ -1,6 +1,6 @@
 //! Tauri commands for sync. Phase 3 Task 8: sign-in to the Nexum account,
 //! sign-out and status. Task 9: setup, pairing, recovery, the device list,
-//! removal and wiping.
+//! removal and wiping. Task 10: the first-join merge.
 
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
@@ -10,6 +10,7 @@ use uuid::Uuid;
 use super::SyncError;
 use super::auth::{AuthStatus, REDIRECT_PORTS, listen_once, pkce, random_state, sign_in_url};
 use super::devices::{DeviceInfo, Devices, JoinState, Pending};
+use super::merge::{self, MergePair};
 use crate::commands::{ApiError, AppState};
 
 /// What the sync settings show.
@@ -168,4 +169,16 @@ pub async fn sync_wipe(state: State<'_, AppState>) -> Result<(), ApiError> {
 #[tauri::command]
 pub async fn sync_start_again(state: State<'_, AppState>) -> Result<String, ApiError> {
     Ok(devices(&state)?.start_again().await?)
+}
+
+/// Likely duplicates between this device's data and the synced data.
+#[tauri::command]
+pub async fn sync_merge_candidates(state: State<'_, AppState>) -> Result<Vec<MergePair>, ApiError> {
+    Ok(state.ready()?.db.with(merge::candidates)?)
+}
+
+/// Merges the picked pairs (possibly none) and queues this device's data.
+#[tauri::command]
+pub async fn sync_merge(state: State<'_, AppState>, picks: Vec<MergePair>) -> Result<(), ApiError> {
+    Ok(merge::merge(&state.ready()?.db, &picks)?)
 }

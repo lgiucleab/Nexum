@@ -440,3 +440,19 @@ async fn wipe_then_start_again() {
     add_project(&a.db, "new");
     a.engine.push_once().await.unwrap();
 }
+
+#[tokio::test]
+async fn data_from_before_setup_uploads() {
+    let server = FakeServer::new();
+    let a = node(&server);
+    let name = add_project(&a.db, "before-setup");
+    let text = a.devices.setup().await.unwrap();
+    a.devices
+        .setup_confirm(text.rsplit('-').next().unwrap())
+        .unwrap();
+    a.engine.push_once().await.unwrap();
+    let b = node(&server);
+    pair(&a, &b).await;
+    b.engine.pull_once().await.unwrap();
+    assert!(project_names(&b.db).contains(&name));
+}
