@@ -13,6 +13,8 @@ export default defineConfig(async () => ({
       miniflare: {
         bindings: {
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
+          // Tests run against a local origin, not the deployed URL in wrangler.toml.
+          BASE_URL: "http://127.0.0.1:8787",
           // Test-only values; real ones are Worker secrets.
           BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-0",
           GITHUB_CLIENT_ID: "gh-test",
