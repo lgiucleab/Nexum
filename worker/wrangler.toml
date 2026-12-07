@@ -1,0 +1,14 @@
+# Cloudflare config for the Nexum sync Worker (free plan only: no paid
+# bindings). Secrets are set with `wrangler secret put`, never written here.
+name = "nexum-sync"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[durable_objects.bindings]]
+name = "USER"
+class_name = "UserSync"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["UserSync"]

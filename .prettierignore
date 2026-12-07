@@ -7,3 +7,4 @@ bun.lock
 PROMPT.md
 # Recorded CLI output: kept byte-for-byte as the CLIs printed it.
 src-tauri/tests/fixtures
+.wrangler
