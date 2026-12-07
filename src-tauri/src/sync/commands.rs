@@ -1,17 +1,143 @@
-//! Tauri commands for sync. Phase 3 Task 8: sign-in to the Nexum account,
-//! sign-out and status. Task 9: setup, pairing, recovery, the device list,
-//! removal and wiping. Task 10: the first-join merge.
+//! Tauri commands for sync, and the background sync service: one Supabase
+//! transport shared by the device flows and the engine, a sink that turns
+//! engine reports into `sync://*` events, and a supervisor task that runs the
+//! engine on signals (start, window focus, Realtime pings, the slow poll).
 
-use tauri::{AppHandle, State};
+use std::sync::{Arc, Mutex};
+
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
-
+use tokio::sync::mpsc;
 use uuid::Uuid;
 
 use super::SyncError;
-use super::auth::{AuthStatus, REDIRECT_PORTS, listen_once, pkce, random_state, sign_in_url};
+use super::auth::{
+    AuthStatus, ClerkAuth, REDIRECT_PORTS, listen_once, pkce, random_state, sign_in_url,
+};
 use super::devices::{DeviceInfo, Devices, JoinState, Pending};
+use super::engine::{Engine, KeyHandle, Signal, SyncSink, Warning};
 use super::merge::{self, MergePair};
+use super::realtime::realtime;
+use super::transport::{SupabaseTransport, SyncConfig, SyncTransport, TokenSource};
 use crate::commands::{ApiError, AppState};
+use crate::storage::Db;
+
+/// Everything sync needs at runtime. Built when the database opens; the
+/// engine starts in `start` once the app handle exists.
+pub struct SyncParts {
+    pub auth: Arc<ClerkAuth>,
+    pub devices: Arc<Devices>,
+    transport: Arc<dyn SyncTransport>,
+    keys: KeyHandle,
+    signals: mpsc::Sender<Signal>,
+    /// Taken by `start`.
+    receiver: Mutex<Option<mpsc::Receiver<Signal>>>,
+}
+
+impl SyncParts {
+    /// The sync parts for `db`, or `None` when this build has no sync config.
+    /// Unusable stored keys never stop the app: sync then shows as not set up.
+    pub fn new(db: Arc<Db>) -> Option<Self> {
+        let cfg = SyncConfig::embedded().ok()?;
+        let auth = Arc::new(ClerkAuth::new(cfg, db.clone()).ok()?);
+        let transport: Arc<dyn SyncTransport> =
+            Arc::new(SupabaseTransport::new(auth.config(), Box::new(auth.clone())).ok()?);
+        let keys = KeyHandle::default();
+        let devices = Arc::new(Devices::new(db, transport.clone(), keys.clone()));
+        let _ = devices.load();
+        let (signals, receiver) = mpsc::channel(8);
+        Some(Self {
+            auth,
+            devices,
+            transport,
+            keys,
+            signals,
+            receiver: Mutex::new(Some(receiver)),
+        })
+    }
+
+    /// Asks the engine to sync now (dropped if a sync is already queued).
+    pub fn signal(&self, s: Signal) {
+        let _ = self.signals.try_send(s);
+    }
+}
+
+/// Engine reports as window events.
+struct TauriSink(AppHandle);
+
+impl SyncSink for TauriSink {
+    /// `sync://progress {pushed, total}`.
+    fn progress(&self, pushed: usize, total: usize) {
+        let _ = self.0.emit(
+            "sync://progress",
+            serde_json::json!({ "pushed": pushed, "total": total }),
+        );
+    }
+    /// `sync://warning "clock_skew"`.
+    fn warning(&self, w: Warning) {
+        let Warning::ClockSkew = w;
+        let _ = self.0.emit("sync://warning", "clock_skew");
+    }
+    /// `sync://error {code, message}`.
+    fn error(&self, e: &SyncError) {
+        let _ = self.0.emit("sync://error", ApiError::from_sync(e));
+    }
+    /// `sync://changed`: remote changes were applied.
+    fn changed(&self) {
+        let _ = self.0.emit("sync://changed", ());
+    }
+    /// `sync://synced`: a cycle finished without errors.
+    fn synced(&self) {
+        let _ = self.0.emit("sync://synced", ());
+    }
+}
+
+/// Starts the engine and Realtime in the background. Called once from setup.
+pub fn start(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let Ok(ready) = &state.0 else { return };
+    let Some(parts) = &ready.sync else { return };
+    let Some(mut rx) = parts
+        .receiver
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .take()
+    else {
+        return;
+    };
+    let engine = Engine::new(
+        ready.db.clone(),
+        ready.data_dir.clone(),
+        parts.transport.clone(),
+        parts.keys.clone(),
+        Arc::new(TauriSink(app.clone())),
+    );
+    let (cfg, tokens) = (parts.auth.config().clone(), parts.auth.clone());
+    let tx = parts.signals.clone();
+    tauri::async_runtime::spawn(async move {
+        let mut pings = realtime(&cfg, tokens as Arc<dyn TokenSource>);
+        while pings.recv().await.is_some() {
+            let _ = tx.try_send(Signal::RealtimePing);
+        }
+    });
+    parts.signal(Signal::Start);
+    tauri::async_runtime::spawn(async move {
+        loop {
+            match engine.run(&mut rx).await {
+                Ok(()) => return,
+                // Wiped or removed (already reported): wait until the user
+                // starts again, recovers or rejoins.
+                Err(_) => loop {
+                    match rx.recv().await {
+                        None => return,
+                        Some(Signal::Start) => break,
+                        Some(_) => {}
+                    }
+                },
+            }
+        }
+    });
+}
 
 /// What the sync settings show.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -21,6 +147,25 @@ pub struct SyncStatus {
     pub configured: bool,
     #[serde(flatten)]
     pub auth: AuthStatus,
+    /// This device holds sync keys.
+    pub device_ready: bool,
+    /// Signed in and not set up here: whether the account already syncs
+    /// elsewhere (join or recover) or not (set up as the first device).
+    pub account_has_data: Option<bool>,
+}
+
+/// The sync parts, or `sync.disabled` when this build has no sync config.
+fn parts<'a>(state: &'a State<'_, AppState>) -> Result<&'a SyncParts, ApiError> {
+    Ok(state
+        .ready()?
+        .sync
+        .as_ref()
+        .ok_or(SyncError::NotConfigured)?)
+}
+
+/// The device flows.
+fn devices(state: &State<'_, AppState>) -> Result<Arc<Devices>, ApiError> {
+    Ok(parts(state)?.devices.clone())
 }
 
 /// Signs in through the system browser and waits for the redirect (up to
@@ -32,11 +177,7 @@ pub async fn sync_sign_in(
     state: State<'_, AppState>,
     close_text: String,
 ) -> Result<SyncStatus, ApiError> {
-    let auth = state
-        .ready()?
-        .sync_auth
-        .clone()
-        .ok_or(SyncError::NotConfigured)?;
+    let auth = parts(&state)?.auth.clone();
     let (verifier, challenge) = pkce();
     let st = random_state();
     let (addr, rx) = listen_once(REDIRECT_PORTS, &close_text).await?;
@@ -50,44 +191,57 @@ pub async fn sync_sign_in(
         .map_err(|_| SyncError::SignInFailed("timed out".into()))?;
     auth.exchange(&cb.code_for(&st)?, &verifier, addr.port())
         .await?;
+    parts(&state)?.signal(Signal::Start);
     sync_status(state).await
 }
 
-/// Signs out of the Nexum account. Local data stays.
+/// Signs out of the Nexum account. Local data and device keys stay.
 #[tauri::command]
 pub async fn sync_sign_out(state: State<'_, AppState>) -> Result<(), ApiError> {
-    if let Some(auth) = &state.ready()?.sync_auth {
-        auth.sign_out().await?;
+    if let Some(p) = &state.ready()?.sync {
+        p.auth.sign_out().await?;
     }
     Ok(())
 }
 
-/// Whether sync is configured, signed in and allowed.
+/// Whether sync is configured, signed in, allowed and set up here.
 #[tauri::command]
 pub async fn sync_status(state: State<'_, AppState>) -> Result<SyncStatus, ApiError> {
-    Ok(match &state.ready()?.sync_auth {
-        Some(auth) => SyncStatus {
-            configured: true,
-            auth: auth.status().await?,
-        },
-        None => SyncStatus {
+    let Some(p) = &state.ready()?.sync else {
+        return Ok(SyncStatus {
             configured: false,
             auth: AuthStatus {
                 signed_in: false,
                 email: None,
                 enabled: false,
             },
-        },
+            device_ready: false,
+            account_has_data: None,
+        });
+    };
+    let auth = p.auth.status().await?;
+    let device_ready = p.keys.read().unwrap_or_else(|e| e.into_inner()).is_some();
+    let account_has_data = if auth.enabled && !device_ready {
+        Some(p.transport.trust_get().await?.is_some())
+    } else {
+        None
+    };
+    Ok(SyncStatus {
+        configured: true,
+        auth,
+        device_ready,
+        account_has_data,
     })
 }
 
-/// The device flows, or `sync.disabled` when this build has no sync config.
-fn devices(state: &State<'_, AppState>) -> Result<std::sync::Arc<Devices>, ApiError> {
-    Ok(state
-        .ready()?
-        .sync_devices
-        .clone()
-        .ok_or(SyncError::NotConfigured)?)
+/// Runs a device flow, then asks the engine to sync.
+async fn then_sync<T>(
+    state: &State<'_, AppState>,
+    f: impl std::future::Future<Output = Result<T, SyncError>>,
+) -> Result<T, ApiError> {
+    let v = f.await?;
+    parts(state)?.signal(Signal::Start);
+    Ok(v)
 }
 
 /// First device: returns the recovery key text, shown once.
@@ -102,7 +256,9 @@ pub async fn sync_setup_confirm(
     state: State<'_, AppState>,
     last_group: String,
 ) -> Result<(), ApiError> {
-    Ok(devices(&state)?.setup_confirm(&last_group)?)
+    devices(&state)?.setup_confirm(&last_group)?;
+    parts(&state)?.signal(Signal::Start);
+    Ok(())
 }
 
 /// Posts this device as waiting to join.
@@ -120,7 +276,8 @@ pub async fn sync_join_poll(state: State<'_, AppState>) -> Result<JoinState, Api
 /// Completes an approved join (the user confirmed the codes matched).
 #[tauri::command]
 pub async fn sync_join_finish(state: State<'_, AppState>) -> Result<(), ApiError> {
-    Ok(devices(&state)?.join_finish().await?)
+    let d = devices(&state)?;
+    then_sync(&state, d.join_finish()).await
 }
 
 /// Devices waiting for this device's approval.
@@ -144,7 +301,8 @@ pub async fn sync_reject(state: State<'_, AppState>, id: Uuid) -> Result<(), Api
 /// Joins with the recovery key.
 #[tauri::command]
 pub async fn sync_recover(state: State<'_, AppState>, text: String) -> Result<(), ApiError> {
-    Ok(devices(&state)?.recover(&text).await?)
+    let d = devices(&state)?;
+    then_sync(&state, d.recover(&text)).await
 }
 
 /// The trusted devices.
@@ -156,7 +314,8 @@ pub async fn sync_devices(state: State<'_, AppState>) -> Result<Vec<DeviceInfo>,
 /// Removes a device and rotates the sync key.
 #[tauri::command]
 pub async fn sync_remove_device(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
-    Ok(devices(&state)?.remove(id).await?)
+    let d = devices(&state)?;
+    then_sync(&state, d.remove(id)).await
 }
 
 /// Deletes all synced data on the server. Local data stays.
@@ -168,7 +327,8 @@ pub async fn sync_wipe(state: State<'_, AppState>) -> Result<(), ApiError> {
 /// After a wipe elsewhere: sets up again; returns the new recovery key text.
 #[tauri::command]
 pub async fn sync_start_again(state: State<'_, AppState>) -> Result<String, ApiError> {
-    Ok(devices(&state)?.start_again().await?)
+    let d = devices(&state)?;
+    then_sync(&state, d.start_again()).await
 }
 
 /// Likely duplicates between this device's data and the synced data.
@@ -180,5 +340,7 @@ pub async fn sync_merge_candidates(state: State<'_, AppState>) -> Result<Vec<Mer
 /// Merges the picked pairs (possibly none) and queues this device's data.
 #[tauri::command]
 pub async fn sync_merge(state: State<'_, AppState>, picks: Vec<MergePair>) -> Result<(), ApiError> {
-    Ok(merge::merge(&state.ready()?.db, &picks)?)
+    merge::merge(&state.ready()?.db, &picks)?;
+    parts(&state)?.signal(Signal::Start);
+    Ok(())
 }

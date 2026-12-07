@@ -143,9 +143,9 @@ async fn wipe_elsewhere_stops_with_sync_wiped() {
     assert_eq!(b.queued(), 1);
 
     // The loop reports the error and stops.
-    let (tx, rx) = tokio::sync::mpsc::channel(4);
+    let (tx, mut rx) = tokio::sync::mpsc::channel(4);
     tx.send(Signal::Start).await.unwrap();
-    let result = b.engine.run(rx).await;
+    let result = b.engine.run(&mut rx).await;
     assert!(matches!(result, Err(SyncError::Wiped)));
     assert!(b.events().iter().any(|e| matches!(e, SinkEvent::Error(_))));
 }
@@ -367,10 +367,10 @@ async fn poison_outbox_row_does_not_block_others_or_pull() {
     let from_b = projects::add(&b.db, &tmp_path("from-b")).unwrap();
     b.engine.push_once().await.unwrap();
     a.transport.mode.store(INVALID, Ordering::SeqCst);
-    let (tx, rx) = tokio::sync::mpsc::channel(4);
+    let (tx, mut rx) = tokio::sync::mpsc::channel(4);
     tx.send(Signal::Start).await.unwrap();
     drop(tx);
-    a.engine.run(rx).await.unwrap();
+    a.engine.run(&mut rx).await.unwrap();
     assert!(projects::get(&a.db, from_b.id).unwrap().is_some());
 }
 

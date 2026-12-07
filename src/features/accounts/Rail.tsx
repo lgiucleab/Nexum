@@ -1,6 +1,6 @@
 /**
  * The left rail: Nexum's mark, one ring per account (with its menu), add
- * account, the plugins screen, and settings (language).
+ * account, the plugins screen, and settings (language, sync).
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,6 +17,9 @@ import { Tip } from "../../components/ui/tooltip";
 import type { Account } from "../../lib/api";
 import { setLanguage } from "../../i18n";
 import { useApp } from "../../stores/app";
+import { useSync } from "../../stores/sync";
+import { ApproveDevice } from "../sync/ApproveDevice";
+import { SyncDialog } from "../sync/SyncSettings";
 import { AccountDialog } from "./AccountDialog";
 import { AccountRing } from "./AccountRing";
 import { SignInDialog } from "./SignInDialog";
@@ -33,6 +36,7 @@ export function Rail() {
   const setScreen = useApp((s) => s.setScreen);
   const [dialog, setDialog] = useState<{ editing: Account | null } | null>(null);
   const [signIn, setSignIn] = useState<Account | null>(null);
+  const setSyncOpen = useSync((s) => s.setDialogOpen);
 
   /** The tooltip under an account's ring. */
   const label = (a: Account) => {
@@ -128,6 +132,8 @@ export function Rail() {
           <DropdownMenuLabel>{t("settings.language")}</DropdownMenuLabel>
           <DropdownMenuItem onSelect={() => setLanguage("en")}>{t("settings.en")}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setLanguage("es")}>{t("settings.es")}</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setSyncOpen(true)}>{t("sync.menu")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {dialog && (
@@ -140,6 +146,8 @@ export function Rail() {
         />
       )}
       {signIn && <SignInDialog account={signIn} onClose={() => setSignIn(null)} />}
+      <SyncDialog />
+      <ApproveDevice />
     </nav>
   );
 }

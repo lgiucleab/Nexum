@@ -93,6 +93,8 @@ pub trait SyncSink: Send + Sync {
     fn error(&self, e: &SyncError);
     /// Remote changes were applied; the UI should reload.
     fn changed(&self);
+    /// A whole cycle (push and pull) succeeded.
+    fn synced(&self) {}
 }
 
 /// One event a `RecordingSink` saw.
@@ -222,7 +224,7 @@ impl Engine {
     /// wiped or this device removed (`Err`). Other errors are reported to the
     /// sink and the loop waits for the next signal. A failed push still pulls,
     /// so a push problem never stops this device from receiving changes.
-    pub async fn run(&self, mut signals: mpsc::Receiver<Signal>) -> Result<(), SyncError> {
+    pub async fn run(&self, signals: &mut mpsc::Receiver<Signal>) -> Result<(), SyncError> {
         loop {
             // shortcut: polls every 120 s whether or not Realtime is up (an
             // empty pull is cheap); track the socket state if that matters.
@@ -232,13 +234,18 @@ impl Engine {
             // Coalesce a burst (say, many local changes) into one cycle.
             while signals.try_recv().is_ok() {}
             let pushed = self.push_once().await.map(|_| ());
+            let mut ok = true;
             for result in [pushed, self.pull_once().await.map(|_| ())] {
                 if let Err(e) = result {
+                    ok = false;
                     self.sink.error(&e);
                     if matches!(e, SyncError::Wiped | SyncError::Removed) {
                         return Err(e);
                     }
                 }
+            }
+            if ok && self.device_id().is_some() {
+                self.sink.synced();
             }
         }
     }

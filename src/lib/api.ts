@@ -391,3 +391,55 @@ export const marketOpenOpencodeConfig = (accountId: string) =>
   call<void>("market_open_opencode_config", { accountId });
 export const marketForget = (accountId: string, packageName: string) =>
   call<void>("market_forget", { accountId, package: packageName });
+
+// ------------------------------------------------------------------ sync
+
+/** The Nexum account and this device's sync state (`sync::commands::SyncStatus`). */
+export type SyncStatus = {
+  /** This build has the sync identifiers. */
+  configured: boolean;
+  signedIn: boolean;
+  email: string | null;
+  /** Signed in and sync is allowed for the account. */
+  enabled: boolean;
+  /** This device holds sync keys. */
+  deviceReady: boolean;
+  /** Not set up here: whether the account already syncs elsewhere. */
+  accountHasData: boolean | null;
+};
+/** The joining device's progress (`sync::devices::JoinState`). */
+export type JoinState = {
+  step: "waiting" | "code" | "approved" | "rejected";
+  code: string | null;
+};
+/** A device waiting for approval (`sync::devices::Pending`). */
+export type PendingDevice = { id: string; code: string | null; tampered: boolean };
+/** A trusted device (`sync::devices::DeviceInfo`). */
+export type DeviceInfo = { id: string; thisDevice: boolean };
+/** A likely duplicate after joining (`sync::merge::MergePair`). */
+export type MergePair = {
+  kind: "project" | "account";
+  local: string;
+  remote: string;
+  name: string;
+};
+
+export const syncStatus = () => call<SyncStatus>("sync_status");
+export const syncSignIn = (closeText: string) => call<SyncStatus>("sync_sign_in", { closeText });
+export const syncSignOut = () => call<void>("sync_sign_out");
+export const syncSetup = () => call<string>("sync_setup");
+export const syncSetupConfirm = (lastGroup: string) =>
+  call<void>("sync_setup_confirm", { lastGroup });
+export const syncJoinRequest = () => call<void>("sync_join_request");
+export const syncJoinPoll = () => call<JoinState>("sync_join_poll");
+export const syncJoinFinish = () => call<void>("sync_join_finish");
+export const syncPending = () => call<PendingDevice[]>("sync_pending");
+export const syncApprove = (id: string) => call<void>("sync_approve", { id });
+export const syncReject = (id: string) => call<void>("sync_reject", { id });
+export const syncRecover = (text: string) => call<void>("sync_recover", { text });
+export const syncDevices = () => call<DeviceInfo[]>("sync_devices");
+export const syncRemoveDevice = (id: string) => call<void>("sync_remove_device", { id });
+export const syncWipe = () => call<void>("sync_wipe");
+export const syncStartAgain = () => call<string>("sync_start_again");
+export const syncMergeCandidates = () => call<MergePair[]>("sync_merge_candidates");
+export const syncMerge = (picks: MergePair[]) => call<void>("sync_merge", { picks });

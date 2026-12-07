@@ -34,6 +34,7 @@ pub fn run() {
             use tauri::Manager;
             let data_dir = app.path().app_data_dir()?;
             app.manage(commands::AppState::open(data_dir));
+            sync::commands::start(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -103,6 +104,17 @@ pub fn run() {
             sync::commands::sync_merge_candidates,
             sync::commands::sync_merge,
         ])
+        // Window focus is a reason to sync now.
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Focused(true) = event {
+                use tauri::Manager;
+                if let Ok(ready) = &window.app_handle().state::<commands::AppState>().0
+                    && let Some(sync) = &ready.sync
+                {
+                    sync.signal(sync::engine::Signal::Focus);
+                }
+            }
+        })
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {

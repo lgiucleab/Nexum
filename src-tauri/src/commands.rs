@@ -20,10 +20,7 @@ use crate::sessions::service::{ServiceError, SessionService};
 use crate::sessions::{self, NewSession, Session};
 use crate::storage::key::{OsKeyStore, open_or_create};
 use crate::storage::{Db, StorageError};
-use crate::sync::auth::ClerkAuth;
-use crate::sync::devices::Devices;
-use crate::sync::engine::KeyHandle;
-use crate::sync::transport::{SupabaseTransport, SyncConfig};
+use crate::sync::commands::SyncParts;
 use crate::usage::{self, UsageSnapshot};
 use base64::Engine;
 use serde::Serialize;
@@ -88,6 +85,13 @@ impl From<crate::market::MarketError> for ApiError {
 
 impl From<crate::sync::SyncError> for ApiError {
     fn from(e: crate::sync::SyncError) -> Self {
+        Self::from_sync(&e)
+    }
+}
+
+impl ApiError {
+    /// A sync error as the frontend receives it (also used for events).
+    pub(crate) fn from_sync(e: &crate::sync::SyncError) -> Self {
         Self::new(e.code(), e)
     }
 }
@@ -141,9 +145,8 @@ pub struct Ready {
     pub data_dir: PathBuf,
     pub sessions: SessionService,
     /// The Nexum account for sync; `None` when this build has no `sync.toml` values.
-    pub sync_auth: Option<Arc<ClerkAuth>>,
-    /// Device flows; present with `sync_auth`. Shares the key slot the engine reads.
-    pub sync_devices: Option<Arc<Devices>>,
+    /// Sync; `None` when this build has no `sync.toml` values.
+    pub sync: Option<SyncParts>,
 }
 
 /// App state. A startup failure (e.g. the OS secret store refused) is kept
@@ -160,24 +163,12 @@ impl AppState {
         std::fs::create_dir_all(&data_dir)?;
         let db = Arc::new(open_or_create(&data_dir.join("nexum.db"), &OsKeyStore)?);
         let sessions = SessionService::new(db.clone(), Arc::new(adapter_for));
-        let sync_auth = SyncConfig::embedded()
-            .and_then(|cfg| ClerkAuth::new(cfg, db.clone()))
-            .ok()
-            .map(Arc::new);
-        // Sync problems never stop the app from opening: unusable keys or a
-        // transport that can't be built just leave sync "not set up".
-        let sync_devices = sync_auth.as_ref().and_then(|auth| {
-            let transport = SupabaseTransport::new(auth.config(), Box::new(auth.clone())).ok()?;
-            let devices = Devices::new(db.clone(), Arc::new(transport), KeyHandle::default());
-            let _ = devices.load();
-            Some(Arc::new(devices))
-        });
+        let sync = SyncParts::new(db.clone());
         Ok(Ready {
             db,
             data_dir,
             sessions,
-            sync_auth,
-            sync_devices,
+            sync,
         })
     }
 
