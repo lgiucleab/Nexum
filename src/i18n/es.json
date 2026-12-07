@@ -44,6 +44,16 @@
       "timeout": "Git tardó demasiado y se detuvo.",
       "empty_message": "Escribe primero un mensaje de commit.",
       "no_changes": "No hay cambios para hacer commit."
+    },
+    "sync": {
+      "signed_out": "Cerraste sesión en tu cuenta de Nexum. Vuelve a iniciar sesión para sincronizar.",
+      "disabled": "La sincronización no está disponible para esta cuenta o esta versión.",
+      "network": "Nexum no pudo conectar con el servidor de sincronización. Lo intentará de nuevo.",
+      "untrusted": "Los datos sincronizados no pasaron la comprobación de integridad y no se aplicaron.",
+      "wiped": "Tus datos sincronizados se borraron desde otro dispositivo.",
+      "removed": "Este dispositivo se quitó de la sincronización.",
+      "server": "El servidor de sincronización no pudo hacerlo. Inténtalo más tarde.",
+      "sign_in_failed": "El inicio de sesión no terminó. Inténtalo de nuevo."
     }
   },
   "clients": {
@@ -336,5 +346,8 @@
     "iRemovedIt": "Ya lo quité",
     "disabledPill": "Desactivado",
     "setupHintAsk": "Responde a las preguntas en el terminal; las claves y los secretos se quedan en la CLI."
+  },
+  "sync": {
+    "close_tab": "Sesión iniciada en Nexum. Ya puedes cerrar esta pestaña."
   }
 }

@@ -6,7 +6,11 @@
 //! `transport` is the server interface and its Supabase client, and
 //! `fake_server` (tests and the `fake-sync` feature) the same rules in memory;
 //! `engine` pushes, pulls and applies, and `realtime` is the "pull now" socket.
+//! `auth` signs in to the Nexum account (Clerk) and `commands` exposes sync
+//! to the frontend. `secret_*` read and write the `sync_secrets` table.
 
+pub mod auth;
+pub mod commands;
 pub mod crypto;
 pub mod engine;
 #[cfg(any(test, feature = "fake-sync"))]
@@ -17,7 +21,8 @@ pub mod realtime;
 pub mod records;
 pub mod transport;
 
-use crate::storage::StorageError;
+use crate::storage::{Db, StorageError};
+use rusqlite::OptionalExtension;
 use uuid::Uuid;
 
 /// Errors from the sync engine. Variants are added as the pieces that raise
@@ -62,6 +67,58 @@ pub enum SyncError {
     /// The build has no Clerk/Supabase identifiers (`sync.toml` is empty).
     #[error("sync is not configured in this build")]
     NotConfigured,
+    /// Browser sign-in didn't finish: cancelled, timed out, wrong `state`, or
+    /// the code was refused.
+    #[error("sign-in failed: {0}")]
+    SignInFailed(String),
+}
+
+impl SyncError {
+    /// The error code the frontend translates (`errors.<code>`).
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Storage(e) => e.code(),
+            Self::Network(_) => "sync.network",
+            Self::Unauthorized => "sync.signed_out",
+            Self::Wiped => "sync.wiped",
+            Self::Removed => "sync.removed",
+            Self::Untrusted => "sync.untrusted",
+            Self::NotConfigured => "sync.disabled",
+            Self::SignInFailed(_) => "sync.sign_in_failed",
+            Self::Invalid(_) | Self::Missing(_) | Self::Server(_) | Self::Conflict(_) => {
+                "sync.server"
+            }
+        }
+    }
+}
+
+/// Reads secret `name` from `sync_secrets`.
+pub fn secret_get(db: &Db, name: &str) -> Result<Option<Vec<u8>>, SyncError> {
+    Ok(db.with(|c| {
+        c.query_row(
+            "SELECT value FROM sync_secrets WHERE name = ?1",
+            [name],
+            |r| r.get(0),
+        )
+        .optional()
+    })?)
+}
+
+/// Writes (or replaces) secret `name`.
+pub fn secret_put(db: &Db, name: &str, value: &[u8]) -> Result<(), SyncError> {
+    db.with(|c| {
+        c.execute(
+            "INSERT OR REPLACE INTO sync_secrets (name, value) VALUES (?1, ?2)",
+            rusqlite::params![name, value],
+        )
+    })?;
+    Ok(())
+}
+
+/// Deletes secret `name` (no error if it is absent).
+pub fn secret_delete(db: &Db, name: &str) -> Result<(), SyncError> {
+    db.with(|c| c.execute("DELETE FROM sync_secrets WHERE name = ?1", [name]))?;
+    Ok(())
 }
 
 impl From<rusqlite::Error> for SyncError {

@@ -20,6 +20,8 @@ use crate::sessions::service::{ServiceError, SessionService};
 use crate::sessions::{self, NewSession, Session};
 use crate::storage::key::{OsKeyStore, open_or_create};
 use crate::storage::{Db, StorageError};
+use crate::sync::auth::ClerkAuth;
+use crate::sync::transport::SyncConfig;
 use crate::usage::{self, UsageSnapshot};
 use base64::Engine;
 use serde::Serialize;
@@ -82,6 +84,12 @@ impl From<crate::market::MarketError> for ApiError {
     }
 }
 
+impl From<crate::sync::SyncError> for ApiError {
+    fn from(e: crate::sync::SyncError) -> Self {
+        Self::new(e.code(), e)
+    }
+}
+
 impl From<std::io::Error> for ApiError {
     fn from(e: std::io::Error) -> Self {
         Self::new("storage.io", e)
@@ -112,6 +120,14 @@ pub const ERROR_CODES: &[&str] = &[
     "market.mixed_providers",
     "market.catalog_failed",
     "market.cli_failed",
+    "sync.signed_out",
+    "sync.disabled",
+    "sync.network",
+    "sync.untrusted",
+    "sync.wiped",
+    "sync.removed",
+    "sync.server",
+    "sync.sign_in_failed",
 ];
 
 /// What the commands work with once the database is open.
@@ -120,6 +136,8 @@ pub struct Ready {
     /// Nexum's data folder (database, account folders).
     pub data_dir: PathBuf,
     pub sessions: SessionService,
+    /// The Nexum account for sync; `None` when this build has no `sync.toml` values.
+    pub sync_auth: Option<Arc<ClerkAuth>>,
 }
 
 /// App state. A startup failure (e.g. the OS secret store refused) is kept
@@ -136,10 +154,15 @@ impl AppState {
         std::fs::create_dir_all(&data_dir)?;
         let db = Arc::new(open_or_create(&data_dir.join("nexum.db"), &OsKeyStore)?);
         let sessions = SessionService::new(db.clone(), Arc::new(adapter_for));
+        let sync_auth = SyncConfig::embedded()
+            .and_then(|cfg| ClerkAuth::new(cfg, db.clone()))
+            .ok()
+            .map(Arc::new);
         Ok(Ready {
             db,
             data_dir,
             sessions,
+            sync_auth,
         })
     }
 

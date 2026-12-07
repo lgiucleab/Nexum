@@ -84,6 +84,9 @@ pub fn run() {
             commands::git_push,
             commands::git_init,
             commands::git_write_message,
+            sync::commands::sync_sign_in,
+            sync::commands::sync_sign_out,
+            sync::commands::sync_status,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

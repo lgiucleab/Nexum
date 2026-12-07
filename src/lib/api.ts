@@ -32,6 +32,14 @@ export const ERROR_CODES = [
   "market.mixed_providers",
   "market.catalog_failed",
   "market.cli_failed",
+  "sync.signed_out",
+  "sync.disabled",
+  "sync.network",
+  "sync.untrusted",
+  "sync.wiped",
+  "sync.removed",
+  "sync.server",
+  "sync.sign_in_failed",
 ] as const;
 
 /** Which official CLI. */
