@@ -29,6 +29,8 @@ export type WindowState = {
   runsOutAt: number | null;
   /** There is a pace to judge, and it won't run out before the reset. */
   safe: boolean;
+  /** At the last pace it would already have run out by now (no newer reading says). */
+  likelyOut: boolean;
 };
 
 /**
@@ -43,11 +45,11 @@ export function windowState(snaps: UsageSnapshot[], key: WindowKey, now: number)
     return pct == null ? [] : [{ ts: s.ts, pct, resetsAt: at ? Date.parse(at) : null }];
   });
   const last = points[points.length - 1];
-  if (!last)
-    return { pct: null, used: null, resetsAt: null, stale: false, runsOutAt: null, safe: false };
+  const none = { runsOutAt: null, safe: false, likelyOut: false };
+  if (!last) return { pct: null, used: null, resetsAt: null, stale: false, ...none };
   const stale = last.resetsAt != null && last.resetsAt <= now;
   const base = { pct: last.pct, used: stale ? 0 : last.pct, resetsAt: last.resetsAt, stale };
-  if (stale || last.resetsAt == null) return { ...base, runsOutAt: null, safe: false };
+  if (stale || last.resetsAt == null) return { ...base, ...none };
 
   const start = last.resetsAt - LENGTH[key];
   const inWindow = points.filter((p) => p.ts >= start);
@@ -56,12 +58,14 @@ export function windowState(snaps: UsageSnapshot[], key: WindowKey, now: number)
   for (let i = 1; i < inWindow.length; i++) if (inWindow[i].pct < inWindow[i - 1].pct) from = i;
   const run = inWindow.slice(from);
   const first = run[0];
-  if (run.length < 2 || last.ts <= first.ts) return { ...base, runsOutAt: null, safe: false };
+  if (run.length < 2 || last.ts <= first.ts) return { ...base, ...none };
   const pace = (last.pct - first.pct) / (last.ts - first.ts);
   const runsOut = pace > 0 ? last.ts + (100 - last.pct) / pace : Infinity;
+  // Projected from the last reading, so the moment may already be behind us.
+  if (runsOut <= now) return { ...base, ...none, likelyOut: true };
   return runsOut < last.resetsAt
-    ? { ...base, runsOutAt: Math.round(runsOut), safe: false }
-    : { ...base, runsOutAt: null, safe: true };
+    ? { ...base, ...none, runsOutAt: Math.round(runsOut) }
+    : { ...base, ...none, safe: true };
 }
 
 /** How many accounts' worth of room is left, from each known `used` percent. */

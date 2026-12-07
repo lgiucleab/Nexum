@@ -30,6 +30,19 @@ test("rising readings forecast when the limit runs out", () => {
   expect(s.safe).toBe(false);
 });
 
+test("a projected run-out already past says it may be used up, not a time", () => {
+  const reset = NOW + 2 * H;
+  // 80% an hour from 20% half an hour later: 100% an hour and a half ago.
+  const s = windowState(
+    [snap(NOW - 2.5 * H, 20, reset), snap(NOW - 2 * H, 60, reset)],
+    "five_hour",
+    NOW,
+  );
+  expect(s.likelyOut).toBe(true);
+  expect(s.runsOutAt).toBeNull();
+  expect(s.safe).toBe(false);
+});
+
 test("a projection past the reset is safe", () => {
   const reset = NOW + H;
   const s = windowState([snap(NOW - 2 * H, 20, reset), snap(NOW, 30, reset)], "five_hour", NOW);

@@ -73,6 +73,7 @@ function WindowBar({ k, s, now }: { k: WindowKey; s: WindowState; now: number })
   let note: { text: string; tone?: string } | null = null;
   if (s.stale) note = { text: t("limits.stale") };
   else if (pct >= 100) note = { text: t("limits.usedUp"), tone: "text-red" };
+  else if (s.likelyOut) note = { text: t("limits.likelyOut"), tone: "text-red" };
   else if (s.runsOutAt != null)
     note = {
       text: t("limits.runsOut", { in: duration(t, s.runsOutAt - now) }),
@@ -162,7 +163,12 @@ export function LimitsScreen() {
         return {
           account: a,
           cost: u?.costUsd ?? 0,
-          lastTs: snaps.length ? snaps[snaps.length - 1].ts : null,
+          // Only readings with a percent count: a bare status says nothing to show.
+          lastTs:
+            [...snaps]
+              .reverse()
+              .find((s) => s.usage.five_hour_pct != null || s.usage.seven_day_pct != null)?.ts ??
+            null,
           windows: Object.fromEntries(
             WINDOWS.map((k) => [k, windowState(snaps, k, now)]),
           ) as Record<WindowKey, WindowState>,
@@ -174,7 +180,8 @@ export function LimitsScreen() {
   const total = rows.reduce((sum, r) => sum + r.cost, 0);
   const known = claude.map((r) => r.windows.five_hour.used).filter((u) => u != null);
   const pairs = claude.flatMap((r) => WINDOWS.map((k) => ({ r, k, s: r.windows[k] })));
-  const first = soonest(pairs.map((p) => ({ ...p, at: p.s.runsOutAt })));
+  // A window that has likely run out already comes first.
+  const first = soonest(pairs.map((p) => ({ ...p, at: p.s.likelyOut ? 0 : p.s.runsOutAt })));
   const reset = soonest(pairs.map((p) => ({ ...p, at: p.s.stale ? null : p.s.resetsAt })));
   const lastTs = Math.max(0, ...rows.map((r) => r.lastTs ?? 0));
 
@@ -247,10 +254,14 @@ export function LimitsScreen() {
               label={t("limits.first")}
               value={first.r.account.name}
               tone="text-amber"
-              sub={t("limits.firstSub", {
-                window: t(`limits.window.${first.k}`),
-                in: duration(t, (first.at as number) - now),
-              })}
+              sub={
+                first.s.likelyOut
+                  ? t("limits.firstOut", { window: t(`limits.window.${first.k}`) })
+                  : t("limits.firstSub", {
+                      window: t(`limits.window.${first.k}`),
+                      in: duration(t, (first.at as number) - now),
+                    })
+              }
             />
           ) : (
             <Tile

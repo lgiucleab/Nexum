@@ -68,6 +68,17 @@ test("an account with no readings and a CLI that reports none say so", async () 
   expect(screen.getByText(/doesn't report its limits/)).toBeInTheDocument();
 });
 
+test("a reading without percents still counts as no readings", async () => {
+  const empty = {
+    ...snap(0, 0, H),
+    usage: { ...snap(0, 0, H).usage, five_hour_pct: null, seven_day_pct: null },
+  };
+  answer = [{ accountId: "Main", snapshots: [empty], costUsd: 0 }];
+  useApp.setState({ accounts: [acct("Main", "claude")] });
+  render(<LimitsScreen />);
+  expect(await screen.findByText(/No readings yet/)).toBeInTheDocument();
+});
+
 test("the cost total is in euros at the default rate", async () => {
   render(<LimitsScreen />);
   expect(await screen.findByText("€138.00")).toBeInTheDocument();
