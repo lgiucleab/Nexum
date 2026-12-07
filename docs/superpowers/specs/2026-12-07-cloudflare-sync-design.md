@@ -8,7 +8,7 @@ The owner wants the whole sync backend on Cloudflare: storage, live "pull now" p
 
 ## Goals
 
-- One Cloudflare Worker is the whole server: sign-in, the sync API and live pings.
+- One Cloudflare Worker is the whole server: sign-in (Better Auth), the sync API and live pings.
 - Sign-in with **GitHub or Google** (owner's decision), through the system browser, as today.
 - Same server contract as today (`SyncTransport`, `FakeServer`, `tests/sync_contract.rs`), so the sync engine, crypto, pairing and screens don't change.
 - Fits inside the free limits, and fails safely (sync pauses, nothing is lost) when a daily limit runs out.
@@ -50,36 +50,33 @@ The owner wants the whole sync backend on Cloudflare: storage, live "pull now" p
 - Language: TypeScript (engineer's call: Cloudflare's first-class language).
 - Address: `https://nexum-sync.<owner-subdomain>.workers.dev` (free).
 - `wrangler.toml`: Durable Object binding `USER` → class `UserSync`, migration `new_sqlite_classes = ["UserSync"]`. Public vars: `GITHUB_CLIENT_ID`, `GOOGLE_CLIENT_ID`.
-- Worker secrets, set by the owner: `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET` (32 random bytes).
+- Bindings: D1 `AUTH_DB` for Better Auth (see Sign-in).
 
-### Sign-in
+### Sign-in (Better Auth, owner's decision)
 
-The app keeps its loopback PKCE flow (`REDIRECT_PORTS` 53682..=53691); only the server it talks to changes.
+[Better Auth](https://better-auth.com) runs inside the Worker and owns accounts and sessions. The app keeps its loopback PKCE flow (`REDIRECT_PORTS` 53682..=53691); only the server URLs change.
 
-1. The app opens `GET /auth/start?redirect_uri=http://127.0.0.1:<port>/callback&code_challenge=…&state=…`.
-2. The Worker checks that `redirect_uri` is a loopback URI on an allowed port. It then shows a small chooser page with two buttons. The page is in English or Spanish, picked from `Accept-Language`.
+- **Storage:** a D1 database `nexum-auth` (binding `AUTH_DB`) holds Better Auth's tables (users, accounts, sessions, verification, OAuth clients, signing keys). Its schema comes from the Better Auth CLI and lives in `worker/migrations/`.
+- **Providers:** `socialProviders` GitHub and Google. Email and password are off (the free plan can't send verification email).
+- **Desktop client:** the `oauthProvider` plugin (OAuth 2.1) plus the `jwt` plugin. Nexum is registered once as a public client (`token_endpoint_auth_method: "none"`, PKCE required) with redirect URIs `http://127.0.0.1:<port>/callback` for each port in `REDIRECT_PORTS`. Scopes: `openid offline_access`.
+- **Flow:**
+  1. The app opens Better Auth's authorize endpoint with its PKCE challenge and state.
+  2. With no session, Better Auth sends the browser to `loginPage`, a small chooser page the Worker serves (English or Spanish, from `Accept-Language`). Each button calls Better Auth's social sign-in:
 
-   ```
-   ┌──────────────────────────────┐
-   │  Sign in to Nexum            │
-   │  [  Continue with GitHub  ]  │
-   │  [  Continue with Google  ]  │
-   └──────────────────────────────┘
-   ```
+     ```
+     ┌──────────────────────────────┐
+     │  Sign in to Nexum            │
+     │  [  Continue with GitHub  ]  │
+     │  [  Continue with Google  ]  │
+     └──────────────────────────────┘
+     ```
 
-3. The chosen button goes to GitHub (no scopes) or Google (`openid` scope only). The OAuth `state` sent to the provider is the app's request (redirect URI, challenge, app state, expiry) signed with `SESSION_SECRET`, so the Worker stores nothing during sign-in.
-4. On `/auth/callback/github` or `/auth/callback/google`, the Worker swaps the provider's code for the user id:
-   - GitHub: `GET /user` → `id`.
-   - Google: the `id_token`'s `sub`, taken from the token response over TLS.
-
-   The user is `sub = "github:<id>"` or `"google:<sub>"`. The Worker then redirects to the app's loopback with a Nexum `code`. That code is a signed blob of `{sub, code_challenge, redirect_uri, exp: 60 s}`.
-5. The app calls `POST /auth/token`:
-   - `grant_type=authorization_code` with the code and the PKCE verifier. The Worker checks the signature, expiry, redirect URI and `S256(verifier) == challenge`.
-   - `grant_type=refresh_token`.
-
-   Either one returns `{access_token, refresh_token, expires_in}`.
-6. **Access token:** an HS256 JWT `{sub, iat, exp: 10 min}` signed with `SESSION_SECRET`. HMAC rather than ES256 because only the Worker ever verifies it (engineer's call).
-7. **Refresh token:** `<sub>.<32 random bytes>`. The user's Durable Object stores its SHA-256 hash and rotates it on each use. It lasts 60 days from last use. Each sign-in starts a chain; a reused old token revokes that chain only, so other devices stay signed in. `POST /auth/revoke` deletes it (sign-out).
+  3. After GitHub or Google, Better Auth finishes the authorize step and redirects to the app's loopback with a code.
+  4. The app swaps the code (plus PKCE verifier) at the token endpoint for an access token (a short-lived JWT signed by the `jwt` plugin) and a refresh token. Refresh and sign-out use the token and revoke endpoints.
+- **User id:** the token's `sub` (Better Auth's user id) names the user's Durable Object. A person signing in with GitHub and with Google gets two users (no linking, engineer's call).
+- **Cheap checks:** sync calls verify the JWT against the cached JWKS with `jose` and never load Better Auth's database, so they stay inside the 10 ms CPU limit. Only sign-in, refresh and sign-out run Better Auth.
+- **Secrets** (owner sets them with `wrangler secret put`): `BETTER_AUTH_SECRET`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_SECRET`. Client ids are public vars.
+- **Version check:** endpoint paths and plugin options differ between Better Auth versions; the builder pins one version and follows its docs.
 
 ### API
 
@@ -108,7 +105,7 @@ The app keeps its loopback PKCE flow (`REDIRECT_PORTS` 53682..=53691); only the 
 
 - `sync.toml` becomes one public line, `sync_url = "https://nexum-sync.….workers.dev"`, and `SyncConfig` has one field.
 - `auth.rs`:
-  - The Clerk URLs become `/auth/start` and `/auth/token`.
+  - The Clerk URLs become Better Auth's authorize, token and revoke endpoints.
   - Revoke on sign-out.
   - The token row is renamed (`session_tokens`).
   - `allowed()` and the `sync_flag` go.
@@ -125,7 +122,7 @@ The app keeps its loopback PKCE flow (`REDIRECT_PORTS` 53682..=53691); only the 
 
 ### Tests
 
-- **Worker:** Vitest with `@cloudflare/vitest-pool-workers`. The 73 pgTAP assertions are ported to `UserSync` tests, plus tests for sign-in (state and code signatures, PKCE, redirect checks, refresh rotation and reuse) and the ping socket.
+- **Worker:** Vitest with `@cloudflare/vitest-pool-workers`. The 73 pgTAP assertions are ported to `UserSync` tests, plus tests for the sign-in wiring (PKCE required, only loopback redirects on allowed ports, JWT checks on the sync API) and the ping socket.
 - **Rust:** unit tests against local TCP stand-ins, as today.
 - **Live:** `sync_contract.rs` gains an `#[ignore]` run against `wrangler dev`. The spike signs in for real against the deployed Worker.
 - **CI:** a `worker` job on GitHub Actions (bun install, typecheck, lint, Vitest).
@@ -134,7 +131,7 @@ The app keeps its loopback PKCE flow (`REDIRECT_PORTS` 53682..=53691); only the 
 
 1. Run `bun x wrangler login`.
 2. Create the GitHub OAuth App (callback `https://<worker>/auth/callback/github`) and the Google OAuth client (Web app, same path with `/google`; consent screen in production, `openid` only).
-3. Run `wrangler secret put` for the three secrets.
+3. Run `wrangler secret put` for the three secrets, and `wrangler d1 create nexum-auth`.
 
 Claude deploys with `wrangler deploy` once the owner has logged in.
 
