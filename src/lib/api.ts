@@ -40,6 +40,8 @@ export const ERROR_CODES = [
   "sync.removed",
   "sync.server",
   "sync.sign_in_failed",
+  "sync.wrong_recovery_key",
+  "sync.code_mismatch",
 ] as const;
 
 /** Which official CLI. */

@@ -87,6 +87,19 @@ pub fn run() {
             sync::commands::sync_sign_in,
             sync::commands::sync_sign_out,
             sync::commands::sync_status,
+            sync::commands::sync_setup,
+            sync::commands::sync_setup_confirm,
+            sync::commands::sync_join_request,
+            sync::commands::sync_join_poll,
+            sync::commands::sync_join_finish,
+            sync::commands::sync_pending,
+            sync::commands::sync_approve,
+            sync::commands::sync_reject,
+            sync::commands::sync_recover,
+            sync::commands::sync_devices,
+            sync::commands::sync_remove_device,
+            sync::commands::sync_wipe,
+            sync::commands::sync_start_again,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

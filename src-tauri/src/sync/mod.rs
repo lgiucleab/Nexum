@@ -12,6 +12,7 @@
 pub mod auth;
 pub mod commands;
 pub mod crypto;
+pub mod devices;
 pub mod engine;
 #[cfg(any(test, feature = "fake-sync"))]
 pub mod fake_server;
@@ -71,6 +72,12 @@ pub enum SyncError {
     /// the code was refused.
     #[error("sign-in failed: {0}")]
     SignInFailed(String),
+    /// The typed recovery key (or its last group) is not this account's.
+    #[error("wrong recovery key")]
+    WrongRecoveryKey,
+    /// The joining device's revealed keys don't match its commitment.
+    #[error("the pairing code doesn't match")]
+    CodeMismatch,
 }
 
 impl SyncError {
@@ -85,6 +92,8 @@ impl SyncError {
             Self::Untrusted => "sync.untrusted",
             Self::NotConfigured => "sync.disabled",
             Self::SignInFailed(_) => "sync.sign_in_failed",
+            Self::WrongRecoveryKey => "sync.wrong_recovery_key",
+            Self::CodeMismatch => "sync.code_mismatch",
             Self::Invalid(_) | Self::Missing(_) | Self::Server(_) | Self::Conflict(_) => {
                 "sync.server"
             }

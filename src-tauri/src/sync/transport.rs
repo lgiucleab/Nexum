@@ -90,6 +90,14 @@ pub trait TokenSource: Send + Sync {
     async fn token(&self) -> Result<String, SyncError>;
 }
 
+#[async_trait]
+impl<T: TokenSource + ?Sized> TokenSource for std::sync::Arc<T> {
+    /// Delegates to the shared source (the app's one `ClerkAuth`).
+    async fn token(&self) -> Result<String, SyncError> {
+        (**self).token().await
+    }
+}
+
 /// What `push` reports.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PushResult {

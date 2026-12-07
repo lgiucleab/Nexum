@@ -21,7 +21,9 @@ use crate::sessions::{self, NewSession, Session};
 use crate::storage::key::{OsKeyStore, open_or_create};
 use crate::storage::{Db, StorageError};
 use crate::sync::auth::ClerkAuth;
-use crate::sync::transport::SyncConfig;
+use crate::sync::devices::Devices;
+use crate::sync::engine::KeyHandle;
+use crate::sync::transport::{SupabaseTransport, SyncConfig};
 use crate::usage::{self, UsageSnapshot};
 use base64::Engine;
 use serde::Serialize;
@@ -128,6 +130,8 @@ pub const ERROR_CODES: &[&str] = &[
     "sync.removed",
     "sync.server",
     "sync.sign_in_failed",
+    "sync.wrong_recovery_key",
+    "sync.code_mismatch",
 ];
 
 /// What the commands work with once the database is open.
@@ -138,6 +142,8 @@ pub struct Ready {
     pub sessions: SessionService,
     /// The Nexum account for sync; `None` when this build has no `sync.toml` values.
     pub sync_auth: Option<Arc<ClerkAuth>>,
+    /// Device flows; present with `sync_auth`. Shares the key slot the engine reads.
+    pub sync_devices: Option<Arc<Devices>>,
 }
 
 /// App state. A startup failure (e.g. the OS secret store refused) is kept
@@ -158,11 +164,20 @@ impl AppState {
             .and_then(|cfg| ClerkAuth::new(cfg, db.clone()))
             .ok()
             .map(Arc::new);
+        // Sync problems never stop the app from opening: unusable keys or a
+        // transport that can't be built just leave sync "not set up".
+        let sync_devices = sync_auth.as_ref().and_then(|auth| {
+            let transport = SupabaseTransport::new(auth.config(), Box::new(auth.clone())).ok()?;
+            let devices = Devices::new(db.clone(), Arc::new(transport), KeyHandle::default());
+            let _ = devices.load();
+            Some(Arc::new(devices))
+        });
         Ok(Ready {
             db,
             data_dir,
             sessions,
             sync_auth,
+            sync_devices,
         })
     }
 

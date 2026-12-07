@@ -1,11 +1,15 @@
 //! Tauri commands for sync. Phase 3 Task 8: sign-in to the Nexum account,
-//! sign-out and status. Device and pairing commands join them later.
+//! sign-out and status. Task 9: setup, pairing, recovery, the device list,
+//! removal and wiping.
 
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
+use uuid::Uuid;
+
 use super::SyncError;
 use super::auth::{AuthStatus, REDIRECT_PORTS, listen_once, pkce, random_state, sign_in_url};
+use super::devices::{DeviceInfo, Devices, JoinState, Pending};
 use crate::commands::{ApiError, AppState};
 
 /// What the sync settings show.
@@ -74,4 +78,94 @@ pub async fn sync_status(state: State<'_, AppState>) -> Result<SyncStatus, ApiEr
             },
         },
     })
+}
+
+/// The device flows, or `sync.disabled` when this build has no sync config.
+fn devices(state: &State<'_, AppState>) -> Result<std::sync::Arc<Devices>, ApiError> {
+    Ok(state
+        .ready()?
+        .sync_devices
+        .clone()
+        .ok_or(SyncError::NotConfigured)?)
+}
+
+/// First device: returns the recovery key text, shown once.
+#[tauri::command]
+pub async fn sync_setup(state: State<'_, AppState>) -> Result<String, ApiError> {
+    Ok(devices(&state)?.setup().await?)
+}
+
+/// The user typed the recovery key's last group back; sync starts.
+#[tauri::command]
+pub async fn sync_setup_confirm(
+    state: State<'_, AppState>,
+    last_group: String,
+) -> Result<(), ApiError> {
+    Ok(devices(&state)?.setup_confirm(&last_group)?)
+}
+
+/// Posts this device as waiting to join.
+#[tauri::command]
+pub async fn sync_join_request(state: State<'_, AppState>) -> Result<(), ApiError> {
+    Ok(devices(&state)?.join_request().await?)
+}
+
+/// Where the join stands, with the code once an existing device answered.
+#[tauri::command]
+pub async fn sync_join_poll(state: State<'_, AppState>) -> Result<JoinState, ApiError> {
+    Ok(devices(&state)?.join_poll().await?)
+}
+
+/// Completes an approved join (the user confirmed the codes matched).
+#[tauri::command]
+pub async fn sync_join_finish(state: State<'_, AppState>) -> Result<(), ApiError> {
+    Ok(devices(&state)?.join_finish().await?)
+}
+
+/// Devices waiting for this device's approval.
+#[tauri::command]
+pub async fn sync_pending(state: State<'_, AppState>) -> Result<Vec<Pending>, ApiError> {
+    Ok(devices(&state)?.pending().await?)
+}
+
+/// Approves a waiting device after the user compared the codes.
+#[tauri::command]
+pub async fn sync_approve(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
+    Ok(devices(&state)?.approve(id).await?)
+}
+
+/// Rejects a waiting device.
+#[tauri::command]
+pub async fn sync_reject(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
+    Ok(devices(&state)?.reject(id).await?)
+}
+
+/// Joins with the recovery key.
+#[tauri::command]
+pub async fn sync_recover(state: State<'_, AppState>, text: String) -> Result<(), ApiError> {
+    Ok(devices(&state)?.recover(&text).await?)
+}
+
+/// The trusted devices.
+#[tauri::command]
+pub async fn sync_devices(state: State<'_, AppState>) -> Result<Vec<DeviceInfo>, ApiError> {
+    Ok(devices(&state)?.list().await?)
+}
+
+/// Removes a device and rotates the sync key.
+#[tauri::command]
+pub async fn sync_remove_device(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
+    Ok(devices(&state)?.remove(id).await?)
+}
+
+/// Deletes all synced data on the server. Local data stays.
+#[tauri::command]
+pub async fn sync_wipe(state: State<'_, AppState>) -> Result<(), ApiError> {
+    Ok(devices(&state)?.wipe().await?)
+}
+
+/// After a wipe elsewhere: sets up again; returns the new recovery key text.
+#[tauri::command]
+pub async fn sync_start_again(state: State<'_, AppState>) -> Result<String, ApiError> {
+    Ok(devices(&state)?.start_again().await?)
 }

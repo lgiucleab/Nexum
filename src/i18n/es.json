@@ -53,7 +53,9 @@
       "wiped": "Tus datos sincronizados se borraron desde otro dispositivo.",
       "removed": "Este dispositivo se quitó de la sincronización.",
       "server": "El servidor de sincronización no pudo hacerlo. Inténtalo más tarde.",
-      "sign_in_failed": "El inicio de sesión no terminó. Inténtalo de nuevo."
+      "sign_in_failed": "El inicio de sesión no terminó. Inténtalo de nuevo.",
+      "wrong_recovery_key": "Esa no es la clave de recuperación de esta cuenta. Revísala e inténtalo de nuevo.",
+      "code_mismatch": "Los códigos no coinciden. No apruebes este dispositivo."
     }
   },
   "clients": {
