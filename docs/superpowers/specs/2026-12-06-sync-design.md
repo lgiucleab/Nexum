@@ -75,6 +75,7 @@ The owner wants their Nexum chats on every machine they use (macOS, Windows, Lin
   - Supabase URL and anon key.
 
   These are public by design, not secrets. Nothing secret ships in the binary.
+
 - TLS uses the post-quantum hybrid key exchange where the stack supports it: reqwest with rustls on aws-lc-rs, as in phase 2.
 
 ## Approaches (owner's decision: 1)
