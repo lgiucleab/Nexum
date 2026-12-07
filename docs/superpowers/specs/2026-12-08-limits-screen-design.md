@@ -32,7 +32,7 @@ PROMPT.md module 4: one screen that shows how much of each account's limits is u
 
 ## Decisions
 
-- **Cost is cumulative per CLI process** (found while designing: in `multi_turn.jsonl` the second `total_cost_usd` is the first plus the second turn's cost). The Claude adapter converts it to a per-turn cost before emitting `TurnEnd`, which also fixes the cost shown under each chat turn. Turns stored before this fix keep their cumulative values. _Claude's call: no data migration; history before the fix over-counts._
+- **Cost is a running total for the conversation** (found while designing: `total_cost_usd` grows across turns, and across resumes too). The Claude adapter takes each turn's own cost from `model_usage_since_last_result` (summed `costUSD`), falling back to the total for CLIs without that field. This also fixes the cost shown under each chat turn. Turns stored before this fix keep their running totals. _Claude's call: no data migration; history before the fix over-counts._
 - **Cost source:** `SUM(cost_usd)` of `turn_end` messages joined to their session's account, `created_at >= since`. Synced messages count too, so the total covers the user's other devices.
 - **Forecast** (_Claude's call_): for a window, take the readings since that window started (`resets_at - 5 h` or `- 7 d`), at least two with a rising percent; pace = (last pct − first pct) / elapsed; time to 100% = (100 − last) / pace. Show "runs out in ~X" if that is before the reset, else "won't run out before it resets". Nothing with fewer than two readings.
 - **Stale window:** when `resets_at` is in the past, the bar shows the old percent faded and says the window has reset since the last turn (likely 0% now); forecasts and room-left treat it as 0%.
