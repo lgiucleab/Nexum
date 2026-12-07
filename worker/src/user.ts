@@ -80,6 +80,32 @@ export class UserSync extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(async () => {
       this.sql.exec(SCHEMA);
     });
+    // Heartbeats are answered by the runtime without waking the object.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+
+  /**
+   * Accepts a ping socket. The Worker has already verified the token and
+   * passes its expiry in `x-token-exp` (unix seconds).
+   */
+  async fetch(req: Request): Promise<Response> {
+    if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket")
+      return new Response("expected a WebSocket upgrade", { status: 426 });
+    const exp = Number(req.headers.get("x-token-exp"));
+    const { 0: client, 1: server } = new WebSocketPair();
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ exp });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** Any message other than the auto-answered "ping" from an expired token closes it. */
+  async webSocketMessage(ws: WebSocket) {
+    closeIfExpired(ws);
+  }
+
+  /** Sends "pull" to every socket; expired ones are closed instead. */
+  ping() {
+    for (const ws of this.ctx.getWebSockets()) if (!closeIfExpired(ws)) ws.send("pull");
   }
 
   /**
@@ -93,6 +119,11 @@ export class UserSync extends DurableObject<Env> {
     try {
       const a = args === undefined || args === null ? {} : obj(args, "arguments");
       const out = this.ctx.storage.transactionSync(() => method.call(this, a));
+      if (
+        WRITES.has(fn) &&
+        !(fn === "push" && (out as { accepted: string[] }).accepted.length === 0)
+      )
+        this.ping();
       return out === undefined ? new Response(null, { status: 200 }) : Response.json(out);
     } catch (e) {
       if (e instanceof HttpError)
@@ -111,6 +142,29 @@ export class UserSync extends DurableObject<Env> {
     return this.sql.exec(query, ...params);
   }
 }
+
+/** Closes `ws` with 4001 if its token has expired; returns whether it did. */
+function closeIfExpired(ws: WebSocket): boolean {
+  const { exp } = (ws.deserializeAttachment() ?? { exp: 0 }) as { exp: number };
+  if (!(Date.now() / 1000 > exp)) return false;
+  ws.close(4001, "token expired");
+  return true;
+}
+
+/** Functions whose success other devices should hear about ("pull now"). */
+const WRITES = new Set([
+  "push",
+  "rotate",
+  "wipe",
+  "trust_put",
+  "device_request",
+  "device_answer",
+  "device_reveal",
+  "device_approve",
+  "device_reject",
+  "device_remove",
+  "recovery_put",
+]);
 
 /** Upserts up to 200 records; see the rules on each check below. */
 function push(this: UserSync, a: Record<string, unknown>) {
