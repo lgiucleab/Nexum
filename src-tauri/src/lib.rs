@@ -56,6 +56,8 @@ pub fn run() {
             commands::accounts_update,
             commands::accounts_remove,
             commands::accounts_status,
+            commands::clients_check,
+            commands::clients_install,
             commands::accounts_login,
             commands::projects_list,
             commands::projects_add,

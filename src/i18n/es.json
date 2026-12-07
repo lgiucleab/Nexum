@@ -56,6 +56,9 @@
       "sign_in_failed": "El inicio de sesión no terminó. Inténtalo de nuevo.",
       "wrong_recovery_key": "Esa no es la clave de recuperación de esta cuenta. Revísala e inténtalo de nuevo.",
       "code_mismatch": "Los códigos no coinciden. No apruebes este dispositivo."
+    },
+    "clients": {
+      "no_method": "Ningún método de instalación funciona aquí sin permisos de administrador. Sigue los pasos."
     }
   },
   "clients": {

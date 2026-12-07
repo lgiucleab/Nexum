@@ -252,6 +252,24 @@ export const accountsUpdate = (id: string, name: string, color: string) =>
 export const accountsRemove = (id: string) => call<void>("accounts_remove", { id });
 /** The account's sign-in status; `null` when its CLI cannot tell (Gemini, OpenCode). */
 export const accountsStatus = (id: string) => call<AccountStatus | null>("accounts_status", { id });
+/** One official, no-admin way to install a CLI; `command` is the exact text shown and run. */
+export type InstallMethod =
+  { kind: "script"; command: string } | { kind: "npm"; package: string; command: string };
+/** Whether a CLI is installed here, and how to install it if not (`method` null = show steps). */
+export type ClientCheck = {
+  installed: boolean;
+  method: InstallMethod | null;
+  node: "ok" | "missing" | "old" | "not-writable";
+};
+/** Checks one CLI on this device. */
+export const clientsCheck = (client: ClientKind) => call<ClientCheck>("clients_check", { client });
+/** Installs the CLI in a terminal with the method Rust picks; returns the PTY id. */
+export const clientsInstall = (
+  client: ClientKind,
+  cols: number,
+  rows: number,
+  onOutput: Channel<PtyMessage>,
+) => call<string>("clients_install", { client, cols, rows, onOutput });
 /** Starts the account's CLI login in a terminal; returns the PTY id. */
 export const accountsLogin = (
   id: string,

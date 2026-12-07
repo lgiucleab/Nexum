@@ -56,6 +56,9 @@
       "sign_in_failed": "Sign-in didn't finish. Try again.",
       "wrong_recovery_key": "That isn't this account's recovery key. Check it and try again.",
       "code_mismatch": "The codes don't match. Don't approve this device."
+    },
+    "clients": {
+      "no_method": "No install method works here without admin rights. Follow the steps instead."
     }
   },
   "clients": {

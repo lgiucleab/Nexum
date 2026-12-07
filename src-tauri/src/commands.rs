@@ -8,6 +8,7 @@ use crate::accounts::login::{auth_status, login_command};
 use crate::accounts::{self, Account};
 use crate::adapters::claude::ClaudeAdapter;
 use crate::adapters::discovery::find_cli;
+use crate::adapters::install;
 use crate::adapters::pty::{PtyEvent, PtyService, command_args};
 use crate::adapters::{AdapterError, AgentAdapter, ClientKind};
 use crate::events::{AgentEvent, PermissionDecision};
@@ -384,6 +385,81 @@ pub async fn accounts_status(
     }
     let cli = find_cli(a.client, None).ok_or(AdapterError::CliNotFound(a.client))?;
     Ok(auth_status(&cli, &a.to_ref(), &[]).await?)
+}
+
+/// What the setup dialog needs to know about one CLI on this device.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientCheck {
+    pub installed: bool,
+    /// How to install it without admin rights; `None` = show the steps.
+    pub method: Option<install::Method>,
+    pub node: install::NodeState,
+}
+
+/// Is `client` installed, and if not, which install method works here?
+/// Runs off the main thread (`async`): the probe can take a few seconds.
+// shortcut: no cache, since probe runs only for missing CLIs on an explicit dialog open; add one if the dialog ever re-checks in a loop.
+#[tauri::command(async)]
+pub fn clients_check(client: ClientKind) -> ClientCheck {
+    if find_cli(client, None).is_some() {
+        return ClientCheck {
+            installed: true,
+            method: None,
+            node: install::NodeState::Ok,
+        };
+    }
+    let (method, node) = install::pick(client, &install::probe());
+    ClientCheck {
+        installed: false,
+        method,
+        node,
+    }
+}
+
+/// Installs `client` in a visible PTY with the method this machine allows.
+/// The command is recomputed here from the compiled-in table: the webview
+/// never sends command text. The exit code arrives as `PtyMessage::Exit`.
+#[tauri::command]
+pub fn clients_install(
+    pty: State<'_, PtyService>,
+    client: ClientKind,
+    cols: u16,
+    rows: u16,
+    on_output: Channel<PtyMessage>,
+) -> Result<String, ApiError> {
+    let no_method = || ApiError::new("clients.no_method", "no install method without admin");
+    let method = install::pick(client, &install::probe())
+        .0
+        .ok_or_else(no_method)?;
+    let (program, args): (PathBuf, Vec<OsString>) = match method {
+        install::Method::Script { command } if cfg!(windows) => (
+            "powershell".into(),
+            ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command"]
+                .into_iter()
+                .map(OsString::from)
+                .chain([command.into()])
+                .collect(),
+        ),
+        install::Method::Script { command } => {
+            ("/bin/sh".into(), vec!["-c".into(), command.into()])
+        }
+        install::Method::Npm { package, .. } => (
+            which::which("npm").map_err(|_| no_method())?,
+            vec!["install".into(), "-g".into(), package.into()],
+        ),
+    };
+    open_pty(
+        &pty,
+        &program,
+        &args,
+        &[],
+        &home_dir(),
+        cols,
+        rows,
+        on_output,
+        None,
+    )
 }
 
 /// Starts the account's sign-in (the CLI's own login) in a PTY.
