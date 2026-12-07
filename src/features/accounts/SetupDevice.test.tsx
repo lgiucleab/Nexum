@@ -5,9 +5,12 @@ import type { Account, ClientCheck } from "../../lib/api";
 
 /** Every clientsInstall call. */
 const installs: unknown[][] = [];
+/** When set, clientsInstall rejects with it (the PTY could not start). */
+const installError: { next: unknown } = { next: null };
 vi.mock("../../lib/api", () => ({
   clientsInstall: async (...args: unknown[]) => {
     installs.push(args);
+    if (installError.next) throw installError.next;
     return "pty";
   },
   accountsLogin: async () => "pty",
@@ -26,7 +29,7 @@ vi.mock("../../components/Terminal", async () => {
       onExit?: (code: number | null) => void;
     }) => {
       useEffect(() => {
-        void open(80, 24, {});
+        open(80, 24, {}).catch(() => {});
         term.exit = onExit ?? (() => {});
       }, [open, onExit]);
       return null;
@@ -80,6 +83,7 @@ function show(rows: Row[]) {
 
 beforeEach(() => {
   installs.length = 0;
+  installError.next = null;
   recheck.mockClear();
   close.mockClear();
 });
@@ -122,6 +126,16 @@ test("a failed install shows the error and brings Install back", async () => {
   term.exit(1);
   await vi.waitFor(() => expect(screen.getByText(/didn't finish/)).toBeInTheDocument());
   expect(screen.getByRole("button", { name: "Install" })).toBeInTheDocument();
+});
+
+test("an install that cannot start shows the error and brings Install back", async () => {
+  installError.next = { code: "pty.spawn" };
+  show([{ account: acct("Main", "codex"), check: installable, status: null, state: "install" }]);
+  fireEvent.click(screen.getByRole("button", { name: "Install" }));
+  fireEvent.click(screen.getByRole("button", { name: "Run and install" }));
+  await vi.waitFor(() => expect(screen.getByText(/didn't finish/)).toBeInTheDocument());
+  expect(screen.getByRole("button", { name: "Install" })).toBeInTheDocument();
+  expect(recheck).toHaveBeenCalledWith("codex");
 });
 
 test("steps start with Node when it is missing", () => {

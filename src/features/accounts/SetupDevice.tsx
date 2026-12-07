@@ -42,11 +42,6 @@ function Row({ row }: { row: SetupRow }) {
   const [signingIn, setSigningIn] = useState(false);
   const { account, check } = row;
 
-  const run = useCallback(
-    (cols: number, rows: number, ch: Channel<PtyMessage>) =>
-      clientsInstall(account.client, cols, rows, ch),
-    [account.client],
-  );
   const onExit = useCallback(
     (code: number | null) => {
       // Re-check either way: a failed install may still have left a working CLI.
@@ -55,6 +50,16 @@ function Row({ row }: { row: SetupRow }) {
       void recheck(account.client);
     },
     [account.client, recheck],
+  );
+  const run = useCallback(
+    (cols: number, rows: number, ch: Channel<PtyMessage>) =>
+      // A PTY that never starts never exits: count it as a failed run, so the
+      // row leaves "installing". The rejection still reaches the terminal.
+      clientsInstall(account.client, cols, rows, ch).catch((e: unknown) => {
+        onExit(null);
+        throw e;
+      }),
+    [account.client, onExit],
   );
 
   let action: React.ReactNode = null;
