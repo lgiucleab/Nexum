@@ -24,5 +24,5 @@ migrations_dir = "migrations"
 [vars]
 BASE_URL = "https://nexum-sync.mickeyjunior.workers.dev"
 NEXUM_CLIENT_ID = "nexum-desktop"
-GITHUB_CLIENT_ID = ""
-GOOGLE_CLIENT_ID = ""
+GITHUB_CLIENT_ID = "Ov23liPqn41NIToBJvae"
+GOOGLE_CLIENT_ID = "969477119848-b9qf091rlnljqdi26m45e4aanaml2t96.apps.googleusercontent.com"
