@@ -5,6 +5,7 @@
 **Goal:** After a device joins sync, a "Set up this device" dialog checks each synced account's CLI, installs it without admin rights or shows the steps, and offers the terminal sign-in.
 
 **Architecture:**
+
 - **Rust:**
   - `adapters/install.rs` holds a compiled-in table of official install methods and their no-admin preconditions.
   - `clients_check` reports install state per CLI.
@@ -21,12 +22,12 @@
 - **Fixed commands:** commands come only from the compiled-in table, never from sync, the server or the webview. Every install is confirmed in `ConsentDialog` showing the exact command, and runs in a visible terminal.
 - **Official sources only:**
 
-  | CLI | macOS / Linux | Windows |
-  |---|---|---|
-  | Claude | `curl -fsSL https://claude.ai/install.sh \| bash` | `irm https://claude.ai/install.ps1 \| iex` |
-  | Codex | standalone script (URL confirmed in Task 1), else npm `@openai/codex` | `irm https://chatgpt.com/codex/install.ps1 \| iex` |
-  | Gemini | npm `@google/gemini-cli` | npm `@google/gemini-cli` |
-  | OpenCode | `curl -fsSL https://opencode.ai/install \| bash` | npm `opencode-ai` |
+  | CLI      | macOS / Linux                                                         | Windows                                            |
+  | -------- | --------------------------------------------------------------------- | -------------------------------------------------- |
+  | Claude   | `curl -fsSL https://claude.ai/install.sh \| bash`                     | `irm https://claude.ai/install.ps1 \| iex`         |
+  | Codex    | standalone script (URL confirmed in Task 1), else npm `@openai/codex` | `irm https://chatgpt.com/codex/install.ps1 \| iex` |
+  | Gemini   | npm `@google/gemini-cli`                                              | npm `@google/gemini-cli`                           |
+  | OpenCode | `curl -fsSL https://opencode.ai/install \| bash`                      | npm `opencode-ai`                                  |
 
 - npm methods need Node ≥ 20 and a user-writable `npm prefix -g`.
 - **No credential access:** never touch CLI credential files; `tests/guard_credentials.rs` must pass.
@@ -47,11 +48,13 @@
 ### Task 1: Install methods and preconditions (Rust)
 
 **Files:**
+
 - Create: `src-tauri/src/adapters/install.rs`
 - Modify: `src-tauri/src/adapters/mod.rs` (`pub mod install;`), `src-tauri/src/adapters/discovery.rs` (`known_dirs`)
 - Test: unit tests in `install.rs`, plus the existing `discovery` tests
 
 **Interfaces:**
+
 - Produces:
   - Method type:
     ```rust
@@ -78,7 +81,9 @@
   - Codex's and OpenCode's script install folders.
 
   Write them into the table and `known_dirs` with a source-URL comment. If Codex has no standalone script for Unix, the Unix row is npm only.
+
 - [ ] **Step 2: Failing tests** in `install.rs`:
+
 ```rust
 #[test] fn claude_unix_with_curl_is_script() { assert!(matches!(pick(Claude, &unix(true, None, false)).0, Some(Method::Script{..}))); }
 #[test] fn claude_unix_without_curl_has_no_method() { assert_eq!(pick(Claude, &unix(false, None, false)).0, None); }
@@ -88,7 +93,9 @@
 #[test] fn opencode_windows_is_npm_not_script() { /* win(Some(22), true) → Npm "opencode-ai" */ }
 #[test] fn no_command_contains_sudo() { for c in ALL { for w in [true,false] { for m in methods(c,w) { assert!(!m.text().contains("sudo")); } } } }
 ```
-  In `discovery` tests: `known_dirs_include_installer_folders` (`~/.local/bin`, `~/.opencode/bin`, Codex folder).
+
+In `discovery` tests: `known_dirs_include_installer_folders` (`~/.local/bin`, `~/.opencode/bin`, Codex folder).
+
 - [ ] **Step 3: Run** `cd src-tauri && cargo test install` → FAIL.
 - [ ] **Step 4: Implement** `install.rs` and the `known_dirs` additions.
 - [ ] **Step 5: Run** `cargo test` and `cargo clippy --all-targets -- -D warnings` → PASS, clean.
@@ -97,10 +104,12 @@
 ### Task 2: `clients_check` and `clients_install` commands
 
 **Files:**
+
 - Modify: `src-tauri/src/commands.rs`, `src-tauri/src/lib.rs` (register commands), `src/lib/api.ts`
 - Test: `src-tauri/tests/clients_install.rs`
 
 **Interfaces:**
+
 - Consumes: `install::{pick, probe, Method, NodeState}`, `find_cli`, `open_pty` (Task 1, existing).
 - Produces:
   - Rust:
@@ -112,10 +121,21 @@
       - cwd is home. Returns the PTY id; the exit code arrives as `PtyMessage { kind: "exit", code }`.
   - TS (`api.ts`):
     ```ts
-    export type InstallMethod = { kind: "script"; command: string } | { kind: "npm"; package: string; command: string };
-    export type ClientCheck = { installed: boolean; method: InstallMethod | null; node: "ok" | "missing" | "old" | "not-writable" };
-    export const clientsCheck = (client: ClientKind) => call<ClientCheck>("clients_check", { client });
-    export const clientsInstall = (client: ClientKind, cols: number, rows: number, onOutput: Channel<PtyMessage>) => call<string>("clients_install", { client, cols, rows, onOutput });
+    export type InstallMethod =
+      { kind: "script"; command: string } | { kind: "npm"; package: string; command: string };
+    export type ClientCheck = {
+      installed: boolean;
+      method: InstallMethod | null;
+      node: "ok" | "missing" | "old" | "not-writable";
+    };
+    export const clientsCheck = (client: ClientKind) =>
+      call<ClientCheck>("clients_check", { client });
+    export const clientsInstall = (
+      client: ClientKind,
+      cols: number,
+      rows: number,
+      onOutput: Channel<PtyMessage>,
+    ) => call<string>("clients_install", { client, cols, rows, onOutput });
     ```
   - i18n: `errors.clients.no_method` (en: "No install method works here without admin rights. Follow the steps instead.", es: "Ningún método de instalación funciona aquí sin permisos de administrador. Sigue los pasos.").
 
@@ -126,10 +146,12 @@
 ### Task 3: Setup dialog state and trigger (store)
 
 **Files:**
+
 - Create: `src/stores/setup.ts`, `src/stores/setup.test.ts`
 - Modify: `src/stores/sync.ts` (trigger), `src/stores/app.ts` only if account status loading must be exposed
 
 **Interfaces:**
+
 - Consumes: `clientsCheck` (Task 2); `accountsStatus`, `useApp` accounts (existing); `useSync` `mergeDue` / `sync://synced` (existing).
 - Produces:
   - `useSetup` (Zustand), with:
@@ -171,6 +193,7 @@
 ### Task 4: `SetupDevice` dialog
 
 **Files:**
+
 - Create: `src/features/accounts/SetupDevice.tsx`, `src/features/accounts/InstallSteps.tsx`, `src/features/accounts/SetupDevice.test.tsx`
 - Modify:
   - `src/features/market/ConsentDialog.tsx`: add `{ kind: "install"; command: string }` to `Consent`, reusing `market.consentTitle` with a new body key.
@@ -179,6 +202,7 @@
   - `src/i18n/en.json`, `src/i18n/es.json`.
 
 **Interfaces:**
+
 - Consumes: `useSetup` (Task 3), `clientsInstall` (Task 2), `SignInDialog`, `Terminal`, `ConsentDialog` (existing).
 - Produces:
   - `SetupDevice()`: a `Dialog` whose rows match the spec mockup (account colour dot, name, `t("clients.<client>")`, a state label, one button).
@@ -219,6 +243,7 @@
 ### Task 5: Docs
 
 **Files:**
+
 - Modify: `docs/DESIGN.md` (new-device flow), `README.md` / `README.es.md` (one line about the CLI install help, if they have a features list)
 
 - [ ] **Step 1: Edit** the docs. **Step 2: Run** `bun run lint` → clean. **Step 3: Commit** `docs: new-device setup`.

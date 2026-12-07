@@ -72,12 +72,12 @@ All of the user's CLI accounts belong to their Nexum account and arrive on every
 
 One table in Rust (`adapters/install.rs`), keyed by CLI and OS, in order of preference. A method is offered only if its precondition holds.
 
-| CLI | macOS / Linux | Windows |
-|---|---|---|
-| Claude Code | `curl -fsSL https://claude.ai/install.sh \| bash` | `irm https://claude.ai/install.ps1 \| iex` |
-| Codex | official standalone script (builder confirms the URL), else npm `@openai/codex` | `irm https://chatgpt.com/codex/install.ps1 \| iex` |
-| Gemini CLI | npm `@google/gemini-cli` | npm `@google/gemini-cli` |
-| OpenCode | `curl -fsSL https://opencode.ai/install \| bash` | npm `opencode-ai` |
+| CLI         | macOS / Linux                                                                   | Windows                                            |
+| ----------- | ------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Claude Code | `curl -fsSL https://claude.ai/install.sh \| bash`                               | `irm https://claude.ai/install.ps1 \| iex`         |
+| Codex       | official standalone script (builder confirms the URL), else npm `@openai/codex` | `irm https://chatgpt.com/codex/install.ps1 \| iex` |
+| Gemini CLI  | npm `@google/gemini-cli`                                                        | npm `@google/gemini-cli`                           |
+| OpenCode    | `curl -fsSL https://opencode.ai/install \| bash`                                | npm `opencode-ai`                                  |
 
 - **Preconditions:**
   - Script methods: `curl` (Unix) or PowerShell (Windows) is available. Both run as the user and install into the user's home.

@@ -5,6 +5,7 @@
 **Goal:** Replace Supabase and Clerk with one Cloudflare Worker (Better Auth sign-in, per-user SQLite Durable Object for sync storage, WebSocket pings) on the free plan, and point the Rust client at it.
 
 **Architecture:**
+
 - **Server:**
   - `worker/` is one Worker. Better Auth (D1 `AUTH_DB`) handles GitHub/Google sign-in and acts as the OAuth 2.1 provider for the desktop app.
   - `/v1/<fn>` checks the JWT against the Worker's own JWKS, then forwards to the `UserSync` Durable Object named by `sub`.
@@ -44,11 +45,13 @@
 ### Task 1: Worker scaffold and `UserSync` records core
 
 **Files:**
+
 - Create: `worker/package.json`, `worker/tsconfig.json`, `worker/wrangler.toml`, `worker/vitest.config.ts`, `worker/src/index.ts`, `worker/src/user.ts`, `worker/src/errors.ts`, `worker/test/records.test.ts`
 - Modify: `.github/workflows/ci.yml` (new `worker` job), root `eslint`/`prettier` config if it doesn't already cover `worker/`
 - Reference (read-only): `supabase/migrations/0002_sync.sql`, `supabase/tests/sync_test.sql`
 
 **Interfaces:**
+
 - Produces:
   - `class UserSync extends DurableObject`, with `call(fn: string, args: unknown): Promise<Response>`. It dispatches to one method per function name, without the `sync_` prefix: `push`, `pull`, `rotate`, `state`, `wipe`.
   - `class HttpError extends Error { status: 400 | 409 | 410 }` in `errors.ts`. `call` turns it into `Response.json({ message }, { status })`.
@@ -94,10 +97,12 @@ it("stale generation is 410", ...); // after wipe, push with generation 0 → 41
 ### Task 2: Trust list, pairing, devices, handouts, recovery
 
 **Files:**
+
 - Modify: `worker/src/user.ts`
 - Create: `worker/test/devices.test.ts`
 
 **Interfaces:**
+
 - Consumes: `UserSync.call`, `HttpError` (Task 1).
 - Produces: `call` also dispatches `trust_get`, `trust_put`, `device_request`, `device_answer`, `device_reveal`, `device_approve`, `device_reject`, `device_remove`, `devices`, `handouts`, `recovery_get`, `recovery_put`. Argument names are as sent by `transport.rs`:
   - `{expected_version, list}`
@@ -118,10 +123,12 @@ it("stale generation is 410", ...); // after wipe, push with generation 0 → 41
 ### Task 3: Live pings in the Durable Object
 
 **Files:**
+
 - Modify: `worker/src/user.ts`
 - Create: `worker/test/live.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `UserSync.fetch(req)` accepts a WebSocket upgrade on any path, carrying header `x-token-exp: <unix s>`, which Task 4 sets after verifying the JWT.
   - It calls `ctx.acceptWebSocket(server)` and stores `{exp}` with `serializeAttachment`.
@@ -140,10 +147,12 @@ it("stale generation is 410", ...); // after wipe, push with generation 0 → 41
 ### Task 4: Better Auth, chooser page, and the `/v1` routes
 
 **Files:**
+
 - Create: `worker/src/auth.ts`, `worker/src/login.ts`, `worker/src/verify.ts`, `worker/migrations/0001_better_auth.sql`, `worker/test/auth.test.ts`
 - Modify: `worker/src/index.ts`, `worker/wrangler.toml` (D1 binding `AUTH_DB`, `database_name = "nexum-auth"`, vars `GITHUB_CLIENT_ID`, `GOOGLE_CLIENT_ID`, `NEXUM_CLIENT_ID`), `worker/package.json` (`better-auth`, `jose`)
 
 **Interfaces:**
+
 - Consumes: `UserSync.call`, `UserSync.fetch` (Tasks 1–3).
 - Produces:
   - `makeAuth(env: Env): ReturnType<typeof betterAuth>`. It sets:
@@ -182,6 +191,7 @@ it("stale generation is 410", ...); // after wipe, push with generation 0 → 41
 ### Task 5: Rust client: config, auth and transport
 
 **Files:**
+
 - Modify:
   - `src-tauri/sync.toml`: `sync_url = ""`, `client_id = ""`. Filled in Task 8; empty means not configured.
   - `src-tauri/src/sync/transport.rs`, `src-tauri/src/sync/auth.rs`, `src-tauri/src/sync/commands.rs`, `src-tauri/src/sync/mod.rs` (doc comments)
@@ -189,6 +199,7 @@ it("stale generation is 410", ...); // after wipe, push with generation 0 → 41
 - Test: the unit tests inside `transport.rs`, plus `tests/sync_auth.rs`
 
 **Interfaces:**
+
 - Produces:
   - `SyncConfig { sync_url: String, client_id: String }`; `parse` reads those two keys and returns `NotConfigured` if either is empty.
   - `AppAuth` (renamed from `ClerkAuth`) keeps its public API: `new`, `config`, `exchange`, `status`, `sign_out`, `impl TokenSource`.
@@ -218,9 +229,11 @@ it("stale generation is 410", ...); // after wipe, push with generation 0 → 41
 ### Task 6: Rust realtime: plain WebSocket
 
 **Files:**
+
 - Modify: `src-tauri/src/sync/realtime.rs` (and its tests)
 
 **Interfaces:**
+
 - Consumes: `SyncConfig.sync_url`, `TokenSource` (Task 5).
 - Produces: `realtime(cfg: &SyncConfig, tokens: Arc<dyn TokenSource>) -> mpsc::Receiver<()>` keeps its signature.
   - `socket_url(cfg)` = `sync_url` with `https`→`wss` (and `http`→`ws`) + `/v1/live`.
@@ -239,6 +252,7 @@ it("stale generation is 410", ...); // after wipe, push with generation 0 → 41
 ### Task 7: Remove Supabase and Clerk, live tests, docs
 
 **Files:**
+
 - Delete: `supabase/` (migration, pgTAP tests, `functions/sync-token`)
 - Modify:
   - `.gitignore`: drop the two Supabase lines.
