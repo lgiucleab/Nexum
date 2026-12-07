@@ -8,6 +8,8 @@ vi.mock("./features/panes/PaneGrid", () => ({ PaneGrid: () => <div data-testid="
 vi.mock("./features/sidebar/Sidebar", () => ({ Sidebar: () => null }));
 vi.mock("./features/changes/RightPanel", () => ({ RightPanel: () => null }));
 vi.mock("./features/changes/useGitRefresh", () => ({ useGitRefresh: () => {} }));
+// No Tauri runtime in jsdom: the sync store subscribes to backend events on mount.
+vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
 
 const { useApp, initialState } = await import("./stores/app");
 const { useMarket, initialMarket } = await import("./stores/market");
