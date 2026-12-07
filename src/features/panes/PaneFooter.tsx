@@ -35,7 +35,8 @@ export function PaneFooter({ content, session }: Props) {
     <footer className="flex h-[30px] flex-none items-center gap-2.5 border-t border-line px-2.5 text-[11px] whitespace-nowrap text-faint">
       {content.kind === "session" && session && (
         <>
-          <ViewSwitch session={session} view={content.view} mini />
+          {/* A chat from another device has no CLI view here (read-only). */}
+          {!session.originDevice && <ViewSwitch session={session} view={content.view} mini />}
           {session.branch && (
             <span className="flex items-center gap-1 font-mono">
               <BranchIcon width="10" height="10" />

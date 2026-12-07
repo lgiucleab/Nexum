@@ -36,6 +36,7 @@ const session: Session = {
   createdAt: 1,
   effort: null,
   permissionMode: null,
+  originDevice: null,
 };
 let calls: unknown[][] = [];
 

@@ -119,6 +119,7 @@ const session = (id: string, extra: Partial<Session> = {}): Session => ({
   createdAt: 1,
   effort: null,
   permissionMode: null,
+  originDevice: null,
   ...extra,
 });
 const delta = (text: string): AgentEvent => ({ type: "text_delta", text });

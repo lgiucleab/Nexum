@@ -84,7 +84,9 @@
     "signedOut": "Not signed in",
     "statusUnknown": "Status unknown",
     "signInTitle": "Sign in to {{name}}",
-    "signInHint": "Follow the steps in the terminal. Close this window when you are done."
+    "signInHint": "Follow the steps in the terminal. Close this window when you are done.",
+    "signedOutHere": "Not signed in on this device",
+    "signInHere": "Sign in on this device…"
   },
   "settings": {
     "title": "Settings",
@@ -118,7 +120,10 @@
     "added": "+{{count}}",
     "removed": "−{{count}}",
     "untracked_one": "{{count}} untracked file",
-    "untracked_other": "{{count}} untracked files"
+    "untracked_other": "{{count}} untracked files",
+    "notHere": "Not on this device ·",
+    "chooseFolder": "Choose folder…",
+    "fromOther": "From another device"
   },
   "shell": {
     "startupFailed": "Nexum could not start",
@@ -193,7 +198,17 @@
     "worktreeOn": "New worktree",
     "worktreeOff": "Same folder",
     "worktreeNeedsCommit": "Worktrees need a git repository with at least one commit.",
-    "sharedWarning": "⚠ Another session is working in this folder. Both will edit the same files."
+    "sharedWarning": "⚠ Another session is working in this folder. Both will edit the same files.",
+    "remote": {
+      "readOnly": "Read only",
+      "body": "This chat was made on another device. To keep going, start a new chat here that begins with a summary of this one.",
+      "account": "Account",
+      "continue": "Continue here",
+      "continuing": "Making the summary…",
+      "chooseFolderFirst": "Choose folder first",
+      "usage": "Making the summary is one run of {{client}} on {{account}} and uses that account's usage.",
+      "noAccount": "Sign in to a {{client}} account on this device to continue here."
+    }
   },
   "panes": {
     "dropHere": "Drop a session, terminal or command here",

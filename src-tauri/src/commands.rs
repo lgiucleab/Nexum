@@ -476,6 +476,44 @@ pub async fn sessions_delete_worktree(
     Ok(state.ready()?.sessions.delete_worktree(id).await?)
 }
 
+/// What `sessions_continue_here` returns: the new session and its first message.
+#[derive(serde::Serialize)]
+pub struct Continued {
+    pub session: Session,
+    pub text: String,
+}
+
+/// "Continue here" for a session from another device (see
+/// `SessionService::continue_here`). Uses `account_id`'s usage once.
+#[tauri::command]
+pub async fn sessions_continue_here(
+    state: State<'_, AppState>,
+    session_id: Uuid,
+    account_id: Uuid,
+) -> Result<Continued, ApiError> {
+    let (session, text) = state
+        .ready()?
+        .sessions
+        .continue_here(session_id, account_id)
+        .await?;
+    Ok(Continued { session, text })
+}
+
+/// Picks this device's folder for a synced project that has none yet. The
+/// picker runs here so the frontend never sends a path. False = cancelled.
+#[tauri::command]
+pub async fn projects_set_path(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    id: Uuid,
+) -> Result<bool, ApiError> {
+    let Some(path) = projects_pick_folder(app).await else {
+        return Ok(false);
+    };
+    projects::set_path(&state.ready()?.db, id, &path)?;
+    Ok(true)
+}
+
 /// A session's stored history.
 #[tauri::command]
 pub fn sessions_messages(

@@ -32,3 +32,18 @@ test("project heading shows diff counts or clean", () => {
   expect(screen.queryByText("clean")).toBeNull();
   expect(screen.queryByText(/^\+/)).toBeNull();
 });
+
+test("project_without_path_shows_choose_folder", () => {
+  const chooseFolder = vi.fn(async () => {});
+  useApp.setState({ chooseFolder });
+  render(
+    <ProjectGroup project={{ ...project, path: null }} drafting={false} onNewSession={() => {}}>
+      {null}
+    </ProjectGroup>,
+  );
+  expect(screen.getByText(/Not on this device/)).toBeInTheDocument();
+  // No folder here, so no new session yet.
+  expect(screen.queryByRole("button", { name: /New session/ })).toBeNull();
+  screen.getByRole("button", { name: "Choose folder…" }).click();
+  expect(chooseFolder).toHaveBeenCalledWith("p1");
+});

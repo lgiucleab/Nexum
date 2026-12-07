@@ -81,6 +81,8 @@ export type Session = {
   effort: string | null;
   /** `--permission-mode` value; null = the CLI's default. */
   permissionMode: string | null;
+  /** The device a synced session was made on; null = this one (then it is read-only here). */
+  originDevice: string | null;
 };
 
 /** What a new session needs. */
@@ -291,6 +293,11 @@ export const usageLatest = (accountId: string) =>
   call<UsageSnapshot | null>("usage_latest", { accountId });
 /** Opens the OS folder picker; null when cancelled. */
 export const projectsPickFolder = () => call<string | null>("projects_pick_folder");
+/** Picks this device's folder for a synced project; false = cancelled. */
+export const projectsSetPath = (id: string) => call<boolean>("projects_set_path", { id });
+/** "Continue here": a new session plus its first message (a summary of `sessionId`). */
+export const sessionsContinueHere = (sessionId: string, accountId: string) =>
+  call<{ session: Session; text: string }>("sessions_continue_here", { sessionId, accountId });
 
 /** Opens the user's shell in a terminal, in the project's folder (else home); returns the PTY id. */
 export const ptyOpenShell = (

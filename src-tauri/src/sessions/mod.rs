@@ -58,6 +58,9 @@ pub struct Session {
     pub effort: Option<String>,
     /// Permission mode passed to the CLI; None = its default.
     pub permission_mode: Option<String>,
+    /// The device a synced session was made on; None = made on this one.
+    /// Such a session is read-only here (see "Continue here").
+    pub origin_device: Option<Uuid>,
 }
 
 /// What the caller chooses when creating a session.
@@ -82,7 +85,7 @@ pub struct NewSession {
     pub use_worktree: bool,
 }
 
-const COLUMNS: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode";
+const COLUMNS: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode, origin_device";
 
 /// Maps a row of `SELECT {COLUMNS}`.
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Session> {
@@ -101,6 +104,10 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Session> {
         created_at: r.get(11)?,
         effort: r.get(12)?,
         permission_mode: r.get(13)?,
+        origin_device: r
+            .get::<_, Option<String>>(14)?
+            .map(|t| uuid_from(&t))
+            .transpose()?,
     })
 }
 
@@ -121,11 +128,12 @@ pub fn create(db: &Db, new: NewSession) -> Result<Session, StorageError> {
         created_at: now_ms(),
         effort: new.effort,
         permission_mode: new.permission_mode,
+        origin_device: None,
     };
     db.tx(|c| {
         let wt = s.worktree_path.as_deref().map(path_text).transpose()?;
         c.execute(
-            &format!("INSERT INTO sessions ({COLUMNS}, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?12)"),
+            &format!("INSERT INTO sessions ({COLUMNS}, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, NULL, ?12)"),
             params![
                 s.id.to_string(),
                 s.project_id.to_string(),

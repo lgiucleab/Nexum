@@ -69,6 +69,8 @@ pub fn run() {
             commands::sessions_set_options,
             commands::usage_latest,
             commands::projects_pick_folder,
+            commands::projects_set_path,
+            commands::sessions_continue_here,
             commands::sessions_open_cli,
             commands::sessions_close_cli,
             commands::commands_list,

@@ -16,6 +16,7 @@ type Props = { project: Project; drafting: boolean; onNewSession: () => void; ch
 export function ProjectGroup({ project, drafting, onNewSession, children }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(true);
+  const chooseFolder = useApp((s) => s.chooseFolder);
   return (
     <section>
       <button
@@ -29,19 +30,34 @@ export function ProjectGroup({ project, drafting, onNewSession, children }: Prop
         <span className="truncate">{project.name}</span>
         <Counts projectId={project.id} />
       </button>
-      {open && (
-        <>
+      {open && !project.path && (
+        <p className="mt-0.5 mr-3.5 mb-1.5 ml-7 text-[12px] text-faint">
+          {t("sidebar.notHere")}{" "}
           <button
             type="button"
-            onClick={onNewSession}
-            className={cn(
-              "mx-2 my-px flex w-[calc(100%-16px)] items-center gap-2 rounded-[7px] border border-transparent px-2 py-1 text-left text-dim hover:text-text",
-              drafting && "border-line2 bg-panel2 text-text",
-            )}
+            className="text-amber hover:underline"
+            onClick={() => void chooseFolder(project.id)}
           >
-            <PlusIcon />
-            {t("sidebar.newSession")}
+            {t("sidebar.chooseFolder")}
           </button>
+        </p>
+      )}
+      {open && (
+        <>
+          {/* No folder here, so no new session until one is chosen. */}
+          {project.path && (
+            <button
+              type="button"
+              onClick={onNewSession}
+              className={cn(
+                "mx-2 my-px flex w-[calc(100%-16px)] items-center gap-2 rounded-[7px] border border-transparent px-2 py-1 text-left text-dim hover:text-text",
+                drafting && "border-line2 bg-panel2 text-text",
+              )}
+            >
+              <PlusIcon />
+              {t("sidebar.newSession")}
+            </button>
+          )}
           {children}
         </>
       )}

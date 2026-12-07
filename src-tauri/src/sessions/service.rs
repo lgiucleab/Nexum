@@ -103,6 +103,43 @@ pub struct CliLaunch {
 /// The instruction for "Write with Claude"; the changes arrive on stdin.
 pub const COMMIT_PROMPT: &str = "Write a git commit message for the changes on stdin. Use the Conventional Commits format: a subject line of at most 72 characters, a blank line, then a short body if useful. Reply with the message only.";
 
+/// The one-shot prompt for "Continue here"; the conversation comes on stdin.
+pub const SUMMARY_PROMPT: &str = "The conversation on stdin happened on another computer. Summarize it so the work can continue in a new conversation: the goal, what was decided, what was done (files and commands), and what is left. Be concise and concrete. Reply with the summary only.";
+
+/// Starts the first message of a continued session.
+pub const CONTEXT_PREFIX: &str = "Context from a conversation on another device:";
+
+/// Most recent history characters sent for a summary.
+// shortcut: a very long chat keeps only its tail; summarize in chunks if users miss early context.
+const HISTORY_MAX: usize = 200_000;
+
+/// A stored history as plain "User:" / "Assistant:" text for the summary.
+/// Tool calls are named only: their inputs and outputs would crowd it out.
+fn history_text(msgs: &[messages::StoredMessage]) -> String {
+    let mut out = String::new();
+    let mut last = "";
+    for m in msgs {
+        let (who, text) = match &m.event {
+            AgentEvent::UserMessage { text } => ("User", text.clone()),
+            AgentEvent::TextDelta { text } => ("Assistant", text.clone()),
+            AgentEvent::ToolCall { name, .. } => ("Assistant", format!("\n[used {name}]\n")),
+            _ => continue,
+        };
+        if who != last {
+            out.push_str(&format!("\n\n{who}: "));
+            last = who;
+        }
+        out.push_str(&text);
+    }
+    let out = out.trim();
+    // Cut on a char boundary so the tail stays valid UTF-8.
+    let start = out.len().saturating_sub(HISTORY_MAX);
+    let start = (start..=out.len())
+        .find(|&i| out.is_char_boundary(i))
+        .unwrap_or(0);
+    out[start..].to_string()
+}
+
 /// Owns every live CLI process.
 pub struct SessionService {
     db: Arc<Db>,
@@ -199,6 +236,44 @@ impl SessionService {
         Ok(adapter
             .one_shot(&account.to_ref(), &dir, COMMIT_PROMPT, &diff)
             .await?)
+    }
+
+    /// "Continue here" for a session made on another device: a one-shot run
+    /// of `account_id`'s CLI summarizes its history, then a new local session
+    /// in the same project is created. Returns it with its first message
+    /// (the summary under `CONTEXT_PREFIX`), which the UI puts in the composer.
+    pub async fn continue_here(
+        &self,
+        session_id: Uuid,
+        account_id: Uuid,
+    ) -> Result<(Session, String), ServiceError> {
+        let old = sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+        let account =
+            accounts::get(&self.db, account_id)?.ok_or(ServiceError::NotFound(account_id))?;
+        let dir = projects::get(&self.db, old.project_id)?
+            .and_then(|p| p.path)
+            .ok_or(ServiceError::NotFound(old.project_id))?;
+        let history = history_text(&messages::list(&self.db, session_id)?);
+        let adapter = (self.adapters)(account.client)?;
+        let summary = adapter
+            .one_shot(&account.to_ref(), &dir, SUMMARY_PROMPT, &history)
+            .await?;
+        let session = sessions::create(
+            &self.db,
+            sessions::NewSession {
+                project_id: old.project_id,
+                account_id,
+                client: account.client,
+                title: old.title,
+                model: None,
+                worktree_path: None,
+                branch: None,
+                effort: None,
+                permission_mode: None,
+                use_worktree: false,
+            },
+        )?;
+        Ok((session, format!("{CONTEXT_PREFIX}\n\n{}", summary.trim())))
     }
 
     /// Removes a session's worktree and branch, uncommitted work included.

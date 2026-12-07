@@ -775,3 +775,54 @@ async fn worktree_for_a_subfolder_project_starts_in_the_subfolder() {
     e.svc.delete_worktree(s.id).await.unwrap();
     assert_eq!(e.worktree_entries(), 0);
 }
+
+#[tokio::test]
+async fn continue_here_creates_session_with_summary() {
+    let e = env(&["commit_message.txt"]);
+    let old = e.session();
+    messages::append(
+        &e.db,
+        old.id,
+        "user",
+        &AgentEvent::UserMessage {
+            text: "Fix the rail".into(),
+        },
+    )
+    .unwrap();
+    messages::append(
+        &e.db,
+        old.id,
+        "assistant",
+        &AgentEvent::TextDelta {
+            text: "Done, ".into(),
+        },
+    )
+    .unwrap();
+    messages::append(
+        &e.db,
+        old.id,
+        "assistant",
+        &AgentEvent::TextDelta {
+            text: "it works.".into(),
+        },
+    )
+    .unwrap();
+    let other = accounts::create(&e.db, ClientKind::Claude, "Home", "#000", None).unwrap();
+
+    let (new, text) = e.svc.continue_here(old.id, other.id).await.unwrap();
+
+    assert_ne!(new.id, old.id);
+    assert_eq!((new.project_id, new.account_id), (old.project_id, other.id));
+    assert_eq!(new.origin_device, None);
+    // The fake CLI's one-shot answer is the summary, under the prefix.
+    assert!(
+        text.starts_with("Context from a conversation on another device:\n\nFix PATH lookup"),
+        "{text}"
+    );
+    let stdin = std::fs::read_to_string(&e.stdin).unwrap();
+    assert!(
+        stdin.contains("User: Fix the rail\n\nAssistant: Done, it works."),
+        "{stdin}"
+    );
+    assert_eq!(sessions::list(&e.db, old.project_id).unwrap().len(), 2);
+}

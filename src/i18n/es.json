@@ -84,7 +84,9 @@
     "signedOut": "Sin sesión iniciada",
     "statusUnknown": "Estado desconocido",
     "signInTitle": "Iniciar sesión en {{name}}",
-    "signInHint": "Sigue los pasos en el terminal. Cierra esta ventana cuando termines."
+    "signInHint": "Sigue los pasos en el terminal. Cierra esta ventana cuando termines.",
+    "signedOutHere": "Sin sesión iniciada en este dispositivo",
+    "signInHere": "Iniciar sesión en este dispositivo…"
   },
   "settings": {
     "title": "Ajustes",
@@ -118,7 +120,10 @@
     "added": "+{{count}}",
     "removed": "−{{count}}",
     "untracked_one": "{{count}} archivo sin seguimiento",
-    "untracked_other": "{{count}} archivos sin seguimiento"
+    "untracked_other": "{{count}} archivos sin seguimiento",
+    "notHere": "No está en este dispositivo ·",
+    "chooseFolder": "Elegir carpeta…",
+    "fromOther": "De otro dispositivo"
   },
   "shell": {
     "startupFailed": "Nexum no se pudo iniciar",
@@ -193,7 +198,17 @@
     "worktreeOn": "Nuevo worktree",
     "worktreeOff": "Misma carpeta",
     "worktreeNeedsCommit": "Los worktrees necesitan un repositorio git con al menos un commit.",
-    "sharedWarning": "⚠ Otra sesión está trabajando en esta carpeta. Ambas editarán los mismos archivos."
+    "sharedWarning": "⚠ Otra sesión está trabajando en esta carpeta. Ambas editarán los mismos archivos.",
+    "remote": {
+      "readOnly": "Solo lectura",
+      "body": "Este chat se hizo en otro dispositivo. Para seguir, empieza aquí un chat nuevo que comienza con un resumen de este.",
+      "account": "Cuenta",
+      "continue": "Continuar aquí",
+      "continuing": "Haciendo el resumen…",
+      "chooseFolderFirst": "Elige carpeta primero",
+      "usage": "Hacer el resumen es una ejecución de {{client}} en {{account}} y usa el consumo de esa cuenta.",
+      "noAccount": "Inicia sesión en una cuenta de {{client}} en este dispositivo para continuar aquí."
+    }
   },
   "panes": {
     "dropHere": "Suelta aquí una sesión, terminal o comando",

@@ -74,6 +74,18 @@ pub fn get(db: &Db, id: Uuid) -> Result<Option<Project>, StorageError> {
     })
 }
 
+/// Sets this device's folder for a project. The path never syncs, so
+/// nothing is queued.
+pub fn set_path(db: &Db, id: Uuid, path: &Path) -> Result<(), StorageError> {
+    db.with(|c| {
+        c.execute(
+            "UPDATE projects SET path = ?2 WHERE id = ?1",
+            params![id.to_string(), path_text(path)?],
+        )
+    })?;
+    Ok(())
+}
+
 /// Forgets a project and its sessions (the folder itself is untouched).
 /// Queues a deletion marker for the project and every synced child (its
 /// sessions, their messages, its commands and layout), as the sync spec asks.
@@ -98,6 +110,19 @@ pub fn remove(db: &Db, id: Uuid) -> Result<(), StorageError> {
 mod tests {
     use super::*;
     use crate::storage::test_db;
+
+    #[test]
+    fn set_path_fills_a_synced_project() {
+        let (_d, db) = test_db();
+        let p = add(&db, Path::new("/code/a")).unwrap();
+        db.with(|c| c.execute("UPDATE projects SET path = NULL", []))
+            .unwrap();
+        set_path(&db, p.id, Path::new("/code/b")).unwrap();
+        assert_eq!(
+            get(&db, p.id).unwrap().unwrap().path.unwrap(),
+            Path::new("/code/b")
+        );
+    }
 
     #[test]
     fn project_add_rejects_duplicate_path() {

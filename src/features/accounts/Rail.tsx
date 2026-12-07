@@ -38,6 +38,12 @@ export function Rail() {
   const [signIn, setSignIn] = useState<Account | null>(null);
   const setSyncOpen = useSync((s) => s.setDialogOpen);
 
+  /** Whether the account is known to have no login on this device. */
+  const signedOut = (a: Account) => {
+    const s = status[a.id];
+    return s !== undefined && s !== "unknown" && !s.signedIn;
+  };
+
   /** The tooltip under an account's ring. */
   const label = (a: Account) => {
     const s = status[a.id];
@@ -46,7 +52,7 @@ export function Rail() {
         ? "accounts.statusUnknown"
         : s.signedIn
           ? "accounts.signedIn"
-          : "accounts.signedOut";
+          : "accounts.signedOutHere";
     const pct = Math.round(usage[a.id]?.usage.five_hour_pct ?? 0);
     return (
       <>
@@ -80,7 +86,7 @@ export function Rail() {
           <DropdownMenuContent side="right" align="start">
             <DropdownMenuLabel>{a.name}</DropdownMenuLabel>
             <DropdownMenuItem onSelect={() => setSignIn(a)}>
-              {t("accounts.signIn")}
+              {t(signedOut(a) ? "accounts.signInHere" : "accounts.signIn")}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void refreshAccount(a.id)}>
               {t("accounts.checkStatus")}
