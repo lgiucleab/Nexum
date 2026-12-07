@@ -1,5 +1,7 @@
 # Phase 3: end-to-end encrypted sync
 
+> Superseded in part on 2026-12-07: the server (Supabase) and sign-in (Clerk) parts are replaced by a Cloudflare Worker with Better Auth, see `2026-12-07-cloudflare-sync-design.md`. Encryption, keys and devices are unchanged.
+
 Status: design, reviewed by a builder check; owner decisions recorded below. Parent spec: `docs/DESIGN.md` §6 ("Network traffic", "Cross-device sync", "Nexum account", "Sync-ready storage"), decided by the owner on 2026-12-06.
 
 ## Intent
