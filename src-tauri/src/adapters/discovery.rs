@@ -70,6 +70,8 @@ pub fn known_dirs(home: Option<&Path>, appdata: Option<&Path>) -> Vec<PathBuf> {
             &[".bun", "bin"][..],
             &[".npm-global", "bin"],
             &[".local", "bin"],
+            // OpenCode's install script (opencode.ai/v2/install).
+            &[".opencode", "bin"],
         ] {
             dirs.push(rel.iter().fold(h.to_path_buf(), |p, part| p.join(part)));
         }
@@ -80,6 +82,12 @@ pub fn known_dirs(home: Option<&Path>, appdata: Option<&Path>) -> Vec<PathBuf> {
     }
     if let Some(a) = appdata {
         dirs.push(a.join("npm"));
+    }
+    // Codex's install.ps1 default (%LOCALAPPDATA%\Programs\OpenAI\Codex\bin).
+    // shortcut: assumes LOCALAPPDATA is the default <home>\AppData\Local; pass it in if users move it.
+    if let (true, Some(h)) = (cfg!(windows), home) {
+        let rel = ["AppData", "Local", "Programs", "OpenAI", "Codex", "bin"];
+        dirs.push(rel.iter().fold(h.to_path_buf(), |p, part| p.join(part)));
     }
     dirs
 }
@@ -242,6 +250,18 @@ mod tests {
             found.map(|p| p.canonicalize().unwrap()),
             Some(exe.canonicalize().unwrap())
         );
+    }
+
+    #[test]
+    fn known_dirs_include_installer_folders() {
+        let h = Path::new("/home/u");
+        let dirs = known_dirs(Some(h), None);
+        assert!(dirs.contains(&h.join(".local").join("bin")));
+        assert!(dirs.contains(&h.join(".opencode").join("bin")));
+        if cfg!(windows) {
+            let codex = ["AppData", "Local", "Programs", "OpenAI", "Codex", "bin"];
+            assert!(dirs.contains(&codex.iter().fold(h.to_path_buf(), |p, c| p.join(c))));
+        }
     }
 
     #[test]
