@@ -1,9 +1,9 @@
 //! Contract for the sync server: one list of scenarios that runs against the
-//! in-memory `FakeServer` on every `cargo test`, and against the real Supabase
-//! project in `sync_contract_live` (`#[ignore]`, needs `NEXUM_SYNC_TEST_*`).
-//! `supabase/tests/sync_test.sql` mirrors the same list in pgTAP. Every
+//! in-memory `FakeServer` on every `cargo test`, and against a running
+//! Cloudflare Worker in `sync_contract_live` (`#[ignore]`, needs `NEXUM_SYNC_TEST_*`).
+//! `worker/test/*.test.ts` checks the same rules inside the Worker. Every
 //! scenario starts with `wipe`, and reads epochs and generations relative to
-//! the state it finds, because a live project keeps both across wipes.
+//! the state it finds, because a live server keeps both across wipes.
 
 use nexum_lib::sync::SyncError;
 use nexum_lib::sync::crypto::{DevicePublic, KemKeyPair, PairingNonce, SignKeyPair};
@@ -11,7 +11,7 @@ use nexum_lib::sync::fake_server::FakeServer;
 use nexum_lib::sync::keys::{EntryState, Handout, TrustList};
 use nexum_lib::sync::records::RemoteRecord;
 use nexum_lib::sync::transport::{
-    PushResult, RequestState, SupabaseTransport, SyncConfig, SyncTransport, TokenSource,
+    CloudflareTransport, PushResult, RequestState, SyncConfig, SyncTransport, TokenSource,
 };
 use uuid::Uuid;
 
@@ -338,15 +338,14 @@ impl TokenSource for Fixed {
 }
 
 /// Two live transports, one per test user, or `None` if the variables are missing.
-fn live() -> Option<(SupabaseTransport, SupabaseTransport)> {
+fn live() -> Option<(CloudflareTransport, CloudflareTransport)> {
     let var = |k: &str| std::env::var(format!("NEXUM_SYNC_TEST_{k}")).ok();
     let cfg = SyncConfig {
-        supabase_url: var("SUPABASE_URL")?,
-        supabase_anon_key: var("SUPABASE_ANON_KEY")?,
-        ..SyncConfig::default()
+        sync_url: var("URL")?,
+        client_id: "nexum-desktop".into(),
     };
-    let user = |k: &str| -> Option<SupabaseTransport> {
-        SupabaseTransport::new(&cfg, Box::new(Fixed(var(k)?))).ok()
+    let user = |k: &str| -> Option<CloudflareTransport> {
+        CloudflareTransport::new(&cfg, Box::new(Fixed(var(k)?))).ok()
     };
     Some((user("TOKEN_A")?, user("TOKEN_B")?))
 }
@@ -365,15 +364,14 @@ macro_rules! scenarios {
             )*
         }
 
-        /// The same scenarios against the real project. Needs
-        /// NEXUM_SYNC_TEST_SUPABASE_URL, _SUPABASE_ANON_KEY, and session
-        /// tokens of two different Clerk users in _TOKEN_A and _TOKEN_B
-        /// (Clerk session tokens are short-lived: mint them right before).
+        /// The same scenarios against a running Worker. Needs
+        /// NEXUM_SYNC_TEST_URL and access tokens of two different users in
+        /// _TOKEN_A and _TOKEN_B (they live 10 minutes: mint them right before).
         #[tokio::test]
         #[ignore]
         async fn sync_contract_live() {
             let Some((a, b)) = live() else {
-                eprintln!("skipping: set NEXUM_SYNC_TEST_SUPABASE_URL, _SUPABASE_ANON_KEY, _TOKEN_A, _TOKEN_B");
+                eprintln!("skipping: set NEXUM_SYNC_TEST_URL, _TOKEN_A, _TOKEN_B");
                 return;
             };
             $(

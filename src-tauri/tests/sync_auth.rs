@@ -1,6 +1,7 @@
-//! Clerk sign-in (`sync::auth`) against a fake Clerk served from an
-//! in-process listener: the loopback callback, token exchange and refresh,
-//! the `sync` metadata flag, and sign-out.
+//! Nexum account sign-in (`sync::auth`) against a fake Better Auth OAuth
+//! provider served from an in-process listener: the loopback callback, token
+//! exchange and refresh (both carrying the sync API `resource`), and sign-out
+//! with revocation.
 
 use std::net::{IpAddr, SocketAddr, TcpStream, UdpSocket};
 use std::sync::{Arc, Mutex};
@@ -9,7 +10,7 @@ use std::time::Duration;
 use nexum_lib::projects;
 use nexum_lib::storage::Db;
 use nexum_lib::sync::SyncError;
-use nexum_lib::sync::auth::{ClerkAuth, listen_once, pkce, sign_in_url};
+use nexum_lib::sync::auth::{AppAuth, listen_once, pkce, sign_in_url};
 use nexum_lib::sync::transport::{SyncConfig, TokenSource};
 use nexum_lib::sync::{secret_get, secret_put};
 use serde_json::{Value, json};
@@ -18,25 +19,29 @@ use tokio::net::TcpListener;
 
 const KEY: [u8; 32] = [7; 32];
 
-/// What the fake Clerk answers and counts.
+/// What the fake provider answers and counts.
 #[derive(Default)]
-struct Clerk {
+struct Provider {
     /// `expires_in` for the token the code exchange returns.
     first_expires_in: i64,
-    /// `public_metadata` from userinfo.
-    metadata: Value,
     /// Refresh-token grants served.
     refreshes: u32,
+    /// Revocations received (the revoked token's value).
+    revoked: Vec<String>,
+    /// Answer revoke with 500.
+    revoke_fails: bool,
 }
 
-/// Starts a fake Clerk (`/oauth/token`, `/oauth/userinfo`) and returns its base URL.
-async fn fake_clerk(state: Arc<Mutex<Clerk>>) -> String {
+/// Starts a fake provider (Better Auth's token, userinfo and revoke paths) and returns its base URL.
+async fn fake_provider(state: Arc<Mutex<Provider>>) -> String {
     let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", l.local_addr().unwrap());
+    let resource_want = format!("{base}/v1");
     tokio::spawn(async move {
         loop {
             let (mut s, _) = l.accept().await.unwrap();
             let state = state.clone();
+            let resource_want = resource_want.clone();
             tokio::spawn(async move {
                 let req = read_request(&mut s).await;
                 let (head, body) = req.split_once("\r\n\r\n").unwrap_or((&req, ""));
@@ -49,28 +54,39 @@ async fn fake_clerk(state: Arc<Mutex<Clerk>>) -> String {
                         .collect();
                 let reply = {
                     let mut c = state.lock().unwrap();
+                    // Token grants must name the sync API as their resource.
+                    let resource =
+                        form.get("resource").map(String::as_str) == Some(resource_want.as_str());
                     match (path, form.get("grant_type").map(String::as_str)) {
-                        ("/oauth/token", Some("authorization_code"))
-                            if form.get("code").map(String::as_str) == Some("good")
+                        ("/api/auth/oauth2/token", Some("authorization_code"))
+                            if resource
+                                && form.get("code").map(String::as_str) == Some("good")
                                 && form.contains_key("code_verifier") =>
                         {
                             json!({"access_token": "a1", "refresh_token": "r1",
                                    "expires_in": c.first_expires_in, "token_type": "bearer"})
                         }
-                        ("/oauth/token", Some("refresh_token"))
-                            if form.get("refresh_token").map(String::as_str) == Some("r1") =>
+                        ("/api/auth/oauth2/token", Some("refresh_token"))
+                            if resource
+                                && form.get("refresh_token").map(String::as_str) == Some("r1") =>
                         {
                             c.refreshes += 1;
                             json!({"access_token": "a2", "refresh_token": "r2",
                                    "expires_in": 3600, "token_type": "bearer"})
                         }
-                        ("/oauth/userinfo", _) => {
-                            json!({"email": "user@example.com", "public_metadata": c.metadata})
+                        ("/api/auth/oauth2/userinfo", _) => json!({"email": "user@example.com"}),
+                        ("/api/auth/oauth2/revoke", _) if c.revoke_fails => json!("fail"),
+                        ("/api/auth/oauth2/revoke", _) => {
+                            c.revoked
+                                .push(form.get("token").cloned().unwrap_or_default());
+                            json!({})
                         }
                         _ => Value::Null,
                     }
                 };
-                let (status, body) = if reply.is_null() {
+                let (status, body) = if reply == json!("fail") {
+                    ("500 Internal Server Error", "{}".to_string())
+                } else if reply.is_null() {
                     (
                         "400 Bad Request",
                         r#"{"error":"invalid_grant"}"#.to_string(),
@@ -117,12 +133,10 @@ async fn read_request(s: &mut tokio::net::TcpStream) -> String {
     String::from_utf8_lossy(&buf).to_string()
 }
 
-fn config(clerk: &str) -> SyncConfig {
+fn config(base: &str) -> SyncConfig {
     SyncConfig {
-        clerk_frontend_api: clerk.into(),
-        clerk_client_id: "client".into(),
-        supabase_url: "http://127.0.0.1:9".into(),
-        supabase_anon_key: "anon".into(),
+        sync_url: base.into(),
+        client_id: "nexum-desktop".into(),
     }
 }
 
@@ -132,12 +146,14 @@ fn db() -> (tempfile::TempDir, Arc<Db>) {
     (d, Arc::new(db))
 }
 
-/// Signs in through the fake Clerk with code `good`.
-async fn signed_in(clerk: Clerk) -> (tempfile::TempDir, Arc<Db>, ClerkAuth, Arc<Mutex<Clerk>>) {
-    let state = Arc::new(Mutex::new(clerk));
-    let base = fake_clerk(state.clone()).await;
+/// Signs in through the fake provider with code `good`.
+async fn signed_in(
+    provider: Provider,
+) -> (tempfile::TempDir, Arc<Db>, AppAuth, Arc<Mutex<Provider>>) {
+    let state = Arc::new(Mutex::new(provider));
+    let base = fake_provider(state.clone()).await;
     let (d, db) = db();
-    let auth = ClerkAuth::new(config(&base), db.clone()).unwrap();
+    let auth = AppAuth::new(config(&base), db.clone()).unwrap();
     auth.exchange("good", "verifier", 1234).await.unwrap();
     (d, db, auth, state)
 }
@@ -198,28 +214,41 @@ async fn listener_binds_loopback_only() {
 }
 
 #[test]
-fn sign_in_url_carries_pkce_and_loopback_redirect() {
+fn sign_in_url_carries_pkce_resource_and_loopback_redirect() {
     let (verifier, challenge) = pkce();
     assert!(verifier.len() >= 43, "RFC 7636 minimum");
     assert_ne!(verifier, challenge);
-    let url = sign_in_url(&config("https://clerk.example.com"), &challenge, "st", 4321);
+    let url = sign_in_url(&config("https://sync.example.com/"), &challenge, "st", 4321);
     let q: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
-    assert_eq!(url.path(), "/oauth/authorize");
+    assert_eq!(url.host_str(), Some("sync.example.com"));
+    assert_eq!(url.path(), "/api/auth/oauth2/authorize");
+    assert_eq!(q["client_id"], "nexum-desktop");
+    assert_eq!(q["response_type"], "code");
+    assert_eq!(q["scope"], "openid email offline_access");
+    assert_eq!(q["resource"], "https://sync.example.com/v1");
     assert_eq!(q["code_challenge"], challenge);
     assert_eq!(q["code_challenge_method"], "S256");
     assert_eq!(q["state"], "st");
     assert_eq!(q["redirect_uri"], "http://127.0.0.1:4321/callback");
-    // A bare host gets https.
-    assert_eq!(
-        sign_in_url(&config("clerk.example.com"), "c", "s", 1).scheme(),
-        "https"
-    );
+}
+
+#[test]
+fn config_needs_both_keys() {
+    assert!(SyncConfig::parse("sync_url = \"https://x\"\nclient_id = \"c\"\n").is_ok());
+    assert!(matches!(
+        SyncConfig::parse("sync_url = \"https://x\"\nclient_id = \"\"\n"),
+        Err(SyncError::NotConfigured)
+    ));
+    assert!(matches!(
+        SyncConfig::parse("client_id = \"c\"\n"),
+        Err(SyncError::NotConfigured)
+    ));
 }
 
 #[tokio::test]
 async fn token_refreshes_before_expiry() {
     // 30 s left is inside the 60 s margin: the first call refreshes.
-    let (_d, _db, auth, clerk) = signed_in(Clerk {
+    let (_d, _db, auth, fake) = signed_in(Provider {
         first_expires_in: 30,
         ..Default::default()
     })
@@ -227,7 +256,7 @@ async fn token_refreshes_before_expiry() {
     assert_eq!(auth.token().await.unwrap(), "a2");
     assert_eq!(auth.token().await.unwrap(), "a2");
     assert_eq!(
-        clerk.lock().unwrap().refreshes,
+        fake.lock().unwrap().refreshes,
         1,
         "one refresh, then cached"
     );
@@ -235,46 +264,57 @@ async fn token_refreshes_before_expiry() {
 
 #[tokio::test]
 async fn fresh_token_is_not_refreshed_and_survives_restart() {
-    let (_d, db, auth, clerk) = signed_in(Clerk {
+    let (_d, db, auth, fake) = signed_in(Provider {
         first_expires_in: 3600,
         ..Default::default()
     })
     .await;
     assert_eq!(auth.token().await.unwrap(), "a1");
-    // A new ClerkAuth on the same database (an app restart) is still signed in.
-    let again = ClerkAuth::new(auth.config().clone(), db).unwrap();
+    // A new AppAuth on the same database (an app restart) is still signed in.
+    let again = AppAuth::new(auth.config().clone(), db).unwrap();
     assert_eq!(again.token().await.unwrap(), "a1");
-    assert_eq!(clerk.lock().unwrap().refreshes, 0);
+    assert_eq!(fake.lock().unwrap().refreshes, 0);
 }
 
 #[tokio::test]
-async fn sync_flag_false_disables() {
-    let (_d, _db, auth, _) = signed_in(Clerk {
+async fn status_shows_email_and_signed_in_is_enabled() {
+    let (_d, _db, auth, _) = signed_in(Provider {
         first_expires_in: 3600,
-        metadata: json!({"sync": false}),
         ..Default::default()
     })
     .await;
     let s = auth.status().await.unwrap();
     assert!(s.signed_in);
-    assert!(!s.enabled);
+    assert!(s.enabled);
     assert_eq!(s.email.as_deref(), Some("user@example.com"));
 }
 
 #[tokio::test]
-async fn sync_flag_absent_allows() {
-    let (_d, _db, auth, _) = signed_in(Clerk {
+async fn sign_out_revokes_the_refresh_token() {
+    let (_d, _db, auth, fake) = signed_in(Provider {
         first_expires_in: 3600,
-        metadata: json!({}),
         ..Default::default()
     })
     .await;
-    assert!(auth.status().await.unwrap().enabled);
+    auth.sign_out().await.unwrap();
+    assert_eq!(fake.lock().unwrap().revoked, vec!["r1".to_string()]);
+}
+
+#[tokio::test]
+async fn sign_out_forgets_even_if_revoke_fails() {
+    let (_d, _db, auth, _) = signed_in(Provider {
+        first_expires_in: 3600,
+        revoke_fails: true,
+        ..Default::default()
+    })
+    .await;
+    auth.sign_out().await.unwrap();
+    assert!(matches!(auth.token().await, Err(SyncError::Unauthorized)));
 }
 
 #[tokio::test]
 async fn sign_out_clears_tokens_and_keeps_local_data() {
-    let (_d, db, auth, _) = signed_in(Clerk {
+    let (_d, db, auth, _) = signed_in(Provider {
         first_expires_in: 3600,
         ..Default::default()
     })
@@ -286,7 +326,7 @@ async fn sign_out_clears_tokens_and_keeps_local_data() {
 
     assert!(matches!(auth.token().await, Err(SyncError::Unauthorized)));
     assert!(!auth.status().await.unwrap().signed_in);
-    let again = ClerkAuth::new(auth.config().clone(), db.clone()).unwrap();
+    let again = AppAuth::new(auth.config().clone(), db.clone()).unwrap();
     assert!(matches!(again.token().await, Err(SyncError::Unauthorized)));
     assert_eq!(projects::list(&db).unwrap(), vec![p]);
     assert_eq!(

@@ -1,16 +1,15 @@
-//! Sign-in to the Nexum account with Clerk (OAuth 2.0 authorization code
-//! with PKCE, RFC 7636) through the system browser and a loopback redirect
-//! (`http://127.0.0.1:<port>/callback`, RFC 8252). There is no Clerk SDK for
-//! Tauri, so the app never shows a password field: the browser signs in and
-//! the listener here catches the code.
+//! Sign-in to the Nexum account through the sync Worker's Better Auth OAuth
+//! provider (authorization code with PKCE, RFC 7636) in the system browser,
+//! with a loopback redirect (`http://127.0.0.1:<port>/callback`, RFC 8252).
+//! The app never shows a password field: the browser signs in with GitHub or
+//! Google and the listener here catches the code.
 //!
-//! The tokens are Clerk's OAuth access and refresh tokens. They live in the
-//! SQLCipher database (`sync_secrets`), never in the webview, and the access
-//! token is refreshed 60 s before it expires. Signing out forgets them and
-//! keeps every local row.
-//!
-//! The Clerk OAuth app must list each `http://127.0.0.1:<port>/callback` for
-//! the ports in `REDIRECT_PORTS` as a redirect URI.
+//! Every token request names the sync API as its `resource`, so the access
+//! token is a JWT the Worker can check on its own. The access and refresh
+//! tokens live in the SQLCipher database (`sync_secrets`), never in the
+//! webview, and the access token is refreshed 60 s before it expires.
+//! Signing out revokes the refresh token, forgets both and keeps every local
+//! row.
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::ops::RangeInclusive;
@@ -30,15 +29,17 @@ use super::transport::{SyncConfig, TokenSource};
 use super::{SyncError, secret_delete, secret_get, secret_put};
 use crate::storage::Db;
 
-/// Loopback ports tried for the redirect, in order (registered in Clerk).
+/// Loopback ports tried for the redirect, in order. The app is a native
+/// client, so the Worker accepts any loopback port; a fixed range keeps
+/// firewalls predictable.
 pub const REDIRECT_PORTS: RangeInclusive<u16> = 53682..=53691;
 /// Refresh the access token this long before it expires.
 const REFRESH_MARGIN_S: i64 = 60;
 /// How long the loopback listener waits for the browser.
 pub const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /// Name of the token row in `sync_secrets`.
-const TOKENS: &str = "clerk_tokens";
-/// How long one Clerk call may take.
+const TOKENS: &str = "session_tokens";
+/// How long one sign-in server call may take.
 const HTTP_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// `n` random bytes as base64url.
@@ -60,32 +61,26 @@ pub fn random_state() -> String {
     random_b64(24)
 }
 
-/// Clerk's base URL: `https://<host>`, or the value as is when it already
-/// has a scheme (the tests' local fake Clerk).
-fn clerk_base(cfg: &SyncConfig) -> String {
-    let v = cfg.clerk_frontend_api.trim_end_matches('/');
-    if v.contains("://") {
-        v.to_string()
-    } else {
-        format!("https://{v}")
-    }
-}
-
 /// The loopback redirect URI for `port`.
 pub fn redirect_uri(port: u16) -> String {
     format!("http://127.0.0.1:{port}/callback")
 }
 
+/// Better Auth's OAuth endpoints under the Worker URL.
+fn endpoint(cfg: &SyncConfig, name: &str) -> String {
+    format!("{}/api/auth/oauth2/{name}", cfg.base())
+}
+
 /// The browser URL that starts sign-in.
 pub fn sign_in_url(cfg: &SyncConfig, challenge: &str, state: &str, port: u16) -> Url {
-    let mut url =
-        Url::parse(&format!("{}/oauth/authorize", clerk_base(cfg))).expect("Clerk base is a URL");
+    let mut url = Url::parse(&endpoint(cfg, "authorize")).expect("sync URL is a URL");
     url.query_pairs_mut()
         .append_pair("response_type", "code")
-        .append_pair("client_id", &cfg.clerk_client_id)
+        .append_pair("client_id", &cfg.client_id)
         .append_pair("redirect_uri", &redirect_uri(port))
-        // `public_metadata` carries the `sync` flag (read from userinfo).
-        .append_pair("scope", "openid profile email public_metadata")
+        // offline_access: a refresh token; email: shown in the sync settings.
+        .append_pair("scope", "openid email offline_access")
+        .append_pair("resource", &cfg.resource())
         .append_pair("state", state)
         .append_pair("code_challenge", challenge)
         .append_pair("code_challenge_method", "S256");
@@ -102,7 +97,7 @@ pub struct Callback {
 }
 
 impl Callback {
-    /// The authorization code, if `state` matches and Clerk sent no error.
+    /// The authorization code, if `state` matches and the server sent no error.
     pub fn code_for(self, state: &str) -> Result<String, SyncError> {
         if let Some(e) = self.error {
             return Err(SyncError::SignInFailed(e));
@@ -208,8 +203,8 @@ fn now_s() -> i64 {
         .unwrap_or(0)
 }
 
-/// The signed-in user's tokens and what Clerk says about them. No `Debug`
-/// or serde derive, so tokens can't end up in a log or the webview.
+/// The signed-in user's tokens and email. No `Debug` or serde derive, so
+/// tokens can't end up in a log or the webview.
 #[derive(Clone)]
 pub struct Tokens {
     pub access: String,
@@ -217,13 +212,6 @@ pub struct Tokens {
     /// Unix seconds when `access` expires.
     pub expires_at: i64,
     pub email: Option<String>,
-    /// The `sync` flag in the user's Clerk public metadata (absent = `None`).
-    pub sync_flag: Option<bool>,
-}
-
-/// Whether sync is allowed for this user: the `sync` flag, absent = allowed.
-pub fn allowed(t: &Tokens) -> bool {
-    t.sync_flag != Some(false)
 }
 
 impl Tokens {
@@ -231,7 +219,7 @@ impl Tokens {
     fn to_bytes(&self) -> Vec<u8> {
         json!({
             "access": self.access, "refresh": self.refresh, "expires_at": self.expires_at,
-            "email": self.email, "sync_flag": self.sync_flag,
+            "email": self.email,
         })
         .to_string()
         .into_bytes()
@@ -245,7 +233,6 @@ impl Tokens {
             refresh: v["refresh"].as_str().map(String::from),
             expires_at: v["expires_at"].as_i64()?,
             email: v["email"].as_str().map(String::from),
-            sync_flag: v["sync_flag"].as_bool(),
         })
     }
 }
@@ -256,23 +243,25 @@ impl Tokens {
 pub struct AuthStatus {
     pub signed_in: bool,
     pub email: Option<String>,
-    /// Signed in and the `sync` flag allows it.
+    /// Sync may run: signed in. (Kept separate so a billing gate can join it.)
     pub enabled: bool,
 }
 
-/// The Nexum account: exchanges and refreshes Clerk tokens and keeps them in
-/// the database. One per app; it is the `TokenSource` of the transport.
-pub struct ClerkAuth {
+/// The Nexum account: exchanges and refreshes tokens and keeps them in the
+/// database. One per app; it is the `TokenSource` of the transport and the
+/// ping socket.
+pub struct AppAuth {
     cfg: SyncConfig,
     db: Arc<Db>,
     http: reqwest::Client,
     /// The tokens in memory (loaded from the database on first use). Held
-    /// across the refresh call so two callers never refresh at once: Clerk
-    /// may rotate the refresh token, and a second refresh would use a dead one.
+    /// across the refresh call so two callers never refresh at once: the
+    /// server rotates the refresh token, and a second refresh would replay
+    /// the old one.
     cache: Mutex<Option<Tokens>>,
 }
 
-impl ClerkAuth {
+impl AppAuth {
     /// The account for `cfg`, storing tokens in `db`.
     pub fn new(cfg: SyncConfig, db: Arc<Db>) -> Result<Self, SyncError> {
         let http = reqwest::Client::builder()
@@ -288,13 +277,13 @@ impl ClerkAuth {
         })
     }
 
-    /// The Clerk and Supabase identifiers this account uses.
+    /// The sync server this account signs in to.
     pub fn config(&self) -> &SyncConfig {
         &self.cfg
     }
 
     /// Trades the callback's `code` for tokens (redirect on `port`), reads the
-    /// user's email and `sync` flag, and stores them: the user is signed in.
+    /// user's email, and stores them: the user is signed in.
     pub async fn exchange(&self, code: &str, verifier: &str, port: u16) -> Result<(), SyncError> {
         let redirect = redirect_uri(port);
         let tokens = self
@@ -302,8 +291,9 @@ impl ClerkAuth {
                 ("grant_type", "authorization_code"),
                 ("code", code),
                 ("redirect_uri", &redirect),
-                ("client_id", &self.cfg.clerk_client_id),
+                ("client_id", &self.cfg.client_id),
                 ("code_verifier", verifier),
+                ("resource", &self.cfg.resource()),
             ])
             .await?
             .ok_or_else(|| SyncError::SignInFailed("code refused".into()))?;
@@ -313,24 +303,54 @@ impl ClerkAuth {
         Ok(())
     }
 
-    /// Signed in or not, the email, and whether sync is allowed.
+    /// Signed in or not, the email, and whether sync may run.
     pub async fn status(&self) -> Result<AuthStatus, SyncError> {
         let t = self.load().await?;
         Ok(AuthStatus {
             signed_in: t.is_some(),
             email: t.as_ref().and_then(|t| t.email.clone()),
-            enabled: t.as_ref().is_some_and(allowed),
+            enabled: t.is_some(),
         })
     }
 
-    /// Forgets the tokens. Local data and device keys stay.
-    // shortcut: the refresh token is only deleted here, not revoked at Clerk;
-    // add a revoke call if Clerk's endpoint for it is confirmed live.
+    /// Revokes the refresh token at the server (best effort: offline or a
+    /// server error still signs out here) and forgets the tokens. Local data
+    /// and device keys stay.
     pub async fn sign_out(&self) -> Result<(), SyncError> {
         let mut cache = self.cache.lock().await;
+        self.fill(&mut cache)?;
+        if let Some(refresh) = cache.as_ref().and_then(|t| t.refresh.clone()) {
+            let form = [
+                ("token", refresh.as_str()),
+                ("token_type_hint", "refresh_token"),
+                ("client_id", self.cfg.client_id.as_str()),
+            ];
+            let _ = self.post_form(&endpoint(&self.cfg, "revoke"), &form).await;
+        }
         secret_delete(&self.db, TOKENS)?;
         *cache = None;
         Ok(())
+    }
+
+    /// POSTs `form` (urlencoded) to `url`.
+    async fn post_form(
+        &self,
+        url: &str,
+        form: &[(&str, &str)],
+    ) -> Result<reqwest::Response, SyncError> {
+        // Form body built by hand: reqwest's `form` feature isn't enabled.
+        let mut body = Url::parse("http://x/").expect("static URL");
+        body.query_pairs_mut().extend_pairs(form);
+        self.http
+            .post(url)
+            .header(
+                reqwest::header::CONTENT_TYPE,
+                "application/x-www-form-urlencoded",
+            )
+            .body(body.query().unwrap_or("").to_string())
+            .send()
+            .await
+            .map_err(|e| SyncError::Network(e.to_string()))
     }
 
     /// The cached tokens, loading them from the database on first use.
@@ -353,67 +373,51 @@ impl ClerkAuth {
         secret_put(&self.db, TOKENS, &t.to_bytes())
     }
 
-    /// POSTs a form to `/oauth/token` and, on success, reads userinfo for the
-    /// new access token. `Ok(None)` = Clerk refused the grant (HTTP 400/401).
+    /// POSTs a token grant and, on success, reads userinfo for the new access
+    /// token. `Ok(None)` = the server refused the grant (HTTP 400/401).
     async fn token_call(&self, form: &[(&str, &str)]) -> Result<Option<Tokens>, SyncError> {
         let net = |e: reqwest::Error| SyncError::Network(e.to_string());
-        // Form body built by hand: reqwest's `form` feature isn't enabled.
-        let mut body = Url::parse("http://x/").expect("static URL");
-        body.query_pairs_mut().extend_pairs(form);
-        let base = clerk_base(&self.cfg);
-        let resp = self
-            .http
-            .post(format!("{base}/oauth/token"))
-            .header(
-                reqwest::header::CONTENT_TYPE,
-                "application/x-www-form-urlencoded",
-            )
-            .body(body.query().unwrap_or("").to_string())
-            .send()
-            .await
-            .map_err(net)?;
+        let resp = self.post_form(&endpoint(&self.cfg, "token"), form).await?;
         let status = resp.status();
         if matches!(status.as_u16(), 400 | 401) {
             return Ok(None);
         }
         let text = resp.text().await.map_err(net)?;
         if !status.is_success() {
-            return Err(SyncError::Server(format!("clerk token: {status}")));
+            return Err(SyncError::Server(format!("token: {status}")));
         }
         let v: Value = serde_json::from_str(&text)
-            .map_err(|e| SyncError::Server(format!("clerk token: bad reply: {e}")))?;
+            .map_err(|e| SyncError::Server(format!("token: bad reply: {e}")))?;
         let access = v["access_token"]
             .as_str()
-            .ok_or_else(|| SyncError::Server("clerk token: no access_token".into()))?
+            .ok_or_else(|| SyncError::Server("token: no access_token".into()))?
             .to_string();
         let info: Value = self
             .http
-            .get(format!("{base}/oauth/userinfo"))
+            .get(endpoint(&self.cfg, "userinfo"))
             .bearer_auth(&access)
             .send()
             .await
             .map_err(net)?
             .error_for_status()
-            .map_err(|e| SyncError::Server(format!("clerk userinfo: {e}")))?
+            .map_err(|e| SyncError::Server(format!("userinfo: {e}")))?
             .text()
             .await
             .map_err(net)
             .and_then(|t| {
-                serde_json::from_str(&t)
-                    .map_err(|e| SyncError::Server(format!("clerk userinfo: {e}")))
+                serde_json::from_str(&t).map_err(|e| SyncError::Server(format!("userinfo: {e}")))
             })?;
         Ok(Some(Tokens {
             access,
             refresh: v["refresh_token"].as_str().map(String::from),
             expires_at: now_s() + v["expires_in"].as_i64().unwrap_or(0),
             email: info["email"].as_str().map(String::from),
-            sync_flag: info["public_metadata"]["sync"].as_bool(),
         }))
     }
 }
 
 #[async_trait]
-impl TokenSource for ClerkAuth {
+impl TokenSource for AppAuth {
     /// The access token, refreshed first when it expires within 60 s. A
     /// refused refresh signs the user out (`Unauthorized`).
     async fn token(&self) -> Result<String, SyncError> {
@@ -426,12 +430,14 @@ impl TokenSource for ClerkAuth {
         let Some(refresh) = t.refresh.clone() else {
             return Err(SyncError::Unauthorized);
         };
-        let client_id = self.cfg.clerk_client_id.clone();
+        let client_id = self.cfg.client_id.clone();
+        let resource = self.cfg.resource();
         let fresh = self
             .token_call(&[
                 ("grant_type", "refresh_token"),
                 ("refresh_token", &refresh),
                 ("client_id", &client_id),
+                ("resource", &resource),
             ])
             .await?;
         let Some(mut fresh) = fresh else {
@@ -439,7 +445,7 @@ impl TokenSource for ClerkAuth {
             *cache = None;
             return Err(SyncError::Unauthorized);
         };
-        // Clerk may not rotate the refresh token; keep the old one then.
+        // Keep the old refresh token if the server didn't rotate it.
         fresh.refresh = fresh.refresh.or(Some(refresh));
         self.save(&fresh)?;
         let access = fresh.access.clone();

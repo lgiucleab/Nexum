@@ -3,11 +3,11 @@
 //! per-epoch sync keys, the signed device trust list and key handouts;
 //! `outbox` captures local changes waiting to be pushed; `records` turns
 //! local rows into record bodies and applies remote records locally;
-//! `transport` is the server interface and its Supabase client, and
+//! `transport` is the server interface and its Cloudflare client, and
 //! `fake_server` (tests and the `fake-sync` feature) the same rules in memory;
 //! `engine` pushes, pulls and applies, and `realtime` is the "pull now" socket.
 //! `devices` holds setup, pairing, recovery and removal; `merge` the
-//! first-join merge. `auth` signs in to the Nexum account (Clerk) and `commands` exposes sync
+//! first-join merge. `auth` signs in to the Nexum account (Better Auth) and `commands` exposes sync
 //! to the frontend. `secret_*` read and write the `sync_secrets` table.
 
 pub mod auth;
@@ -67,7 +67,7 @@ pub enum SyncError {
     /// someone else) changed it. Nothing from that page is applied.
     #[error("a synced record failed its integrity check")]
     Untrusted,
-    /// The build has no Clerk/Supabase identifiers (`sync.toml` is empty).
+    /// The build has no sync server configured (`sync.toml` is empty).
     #[error("sync is not configured in this build")]
     NotConfigured,
     /// Browser sign-in didn't finish: cancelled, timed out, wrong `state`, or

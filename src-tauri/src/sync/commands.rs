@@ -1,7 +1,7 @@
-//! Tauri commands for sync, and the background sync service: one Supabase
-//! transport shared by the device flows and the engine, a sink that turns
-//! engine reports into `sync://*` events, and a supervisor task that runs the
-//! engine on signals (start, window focus, Realtime pings, the slow poll).
+//! Tauri commands for sync, and the background sync service: one transport
+//! to the sync Worker shared by the device flows and the engine, a sink that
+//! turns engine reports into `sync://*` events, and a supervisor task that
+//! runs the engine on signals (start, window focus, live pings, the slow poll).
 
 use std::sync::{Arc, Mutex};
 
@@ -12,20 +12,20 @@ use uuid::Uuid;
 
 use super::SyncError;
 use super::auth::{
-    AuthStatus, ClerkAuth, REDIRECT_PORTS, listen_once, pkce, random_state, sign_in_url,
+    AppAuth, AuthStatus, REDIRECT_PORTS, listen_once, pkce, random_state, sign_in_url,
 };
 use super::devices::{DeviceInfo, Devices, JoinState, Pending};
 use super::engine::{Engine, KeyHandle, Signal, SyncSink, Warning};
 use super::merge::{self, MergePair};
 use super::realtime::realtime;
-use super::transport::{SupabaseTransport, SyncConfig, SyncTransport, TokenSource};
+use super::transport::{CloudflareTransport, SyncConfig, SyncTransport, TokenSource};
 use crate::commands::{ApiError, AppState};
 use crate::storage::Db;
 
 /// Everything sync needs at runtime. Built when the database opens; the
 /// engine starts in `start` once the app handle exists.
 pub struct SyncParts {
-    pub auth: Arc<ClerkAuth>,
+    pub auth: Arc<AppAuth>,
     pub devices: Arc<Devices>,
     transport: Arc<dyn SyncTransport>,
     keys: KeyHandle,
@@ -39,9 +39,9 @@ impl SyncParts {
     /// Unusable stored keys never stop the app: sync then shows as not set up.
     pub fn new(db: Arc<Db>) -> Option<Self> {
         let cfg = SyncConfig::embedded().ok()?;
-        let auth = Arc::new(ClerkAuth::new(cfg, db.clone()).ok()?);
+        let auth = Arc::new(AppAuth::new(cfg, db.clone()).ok()?);
         let transport: Arc<dyn SyncTransport> =
-            Arc::new(SupabaseTransport::new(auth.config(), Box::new(auth.clone())).ok()?);
+            Arc::new(CloudflareTransport::new(auth.config(), Box::new(auth.clone())).ok()?);
         let keys = KeyHandle::default();
         let devices = Arc::new(Devices::new(db, transport.clone(), keys.clone()));
         let _ = devices.load();
@@ -92,7 +92,7 @@ impl SyncSink for TauriSink {
     }
 }
 
-/// Starts the engine and Realtime in the background. Called once from setup.
+/// Starts the engine and the live pings in the background. Called once from setup.
 pub fn start(app: &AppHandle) {
     let state = app.state::<AppState>();
     let Ok(ready) = &state.0 else { return };
@@ -143,7 +143,7 @@ pub fn start(app: &AppHandle) {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncStatus {
-    /// This build has Clerk and Supabase identifiers (`sync.toml`).
+    /// This build has a sync server configured (`sync.toml`).
     pub configured: bool,
     #[serde(flatten)]
     pub auth: AuthStatus,
@@ -204,7 +204,7 @@ pub async fn sync_sign_out(state: State<'_, AppState>) -> Result<(), ApiError> {
     Ok(())
 }
 
-/// Whether sync is configured, signed in, allowed and set up here.
+/// Whether sync is configured, signed in and set up here.
 #[tauri::command]
 pub async fn sync_status(state: State<'_, AppState>) -> Result<SyncStatus, ApiError> {
     let Some(p) = &state.ready()?.sync else {

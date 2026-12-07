@@ -1,13 +1,13 @@
-//! The sync server interface and its Supabase implementation.
+//! The sync server interface and its Cloudflare implementation.
 //!
-//! `SyncTransport` mirrors the Postgres functions in
-//! `supabase/migrations/0002_sync.sql` one to one. The server is dumb storage:
+//! `SyncTransport` mirrors the server functions of the `UserSync` Durable
+//! Object (`worker/src/user.ts`) one to one. The server is dumb storage:
 //! it enforces only ordering rules (epochs, last-writer-wins, final deletion,
 //! compare-and-swap on the trust list, pairing states). Everything that
 //! matters for trust (signatures, the pairing code, decryption) is checked by
 //! the clients, so a hostile server can withhold data but can't add a key or
-//! a device. `SupabaseTransport` calls the functions over PostgREST
-//! (`/rest/v1/rpc/<fn>`) with the user's Clerk session token; the in-memory
+//! a device. `CloudflareTransport` calls them as `POST /v1/<fn>` on the sync
+//! Worker with the user's Nexum access token; the in-memory
 //! `fake_server::FakeServer` implements the same rules for tests.
 
 use std::time::Duration;
@@ -32,18 +32,14 @@ pub const PULL_MAX: u32 = 500;
 /// How long one server call may take.
 const HTTP_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// The public identifiers of the owner's Clerk and Supabase projects. They are
+/// Where the sync server is and the app's public OAuth client id. Both are
 /// public by design (shipped in every client); nothing here is a secret.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SyncConfig {
-    /// Clerk frontend API domain.
-    pub clerk_frontend_api: String,
-    /// Clerk OAuth client id.
-    pub clerk_client_id: String,
-    /// Supabase project URL.
-    pub supabase_url: String,
-    /// Supabase anon (publishable) key.
-    pub supabase_anon_key: String,
+    /// The sync Worker's URL, e.g. `https://nexum-sync.example.workers.dev`.
+    pub sync_url: String,
+    /// The app's client id in the Worker's Better Auth (`nexum-desktop`).
+    pub client_id: String,
 }
 
 impl SyncConfig {
@@ -63,27 +59,29 @@ impl SyncConfig {
             };
             let v = v.trim().trim_matches('"').to_string();
             match k.trim() {
-                "clerk_frontend_api" => c.clerk_frontend_api = v,
-                "clerk_client_id" => c.clerk_client_id = v,
-                "supabase_url" => c.supabase_url = v,
-                "supabase_anon_key" => c.supabase_anon_key = v,
+                "sync_url" => c.sync_url = v.trim_end_matches('/').to_string(),
+                "client_id" => c.client_id = v,
                 _ => {}
             }
         }
-        let all = [
-            &c.clerk_frontend_api,
-            &c.clerk_client_id,
-            &c.supabase_url,
-            &c.supabase_anon_key,
-        ];
-        if all.iter().any(|v| v.is_empty()) {
+        if c.sync_url.is_empty() || c.client_id.is_empty() {
             return Err(SyncError::NotConfigured);
         }
         Ok(c)
     }
+
+    /// The sync API's base URL without a trailing slash.
+    pub fn base(&self) -> &str {
+        self.sync_url.trim_end_matches('/')
+    }
+
+    /// The sync API as an OAuth resource: the audience of the app's tokens.
+    pub fn resource(&self) -> String {
+        format!("{}/v1", self.base())
+    }
 }
 
-/// Supplies a fresh session token for each server call (Clerk, in the app).
+/// Supplies a fresh access token for each server call (`AppAuth`, in the app).
 #[async_trait]
 pub trait TokenSource: Send + Sync {
     /// A currently valid bearer token for the signed-in user.
@@ -92,7 +90,7 @@ pub trait TokenSource: Send + Sync {
 
 #[async_trait]
 impl<T: TokenSource + ?Sized> TokenSource for std::sync::Arc<T> {
-    /// Delegates to the shared source (the app's one `ClerkAuth`).
+    /// Delegates to the shared source (the app's one `AppAuth`).
     async fn token(&self) -> Result<String, SyncError> {
         (**self).token().await
     }
@@ -270,19 +268,18 @@ struct WirePage {
     cursor: i64,
 }
 
-/// Talks to the Supabase project through its Postgres functions.
-pub struct SupabaseTransport {
+/// Talks to the sync Worker.
+pub struct CloudflareTransport {
     http: reqwest::Client,
-    /// Project URL without a trailing slash.
+    /// Worker URL without a trailing slash.
     base: String,
-    anon_key: String,
     token: Box<dyn TokenSource>,
 }
 
-impl SupabaseTransport {
-    /// A transport for the project in `cfg`; `NotConfigured` if its URL or key is empty.
+impl CloudflareTransport {
+    /// A transport for the Worker in `cfg`; `NotConfigured` if its URL is empty.
     pub fn new(cfg: &SyncConfig, token: Box<dyn TokenSource>) -> Result<Self, SyncError> {
-        if cfg.supabase_url.is_empty() || cfg.supabase_anon_key.is_empty() {
+        if cfg.sync_url.is_empty() {
             return Err(SyncError::NotConfigured);
         }
         let http = reqwest::Client::builder()
@@ -292,23 +289,22 @@ impl SupabaseTransport {
             .map_err(|e| SyncError::Network(e.to_string()))?;
         Ok(Self {
             http,
-            base: cfg.supabase_url.trim_end_matches('/').to_string(),
-            anon_key: cfg.supabase_anon_key.clone(),
+            base: cfg.base().to_string(),
             token,
         })
     }
 
     /// Calls server function `f` with named `args` and parses its JSON result
-    /// (an empty body, from a `void` function, reads as `null`). Errors map
-    /// from the HTTP status, set by the functions' SQLSTATE `PT<status>`:
+    /// (an empty body reads as `null`). Errors map from the HTTP status:
     /// 400 `Invalid`, 401/403 `Unauthorized`, 409 `Conflict`, 410 `Wiped`,
-    /// anything else `Server`.
+    /// anything else `Server`. That includes 429 and 5xx from Cloudflare when
+    /// the free plan's daily limit is used up: the engine retries later and
+    /// the user stays signed in.
     async fn call<T: DeserializeOwned>(&self, f: &str, args: Value) -> Result<T, SyncError> {
         let token = self.token.token().await?;
         let resp = self
             .http
-            .post(format!("{}/rest/v1/rpc/{f}", self.base))
-            .header("apikey", &self.anon_key)
+            .post(format!("{}/v1/{f}", self.base))
             .bearer_auth(token)
             .header(reqwest::header::CONTENT_TYPE, "application/json")
             .body(args.to_string())
@@ -321,7 +317,7 @@ impl SupabaseTransport {
             .await
             .map_err(|e| SyncError::Network(e.to_string()))?;
         if !status.is_success() {
-            // PostgREST errors are `{"code", "message", ...}`.
+            // The Worker's refusals are `{"message": ...}`.
             let msg = serde_json::from_slice::<Value>(&body)
                 .ok()
                 .and_then(|v| v["message"].as_str().map(String::from))
@@ -340,8 +336,8 @@ impl SupabaseTransport {
 }
 
 #[async_trait]
-impl SyncTransport for SupabaseTransport {
-    /// `sync_push(generation, records)`.
+impl SyncTransport for CloudflareTransport {
+    /// `push(generation, records)`.
     async fn push(
         &self,
         generation: i64,
@@ -357,18 +353,15 @@ impl SyncTransport for SupabaseTransport {
                 sealed: r.sealed.clone(),
             })
             .collect();
-        self.call(
-            "sync_push",
-            json!({ "generation": generation, "records": wire }),
-        )
-        .await
+        self.call("push", json!({ "generation": generation, "records": wire }))
+            .await
     }
 
-    /// `sync_pull(after, lim)`.
+    /// `pull(after, lim)`.
     async fn pull(&self, after: i64, limit: u32) -> Result<PullPage, SyncError> {
         let page: WirePage = self
             .call(
-                "sync_pull",
+                "pull",
                 json!({ "after": after, "lim": limit.min(PULL_MAX) }),
             )
             .await?;
@@ -389,7 +382,7 @@ impl SyncTransport for SupabaseTransport {
         })
     }
 
-    /// `sync_rotate(epoch, handouts, recovery)`.
+    /// `rotate(epoch, handouts, recovery)`.
     async fn rotate(
         &self,
         epoch: u32,
@@ -397,31 +390,31 @@ impl SyncTransport for SupabaseTransport {
         recovery: &Handout,
     ) -> Result<(), SyncError> {
         let args = json!({ "epoch": epoch, "handouts": handouts, "recovery": recovery });
-        self.call("sync_rotate", args).await
+        self.call("rotate", args).await
     }
 
-    /// `sync_trust_get()`.
+    /// `trust_get()`.
     async fn trust_get(&self) -> Result<Option<TrustList>, SyncError> {
-        self.call("sync_trust_get", json!({})).await
+        self.call("trust_get", json!({})).await
     }
 
-    /// `sync_trust_put(expected_version, list)`.
+    /// `trust_put(expected_version, list)`.
     async fn trust_put(&self, expected_version: u64, list: &TrustList) -> Result<(), SyncError> {
         let args = json!({ "expected_version": expected_version, "list": list });
-        self.call("sync_trust_put", args).await
+        self.call("trust_put", args).await
     }
 
-    /// `sync_device_request(device, commitment)`.
+    /// `device_request(device, commitment)`.
     async fn request_device(
         &self,
         device: &DevicePublic,
         commitment: &[u8; 32],
     ) -> Result<Uuid, SyncError> {
         let args = json!({ "device": device, "commitment": B64.encode(commitment) });
-        self.call("sync_device_request", args).await
+        self.call("device_request", args).await
     }
 
-    /// `sync_device_answer(request, approver, nonce)`.
+    /// `device_answer(request, approver, nonce)`.
     async fn answer_device(
         &self,
         request: Uuid,
@@ -429,63 +422,62 @@ impl SyncTransport for SupabaseTransport {
         nonce: &PairingNonce,
     ) -> Result<(), SyncError> {
         let args = json!({ "request": request, "approver": approver, "nonce": nonce });
-        self.call("sync_device_answer", args).await
+        self.call("device_answer", args).await
     }
 
-    /// `sync_device_reveal(request, nonce)`.
+    /// `device_reveal(request, nonce)`.
     async fn reveal_device(&self, request: Uuid, nonce: &PairingNonce) -> Result<(), SyncError> {
         let args = json!({ "request": request, "nonce": nonce });
-        self.call("sync_device_reveal", args).await
+        self.call("device_reveal", args).await
     }
 
-    /// `sync_device_approve(request, handouts)`.
+    /// `device_approve(request, handouts)`.
     async fn approve_device(&self, request: Uuid, handouts: &[Handout]) -> Result<(), SyncError> {
         let args = json!({ "request": request, "handouts": handouts });
-        self.call("sync_device_approve", args).await
+        self.call("device_approve", args).await
     }
 
-    /// `sync_device_reject(request)`.
+    /// `device_reject(request)`.
     async fn reject_device(&self, request: Uuid) -> Result<(), SyncError> {
-        self.call("sync_device_reject", json!({ "request": request }))
+        self.call("device_reject", json!({ "request": request }))
             .await
     }
 
-    /// `sync_device_remove(device)`.
+    /// `device_remove(device)`.
     async fn remove_device(&self, device: Uuid) -> Result<(), SyncError> {
-        self.call("sync_device_remove", json!({ "device": device }))
+        self.call("device_remove", json!({ "device": device }))
             .await
     }
 
-    /// `sync_devices()`.
+    /// `devices()`.
     async fn devices(&self) -> Result<Vec<DeviceRequest>, SyncError> {
-        self.call("sync_devices", json!({})).await
+        self.call("devices", json!({})).await
     }
 
-    /// `sync_handouts(device)`.
+    /// `handouts(device)`.
     async fn handouts(&self, device: Uuid) -> Result<Vec<Handout>, SyncError> {
-        self.call("sync_handouts", json!({ "device": device }))
-            .await
+        self.call("handouts", json!({ "device": device })).await
     }
 
-    /// `sync_recovery_get()`.
+    /// `recovery_get()`.
     async fn recovery_get(&self) -> Result<Option<DevicePublic>, SyncError> {
-        self.call("sync_recovery_get", json!({})).await
+        self.call("recovery_get", json!({})).await
     }
 
-    /// `sync_recovery_put(public_key)`.
+    /// `recovery_put(public_key)`.
     async fn recovery_put(&self, public: &DevicePublic) -> Result<(), SyncError> {
-        self.call("sync_recovery_put", json!({ "public_key": public }))
+        self.call("recovery_put", json!({ "public_key": public }))
             .await
     }
 
-    /// `sync_state()`.
+    /// `state()`.
     async fn state(&self) -> Result<SyncState, SyncError> {
-        self.call("sync_state", json!({})).await
+        self.call("state", json!({})).await
     }
 
-    /// `sync_wipe()`.
+    /// `wipe()`.
     async fn wipe(&self) -> Result<(), SyncError> {
-        self.call("sync_wipe", json!({})).await
+        self.call("wipe", json!({})).await
     }
 }
 
@@ -493,24 +485,100 @@ impl SyncTransport for SupabaseTransport {
 mod tests {
     use super::*;
 
+    /// A fixed token source.
+    struct Fixed;
+
+    #[async_trait]
+    impl TokenSource for Fixed {
+        async fn token(&self) -> Result<String, SyncError> {
+            Ok("tok".into())
+        }
+    }
+
+    /// A one-route stand-in for the Worker: answers every request with
+    /// `status` and `body`, and sends each request head on `seen`.
+    async fn fake_worker(
+        status: u16,
+        body: &'static str,
+    ) -> (String, tokio::sync::mpsc::UnboundedReceiver<String>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                let mut buf = vec![0u8; 4096];
+                let n = sock.read(&mut buf).await.unwrap_or(0);
+                let _ = tx.send(String::from_utf8_lossy(&buf[..n]).to_lowercase());
+                let reply = format!(
+                    "HTTP/1.1 {status} X\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = sock.write_all(reply.as_bytes()).await;
+            }
+        });
+        (url, rx)
+    }
+
+    /// A transport against the stand-in at `url`.
+    fn transport(url: &str) -> CloudflareTransport {
+        let cfg = SyncConfig {
+            sync_url: url.into(),
+            client_id: "nexum-desktop".into(),
+        };
+        CloudflareTransport::new(&cfg, Box::new(Fixed)).unwrap()
+    }
+
+    #[tokio::test]
+    async fn posts_to_v1_without_prefix() {
+        let (url, mut seen) = fake_worker(200, r#"{"generation":3,"current_epoch":1}"#).await;
+        let st = transport(&url).state().await.unwrap();
+        assert_eq!(st.generation, 3);
+        let head = seen.recv().await.unwrap();
+        assert!(head.starts_with("post /v1/state "), "{head}");
+        assert!(head.contains("authorization: bearer tok"));
+        assert!(!head.contains("apikey"));
+    }
+
+    #[tokio::test]
+    async fn status_429_is_server_not_unauthorized() {
+        let (url, _) = fake_worker(429, "rate limited").await;
+        assert!(matches!(
+            transport(&url).state().await,
+            Err(SyncError::Server(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn status_410_is_wiped_and_409_carries_the_message() {
+        let (url, _) = fake_worker(410, r#"{"message":"wiped"}"#).await;
+        assert!(matches!(
+            transport(&url).wipe().await,
+            Err(SyncError::Wiped)
+        ));
+        let (url, _) = fake_worker(409, r#"{"message":"trust list is at version 3"}"#).await;
+        let e = transport(&url).trust_get().await.unwrap_err();
+        assert!(matches!(e, SyncError::Conflict(m) if m == "trust list is at version 3"));
+    }
+
     /// Empty values (the committed `sync.toml`) mean "not configured".
     #[test]
     fn config_parse() {
-        let template = "clerk_frontend_api = \"\"\nsupabase_url = \"https://x\"\n";
+        let template = "sync_url = \"\"\nclient_id = \"nexum-desktop\"\n";
         assert!(matches!(
             SyncConfig::parse(template),
             Err(SyncError::NotConfigured)
         ));
         let c = SyncConfig::parse(
-            "# comment\nclerk_frontend_api = \"a.clerk\"\nclerk_client_id=\"id\"\n\
-             supabase_url = \"https://x.supabase.co\"\nsupabase_anon_key = \"k\"\n",
+            "# comment\nsync_url = \"https://s.example.dev/\"\nclient_id=\"nexum-desktop\"\n",
         )
         .unwrap();
-        assert_eq!(c.supabase_url, "https://x.supabase.co");
-        assert_eq!(c.clerk_client_id, "id");
+        assert_eq!(c.base(), "https://s.example.dev");
+        assert_eq!(c.resource(), "https://s.example.dev/v1");
+        assert_eq!(c.client_id, "nexum-desktop");
     }
 
-    /// Replies shaped like the SQL functions' output parse into the types.
+    /// Replies shaped like the server functions' output parse into the types.
     #[test]
     fn wire_shapes_parse() {
         let page: WirePage = serde_json::from_str(

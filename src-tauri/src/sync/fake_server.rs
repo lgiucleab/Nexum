@@ -1,7 +1,7 @@
 //! In-memory sync server for tests (`cfg(test)` or the `fake-sync` feature).
 //!
-//! It enforces the same rules as the Postgres functions in
-//! `supabase/migrations/0002_sync.sql` (the contract test runs one scenario
+//! It enforces the same rules as the sync Worker's `UserSync` object in
+//! `worker/src/user.ts` (the contract test runs one scenario
 //! list against both). It holds many users at once, each reached through a
 //! `FakeUser` handle that plays the part of a signed-in token, counts calls
 //! per method, has a settable clock offset (for clock-skew tests) and exposes
