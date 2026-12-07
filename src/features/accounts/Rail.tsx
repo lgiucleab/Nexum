@@ -1,10 +1,10 @@
 /**
  * The left rail: Nexum's mark, one ring per account (with its menu), add
- * account, the plugins screen, and settings (language, sync).
+ * account, the limits and plugins screens, and settings (language, sync).
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { GearIcon, PlusIcon, PuzzleIcon } from "../../components/icons";
+import { GaugeIcon, GearIcon, PlusIcon, PuzzleIcon } from "../../components/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -118,13 +118,24 @@ export function Rail() {
           <PlusIcon />
         </button>
       </Tip>
+      <Tip label={t("limits.title")}>
+        <button
+          type="button"
+          aria-label={t("limits.title")}
+          aria-pressed={screen === "limits"}
+          onClick={() => setScreen(screen === "limits" ? "work" : "limits")}
+          className="mt-auto grid h-8 w-8 place-items-center rounded-lg border border-transparent text-dim hover:text-text aria-pressed:border-amber/35 aria-pressed:bg-amber-bg aria-pressed:text-amber"
+        >
+          <GaugeIcon />
+        </button>
+      </Tip>
       <Tip label={t("market.title")}>
         <button
           type="button"
           aria-label={t("market.title")}
           aria-pressed={screen === "plugins"}
           onClick={() => setScreen(screen === "plugins" ? "work" : "plugins")}
-          className="mt-auto grid h-8 w-8 place-items-center rounded-lg border border-transparent text-dim hover:text-text aria-pressed:border-amber/35 aria-pressed:bg-amber-bg aria-pressed:text-amber"
+          className="grid h-8 w-8 place-items-center rounded-lg border border-transparent text-dim hover:text-text aria-pressed:border-amber/35 aria-pressed:bg-amber-bg aria-pressed:text-amber"
         >
           <PuzzleIcon />
         </button>
