@@ -94,6 +94,7 @@ export function DetailPanel({ onTerminal }: { onTerminal: (action: TerminalActio
     const { consent, action, accountIds } = pending;
     setPending(null);
     if (consent.kind === "npm") return void go(action);
+    if (consent.kind !== "command") return;
     if (action.kind === "install" || action.kind === "update")
       void go({ ...action, accept: consent.shown.sha256 }, accountIds);
   }

@@ -365,7 +365,8 @@
     "openConfig": "Open config file",
     "iRemovedIt": "I removed it",
     "disabledPill": "Disabled",
-    "setupHintAsk": "Answer the questions in the terminal; keys and secrets stay in the CLI."
+    "setupHintAsk": "Answer the questions in the terminal; keys and secrets stay in the CLI.",
+    "consentInstall": "Nexum will run this official install command in a terminal:"
   },
   "sync": {
     "menu": "Sync…",
@@ -440,5 +441,33 @@
     "removed": "This device was removed from sync.",
     "startAgainNote": "Start again makes a new recovery key and uploads this device's data.",
     "startAgain": "Start again"
+  },
+  "setup": {
+    "title": "Set up this device",
+    "intro": "Your accounts are synced. Sign in to each one here.",
+    "installed": "Installed",
+    "notInstalled": "Not installed",
+    "needsNode": "Needs Node.js",
+    "installing": "Installing…",
+    "signedIn": "Installed · Signed in",
+    "install": "Install",
+    "showSteps": "Show steps",
+    "hideSteps": "Hide steps",
+    "signIn": "Sign in",
+    "later": "Later",
+    "dontShowAgain": "Don't show again",
+    "installFailed": "The install didn't finish. Check the terminal output, then try again or follow the steps.",
+    "checkAgain": "Check again",
+    "copy": "Copy",
+    "openFromSettings": "Set up this device",
+    "row": "{{client}} · {{state}}",
+    "step": {
+      "node": "Install Node.js 20 or newer from nodejs.org.",
+      "run": "Run this in a terminal:",
+      "prefix": "Let npm install into your home folder (no admin needed):",
+      "path": "Then add ~/.npm-global/bin to your PATH in your shell profile and open a new terminal.",
+      "reinstallNode": "Reinstall Node.js for your user only (not for all users), so npm can install without admin rights."
+    },
+    "done": "Done"
   }
 }

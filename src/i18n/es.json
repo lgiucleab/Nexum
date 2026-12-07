@@ -365,7 +365,8 @@
     "openConfig": "Abrir archivo de configuración",
     "iRemovedIt": "Ya lo quité",
     "disabledPill": "Desactivado",
-    "setupHintAsk": "Responde a las preguntas en el terminal; las claves y los secretos se quedan en la CLI."
+    "setupHintAsk": "Responde a las preguntas en el terminal; las claves y los secretos se quedan en la CLI.",
+    "consentInstall": "Nexum ejecutará este comando de instalación oficial en un terminal:"
   },
   "sync": {
     "menu": "Sincronización…",
@@ -440,5 +441,33 @@
     "removed": "Este dispositivo se quitó de la sincronización.",
     "startAgainNote": "Empezar de nuevo crea una clave de recuperación nueva y sube los datos de este dispositivo.",
     "startAgain": "Empezar de nuevo"
+  },
+  "setup": {
+    "title": "Configura este dispositivo",
+    "intro": "Tus cuentas están sincronizadas. Inicia sesión en cada una aquí.",
+    "installed": "Instalado",
+    "notInstalled": "No instalado",
+    "needsNode": "Necesita Node.js",
+    "installing": "Instalando…",
+    "signedIn": "Instalado · Sesión iniciada",
+    "install": "Instalar",
+    "showSteps": "Ver pasos",
+    "hideSteps": "Ocultar pasos",
+    "signIn": "Iniciar sesión",
+    "later": "Más tarde",
+    "dontShowAgain": "No volver a mostrar",
+    "installFailed": "La instalación no terminó. Revisa la salida del terminal y vuelve a intentarlo o sigue los pasos.",
+    "checkAgain": "Comprobar de nuevo",
+    "copy": "Copiar",
+    "openFromSettings": "Configurar este dispositivo",
+    "row": "{{client}} · {{state}}",
+    "step": {
+      "node": "Instala Node.js 20 o posterior desde nodejs.org.",
+      "run": "Ejecuta esto en un terminal:",
+      "prefix": "Haz que npm instale en tu carpeta personal (sin permisos de administrador):",
+      "path": "Después añade ~/.npm-global/bin a tu PATH en el perfil de tu shell y abre un terminal nuevo.",
+      "reinstallNode": "Reinstala Node.js solo para tu usuario (no para todos), para que npm pueda instalar sin permisos de administrador."
+    },
+    "done": "Listo"
   }
 }

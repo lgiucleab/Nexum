@@ -30,11 +30,12 @@ const { useSync } = await import("./sync");
 const { useApp } = await import("./app");
 
 const OFF = "nexum.setupDevice.off";
-const installed: ClientCheck = { installed: true, method: null, node: "ok" };
+const installed: ClientCheck = { installed: true, method: null, node: "ok", commands: [] };
 const missing: ClientCheck = {
   installed: false,
   method: { kind: "script", command: "curl -fsSL https://claude.ai/install.sh | bash" },
   node: "missing",
+  commands: [],
 };
 
 /** An account on `client`. */

@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import { LockIcon } from "../../components/icons";
+import { useSetup } from "../../stores/setup";
 import { useSync } from "../../stores/sync";
 import { Devices } from "./Devices";
 import { JoinOrRecover } from "./JoinOrRecover";
@@ -187,6 +188,16 @@ function Synced() {
       {s.clockSkew && <p className="text-[12px] text-amber">{t("sync.clockSkew")}</p>}
       <Devices />
       <p className="text-[12px] text-faint">{t("sync.removeNote")}</p>
+      <button
+        type="button"
+        className={`${btnGhost} self-start`}
+        onClick={() => {
+          s.setDialogOpen(false);
+          useSetup.getState().show();
+        }}
+      >
+        {t("setup.openFromSettings")}
+      </button>
       <div className={`${footer} justify-between`}>
         <button type="button" className={btnDanger} onClick={() => setWiping(true)}>
           {t("sync.deleteData")}

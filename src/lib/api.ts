@@ -260,6 +260,8 @@ export type ClientCheck = {
   installed: boolean;
   method: InstallMethod | null;
   node: "ok" | "missing" | "old" | "not-writable";
+  /** Every official command for this OS, in order, for the manual steps. */
+  commands: string[];
 };
 /** Checks one CLI on this device. */
 export const clientsCheck = (client: ClientKind) => call<ClientCheck>("clients_check", { client });

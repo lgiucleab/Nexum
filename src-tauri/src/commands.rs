@@ -395,6 +395,8 @@ pub struct ClientCheck {
     /// How to install it without admin rights; `None` = show the steps.
     pub method: Option<install::Method>,
     pub node: install::NodeState,
+    /// Every official command for this OS, in order, for the manual steps.
+    pub commands: Vec<String>,
 }
 
 /// Is `client` installed, and if not, which install method works here?
@@ -407,6 +409,7 @@ pub fn clients_check(client: ClientKind) -> ClientCheck {
             installed: true,
             method: None,
             node: install::NodeState::Ok,
+            commands: Vec::new(),
         };
     }
     let (method, node) = install::pick(client, &install::probe());
@@ -414,6 +417,10 @@ pub fn clients_check(client: ClientKind) -> ClientCheck {
         installed: false,
         method,
         node,
+        commands: install::methods(client, cfg!(windows))
+            .iter()
+            .map(|m| m.text())
+            .collect(),
     }
 }
 

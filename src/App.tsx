@@ -6,6 +6,7 @@
  */
 import { useEffect } from "react";
 import { TooltipProvider } from "./components/ui/tooltip";
+import { SetupDevice } from "./features/accounts/SetupDevice";
 import { PluginsScreen } from "./features/market/PluginsScreen";
 import { PaneGrid } from "./features/panes/PaneGrid";
 import { Shell } from "./features/shell/Shell";
@@ -39,6 +40,7 @@ export default function App() {
           </>
         }
       />
+      <SetupDevice />
     </TooltipProvider>
   );
 }

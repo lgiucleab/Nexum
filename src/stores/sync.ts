@@ -310,7 +310,7 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
       // On start, a signed-in device checks its CLIs once.
       void get()
         .refresh()
-        .then(() => ready() && useSetup.getState().autoOpen());
+        .then(() => (ready() ? useSetup.getState().autoOpen() : undefined));
       return () => {
         clearInterval(timer);
         for (const u of unlisten) void u.then((f) => f());
