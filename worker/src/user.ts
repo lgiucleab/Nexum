@@ -12,7 +12,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./env";
-import { HttpError, fromB64, int, invalid, obj, toB64, uuid } from "./errors";
+import { HttpError, fromB64, int, invalid, obj, str, toB64, uuid } from "./errors";
 
 /** Most records one push may carry. */
 export const PUSH_MAX = 200;
@@ -254,5 +254,193 @@ function wipe(this: UserSync) {
   this.run("UPDATE state SET generation = generation + 1, bytes = 0");
 }
 
+/** The stored trust list, or null. */
+function trust_get(this: UserSync) {
+  const row = this.run("SELECT list FROM trust").toArray()[0] as { list: string } | undefined;
+  return row ? JSON.parse(row.list) : null;
+}
+
+/**
+ * Compare-and-swap: stores `list` only if the stored version (0 when none)
+ * equals `expected_version` and the list grows. A lost race is 409.
+ */
+function trust_put(this: UserSync, a: Record<string, unknown>) {
+  const expected = int(a.expected_version, "expected_version");
+  const list = obj(a.list, "list");
+  const row = this.run("SELECT version FROM trust").toArray()[0] as { version: number } | undefined;
+  const cur = row?.version ?? 0;
+  if (cur !== expected) throw new HttpError(409, `trust list is at version ${cur}`);
+  if (typeof list.version !== "number" || list.version <= cur)
+    throw invalid("trust list must grow");
+  this.run(
+    "INSERT INTO trust (id, version, list) VALUES (1, ?, ?) ON CONFLICT DO UPDATE SET version = excluded.version, list = excluded.list",
+    list.version,
+    JSON.stringify(list),
+  );
+}
+
+/** Posts a pairing request (device = public keys, commitment base64); returns its id. */
+function device_request(this: UserSync, a: Record<string, unknown>) {
+  const device = obj(a.device, "device");
+  const deviceId = uuid(device.id, "device.id");
+  const id = crypto.randomUUID();
+  this.run(
+    "INSERT INTO devices (id, device_id, device, commitment, created_at) VALUES (?, ?, ?, ?, ?)",
+    id,
+    deviceId,
+    JSON.stringify(device),
+    str(a.commitment, "commitment"),
+    Date.now(),
+  );
+  return id;
+}
+
+/** Moves request `id` from state `from` to `to` with `set`, or 409 with `message`. */
+function advance(
+  self: UserSync,
+  id: string,
+  from: string,
+  sets: Record<string, string>,
+  message: string,
+) {
+  const cols = Object.keys(sets).map((k) => `${k} = ?`);
+  const cur = self.run("SELECT state FROM devices WHERE id = ?", id).toArray()[0] as
+    { state: string } | undefined;
+  if (!cur || cur.state !== from) throw new HttpError(409, message);
+  self.run(`UPDATE devices SET ${cols.join(", ")} WHERE id = ?`, ...Object.values(sets), id);
+}
+
+/** An existing device answers a pending request with its signing key and nonce. */
+function device_answer(this: UserSync, a: Record<string, unknown>) {
+  const sets = {
+    approver: str(a.approver, "approver"),
+    approver_nonce: str(a.nonce, "nonce"),
+    state: "answered",
+  };
+  advance(
+    this,
+    uuid(a.request, "request"),
+    "pending",
+    sets,
+    "pairing request is missing or not pending",
+  );
+}
+
+/** The new device reveals its nonce on an answered request. */
+function device_reveal(this: UserSync, a: Record<string, unknown>) {
+  const sets = { revealed_nonce: str(a.nonce, "nonce"), state: "revealed" };
+  advance(
+    this,
+    uuid(a.request, "request"),
+    "answered",
+    sets,
+    "pairing request is missing or not answered",
+  );
+}
+
+/**
+ * Approves a revealed request and stores the new device's handouts (all for
+ * that device, one per epoch). Approving an approved request is a no-op.
+ */
+function device_approve(this: UserSync, a: Record<string, unknown>) {
+  const id = uuid(a.request, "request");
+  const req = this.run("SELECT device_id, state FROM devices WHERE id = ?", id).toArray()[0] as
+    { device_id: string; state: string } | undefined;
+  if (!req) throw new HttpError(409, "no such pairing request");
+  if (req.state === "approved") return;
+  if (req.state !== "revealed") throw new HttpError(409, `pairing request is ${req.state}`);
+  const bad = invalid("handouts must be for the requesting device, one per epoch");
+  if (!Array.isArray(a.handouts)) throw bad;
+  const epochs = new Set<number>();
+  const rows = a.handouts.map((h) => {
+    const o = obj(h, "handout");
+    const epoch = int(o.epoch, "handout.epoch");
+    if (uuid(o.device, "handout.device") !== req.device_id || epochs.has(epoch)) throw bad;
+    epochs.add(epoch);
+    return { epoch, json: JSON.stringify(h) };
+  });
+  for (const r of rows)
+    this.run(
+      "INSERT INTO device_keys (device_id, epoch, handout) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET handout = excluded.handout",
+      req.device_id,
+      r.epoch,
+      r.json,
+    );
+  this.run("UPDATE devices SET state = 'approved' WHERE id = ?", id);
+}
+
+/** Rejects a request that isn't approved. */
+function device_reject(this: UserSync, a: Record<string, unknown>) {
+  const id = uuid(a.request, "request");
+  const n = this.run(
+    "UPDATE devices SET state = 'rejected' WHERE id = ? AND state <> 'approved'",
+    id,
+  ).rowsWritten;
+  if (n === 0) throw new HttpError(409, "pairing request is approved or missing");
+}
+
+/** Drops a device's requests and handouts (the signed trust list does the rest). */
+function device_remove(this: UserSync, a: Record<string, unknown>) {
+  const device = uuid(a.device, "device");
+  if (device === NIL) throw invalid("the recovery entry cannot be removed");
+  this.run("DELETE FROM devices WHERE device_id = ?", device);
+  this.run("DELETE FROM device_keys WHERE device_id = ?", device);
+}
+
+/** Every pairing request, oldest first. */
+function devices(this: UserSync) {
+  const rows = this.run(
+    "SELECT id, device, commitment, approver, approver_nonce, revealed_nonce, state, created_at FROM devices ORDER BY created_at, id",
+  ).toArray() as Record<string, string | number | null>[];
+  return rows.map((r) => ({ ...r, device: JSON.parse(r.device as string) }));
+}
+
+/** Handouts for one device (nil = recovery), by epoch. */
+function handouts(this: UserSync, a: Record<string, unknown>) {
+  const device = uuid(a.device, "device");
+  const rows = this.run(
+    "SELECT handout FROM device_keys WHERE device_id = ? ORDER BY epoch",
+    device,
+  ).toArray() as {
+    handout: string;
+  }[];
+  return rows.map((r) => JSON.parse(r.handout));
+}
+
+/** The recovery publics, or null. */
+function recovery_get(this: UserSync) {
+  const row = this.run("SELECT public_key FROM recovery").toArray()[0] as
+    { public_key: string } | undefined;
+  return row ? JSON.parse(row.public_key) : null;
+}
+
+/** Stores the recovery publics (their id must be the nil uuid). */
+function recovery_put(this: UserSync, a: Record<string, unknown>) {
+  const key = obj(a.public_key, "public_key");
+  if (key.id !== NIL) throw invalid("recovery id must be nil");
+  this.run(
+    "INSERT INTO recovery (id, public_key) VALUES (1, ?) ON CONFLICT DO UPDATE SET public_key = excluded.public_key",
+    JSON.stringify(key),
+  );
+}
+
 /** The server functions by wire name (the old `sync_` name without the prefix). */
-const METHODS: Record<string, Method> = { push, pull, rotate, state, wipe };
+const METHODS: Record<string, Method> = {
+  push,
+  pull,
+  rotate,
+  state,
+  wipe,
+  trust_get,
+  trust_put,
+  device_request,
+  device_answer,
+  device_reveal,
+  device_approve,
+  device_reject,
+  device_remove,
+  devices,
+  handouts,
+  recovery_get,
+  recovery_put,
+};
