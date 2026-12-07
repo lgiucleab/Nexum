@@ -18,8 +18,12 @@ import { HttpError, fromB64, int, invalid, obj, str, toB64, uuid } from "./error
 export const PUSH_MAX = 200;
 /** Most records one pull page returns. */
 export const PULL_MAX = 500;
-/** Sealed bytes one user may store, so nobody fills the account's free 5 GB. */
+/** Bytes one user may store (records, keys, lists, requests), so nobody fills the account's free 5 GB. */
 export const QUOTA_BYTES = 100 * 1024 * 1024;
+/** Largest JSON argument for anything but push (whose records the quota covers). */
+const ARGS_MAX = 64 * 1024;
+/** Most pairing requests that are neither approved nor rejected. */
+const OPEN_REQUESTS_MAX = 20;
 /** The recovery entry's device id. */
 const NIL = "00000000-0000-0000-0000-000000000000";
 
@@ -103,9 +107,28 @@ export class UserSync extends DurableObject<Env> {
     closeIfExpired(ws);
   }
 
-  /** Sends "pull" to every socket; expired ones are closed instead. */
+  /**
+   * Sends "pull" to every socket; expired ones are closed instead. Runs after
+   * the write committed, so a socket that died in the meantime must not turn
+   * that success into a 500 (the client reconnects and pulls anyway).
+   */
   ping() {
-    for (const ws of this.ctx.getWebSockets()) if (!closeIfExpired(ws)) ws.send("pull");
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        if (!closeIfExpired(ws)) ws.send("pull");
+      } catch {
+        // Dead socket: nothing to tell it.
+      }
+    }
+  }
+
+  /** Completes the close handshake when a client closes its socket. */
+  async webSocketClose(ws: WebSocket) {
+    try {
+      ws.close();
+    } catch {
+      // Already closed.
+    }
   }
 
   /**
@@ -118,6 +141,8 @@ export class UserSync extends DurableObject<Env> {
     if (!method) return Response.json({ message: "no such function" }, { status: 404 });
     try {
       const a = args === undefined || args === null ? {} : obj(args, "arguments");
+      if (fn !== "push" && JSON.stringify(a).length > ARGS_MAX)
+        throw invalid("arguments too large");
       const out = this.ctx.storage.transactionSync(() => method.call(this, a));
       if (
         WRITES.has(fn) &&
@@ -141,6 +166,16 @@ export class UserSync extends DurableObject<Env> {
   run(query: string, ...params: SqlStorageValue[]) {
     return this.sql.exec(query, ...params);
   }
+}
+
+/**
+ * Counts `n` stored bytes of keys, lists or requests against the quota.
+ * shortcut: replacing a row charges again without refunding the old one (a
+ * slow over-count, reset by wipe); track sizes per row if users hit the cap.
+ */
+function charge(self: UserSync, n: number) {
+  if (self.state().bytes + n > QUOTA_BYTES) throw invalid("storage quota");
+  self.run("UPDATE state SET bytes = bytes + ?", n);
 }
 
 /** Closes `ws` with 4001 if its token has expired; returns whether it did. */
@@ -285,7 +320,12 @@ function rotate(this: UserSync, a: Record<string, unknown>) {
   const rec = obj(a.recovery, "recovery");
   if (rec.epoch !== epoch || uuid(rec.device, "recovery.device") !== NIL)
     throw invalid("handouts must match the epoch, one per device");
-  for (const h of [...list, { device: NIL, json: JSON.stringify(rec) }])
+  const all = [...list, { device: NIL, json: JSON.stringify(rec) }];
+  charge(
+    this,
+    all.reduce((n, h) => n + h.json.length, 0),
+  );
+  for (const h of all)
     this.run(
       "INSERT INTO device_keys (device_id, epoch, handout) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET handout = excluded.handout",
       h.device,
@@ -326,10 +366,12 @@ function trust_put(this: UserSync, a: Record<string, unknown>) {
   if (cur !== expected) throw new HttpError(409, `trust list is at version ${cur}`);
   if (typeof list.version !== "number" || list.version <= cur)
     throw invalid("trust list must grow");
+  const json = JSON.stringify(list);
+  charge(this, json.length);
   this.run(
     "INSERT INTO trust (id, version, list) VALUES (1, ?, ?) ON CONFLICT DO UPDATE SET version = excluded.version, list = excluded.list",
     list.version,
-    JSON.stringify(list),
+    json,
   );
 }
 
@@ -337,13 +379,20 @@ function trust_put(this: UserSync, a: Record<string, unknown>) {
 function device_request(this: UserSync, a: Record<string, unknown>) {
   const device = obj(a.device, "device");
   const deviceId = uuid(device.id, "device.id");
+  const open = this.run(
+    "SELECT count(*) AS n FROM devices WHERE state NOT IN ('approved', 'rejected')",
+  ).one() as { n: number };
+  if (open.n >= OPEN_REQUESTS_MAX) throw invalid("too many pairing requests");
+  const json = JSON.stringify(device);
+  const commitment = str(a.commitment, "commitment");
+  charge(this, json.length + commitment.length);
   const id = crypto.randomUUID();
   this.run(
     "INSERT INTO devices (id, device_id, device, commitment, created_at) VALUES (?, ?, ?, ?, ?)",
     id,
     deviceId,
-    JSON.stringify(device),
-    str(a.commitment, "commitment"),
+    json,
+    commitment,
     Date.now(),
   );
   return id;
@@ -413,6 +462,10 @@ function device_approve(this: UserSync, a: Record<string, unknown>) {
     epochs.add(epoch);
     return { epoch, json: JSON.stringify(h) };
   });
+  charge(
+    this,
+    rows.reduce((n, r) => n + r.json.length, 0),
+  );
   for (const r of rows)
     this.run(
       "INSERT INTO device_keys (device_id, epoch, handout) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET handout = excluded.handout",
@@ -472,9 +525,11 @@ function recovery_get(this: UserSync) {
 function recovery_put(this: UserSync, a: Record<string, unknown>) {
   const key = obj(a.public_key, "public_key");
   if (key.id !== NIL) throw invalid("recovery id must be nil");
+  const json = JSON.stringify(key);
+  charge(this, json.length);
   this.run(
     "INSERT INTO recovery (id, public_key) VALUES (1, ?) ON CONFLICT DO UPDATE SET public_key = excluded.public_key",
-    JSON.stringify(key),
+    json,
   );
 }
 

@@ -5,6 +5,8 @@
  * closed (4001) instead of pinged.
  */
 import { env } from "cloudflare:workers";
+import { runInDurableObject } from "cloudflare:test";
+import type { UserSync } from "../src/user";
 import { describe, expect, it } from "vitest";
 
 const NIL = "00000000-0000-0000-0000-000000000000";
@@ -88,6 +90,21 @@ describe("live pings", () => {
     expect(old.got).toEqual([]);
     expect(old.closed()).toBe(4001);
     expect(fresh.got).toEqual(["pull"]);
+  });
+
+  it("a write still succeeds when a socket throws on send", async () => {
+    const stub = user("live7");
+    const r = await runInDurableObject(stub, async (inst: UserSync, state) => {
+      const dead = {
+        deserializeAttachment: () => ({ exp: Math.floor(Date.now() / 1000) + 600 }),
+        send() {
+          throw new Error("socket closed");
+        },
+      } as unknown as WebSocket;
+      state.getWebSockets = () => [dead];
+      return inst.call("wipe", {});
+    });
+    expect(r.status).toBe(200);
   });
 
   it("a request that isn't a WebSocket upgrade is 426", async () => {

@@ -6,6 +6,8 @@
  * by `sub`, so there is no such call) and the Realtime publication.
  */
 import { env } from "cloudflare:workers";
+import { runInDurableObject } from "cloudflare:test";
+import { QUOTA_BYTES } from "../src/user";
 import { describe, expect, it } from "vitest";
 
 const NIL = "00000000-0000-0000-0000-000000000000";
@@ -197,5 +199,40 @@ describe("handouts and recovery", () => {
     expect((await call("wipe2", "recovery_get")).body).toBeNull();
     expect((await call("wipe2", "devices")).body).toEqual([]);
     expect((await call("wipe2", "handouts", { device: NIL })).body).toEqual([]);
+  });
+});
+
+describe("size limits outside the record quota", () => {
+  const user = (name: string) => env.USER.get(env.USER.idFromName(name));
+
+  it("an oversized argument is refused before anything is stored", async () => {
+    const big = { ...pub(DEV), pad: "x".repeat(70 * 1024) };
+    const r = await call("big", "device_request", { device: big, commitment: "Y29tbWl0" });
+    expect(r.status).toBe(400);
+    expect(r.body.message).toBe("arguments too large");
+    expect((await call("big", "devices")).body).toHaveLength(0);
+  });
+
+  it("open pairing requests are capped", async () => {
+    for (let i = 0; i < 20; i++)
+      expect(
+        (await call("many", "device_request", { device: pub(DEV), commitment: "Y29tbWl0" })).status,
+      ).toBe(200);
+    const r = await call("many", "device_request", { device: pub(DEV), commitment: "Y29tbWl0" });
+    expect(r.status).toBe(400);
+    expect(r.body.message).toBe("too many pairing requests");
+  });
+
+  it("trust lists, requests and recovery count against the storage quota", async () => {
+    await runInDurableObject(user("full"), async (_o, state) => {
+      state.storage.sql.exec("UPDATE state SET bytes = ?", QUOTA_BYTES - 10);
+    });
+    const r = await call("full", "trust_put", {
+      expected_version: 0,
+      list: { entries: [], version: 1 },
+    });
+    expect(r.status).toBe(400);
+    expect(r.body.message).toBe("storage quota");
+    expect((await call("full", "trust_get")).body).toBeNull();
   });
 });
