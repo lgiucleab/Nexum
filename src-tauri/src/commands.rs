@@ -22,7 +22,7 @@ use crate::sessions::{self, NewSession, Session};
 use crate::storage::key::{OsKeyStore, open_or_create};
 use crate::storage::{Db, StorageError};
 use crate::sync::commands::SyncParts;
-use crate::usage::{self, UsageSnapshot};
+use crate::usage::{self, AccountUsage, UsageSnapshot};
 use base64::Engine;
 use serde::Serialize;
 use std::ffi::OsString;
@@ -878,6 +878,15 @@ pub fn usage_latest(
     account_id: Uuid,
 ) -> Result<Option<UsageSnapshot>, ApiError> {
     Ok(usage::latest(&state.ready()?.db, account_id)?)
+}
+
+/// Every account's last week of readings and its turn cost since `since` (ms).
+#[tauri::command]
+pub fn usage_history(
+    state: State<'_, AppState>,
+    since: i64,
+) -> Result<Vec<AccountUsage>, ApiError> {
+    Ok(usage::history(&state.ready()?.db, since)?)
 }
 
 #[cfg(test)]

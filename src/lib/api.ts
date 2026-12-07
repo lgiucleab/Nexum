@@ -311,6 +311,16 @@ export const sessionsSetOptions = (
 /** The account's latest usage reading, or null before any turn. */
 export const usageLatest = (accountId: string) =>
   call<UsageSnapshot | null>("usage_latest", { accountId });
+/** One account's data for the limits screen (`usage::AccountUsage`). */
+export type AccountUsage = {
+  accountId: string;
+  /** The last 8 days of readings, oldest first. */
+  snapshots: UsageSnapshot[];
+  /** API cost equivalent of its turns since `since`, in dollars. */
+  costUsd: number;
+};
+/** Every account's recent readings and its turn cost since `since` (ms). */
+export const usageHistory = (since: number) => call<AccountUsage[]>("usage_history", { since });
 /** Opens the OS folder picker; null when cancelled. */
 export const projectsPickFolder = () => call<string | null>("projects_pick_folder");
 /** Picks this device's folder for a synced project; false = cancelled. */

@@ -475,7 +475,11 @@ pub fn per_turn_cost(events: &mut [AgentEvent], spent: &mut f64) {
         {
             let total = *cost;
             // A total below what was seen means the count restarted.
-            *cost = if total >= *spent { total - *spent } else { total };
+            *cost = if total >= *spent {
+                total - *spent
+            } else {
+                total
+            };
             *spent = total;
         }
     }
