@@ -226,6 +226,9 @@ pub trait SyncTransport: Send + Sync {
     async fn state(&self) -> Result<SyncState, SyncError>;
     /// Deletes every row of the user and bumps the generation.
     async fn wipe(&self) -> Result<(), SyncError>;
+    /// Claims queued prompt `item` for `device`: true if this device may send
+    /// it (first claimer, or the same device again).
+    async fn queue_claim(&self, item: Uuid, device: Uuid) -> Result<bool, SyncError>;
 }
 
 /// Serde for byte fields as standard base64 (Postgres `decode(.., 'base64')`).
@@ -478,6 +481,18 @@ impl SyncTransport for CloudflareTransport {
     /// `wipe()`.
     async fn wipe(&self) -> Result<(), SyncError> {
         self.call("wipe", json!({})).await
+    }
+
+    /// `queue_claim(id, device)`.
+    async fn queue_claim(&self, item: Uuid, device: Uuid) -> Result<bool, SyncError> {
+        #[derive(Deserialize)]
+        struct Won {
+            won: bool,
+        }
+        let r: Won = self
+            .call("queue_claim", json!({ "id": item, "device": device }))
+            .await?;
+        Ok(r.won)
     }
 }
 

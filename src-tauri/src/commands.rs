@@ -16,6 +16,7 @@ use crate::git;
 use crate::layouts::{self, Layout};
 use crate::projects::commands::{self as saved, SavedCommand};
 use crate::projects::{self, Project};
+use crate::queue;
 use crate::sessions::messages::{self, StoredMessage};
 use crate::sessions::service::{ServiceError, SessionService};
 use crate::sessions::{self, NewSession, Session};
@@ -517,6 +518,43 @@ pub fn projects_add(state: State<'_, AppState>, path: PathBuf) -> Result<Project
 #[tauri::command]
 pub fn projects_remove(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
     Ok(projects::remove(&state.ready()?.db, id)?)
+}
+
+/// Every queued prompt, soonest first.
+#[tauri::command]
+pub fn queue_list(state: State<'_, AppState>) -> Result<Vec<queue::QueueItem>, ApiError> {
+    Ok(queue::list(&state.ready()?.db)?)
+}
+
+/// Queues `prompt` in `session_id` until `run_after` (Unix ms).
+#[tauri::command]
+pub fn queue_add(
+    state: State<'_, AppState>,
+    session_id: Uuid,
+    prompt: String,
+    run_after: i64,
+    window: String,
+) -> Result<queue::QueueItem, ApiError> {
+    let ready = state.ready()?;
+    let item = queue::add(&ready.db, session_id, &prompt, run_after, &window)?;
+    local_change(ready);
+    Ok(item)
+}
+
+/// Drops a queued prompt (sent or cancelled).
+#[tauri::command]
+pub fn queue_remove(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
+    let ready = state.ready()?;
+    queue::remove(&ready.db, id)?;
+    local_change(ready);
+    Ok(())
+}
+
+/// Pushes a local change soon, so other devices see it without waiting for a poll.
+fn local_change(ready: &Ready) {
+    if let Some(p) = &ready.sync {
+        p.signal(crate::sync::engine::Signal::LocalChange);
+    }
 }
 
 /// Opens the OS folder picker. Runs on the Rust side so the webview itself

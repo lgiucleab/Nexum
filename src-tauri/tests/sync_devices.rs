@@ -234,6 +234,9 @@ impl SyncTransport for Mitm {
     async fn wipe(&self) -> Result<(), SyncError> {
         self.inner.wipe().await
     }
+    async fn queue_claim(&self, item: Uuid, device: Uuid) -> Result<bool, SyncError> {
+        self.inner.queue_claim(item, device).await
+    }
 }
 
 #[tokio::test]
