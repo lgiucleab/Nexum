@@ -1,5 +1,5 @@
 /**
- * Add or edit an account: its provider (when adding), name, color, and (when
+ * Add or edit an account: its provider (when adding), name, color, icon, and (when
  * adding, and no account of that provider uses it yet) whether to use the
  * CLI's existing default login.
  */
@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../com
 import type { Account, ClientKind } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useApp } from "../../stores/app";
+import { ACCOUNT_ICONS } from "./mark";
 
 /** The colors an account can take (plan 1b, Global Constraints). */
 export const ACCOUNT_COLORS = ["#d97757", "#a78bfa", "#6b8afd", "#4ade80", "#f472b6", "#facc15"];
@@ -40,13 +41,14 @@ export function AccountDialog({ open, editing, client: preset, onOpenChange, onA
     ACCOUNT_COLORS.find((c) => !accounts.some((a) => a.color === c)) ?? ACCOUNT_COLORS[0];
   const [name, setName] = useState(editing?.name ?? "");
   const [color, setColor] = useState(editing?.color ?? unused);
+  const [icon, setIcon] = useState<string | null>(editing?.icon ?? null);
   const [useDefault, setUseDefault] = useState(defaultFree);
 
   /** Saves and closes; adding hands the new account to `onAdded`. */
   async function submit() {
     if (!name.trim()) return;
     if (editing) {
-      await updateAccount(editing.id, name.trim(), color);
+      await updateAccount(editing.id, name.trim(), color, icon);
       onOpenChange(false);
       return;
     }
@@ -118,6 +120,33 @@ export function AccountDialog({ open, editing, client: preset, onOpenChange, onA
               ))}
             </div>
           </div>
+          {editing && (
+            <div className="flex flex-col gap-1 text-[12px] text-dim">
+              {t("accounts.icon")}
+              <div
+                className="grid grid-cols-8 gap-1.5"
+                role="radiogroup"
+                aria-label={t("accounts.icon")}
+              >
+                {[null, ...ACCOUNT_ICONS].map((i) => (
+                  <button
+                    key={i ?? "initial"}
+                    type="button"
+                    role="radio"
+                    aria-checked={i === icon}
+                    aria-label={i ?? t("accounts.iconInitial")}
+                    onClick={() => setIcon(i)}
+                    className={cn(
+                      "grid h-8 place-items-center rounded-md border border-line2 text-[14px] text-dim",
+                      i === icon && "border-amber bg-amber-bg text-amber",
+                    )}
+                  >
+                    {i ?? name.trim().slice(0, 1).toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {!editing && defaultFree && (
             <label className="flex items-start gap-2 text-[12px]">
               <input

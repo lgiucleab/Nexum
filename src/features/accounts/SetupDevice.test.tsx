@@ -49,6 +49,7 @@ const acct = (id: string, client: Account["client"]): Account => ({
   name: id,
   color: "#6b8afd",
   configDir: null,
+  icon: null,
   createdAt: 1,
 });
 const installable: ClientCheck = {

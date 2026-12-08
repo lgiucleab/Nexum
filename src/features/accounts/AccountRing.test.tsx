@@ -10,6 +10,7 @@ const account: Account = {
   name: "Work",
   color: "#d97757",
   configDir: null,
+  icon: null,
   createdAt: 1,
 };
 
@@ -34,4 +35,10 @@ test("account ring shows a green dot when signed in and a faint one when unknown
   expect(screen.getByTestId("status-dot")).toHaveClass("bg-green");
   rerender(<AccountRing account={account} status="unknown" fiveHourPct={0} />);
   expect(screen.getByTestId("status-dot")).toHaveClass("bg-faint");
+});
+
+test("account ring shows the account's icon instead of its initial", () => {
+  render(<AccountRing account={{ ...account, icon: "★" }} status="unknown" fiveHourPct={0} />);
+  expect(screen.getByRole("button")).toHaveTextContent("★");
+  expect(screen.getByRole("button")).not.toHaveTextContent("W");
 });
