@@ -9,6 +9,7 @@ import {
   anotherActive,
   canWorktree,
   chatAccounts,
+  compareOpen,
   findSession,
   useApp,
   worktreeDefault,
@@ -21,6 +22,8 @@ import { ChatHeader } from "./ChatHeader";
 import { Composer, type Options } from "./Composer";
 import { ChatTranscript } from "./ChatTranscript";
 import { ContinueHere } from "./ContinueHere";
+import { CompareDialog } from "../compare/CompareDialog";
+import { HandedOffNote, HandOffMenu } from "./HandOff";
 import { buildTranscript, contextUse } from "./transcript";
 
 /** A centered hint, with an optional action. */
@@ -98,6 +101,7 @@ export function ChatView({ content, compact }: Props) {
   const context = useMemo(() => contextUse(sessionEvents ?? []), [sessionEvents]);
   // Option changes on a running session wait here for the user's OK (they stop the reply).
   const [pending, setPending] = useState<Partial<Options> | null>(null);
+  const [comparing, setComparing] = useState(false);
   const draftProject = content.kind === "draft" ? content.projectId : null;
   const refreshGit = state.refreshGit;
   // The worktree choice depends on the project's git state; read it now.
@@ -120,6 +124,9 @@ export function ChatView({ content, compact }: Props) {
     const ms = Date.parse(usage?.[`${key}_resets_at`] ?? "");
     return Number.isNaN(ms) ? null : ms;
   };
+  // A compared chat sends from the compare bar while it is open.
+  const inCompare = !!session && compareOpen(state) && !!state.compare?.ids.includes(session.id);
+  const projectId = session?.projectId ?? draftProject;
   const options: Options = session
     ? { model: session.model, effort: session.effort, permissionMode: session.permissionMode }
     : { model: draft.model, effort: draft.effort, permissionMode: draft.permissionMode };
@@ -132,6 +139,21 @@ export function ChatView({ content, compact }: Props) {
           title={session?.title ?? t("chat.newSession")}
           account={account}
           branch={session?.branch ?? null}
+          actions={
+            !remote &&
+            projectId && (
+              <>
+                {session && <HandOffMenu session={session} />}
+                <button
+                  type="button"
+                  onClick={() => setComparing(true)}
+                  className="rounded-[7px] border border-line2 bg-panel2 px-2.5 py-0.5 text-[12px]"
+                >
+                  {t("compare.button")}
+                </button>
+              </>
+            )
+          }
           viewSwitch={
             remote ? (
               <span className="flex gap-1.5 text-[11px] text-dim">
@@ -184,7 +206,8 @@ export function ChatView({ content, compact }: Props) {
           />
         ))}
       {remote && !cli && <ContinueHere session={remote} />}
-      {!cli && !remote && (
+      {session && !cli && !remote && <HandedOffNote session={session} />}
+      {!cli && !remote && !inCompare && (
         <Composer
           key={content.kind === "session" ? content.id : content.projectId}
           account={account}
@@ -226,6 +249,13 @@ export function ChatView({ content, compact }: Props) {
                 }
               : undefined
           }
+        />
+      )}
+      {comparing && projectId && (
+        <CompareDialog
+          projectId={projectId}
+          accountId={account?.id}
+          onClose={() => setComparing(false)}
         />
       )}
       <Dialog open={pending !== null} onOpenChange={(o) => !o && setPending(null)}>

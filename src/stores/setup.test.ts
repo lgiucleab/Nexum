@@ -45,6 +45,7 @@ const acct = (id: string, client: ClientKind): Account => ({
   name: id,
   color: "#000",
   configDir: null,
+  icon: null,
   createdAt: 0,
 });
 

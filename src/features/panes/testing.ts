@@ -8,6 +8,7 @@ export const account: Account = {
   name: "Work",
   color: "#d97757",
   configDir: null,
+  icon: null,
   createdAt: 1,
 };
 /** A stored session with overrides. */
@@ -27,5 +28,6 @@ export const session = (id: string, extra: Partial<Session> = {}): Session => ({
   effort: null,
   permissionMode: null,
   originDevice: null,
+  handedTo: null,
   ...extra,
 });

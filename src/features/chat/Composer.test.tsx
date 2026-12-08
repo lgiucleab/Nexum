@@ -12,6 +12,7 @@ const account: Account = {
   name: "Work",
   color: "#d97757",
   configDir: null,
+  icon: null,
   createdAt: 1,
 };
 /** Composer props for an idle session, with overrides. */

@@ -14,7 +14,15 @@ beforeEach(() => {
     accounts: [],
     addAccount: async (client: ClientKind, name: string, color: string, useDefault: boolean) => {
       added.push([client, name, color, useDefault]);
-      return { id: "n1", client, name, color, configDir: null, createdAt: 1 } as Account;
+      return {
+        id: "n1",
+        client,
+        name,
+        color,
+        configDir: null,
+        icon: null,
+        createdAt: 1,
+      } as Account;
     },
   });
 });
@@ -42,4 +50,36 @@ test("the client prop presets the provider", async () => {
     />,
   );
   expect(screen.getByRole("radio", { name: "Gemini" })).toHaveAttribute("aria-checked", "true");
+});
+
+test("editing saves the picked icon, and Aa clears it", async () => {
+  const saved: unknown[][] = [];
+  useApp.setState({
+    updateAccount: async (...args: unknown[]) => {
+      saved.push(args);
+    },
+  });
+  const editing: Account = {
+    id: "a1",
+    client: "claude",
+    name: "Work",
+    color: "#d97757",
+    configDir: null,
+    icon: "★",
+    createdAt: 1,
+  };
+  const { unmount } = render(
+    <AccountDialog open editing={editing} onOpenChange={() => {}} onAdded={() => {}} />,
+  );
+  expect(screen.getByRole("radio", { name: "★" })).toHaveAttribute("aria-checked", "true");
+  fireEvent.click(screen.getByRole("radio", { name: "◆" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await vi.waitFor(() => expect(saved).toHaveLength(1));
+  expect(saved[0]).toEqual(["a1", "Work", "#d97757", "◆"]);
+  unmount();
+  render(<AccountDialog open editing={editing} onOpenChange={() => {}} onAdded={() => {}} />);
+  fireEvent.click(screen.getByRole("radio", { name: "Initial" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await vi.waitFor(() => expect(saved).toHaveLength(2));
+  expect(saved[1][3]).toBeNull();
 });

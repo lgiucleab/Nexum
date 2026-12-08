@@ -91,7 +91,7 @@ fn each_synced_write_enqueues_once() {
     let a = accounts::create(&db, ClientKind::Claude, "Work", "#fff", None).unwrap();
     expect_one(&db, a.id, "account", false);
     assert!(updated_at(&db, "accounts", a.id) > 0);
-    accounts::update(&db, a.id, "Home", "#000").unwrap();
+    accounts::update(&db, a.id, "Home", "#000", None).unwrap();
     expect_one(&db, a.id, "account", false);
 
     let p = projects::add(&db, Path::new("/code/nexum")).unwrap();

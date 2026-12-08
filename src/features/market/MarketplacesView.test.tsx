@@ -23,7 +23,15 @@ test("marketplace add sends the source", async () => {
   useApp.setState({
     ...initialState,
     accounts: [
-      { id: "c1", client: "claude", name: "Work", color: "#d97757", configDir: null, createdAt: 1 },
+      {
+        id: "c1",
+        client: "claude",
+        name: "Work",
+        color: "#d97757",
+        configDir: null,
+        icon: null,
+        createdAt: 1,
+      },
     ],
   });
   useMarket.setState({

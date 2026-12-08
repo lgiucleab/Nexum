@@ -351,15 +351,28 @@ pub fn accounts_add(
     add_account(&r.db, &r.data_dir, client, &name, &color, use_default_login)
 }
 
-/// Renames or recolors an account.
+/// Renames, recolors or re-icons an account. An icon is one short glyph.
 #[tauri::command]
 pub fn accounts_update(
     state: State<'_, AppState>,
     id: Uuid,
     name: String,
     color: String,
+    icon: Option<String>,
 ) -> Result<(), ApiError> {
-    Ok(accounts::update(&state.ready()?.db, id, &name, &color)?)
+    if icon
+        .as_ref()
+        .is_some_and(|i| i.is_empty() || i.chars().count() > 2)
+    {
+        return Err(ApiError::new("command.bad_icon", "an icon is one glyph"));
+    }
+    Ok(accounts::update(
+        &state.ready()?.db,
+        id,
+        &name,
+        &color,
+        icon.as_deref(),
+    )?)
 }
 
 /// Forgets an account (its folder stays on disk).
@@ -625,6 +638,22 @@ pub async fn sessions_continue_here(
         .ready()?
         .sessions
         .continue_here(session_id, account_id)
+        .await?;
+    Ok(Continued { session, text })
+}
+
+/// "Hand off" a session to another account (see `SessionService::hand_off`).
+/// Uses `account_id`'s usage once.
+#[tauri::command]
+pub async fn sessions_hand_off(
+    state: State<'_, AppState>,
+    session_id: Uuid,
+    account_id: Uuid,
+) -> Result<Continued, ApiError> {
+    let (session, text) = state
+        .ready()?
+        .sessions
+        .hand_off(session_id, account_id)
         .await?;
     Ok(Continued { session, text })
 }

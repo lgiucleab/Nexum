@@ -61,6 +61,8 @@ pub struct Session {
     /// The device a synced session was made on; None = made on this one.
     /// Such a session is read-only here (see "Continue here").
     pub origin_device: Option<Uuid>,
+    /// The session this one was handed off to, if any.
+    pub handed_to: Option<Uuid>,
 }
 
 /// What the caller chooses when creating a session.
@@ -85,7 +87,7 @@ pub struct NewSession {
     pub use_worktree: bool,
 }
 
-const COLUMNS: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode, origin_device";
+const COLUMNS: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode, origin_device, handed_to";
 
 /// Maps a row of `SELECT {COLUMNS}`.
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Session> {
@@ -106,6 +108,10 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Session> {
         permission_mode: r.get(13)?,
         origin_device: r
             .get::<_, Option<String>>(14)?
+            .map(|t| uuid_from(&t))
+            .transpose()?,
+        handed_to: r
+            .get::<_, Option<String>>(15)?
             .map(|t| uuid_from(&t))
             .transpose()?,
     })
@@ -129,11 +135,12 @@ pub fn create(db: &Db, new: NewSession) -> Result<Session, StorageError> {
         effort: new.effort,
         permission_mode: new.permission_mode,
         origin_device: None,
+        handed_to: None,
     };
     db.tx(|c| {
         let wt = s.worktree_path.as_deref().map(path_text).transpose()?;
         c.execute(
-            &format!("INSERT INTO sessions ({COLUMNS}, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, NULL, ?12)"),
+            &format!("INSERT INTO sessions ({COLUMNS}, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, NULL, NULL, ?12)"),
             params![
                 s.id.to_string(),
                 s.project_id.to_string(),
@@ -193,6 +200,11 @@ pub fn set_mode(db: &Db, id: Uuid, mode: SessionMode) -> Result<(), StorageError
 /// Records the session's status. Local only: never synced.
 pub fn set_status(db: &Db, id: Uuid, status: SessionStatus) -> Result<(), StorageError> {
     set(db, id, "status", Some(enum_text(&status)), false)
+}
+
+/// Records that the session was handed off to `to`. Synced.
+pub fn set_handed_to(db: &Db, id: Uuid, to: Uuid) -> Result<(), StorageError> {
+    set(db, id, "handed_to", Some(to.to_string()), true)
 }
 
 /// Renames the session.

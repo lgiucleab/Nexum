@@ -10,6 +10,7 @@ const session = (over: Partial<Session> = {}) =>
     accountId: "a",
     status: "idle",
     originDevice: null,
+    handedTo: null,
     ...over,
   }) as Session;
 const item = (over: Partial<QueueItem> = {}): QueueItem => ({

@@ -96,7 +96,9 @@
     "signInTitle": "Sign in to {{name}}",
     "signInHint": "Follow the steps in the terminal. Close this window when you are done.",
     "signedOutHere": "Not signed in on this device",
-    "signInHere": "Sign in on this device…"
+    "signInHere": "Sign in on this device…",
+    "icon": "Icon",
+    "iconInitial": "Initial"
   },
   "settings": {
     "title": "Settings",
@@ -218,6 +220,15 @@
       "chooseFolderFirst": "Choose folder first",
       "usage": "Making the summary is one run of {{client}} on {{account}} and uses that account's usage.",
       "noAccount": "Sign in to a {{client}} account on this device to continue here."
+    },
+    "handOff": {
+      "button": "Hand off",
+      "title": "Hand off to",
+      "working": "Summarizing…",
+      "used": "{{pct}}% used",
+      "none": "No other account can take this chat",
+      "note": "Handed off to {{account}}",
+      "open": "Open"
     }
   },
   "panes": {
@@ -610,5 +621,21 @@
     "conflictFiles": "Conflicts",
     "mergedFiles": "Merged cleanly",
     "markResolved": "Mark resolved"
+  },
+  "compare": {
+    "button": "Compare",
+    "title": "Compare two chats",
+    "body": "Both chats get the same prompt. Each works in its own worktree when the project is a git repository.",
+    "a": "Chat A",
+    "b": "Chat B",
+    "prompt": "Prompt",
+    "placeholder": "Ask both…",
+    "start": "Start",
+    "starting": "Starting…",
+    "sendBoth": "Send to both",
+    "stopBoth": "Stop both",
+    "close": "Close compare",
+    "hint": "Sends the same message to both chats",
+    "same": "Pick two different accounts"
   }
 }

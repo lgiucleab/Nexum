@@ -26,6 +26,8 @@ pub struct Account {
     /// `None` = the CLI's own default login (e.g. the existing `~/.claude`).
     pub config_dir: Option<PathBuf>,
     pub created_at: i64,
+    /// A single glyph shown instead of the name's initial; None = the initial.
+    pub icon: Option<String>,
 }
 
 impl Account {
@@ -39,7 +41,7 @@ impl Account {
     }
 }
 
-/// Maps a row of `SELECT id, client, name, color, config_dir, created_at`.
+/// Maps a row of `SELECT {COLUMNS}`.
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Account> {
     Ok(Account {
         id: uuid_from(&r.get::<_, String>(0)?)?,
@@ -48,10 +50,11 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Account> {
         color: r.get(3)?,
         config_dir: r.get::<_, Option<String>>(4)?.map(PathBuf::from),
         created_at: r.get(5)?,
+        icon: r.get(6)?,
     })
 }
 
-const COLUMNS: &str = "id, client, name, color, config_dir, created_at";
+const COLUMNS: &str = "id, client, name, color, config_dir, created_at, icon";
 
 /// The config folder a new account gets: `None` for the CLI's default login,
 /// else a fresh empty folder. The folder name is its own id, unrelated to the
@@ -81,12 +84,13 @@ pub fn create(
         color: color.into(),
         config_dir,
         created_at: now_ms(),
+        icon: None,
     };
     db.tx(|c| {
         let dir = a.config_dir.as_deref().map(path_text).transpose()?;
         c.execute(
             &format!(
-                "INSERT INTO accounts ({COLUMNS}, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)"
+                "INSERT INTO accounts ({COLUMNS}, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, ?6)"
             ),
             params![
                 a.id.to_string(),
@@ -124,16 +128,23 @@ pub fn get(db: &Db, id: Uuid) -> Result<Option<Account>, StorageError> {
     })
 }
 
-/// Renames or recolors an account.
-pub fn update(db: &Db, id: Uuid, name: &str, color: &str) -> Result<(), StorageError> {
+/// Renames, recolors or re-icons an account.
+pub fn update(
+    db: &Db,
+    id: Uuid,
+    name: &str,
+    color: &str,
+    icon: Option<&str>,
+) -> Result<(), StorageError> {
     db.tx(|c| {
         let n = c.execute(
-            "UPDATE accounts SET name = ?2, color = ?3, updated_at = ?4 WHERE id = ?1",
+            "UPDATE accounts SET name = ?2, color = ?3, icon = ?5, updated_at = ?4 WHERE id = ?1",
             params![
                 id.to_string(),
                 name,
                 color,
-                next_stamp(c, "accounts", "id", &id.to_string())?
+                next_stamp(c, "accounts", "id", &id.to_string())?,
+                icon
             ],
         )?;
         // Nothing to sync if the account doesn't exist.
@@ -191,7 +202,7 @@ mod tests {
             second.to_ref().config_dir,
             Some(PathBuf::from("/data/José Pérez/acc"))
         );
-        update(&db, second.id, "Home", "#fff").unwrap();
+        update(&db, second.id, "Home", "#fff", None).unwrap();
         assert_eq!(get(&db, second.id).unwrap().unwrap().name, "Home");
         remove(&db, default.id).unwrap();
         assert_eq!(list(&db).unwrap().len(), 1);

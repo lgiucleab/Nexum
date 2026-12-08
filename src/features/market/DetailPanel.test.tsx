@@ -35,6 +35,7 @@ const acct = (id: string, name: string): Account => ({
   name,
   color: "#d97757",
   configDir: null,
+  icon: null,
   createdAt: 1,
 });
 const accounts = [acct("a1", "Work"), acct("a2", "Personal")];

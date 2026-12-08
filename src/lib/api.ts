@@ -55,6 +55,8 @@ export type Account = {
   color: string;
   configDir: string | null;
   createdAt: number;
+  /** One glyph shown instead of the name's initial; null = the initial. */
+  icon: string | null;
 };
 
 /** Sign-in state as the CLI reports it. */
@@ -83,6 +85,8 @@ export type Session = {
   permissionMode: string | null;
   /** The device a synced session was made on; null = this one (then it is read-only here). */
   originDevice: string | null;
+  /** The session this one was handed off to, if any. */
+  handedTo: string | null;
 };
 
 /** What a new session needs. */
@@ -247,8 +251,8 @@ export const accountsAdd = (
   color: string,
   useDefaultLogin: boolean,
 ) => call<Account>("accounts_add", { client, name, color, useDefaultLogin });
-export const accountsUpdate = (id: string, name: string, color: string) =>
-  call<void>("accounts_update", { id, name, color });
+export const accountsUpdate = (id: string, name: string, color: string, icon: string | null) =>
+  call<void>("accounts_update", { id, name, color, icon });
 export const accountsRemove = (id: string) => call<void>("accounts_remove", { id });
 /** The account's sign-in status; `null` when its CLI cannot tell (Gemini, OpenCode). */
 export const accountsStatus = (id: string) => call<AccountStatus | null>("accounts_status", { id });
@@ -352,6 +356,9 @@ export const projectsSetPath = (id: string) => call<boolean>("projects_set_path"
 /** "Continue here": a new session plus its first message (a summary of `sessionId`). */
 export const sessionsContinueHere = (sessionId: string, accountId: string) =>
   call<{ session: Session; text: string }>("sessions_continue_here", { sessionId, accountId });
+/** Hands a session to another account (any CLI): a new session with a summary to send. */
+export const sessionsHandOff = (sessionId: string, accountId: string) =>
+  call<{ session: Session; text: string }>("sessions_hand_off", { sessionId, accountId });
 
 /** Opens the user's shell in a terminal, in the project's folder (else home); returns the PTY id. */
 export const ptyOpenShell = (

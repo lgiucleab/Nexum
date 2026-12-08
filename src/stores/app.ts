@@ -94,8 +94,10 @@ export type State = {
   error: ApiError | null;
   /** Text a session's composer starts with ("Continue here" puts its summary there). */
   prefill: Record<string, string>;
-  /** Session whose "Continue here" summary is being made. */
+  /** Session whose "Continue here" or "Hand off" summary is being made. */
   continuing: string | null;
+  /** The two chats a compare sends to, while its bar is open. In memory only. */
+  compare: { projectId: string; ids: [string, string] } | null;
   /** Queued prompts on every device, soonest first. */
   queue: QueueItem[];
   /**
@@ -153,6 +155,16 @@ export type Actions = {
   chooseFolder(projectId: string): Promise<void>;
   /** Continues a session from another device in a new session on `accountId`. */
   continueHere(sessionId: string, accountId: string): Promise<void>;
+  /** Hands a session to another account (any CLI): opens the new chat with its summary. */
+  handOff(sessionId: string, accountId: string): Promise<void>;
+  /** Opens two new chats side by side, one per account, and sends `text` to both. */
+  startCompare(projectId: string, accountIds: [string, string], text: string): Promise<boolean>;
+  /** Sends `text` to both compared chats. */
+  sendBoth(text: string): Promise<void>;
+  /** Stops both compared chats. */
+  stopBoth(): Promise<void>;
+  /** Closes the compare bar; the two chats stay as ordinary chats. */
+  closeCompare(): void;
   /** Adds a Claude account; null when it failed. */
   addAccount(
     client: ClientKind,
@@ -160,7 +172,7 @@ export type Actions = {
     color: string,
     useDefaultLogin: boolean,
   ): Promise<Account | null>;
-  updateAccount(id: string, name: string, color: string): Promise<void>;
+  updateAccount(id: string, name: string, color: string, icon: string | null): Promise<void>;
   removeAccount(id: string): Promise<void>;
   refreshAccount(id: string): Promise<void>;
   dismissError(): void;
@@ -248,6 +260,7 @@ export const initialState: State = {
   error: null,
   prefill: {},
   continuing: null,
+  compare: null,
   queue: [],
   queueRetry: {},
   review: null,
@@ -259,6 +272,15 @@ export const initialState: State = {
 const RETRY_MS = 5 * 60_000;
 /** Extra wait after a reset, so a send doesn't race the provider's own reset or clock skew. */
 const RESET_MARGIN_MS = 60_000;
+
+/** Whether the compare bar shows: a compare is open and both its chats are
+ * in the active project's panes. Its chats then send from the bar. */
+export function compareOpen(state: State): boolean {
+  const c = state.compare;
+  if (!c || c.projectId !== state.activeProject) return false;
+  const panes = activeLayout(state).panes;
+  return c.ids.every((id) => panes.some((p) => p?.kind === "session" && p.id === id));
+}
 
 /** The accounts a new chat session may use: only Claude has a chat adapter so far. */
 export function chatAccounts(accounts: Account[]): Account[] {
@@ -497,6 +519,25 @@ export const useApp = create<State & Actions>()((set, get) => {
   /** Records a failed queued send, keeping the chat a continued send made. */
   function failed(id: string, keep: { sessionId?: string; text?: string; lost?: boolean }) {
     set((s) => ({ queueRetry: { ...s.queueRetry, [id]: { failedAt: Date.now(), ...keep } } }));
+  }
+
+  /** Runs a summarizing call ("Continue here", "Hand off") for `sessionId`
+   * and opens the session it made, with the summary in its composer. */
+  async function summarized(
+    sessionId: string,
+    run: () => Promise<{ session: Session; text: string }>,
+  ) {
+    set({ continuing: sessionId });
+    const r = await attempt(run);
+    set({ continuing: null });
+    if (!r) return;
+    const p = r.session.projectId;
+    set((s) => ({
+      sessions: { ...s.sessions, [p]: [...(s.sessions[p] ?? []), r.session] },
+      events: { ...s.events, [r.session.id]: [] },
+      prefill: { ...s.prefill, [r.session.id]: r.text },
+    }));
+    await get().open({ kind: "session", id: r.session.id, view: "chat" });
   }
 
   /** Creates the draft's session; undefined when the draft is incomplete or creation failed. */
@@ -855,17 +896,74 @@ export const useApp = create<State & Actions>()((set, get) => {
     },
 
     async continueHere(sessionId, accountId) {
-      set({ continuing: sessionId });
-      const r = await attempt(() => api.sessionsContinueHere(sessionId, accountId));
-      set({ continuing: null });
-      if (!r) return;
-      const p = r.session.projectId;
+      await summarized(sessionId, () => api.sessionsContinueHere(sessionId, accountId));
+    },
+
+    async handOff(sessionId, accountId) {
+      const projectId = findSession(get(), sessionId)?.projectId;
+      await summarized(sessionId, () => api.sessionsHandOff(sessionId, accountId));
+      // The old chat now records where it went.
+      if (projectId) await refreshSessions(projectId);
+    },
+
+    async startCompare(projectId, accountIds, text) {
+      const title = (text.split("\n").find((l) => l.trim()) ?? "").trim().slice(0, 60);
+      const made: Session[] = [];
+      for (const id of accountIds) {
+        const account = get().accounts.find((a) => a.id === id);
+        if (!account) return false;
+        const session = await attempt(() =>
+          api.sessionsCreate({
+            projectId,
+            accountId: id,
+            client: account.client,
+            title,
+            model: null,
+            effort: null,
+            permissionMode: null,
+            // Two agents editing one folder would overwrite each other.
+            useWorktree: canWorktree(get(), projectId),
+          }),
+        );
+        if (!session) {
+          // The first chat (and its worktree) exists: show it in the list.
+          if (made.length > 0) await refreshSessions(projectId);
+          return false;
+        }
+        made.push(session);
+      }
+      const [a, b] = made;
       set((s) => ({
-        sessions: { ...s.sessions, [p]: [...(s.sessions[p] ?? []), r.session] },
-        events: { ...s.events, [r.session.id]: [] },
-        prefill: { ...s.prefill, [r.session.id]: r.text },
+        sessions: { ...s.sessions, [projectId]: [...(s.sessions[projectId] ?? []), a, b] },
+        events: { ...s.events, [a.id]: [], [b.id]: [] },
+        compare: { projectId, ids: [a.id, b.id] },
+        activeProject: projectId,
+        screen: "work",
       }));
-      await get().open({ kind: "session", id: r.session.id, view: "chat" });
+      setLayout(projectId, () => ({
+        kind: "two",
+        panes: [
+          { kind: "session", id: a.id, view: "chat" },
+          { kind: "session", id: b.id, view: "chat" },
+        ],
+        focus: 0,
+      }));
+      await get().sendBoth(text);
+      return true;
+    },
+
+    async sendBoth(text) {
+      const ids = get().compare?.ids ?? [];
+      await Promise.all(ids.map((id) => get().send({ sessionId: id }, text)));
+    },
+
+    async stopBoth() {
+      const ids = get().compare?.ids ?? [];
+      await Promise.all(ids.map((id) => get().stop(id)));
+    },
+
+    closeCompare() {
+      set({ compare: null });
     },
 
     async addAccount(client, name, color, useDefaultLogin) {
@@ -879,10 +977,14 @@ export const useApp = create<State & Actions>()((set, get) => {
       return account;
     },
 
-    async updateAccount(id, name, color) {
-      if ((await attempt(() => api.accountsUpdate(id, name, color).then(() => true))) !== true)
+    async updateAccount(id, name, color, icon) {
+      if (
+        (await attempt(() => api.accountsUpdate(id, name, color, icon).then(() => true))) !== true
+      )
         return;
-      set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? { ...a, name, color } : a)) }));
+      set((s) => ({
+        accounts: s.accounts.map((a) => (a.id === id ? { ...a, name, color, icon } : a)),
+      }));
     },
 
     async removeAccount(id) {
@@ -970,11 +1072,15 @@ export const useApp = create<State & Actions>()((set, get) => {
     },
 
     async deleteWorktree(sessionId) {
-      const done = await attempt(() => api.sessionsDeleteWorktree(sessionId).then(() => true));
       const session = findSession(get(), sessionId);
+      // A handed-off chat shares the worktree: it goes for all of them.
+      const sharers = (session ? (get().sessions[session.projectId] ?? []) : []).filter(
+        (x) => x.id === sessionId || (!!x.worktreePath && x.worktreePath === session?.worktreePath),
+      );
+      const done = await attempt(() => api.sessionsDeleteWorktree(sessionId).then(() => true));
       if (!done || !session) return;
       await refreshSessions(session.projectId);
-      await get().refreshGit({ sessionId });
+      await Promise.all(sharers.map((x) => get().refreshGit({ sessionId: x.id })));
     },
 
     toggleRightPanel() {

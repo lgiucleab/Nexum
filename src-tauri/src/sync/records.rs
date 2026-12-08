@@ -89,6 +89,9 @@ struct AccountFields {
     color: String,
     default_login: bool,
     created_at: i64,
+    /// Missing in records from before icons.
+    #[serde(default)]
+    icon: Option<String>,
 }
 
 /// Project body: the name only, the folder is per device.
@@ -113,6 +116,9 @@ struct SessionFields {
     created_at: i64,
     /// The device the session was made on.
     origin_device: Uuid,
+    /// Missing in records from before hand-offs.
+    #[serde(default)]
+    handed_to: Option<Uuid>,
 }
 
 /// Message body: one stored event, append-only.
@@ -191,7 +197,7 @@ pub fn encode(
     let fields = match kind {
         RecordKind::Account => one(
             conn,
-            "SELECT client, name, color, config_dir IS NULL, created_at FROM accounts WHERE id = ?1",
+            "SELECT client, name, color, config_dir IS NULL, created_at, icon FROM accounts WHERE id = ?1",
             id,
             |r| {
                 Ok(AccountFields {
@@ -200,6 +206,7 @@ pub fn encode(
                     color: r.get(2)?,
                     default_login: r.get(3)?,
                     created_at: r.get(4)?,
+                    icon: r.get(5)?,
                 })
             },
         )?,
@@ -217,7 +224,7 @@ pub fn encode(
         RecordKind::Session => one(
             conn,
             "SELECT project_id, account_id, client, title, model, mode, branch, effort,
-                    permission_mode, created_at, origin_device FROM sessions WHERE id = ?1",
+                    permission_mode, created_at, origin_device, handed_to FROM sessions WHERE id = ?1",
             id,
             |r| {
                 Ok(SessionFields {
@@ -235,6 +242,10 @@ pub fn encode(
                         Some(s) => uuid_from(&s)?,
                         None => this_device,
                     },
+                    handed_to: r
+                        .get::<_, Option<String>>(11)?
+                        .map(|t| uuid_from(&t))
+                        .transpose()?,
                 })
             },
         )?,
@@ -563,8 +574,8 @@ fn put_account(
         Some(local) if local >= t => Ok(Applied::Unchanged),
         Some(_) => {
             conn.execute(
-                "UPDATE accounts SET client = ?2, name = ?3, color = ?4, updated_at = ?5 WHERE id = ?1",
-                params![id.to_string(), enum_text(&f.client), f.name, f.color, t],
+                "UPDATE accounts SET client = ?2, name = ?3, color = ?4, updated_at = ?5, icon = ?6 WHERE id = ?1",
+                params![id.to_string(), enum_text(&f.client), f.name, f.color, t, f.icon],
             )?;
             Ok(Applied::Written)
         }
@@ -574,8 +585,8 @@ fn put_account(
             let dir = accounts::new_config_dir(data_dir, f.default_login)?;
             let dir = dir.as_deref().map(crate::storage::path_text).transpose()?;
             conn.execute(
-                "INSERT INTO accounts (id, client, name, color, config_dir, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                "INSERT INTO accounts (id, client, name, color, config_dir, created_at, updated_at, icon)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
                 params![
                     id.to_string(),
                     enum_text(&f.client),
@@ -583,7 +594,8 @@ fn put_account(
                     f.color,
                     dir,
                     f.created_at,
-                    t
+                    t,
+                    f.icon
                 ],
             )?;
             Ok(Applied::Written)
@@ -629,7 +641,7 @@ fn put_session(
         Some(_) => conn.execute(
             "UPDATE sessions SET project_id = ?2, account_id = ?3, client = ?4, title = ?5,
                  model = ?6, mode = ?7, branch = ?8, effort = ?9, permission_mode = ?10,
-                 updated_at = ?11 WHERE id = ?1",
+                 updated_at = ?11, handed_to = ?12 WHERE id = ?1",
             params![
                 id.to_string(),
                 f.project_id.to_string(),
@@ -641,14 +653,15 @@ fn put_session(
                 f.branch,
                 f.effort,
                 f.permission_mode,
-                t
+                t,
+                f.handed_to.map(|u| u.to_string())
             ],
         )?,
         None => conn.execute(
             "INSERT INTO sessions (id, project_id, account_id, client, title, model, mode,
                  worktree_path, branch, cli_session_id, status, created_at, effort,
-                 permission_mode, updated_at, origin_device)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, NULL, ?9, ?10, ?11, ?12, ?13, ?14)",
+                 permission_mode, updated_at, origin_device, handed_to)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, NULL, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
             params![
                 id.to_string(),
                 f.project_id.to_string(),
@@ -663,7 +676,8 @@ fn put_session(
                 f.effort,
                 f.permission_mode,
                 t,
-                f.origin_device.to_string()
+                f.origin_device.to_string(),
+                f.handed_to.map(|u| u.to_string())
             ],
         )?,
     };
