@@ -118,13 +118,13 @@ async fn top(dir: &Path) -> Result<PathBuf, GitError> {
 }
 
 /// A pathspec for exactly `path` (no globbing, from the top).
-fn spec(path: &str) -> String {
+pub(super) fn spec(path: &str) -> String {
     format!(":(top,literal){path}")
 }
 
 /// The repository's top folder, after checking `path` stays inside it:
 /// relative, with no `..` (the path comes from the frontend).
-async fn top_for(dir: &Path, path: &str) -> Result<PathBuf, GitError> {
+pub(super) async fn top_for(dir: &Path, path: &str) -> Result<PathBuf, GitError> {
     let inside = !path.is_empty()
         && Path::new(path)
             .components()
