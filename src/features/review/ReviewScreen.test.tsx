@@ -94,3 +94,24 @@ test("a line number opens a comment box that adds the comment with its code", as
     text: "Rename it",
   });
 });
+
+test("a failed action shows git's error on the screen", () => {
+  useApp.setState({
+    gitOutput: { "p:p1": { code: "git.failed", message: "error: patch does not apply" } },
+  });
+  render(<ReviewScreen />);
+  expect(screen.getByText("error: patch does not apply")).toBeInTheDocument();
+});
+
+test("chunk buttons are disabled while an action runs", async () => {
+  let finish = () => {};
+  actions.reviewChunk.mockImplementationOnce(() => new Promise<void>((r) => (finish = r)));
+  render(<ReviewScreen />);
+  await userEvent.click(screen.getByRole("button", { name: en.review.keep }));
+  expect(screen.getByRole("button", { name: en.review.keep })).toBeDisabled();
+  finish();
+  await screen.findByRole("button", { name: en.review.keep, hidden: false });
+  await vi.waitFor(() =>
+    expect(screen.getByRole("button", { name: en.review.keep })).toBeEnabled(),
+  );
+});

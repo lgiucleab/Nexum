@@ -153,7 +153,16 @@ pub async fn init(dir: &Path) -> Result<(), GitError> {
 pub async fn status(dir: &Path) -> Result<Option<GitStatus>, GitError> {
     match run(
         dir,
-        &["status", "--porcelain=v2", "--branch", "-z"],
+        // Every file of a new folder, and a rename as its two paths, so each
+        // row is one file Review can keep or undo.
+        &[
+            "status",
+            "--porcelain=v2",
+            "--branch",
+            "-z",
+            "--untracked-files=all",
+            "--no-renames",
+        ],
         READ_TIMEOUT,
     )
     .await
@@ -221,6 +230,12 @@ pub async fn diff_for_message(dir: &Path) -> Result<String, GitError> {
     if st.files.is_empty() {
         return Ok(String::new());
     }
+    // Once something is kept, the commit takes only that, so the message describes only that.
+    if review::has_kept(dir).await? {
+        return Ok(truncate(
+            run(dir, &["diff", "--cached"], READ_TIMEOUT).await?,
+        ));
+    }
     let mut text = if st.has_commits {
         run(dir, &["diff", "HEAD"], READ_TIMEOUT).await?
     } else {
@@ -236,6 +251,11 @@ pub async fn diff_for_message(dir: &Path) -> Result<String, GitError> {
     if !untracked.is_empty() {
         text += &format!("\nUntracked files:\n{}\n", untracked.join("\n"));
     }
+    Ok(truncate(text))
+}
+
+/// Cuts a diff to `MAX_DIFF` bytes on a character boundary, saying so.
+fn truncate(mut text: String) -> String {
     if text.len() > MAX_DIFF {
         let mut cut = MAX_DIFF;
         while !text.is_char_boundary(cut) {
@@ -244,7 +264,7 @@ pub async fn diff_for_message(dir: &Path) -> Result<String, GitError> {
         text.truncate(cut);
         text += "\n[diff truncated]\n";
     }
-    Ok(text)
+    text
 }
 
 /// Commits the kept (staged) changes if there are any, else stages and

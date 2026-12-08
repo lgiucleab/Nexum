@@ -185,13 +185,13 @@ function Changes({ target }: { target: GitTarget }) {
 }
 
 /** Git's or the CLI's own text for a failure, else the translated message. */
-function errorText(error: ApiError, t: TFunction): string {
+export function errorText(error: ApiError, t: TFunction): string {
   const own = (error.code === "git.failed" || error.code === "cli.failed") && error.message;
   return own || t(`errors.${error.code}`);
 }
 
 /** Git's last error for the target, dismissable. */
-function GitError({ text, target }: { text: string; target: GitTarget }) {
+export function GitError({ text, target }: { text: string; target: GitTarget }) {
   const { t } = useTranslation();
   const key = targetKey(target);
   return (

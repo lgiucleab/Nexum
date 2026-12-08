@@ -13,11 +13,13 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { CheckIcon, XIcon } from "../../components/icons";
+import { GitError, errorText } from "../changes/ChangesTab";
 import type { DiffLine, Hunk } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { findSession, targetKey, useApp } from "../../stores/app";
 
-const BTN = "rounded-[7px] border border-line2 bg-panel2 px-2.5 py-0.5 text-[12px]";
+const BTN =
+  "rounded-[7px] border border-line2 bg-panel2 px-2.5 py-0.5 text-[12px] disabled:opacity-40";
 
 /** Line background and sign color per diff line kind. */
 const LINE: Record<string, string> = { "+": "bg-green/10", "-": "bg-red/10" };
@@ -36,7 +38,15 @@ export function ReviewScreen() {
   const reviewChunk = useApp((s) => s.reviewChunk);
   // What the Undo dialog would revert: one chunk's patch, or the whole file.
   const [undo, setUndo] = useState<{ patch: string } | "file" | null>(null);
+  // One git action at a time: a second click on a stale patch would fail.
+  const [busy, setBusy] = useState(false);
+  const error = useApp((s) => (s.review ? s.gitOutput[targetKey(s.review.target)] : undefined));
   if (!review) return null;
+  /** Runs one action, locking the buttons until it ends. */
+  const run = (action: () => Promise<void>) => {
+    setBusy(true);
+    void action().finally(() => setBusy(false));
+  };
   const diff = review.diff;
   const left = diff?.hunks.filter((h) => !h.kept).length ?? 0;
 
@@ -53,10 +63,15 @@ export function ReviewScreen() {
         <div className="ml-auto flex gap-2">
           {review.path && (
             <>
-              <button type="button" className={BTN} onClick={() => setUndo("file")}>
+              <button type="button" disabled={busy} className={BTN} onClick={() => setUndo("file")}>
                 {t("review.undoFile")}
               </button>
-              <button type="button" className={BTN} onClick={() => void reviewWholeFile(false)}>
+              <button
+                type="button"
+                className={BTN}
+                disabled={busy}
+                onClick={() => run(() => reviewWholeFile(false))}
+              >
                 {t("review.keepFile")}
               </button>
             </>
@@ -109,10 +124,13 @@ export function ReviewScreen() {
                 hunk={h}
                 path={review.path!}
                 untracked={diff.untracked}
+                busy={busy}
                 onKeep={() =>
-                  diff.untracked
-                    ? void reviewWholeFile(false)
-                    : void reviewChunk(h.patch, h.kept ? "unkeep" : "keep")
+                  run(() =>
+                    diff.untracked
+                      ? reviewWholeFile(false)
+                      : reviewChunk(h.patch, h.kept ? "unkeep" : "keep"),
+                  )
                 }
                 onUndo={() => setUndo(diff.untracked ? "file" : { patch: h.patch })}
               />
@@ -121,6 +139,7 @@ export function ReviewScreen() {
         </main>
       </div>
 
+      {error && <GitError text={errorText(error, t)} target={review.target} />}
       <CommentsBar />
 
       <Dialog open={undo !== null} onOpenChange={(o) => !o && setUndo(null)}>
@@ -134,8 +153,9 @@ export function ReviewScreen() {
             <button
               type="button"
               onClick={() => {
-                if (undo === "file") void reviewWholeFile(true);
-                else if (undo) void reviewChunk(undo.patch, "undo");
+                const u = undo;
+                if (u)
+                  run(() => (u === "file" ? reviewWholeFile(true) : reviewChunk(u.patch, "undo")));
                 setUndo(null);
               }}
               className="rounded-[7px] bg-red px-3 py-1 text-[12px] font-semibold text-bg"
@@ -154,12 +174,13 @@ type ChunkProps = {
   hunk: Hunk;
   path: string;
   untracked: boolean;
+  busy: boolean;
   onKeep: () => void;
   onUndo: () => void;
 };
 
 /** One chunk: its header, Keep or Unkeep, Undo, and the lines with comments. */
-function Chunk({ hunk, path, untracked, onKeep, onUndo }: ChunkProps) {
+function Chunk({ hunk, path, untracked, busy, onKeep, onUndo }: ChunkProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState<DiffLine | null>(null);
   return (
@@ -179,12 +200,12 @@ function Chunk({ hunk, path, untracked, onKeep, onUndo }: ChunkProps) {
         )}
         <div className="ml-auto flex gap-2">
           {!hunk.kept && (
-            <button type="button" className={BTN} onClick={onUndo}>
+            <button type="button" disabled={busy} className={BTN} onClick={onUndo}>
               {t("review.undo")}
             </button>
           )}
           {(!hunk.kept || !untracked) && (
-            <button type="button" className={BTN} onClick={onKeep}>
+            <button type="button" disabled={busy} className={BTN} onClick={onKeep}>
               {t(hunk.kept ? "review.unkeep" : "review.keep")}
             </button>
           )}

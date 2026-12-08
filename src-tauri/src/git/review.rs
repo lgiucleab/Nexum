@@ -122,6 +122,21 @@ fn spec(path: &str) -> String {
     format!(":(top,literal){path}")
 }
 
+/// The repository's top folder, after checking `path` stays inside it:
+/// relative, with no `..` (the path comes from the frontend).
+async fn top_for(dir: &Path, path: &str) -> Result<PathBuf, GitError> {
+    let inside = !path.is_empty()
+        && Path::new(path)
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)));
+    if !inside {
+        return Err(GitError::Failed(format!(
+            "not a path in the repository: {path}"
+        )));
+    }
+    top(dir).await
+}
+
 /// `git diff` of one file with fixed prefixes, so patches apply whatever the user's config.
 async fn diff(top: &Path, path: &str, cached: bool) -> Result<String, GitError> {
     let mut args = vec![
@@ -130,6 +145,10 @@ async fn diff(top: &Path, path: &str, cached: bool) -> Result<String, GitError> 
         "--no-ext-diff",
         "--src-prefix=a/",
         "--dst-prefix=b/",
+        // Context lines are what lets `git apply` place a chunk; a user's
+        // `diff.context=0` would make every patch fail.
+        "-U3",
+        "--no-renames",
     ];
     if cached {
         args.push("--cached");
@@ -142,7 +161,7 @@ async fn diff(top: &Path, path: &str, cached: bool) -> Result<String, GitError> 
 /// One file's changes: kept chunks, then the rest. An untracked file is one
 /// added chunk made from its text.
 pub async fn file_diff(dir: &Path, path: &str) -> Result<FileDiff, GitError> {
-    let top = top(dir).await?;
+    let top = top_for(dir, path).await?;
     let st = run(
         &top,
         &["status", "--porcelain", "-z", "--", &spec(path)],
@@ -166,10 +185,24 @@ pub async fn file_diff(dir: &Path, path: &str) -> Result<FileDiff, GitError> {
 /// An untracked file as one all-added chunk; binary when it isn't small text.
 fn untracked(top: &Path, path: &str) -> FileDiff {
     let file = top.join(path);
-    let text = std::fs::metadata(&file)
+    // Never through a symlink (it could point at anything, credentials
+    // included) and only regular files: a FIFO or device would block or never end.
+    let meta = std::fs::symlink_metadata(&file)
         .ok()
+        .filter(|m| m.is_file());
+    let text = meta
+        .as_ref()
         .filter(|m| m.len() <= MAX_NEW_FILE)
-        .and_then(|_| std::fs::read(&file).ok())
+        .and_then(|_| {
+            use std::io::Read;
+            let mut b = Vec::new();
+            std::fs::File::open(&file)
+                .ok()?
+                .take(MAX_NEW_FILE)
+                .read_to_end(&mut b)
+                .ok()?;
+            Some(b)
+        })
         .and_then(|b| String::from_utf8(b).ok())
         .filter(|t| !t.contains('\0'));
     let hunks = text
@@ -196,7 +229,7 @@ fn untracked(top: &Path, path: &str) -> FileDiff {
     FileDiff {
         path: path.into(),
         // No text to show for a file that has content: binary or too big.
-        binary: hunks.is_none() && std::fs::metadata(&file).is_ok_and(|m| m.len() > 0),
+        binary: hunks.is_none() && meta.is_none_or(|m| m.len() > 0),
         untracked: true,
         hunks: hunks.into_iter().collect(),
     }
@@ -221,7 +254,7 @@ pub async fn apply(dir: &Path, patch: &str, action: Action) -> Result<(), GitErr
 
 /// Keeps a whole file (new files included).
 pub async fn keep_file(dir: &Path, path: &str) -> Result<(), GitError> {
-    let top = top(dir).await?;
+    let top = top_for(dir, path).await?;
     run(&top, &["add", "--", &spec(path)], WRITE_TIMEOUT)
         .await
         .map(|_| ())
@@ -230,7 +263,7 @@ pub async fn keep_file(dir: &Path, path: &str) -> Result<(), GitError> {
 /// Undoes a whole file: back to HEAD, kept chunks included; a file HEAD
 /// doesn't have is unstaged and deleted.
 pub async fn undo_file(dir: &Path, path: &str) -> Result<(), GitError> {
-    let top = top(dir).await?;
+    let top = top_for(dir, path).await?;
     let spec = spec(path);
     let in_head = run(
         &top,
@@ -402,5 +435,82 @@ mod tests {
         let f = file_diff(d.path(), "n.txt").await.unwrap();
         assert_eq!(f.hunks.len(), 1);
         assert!(f.hunks[0].lines.iter().any(|l| l.text == "twenty-five"));
+    }
+
+    #[tokio::test]
+    async fn keep_works_with_zero_context_config() {
+        let d = two_edits();
+        git(d.path(), &["config", "diff.context", "0"]);
+        let f = file_diff(d.path(), "n.txt").await.unwrap();
+        apply(d.path(), &f.hunks[0].patch, Action::Keep)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn paths_outside_the_repo_are_refused() {
+        let d = repo_with_commit();
+        for bad in ["../x", "/etc/hosts", "a/../../x"] {
+            assert!(file_diff(d.path(), bad).await.is_err(), "{bad}");
+            assert!(undo_file(d.path(), bad).await.is_err(), "{bad}");
+            assert!(keep_file(d.path(), bad).await.is_err(), "{bad}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn an_untracked_symlink_is_not_followed() {
+        let d = repo_with_commit();
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(outside.path().join("secret"), "token").unwrap();
+        std::os::unix::fs::symlink(outside.path().join("secret"), d.path().join("link")).unwrap();
+        let f = file_diff(d.path(), "link").await.unwrap();
+        assert!(
+            f.hunks
+                .iter()
+                .all(|h| h.lines.iter().all(|l| l.text != "token"))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_staged_rename_is_two_files() {
+        let d = repo_with_commit();
+        std::fs::write(d.path().join("old.txt"), "same\ntext\nhere\n").unwrap();
+        git(d.path(), &["add", "-A"]);
+        git(d.path(), &["commit", "-q", "-m", "o"]);
+        git(d.path(), &["mv", "old.txt", "new.txt"]);
+        let st = super::super::status(d.path()).await.unwrap().unwrap();
+        let paths: Vec<&str> = st.files.iter().map(|f| f.path.as_str()).collect();
+        assert!(
+            paths.contains(&"old.txt") && paths.contains(&"new.txt"),
+            "{paths:?}"
+        );
+        // Undoing both sides brings the old file back.
+        undo_file(d.path(), "new.txt").await.unwrap();
+        undo_file(d.path(), "old.txt").await.unwrap();
+        assert!(d.path().join("old.txt").exists());
+        assert!(!d.path().join("new.txt").exists());
+    }
+
+    #[tokio::test]
+    async fn files_in_a_new_folder_are_listed_one_by_one() {
+        let d = repo_with_commit();
+        std::fs::create_dir(d.path().join("newdir")).unwrap();
+        std::fs::write(d.path().join("newdir/a.txt"), "a\n").unwrap();
+        let st = super::super::status(d.path()).await.unwrap().unwrap();
+        assert!(st.files.iter().any(|f| f.path == "newdir/a.txt"));
+    }
+
+    #[tokio::test]
+    async fn the_message_diff_covers_only_kept_changes_when_some_are_kept() {
+        let d = two_edits();
+        std::fs::write(d.path().join("other.txt"), "unkept\n").unwrap();
+        let f = file_diff(d.path(), "n.txt").await.unwrap();
+        apply(d.path(), &f.hunks[0].patch, Action::Keep)
+            .await
+            .unwrap();
+        let text = super::super::diff_for_message(d.path()).await.unwrap();
+        assert!(text.contains("+one"));
+        assert!(!text.contains("twenty-five") && !text.contains("unkept"));
     }
 }
