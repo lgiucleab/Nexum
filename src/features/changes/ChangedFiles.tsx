@@ -9,8 +9,14 @@ import { cn } from "../../lib/cn";
 /** Text color per status letter: additions green, deletions red, the rest amber. */
 const COLOR: Record<string, string> = { A: "text-green", "?": "text-green", D: "text-red" };
 
-/** One row per file. Paths use `/` on every OS (git's own separator). */
-export function ChangedFiles({ files }: { files: ChangedFile[] }) {
+/** One row per file; clicking one calls `onOpen`. Paths use `/` on every OS (git's own separator). */
+export function ChangedFiles({
+  files,
+  onOpen,
+}: {
+  files: ChangedFile[];
+  onOpen?: (path: string) => void;
+}) {
   const { t } = useTranslation();
   return (
     <ul className="flex flex-col">
@@ -19,8 +25,12 @@ export function ChangedFiles({ files }: { files: ChangedFile[] }) {
         return (
           <li
             key={f.path}
-            className="flex items-center gap-2 px-3.5 py-1 text-[12.5px]"
+            className={cn(
+              "flex items-center gap-2 px-3.5 py-1 text-[12.5px]",
+              onOpen && "cursor-pointer hover:bg-panel2",
+            )}
             title={f.path}
+            onClick={onOpen && (() => onOpen(f.path))}
           >
             <span className="truncate">{f.path.slice(cut + 1)}</span>
             {cut > 0 && (

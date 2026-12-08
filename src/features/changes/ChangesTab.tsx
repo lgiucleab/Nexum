@@ -35,7 +35,7 @@ function Changes({ target }: { target: GitTarget }) {
   const sessionId = "sessionId" in target ? target.sessionId : null;
   const session = useApp((s) => (sessionId ? findSession(s, sessionId) : undefined));
   const projectId = session?.projectId ?? ("projectId" in target ? target.projectId : null);
-  const { refreshGit, commit, pull, push, initGit, writeMessage } = useApp(
+  const { refreshGit, commit, pull, push, initGit, writeMessage, openReview } = useApp(
     useShallow((s) => ({
       refreshGit: s.refreshGit,
       commit: s.commit,
@@ -43,6 +43,7 @@ function Changes({ target }: { target: GitTarget }) {
       push: s.push,
       initGit: s.initGit,
       writeMessage: s.writeMessage,
+      openReview: s.openReview,
     })),
   );
   const [message, setMessage] = useState("");
@@ -119,7 +120,8 @@ function Changes({ target }: { target: GitTarget }) {
           className="flex flex-1 items-center justify-center gap-1.5 rounded-[7px] bg-amber px-2.5 py-1 text-[12px] font-semibold text-on-amber disabled:opacity-40"
         >
           <CheckIcon />
-          {t("changes.commit")}
+          {/* Kept (staged) changes are all a commit takes once there are any. */}
+          {t(st.files.some((f) => f.staged) ? "changes.commitKept" : "changes.commit")}
         </button>
         {session && (
           <button
@@ -142,9 +144,18 @@ function Changes({ target }: { target: GitTarget }) {
       <div className="flex items-center gap-1 px-3.5 pt-2 pb-1 text-[12px] text-dim">
         <ChevronIcon className="rotate-90" />
         {t("changes.changeCount", { count: st.files.length })}
+        {st.files.length > 0 && (
+          <button
+            type="button"
+            onClick={() => void openReview(target)}
+            className={`${BUTTON} ml-auto py-0.5`}
+          >
+            {t("review.open")}
+          </button>
+        )}
       </div>
       {st.files.length > 0 ? (
-        <ChangedFiles files={st.files} />
+        <ChangedFiles files={st.files} onOpen={(path) => void openReview(target, path)} />
       ) : (
         <p className="px-3.5 py-1 text-[12px] text-faint">{t("changes.noChanges")}</p>
       )}
