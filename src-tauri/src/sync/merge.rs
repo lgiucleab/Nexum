@@ -192,12 +192,10 @@ fn merge_project(c: &Connection, local: Uuid, remote: Uuid) -> rusqlite::Result<
             params![l, r, now],
         )?;
     }
-    for table in ["permission_rules", "queue_items"] {
-        c.execute(
-            &format!("UPDATE {table} SET project_id = ?2 WHERE project_id = ?1"),
-            params![l, r],
-        )?;
-    }
+    c.execute(
+        "UPDATE permission_rules SET project_id = ?2 WHERE project_id = ?1",
+        params![l, r],
+    )?;
     outbox::enqueue(c, local, RecordKind::Project, true)?;
     c.execute("DELETE FROM projects WHERE id = ?1", [&l])?;
     // After the delete: `path` is UNIQUE, and the local row held it.
@@ -224,12 +222,10 @@ fn merge_account(c: &Connection, local: Uuid, remote: Uuid) -> rusqlite::Result<
         "UPDATE sessions SET account_id = ?2, updated_at = ?3 WHERE account_id = ?1",
         params![l, r, now_ms()],
     )?;
-    for table in ["usage_snapshots", "queue_items"] {
-        c.execute(
-            &format!("UPDATE {table} SET account_id = ?2 WHERE account_id = ?1"),
-            params![l, r],
-        )?;
-    }
+    c.execute(
+        "UPDATE usage_snapshots SET account_id = ?2 WHERE account_id = ?1",
+        params![l, r],
+    )?;
     // A package installed on both stays once; the leftover goes with `local`.
     c.execute(
         "UPDATE OR IGNORE market_installs SET account_id = ?2 WHERE account_id = ?1",
@@ -256,6 +252,7 @@ pub fn enqueue_existing(c: &Connection) -> rusqlite::Result<()> {
         ("messages", RecordKind::Message),
         ("commands", RecordKind::Command),
         ("layouts", RecordKind::Layout),
+        ("queue_items", RecordKind::QueueItem),
     ] {
         let ids: Vec<String> = c
             .prepare(&format!("SELECT id FROM {table}"))?

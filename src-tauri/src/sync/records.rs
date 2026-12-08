@@ -142,6 +142,18 @@ struct LayoutFields {
     panes: serde_json::Value,
 }
 
+/// Queued prompt body. `origin_device` is the device that queued it, which
+/// sends it first.
+#[derive(Serialize, Deserialize)]
+struct QueueItemFields {
+    session_id: Uuid,
+    prompt: String,
+    run_after: i64,
+    window: String,
+    created_at: i64,
+    origin_device: Uuid,
+}
+
 /// A parked record, kept in `sync_state` as JSON.
 #[derive(Serialize, Deserialize)]
 struct Parked {
@@ -279,6 +291,25 @@ pub fn encode(
                 })
             },
         )?,
+        RecordKind::QueueItem => one(
+            conn,
+            "SELECT session_id, prompt, run_after, window, created_at, origin_device
+             FROM queue_items WHERE id = ?1",
+            id,
+            |r| {
+                Ok(QueueItemFields {
+                    session_id: uuid_at(r, 0)?,
+                    prompt: r.get(1)?,
+                    run_after: r.get(2)?,
+                    window: r.get(3)?,
+                    created_at: r.get(4)?,
+                    origin_device: match r.get::<_, Option<String>>(5)? {
+                        Some(s) => uuid_from(&s)?,
+                        None => this_device,
+                    },
+                })
+            },
+        )?,
         RecordKind::TrustList | RecordKind::EpochKeys | RecordKind::Unknown => {
             return Err(SyncError::Invalid(format!("{kind:?} is not a row record")));
         }
@@ -304,6 +335,7 @@ pub fn version(conn: &Connection, id: Uuid, kind: RecordKind) -> rusqlite::Resul
         RecordKind::Message => ("messages", "created_at"),
         RecordKind::Command => ("commands", "updated_at"),
         RecordKind::Layout => ("layouts", "updated_at"),
+        RecordKind::QueueItem => ("queue_items", "updated_at"),
         RecordKind::TrustList | RecordKind::EpochKeys | RecordKind::Unknown => return Ok(None),
     };
     conn.query_row(
@@ -327,8 +359,8 @@ pub fn encode_deleted(kind: RecordKind, updated_at: i64) -> Body {
 }
 
 /// The synced children of record `id` whose deletion markers must go out
-/// with its own: a project's sessions, their messages, its commands and
-/// layout; a session's messages. Read before the delete, since the cascade
+/// with its own: a project's sessions, their messages and queued prompts, its
+/// commands and layout; a session's messages and queued prompts. Read before the delete, since the cascade
 /// destroys the rows and with them the only record of their ids.
 pub fn children(
     conn: &Connection,
@@ -341,9 +373,14 @@ pub fn children(
              UNION ALL SELECT m.id, 'message' FROM messages m
                  JOIN sessions s ON s.id = m.session_id WHERE s.project_id = ?1
              UNION ALL SELECT id, 'command' FROM commands WHERE project_id = ?1
-             UNION ALL SELECT id, 'layout' FROM layouts WHERE project_id = ?1"
+             UNION ALL SELECT id, 'layout' FROM layouts WHERE project_id = ?1
+             UNION ALL SELECT q.id, 'queue_item' FROM queue_items q
+                 JOIN sessions s ON s.id = q.session_id WHERE s.project_id = ?1"
         }
-        RecordKind::Session => "SELECT id, 'message' FROM messages WHERE session_id = ?1",
+        RecordKind::Session => {
+            "SELECT id, 'message' FROM messages WHERE session_id = ?1
+             UNION ALL SELECT id, 'queue_item' FROM queue_items WHERE session_id = ?1"
+        }
         _ => return Ok(Vec::new()),
     };
     let mut st = conn.prepare(sql)?;
@@ -389,6 +426,7 @@ pub fn apply(
             RecordKind::Message => fields(&body).map(|f| put_message(conn, id, f)),
             RecordKind::Command => fields(&body).map(|f| put_command(conn, id, t, f)),
             RecordKind::Layout => fields(&body).map(|f| put_layout(conn, id, t, f)),
+            RecordKind::QueueItem => fields(&body).map(|f| put_queue_item(conn, id, t, f)),
             RecordKind::TrustList | RecordKind::EpochKeys => {
                 return Err(SyncError::Invalid(format!(
                     "{:?} is applied by sync::keys",
@@ -493,7 +531,13 @@ fn delete(conn: &Connection, id: Uuid) -> Result<Applied, SyncError> {
         return Ok(Applied::Hidden);
     }
     for table in [
-        "accounts", "projects", "sessions", "messages", "commands", "layouts",
+        "accounts",
+        "projects",
+        "sessions",
+        "messages",
+        "commands",
+        "layouts",
+        "queue_items",
     ] {
         if conn.execute(
             &format!("DELETE FROM {table} WHERE id = ?1"),
@@ -707,5 +751,40 @@ fn put_layout(conn: &Connection, id: Uuid, t: i64, f: LayoutFields) -> Result<Ap
         "INSERT INTO layouts (id, project_id, kind, panes_json, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)",
         params![id, project, f.kind, f.panes.to_string(), t],
     )?;
+    Ok(Applied::Written)
+}
+
+/// Inserts or updates a queued prompt; parked until its session is here.
+fn put_queue_item(
+    conn: &Connection,
+    id: Uuid,
+    t: i64,
+    f: QueueItemFields,
+) -> Result<Applied, SyncError> {
+    if !exists(conn, "sessions", f.session_id)? {
+        return Ok(Applied::Orphaned);
+    }
+    match local_stamp(conn, "queue_items", id)? {
+        Some(local) if local >= t => return Ok(Applied::Unchanged),
+        Some(_) => conn.execute(
+            "UPDATE queue_items SET prompt = ?2, run_after = ?3, window = ?4, updated_at = ?5
+             WHERE id = ?1",
+            params![id.to_string(), f.prompt, f.run_after, f.window, t],
+        )?,
+        None => conn.execute(
+            "INSERT INTO queue_items (id, session_id, prompt, run_after, window, origin_device,
+                 created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                id.to_string(),
+                f.session_id.to_string(),
+                f.prompt,
+                f.run_after,
+                f.window,
+                f.origin_device.to_string(),
+                f.created_at,
+                t
+            ],
+        )?,
+    };
     Ok(Applied::Written)
 }

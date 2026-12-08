@@ -18,6 +18,8 @@ pub enum RecordKind {
     Message,
     Command,
     Layout,
+    /// A prompt queued until a limit resets (`crate::queue`).
+    QueueItem,
     /// The signed device trust list.
     TrustList,
     /// The per-epoch sync keys (see `sync::keys::EpochKeys`).

@@ -12,6 +12,7 @@ pub mod market;
 pub mod market_commands;
 pub mod process;
 pub mod projects;
+pub mod queue;
 pub mod sessions;
 pub mod storage;
 pub mod sync;

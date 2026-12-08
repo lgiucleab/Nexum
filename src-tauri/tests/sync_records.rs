@@ -11,7 +11,7 @@ use nexum_lib::storage::Db;
 use nexum_lib::sync::SyncError;
 use nexum_lib::sync::outbox::{self, RecordKind};
 use nexum_lib::sync::records::{self, Applied, Body, RemoteRecord};
-use nexum_lib::{accounts, projects};
+use nexum_lib::{accounts, projects, queue};
 use std::path::Path;
 use uuid::Uuid;
 
@@ -520,4 +520,59 @@ fn projects_rename(d: &Device, id: Uuid, name: &str, updated_at: i64) {
         )
     })
     .unwrap();
+}
+
+#[test]
+fn queued_prompt_syncs_after_its_session_and_keeps_its_origin() {
+    let (a, b) = (Device::new(), Device::new());
+    let s = a.session();
+    let q = queue::add(&a.db, s.id, "add tests", 1_800_000_000_000, "five_hour").unwrap();
+    // Its session isn't on b yet: parked, not lost.
+    assert_eq!(a.ship(&b, q.id, RecordKind::QueueItem), Applied::Orphaned);
+    a.ship(&b, s.project_id, RecordKind::Project);
+    a.ship(&b, s.account_id, RecordKind::Account);
+    a.ship(&b, s.id, RecordKind::Session);
+    b.db.tx(|c| Ok(records::retry_orphans(c, b.dir.path())))
+        .unwrap()
+        .unwrap();
+    let got = queue::list(&b.db).unwrap();
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0].prompt, "add tests");
+    assert_eq!(got[0].run_after, 1_800_000_000_000);
+    assert_eq!(got[0].window, "five_hour");
+    // Made on a: here it's another device's.
+    assert_eq!(got[0].origin_device, Some(a.id));
+    assert_eq!(queue::list(&a.db).unwrap()[0].origin_device, None);
+}
+
+#[test]
+fn deleting_a_session_lists_its_queued_prompts() {
+    let a = Device::new();
+    let s = a.session();
+    let q = queue::add(&a.db, s.id, "later", 1, "seven_day").unwrap();
+    let kids =
+        a.db.with(|conn| records::children(conn, s.id, RecordKind::Session))
+            .unwrap();
+    assert!(kids.contains(&(q.id, RecordKind::QueueItem)));
+    let of_project =
+        a.db.with(|conn| records::children(conn, s.project_id, RecordKind::Project))
+            .unwrap();
+    assert!(of_project.contains(&(q.id, RecordKind::QueueItem)));
+}
+
+#[test]
+fn a_queue_deletion_marker_removes_the_item() {
+    let (a, b) = (Device::new(), Device::new());
+    let s = a.session();
+    for (id, kind) in [
+        (s.project_id, RecordKind::Project),
+        (s.account_id, RecordKind::Account),
+        (s.id, RecordKind::Session),
+    ] {
+        a.ship(&b, id, kind);
+    }
+    let q = queue::add(&a.db, s.id, "later", 1, "five_hour").unwrap();
+    a.ship(&b, q.id, RecordKind::QueueItem);
+    assert_eq!(b.delete(q.id), Applied::Deleted);
+    assert!(queue::list(&b.db).unwrap().is_empty());
 }
