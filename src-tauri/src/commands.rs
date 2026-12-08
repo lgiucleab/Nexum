@@ -866,6 +866,156 @@ pub async fn review_file(
     Ok(())
 }
 
+/// A session's worktree branch, its folder and its project's folder; fails
+/// for a session without its own worktree or with uncommitted work there.
+async fn worktree_parts(
+    ready: &Ready,
+    session_id: Uuid,
+) -> Result<(String, PathBuf, PathBuf), ApiError> {
+    let session =
+        sessions::get(&ready.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+    let (Some(path), Some(branch)) = (session.worktree_path, session.branch) else {
+        return Err(ApiError::new(
+            "git.no_worktree",
+            "the session has no worktree",
+        ));
+    };
+    let clean = git::status(&path)
+        .await?
+        .is_some_and(|s| s.files.is_empty());
+    if !clean {
+        return Err(ApiError::new(
+            "git.uncommitted",
+            "commit the worktree's changes first",
+        ));
+    }
+    Ok((branch, path, project_dir(ready, session.project_id)?))
+}
+
+/// Merges a session's worktree branch into the project folder's branch;
+/// true when it stopped on conflicts.
+#[tauri::command]
+pub async fn git_merge_worktree(
+    state: State<'_, AppState>,
+    session_id: Uuid,
+) -> Result<bool, ApiError> {
+    let (branch, _, project) = worktree_parts(state.ready()?, session_id).await?;
+    Ok(git::merge::merge(&project, &branch).await?)
+}
+
+/// Pushes a session's worktree branch and opens a PR into the project
+/// folder's branch with gh; returns the PR's URL.
+#[tauri::command]
+pub async fn git_open_pr(state: State<'_, AppState>, session_id: Uuid) -> Result<String, ApiError> {
+    let (branch, path, project) = worktree_parts(state.ready()?, session_id).await?;
+    let base = git::status(&project)
+        .await?
+        .and_then(|s| s.branch)
+        .ok_or_else(|| {
+            ApiError::new(
+                "git.detached",
+                "the project folder has no branch checked out",
+            )
+        })?;
+    Ok(git::pr::open(&path, &branch, &base).await?)
+}
+
+/// Pulls with a merge when a fast-forward isn't possible; true on conflicts.
+#[tauri::command]
+pub async fn git_pull_merge(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+) -> Result<bool, ApiError> {
+    let dir = git_dir(state.ready()?, session_id, project_id)?;
+    Ok(git::merge::pull_merge(&dir).await?)
+}
+
+/// Finishes (`abort` false: commits) or aborts the merge in progress.
+#[tauri::command]
+pub async fn git_merge_end(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    abort: bool,
+) -> Result<(), ApiError> {
+    let dir = git_dir(state.ready()?, session_id, project_id)?;
+    if abort {
+        git::merge::abort(&dir).await?;
+    } else {
+        git::merge::finish(&dir).await?;
+    }
+    Ok(())
+}
+
+/// One conflicted file's parts.
+#[tauri::command]
+pub async fn conflict_file(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    path: String,
+) -> Result<git::merge::ConflictFile, ApiError> {
+    let dir = git_dir(state.ready()?, session_id, project_id)?;
+    Ok(git::merge::conflict_file(&dir, &path).await?)
+}
+
+/// Resolves conflict `index` of a file (or, with no index, the whole file)
+/// with one side.
+#[tauri::command]
+pub async fn conflict_resolve(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    path: String,
+    index: Option<usize>,
+    seen: Option<git::merge::Seen>,
+    side: git::merge::Side,
+) -> Result<(), ApiError> {
+    let dir = git_dir(state.ready()?, session_id, project_id)?;
+    match index {
+        Some(i) => git::merge::resolve(&dir, &path, i, seen, side).await?,
+        None => git::merge::resolve_file(&dir, &path, side).await?,
+    }
+    Ok(())
+}
+
+/// Opens a web link (a PR) in the default browser; only https.
+#[tauri::command]
+pub fn open_link(app: tauri::AppHandle, url: String) -> Result<(), ApiError> {
+    use tauri_plugin_opener::OpenerExt;
+    if !url.starts_with("https://") {
+        return Err(ApiError::new("command.bad_link", "only https links open"));
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| ApiError::new("unknown", e.to_string()))
+}
+
+/// Marks a conflicted file resolved as it is now.
+#[tauri::command]
+pub async fn conflict_mark_resolved(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    path: String,
+) -> Result<(), ApiError> {
+    let dir = git_dir(state.ready()?, session_id, project_id)?;
+    Ok(git::merge::mark_resolved(&dir, &path).await?)
+}
+
+/// Brings a file's conflicts back.
+#[tauri::command]
+pub async fn conflict_restart(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    path: String,
+) -> Result<(), ApiError> {
+    let dir = git_dir(state.ready()?, session_id, project_id)?;
+    Ok(git::merge::restart(&dir, &path).await?)
+}
+
 /// Makes a project's folder a git repository.
 #[tauri::command]
 pub async fn git_init(state: State<'_, AppState>, project_id: Uuid) -> Result<(), ApiError> {

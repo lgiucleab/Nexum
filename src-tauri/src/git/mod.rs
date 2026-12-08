@@ -3,6 +3,8 @@
 //! and has a timeout, so a missing login or a dead remote fails instead of
 //! hanging.
 
+pub mod merge;
+pub mod pr;
 pub mod review;
 pub mod status;
 pub mod worktree;
@@ -36,6 +38,8 @@ pub enum GitError {
     Timeout,
     #[error("nothing to commit")]
     NoChanges,
+    #[error("the GitHub CLI (gh) is not installed or not on PATH")]
+    GhMissing,
 }
 
 impl GitError {
@@ -47,6 +51,7 @@ impl GitError {
             Self::Failed(_) => "git.failed",
             Self::Timeout => "git.timeout",
             Self::NoChanges => "git.no_changes",
+            Self::GhMissing => "gh.missing",
         }
     }
 }
@@ -82,6 +87,8 @@ where
         .current_dir(dir)
         // A missing login fails with git's message instead of waiting on a prompt.
         .env("GIT_TERMINAL_PROMPT", "0")
+        // The same for gh (Open PR).
+        .env("GH_PROMPT_DISABLED", "1")
         // Reads must not take the index lock a running agent may need.
         .env("GIT_OPTIONAL_LOCKS", "0")
         // English, stable output for the parsers.
@@ -90,7 +97,7 @@ where
 }
 
 /// Runs `program` (git) and returns stdout; `stdin` is written to it when given.
-async fn run_full(
+pub(super) async fn run_full(
     program: &OsStr,
     dir: &Path,
     args: &[&OsStr],
@@ -167,7 +174,10 @@ pub async fn status(dir: &Path) -> Result<Option<GitStatus>, GitError> {
     )
     .await
     {
-        Ok(out) => Ok(Some(status::parse(&out))),
+        Ok(out) => Ok(Some(GitStatus {
+            merging: merge::merging(dir).await,
+            ..status::parse(&out)
+        })),
         Err(GitError::NotRepo) => Ok(None),
         Err(e) => Err(e),
     }

@@ -1,5 +1,5 @@
 /** Tests for the worktree card and its delete confirmation. */
-import { fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Session } from "../../lib/api";
 
@@ -62,4 +62,59 @@ test("a session sharing the folder with an active one gets the warning card", ()
   });
   render(<WorktreeCard sessionId="s1" />);
   expect(screen.getByText(/same files/)).toBeInTheDocument();
+});
+
+const clean = {
+  branch: "nexum/sidebar-layout",
+  upstream: null,
+  ahead: 0,
+  behind: 0,
+  hasCommits: true,
+  files: [],
+  merging: null,
+};
+
+test("a committed worktree offers Open PR and Merge into the project's branch", async () => {
+  const openPr = vi.fn(async () => {});
+  const mergeWorktree = vi.fn(async () => {});
+  useApp.setState({
+    sessions: { p1: [session({})] },
+    git: { "s:s1": clean, "p:p1": { ...clean, branch: "main" } },
+    openPr,
+    mergeWorktree,
+  });
+  render(<WorktreeCard sessionId="s1" />);
+  fireEvent.click(screen.getByRole("button", { name: "Open PR" }));
+  // One landing action at a time: Merge waits for Open PR to finish.
+  const merge = screen.getByRole("button", { name: "Merge into main" });
+  await waitFor(() => expect(merge).toBeEnabled());
+  fireEvent.click(merge);
+  expect(openPr).toHaveBeenCalledWith("s1");
+  expect(mergeWorktree).toHaveBeenCalledWith("s1");
+});
+
+test("uncommitted work disables both; an opened PR shows its link", () => {
+  useApp.setState({
+    sessions: { p1: [session({})] },
+    git: {
+      "s:s1": { ...clean, files: [{ path: "a", code: "M", staged: false, unstaged: true }] },
+    },
+    prUrls: { s1: "https://github.com/o/r/pull/7" },
+  });
+  render(<WorktreeCard sessionId="s1" />);
+  expect(screen.getByRole("button", { name: "Merge into the project" })).toBeDisabled();
+  // With a PR open, the card links to it instead of offering another.
+  expect(screen.getByRole("button", { name: /PR open on GitHub/ })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Open PR" })).toBeNull();
+});
+
+test("merging waits while another chat works in the project folder", () => {
+  useApp.setState({
+    sessions: {
+      p1: [session({}), session({ id: "s2", worktreePath: null, branch: null, status: "running" })],
+    },
+    git: { "s:s1": clean, "p:p1": { ...clean, branch: "main" } },
+  });
+  render(<WorktreeCard sessionId="s1" />);
+  expect(screen.getByRole("button", { name: "Merge into main" })).toBeDisabled();
 });

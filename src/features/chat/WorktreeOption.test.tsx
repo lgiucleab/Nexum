@@ -17,6 +17,7 @@ const repo: GitStatus = {
   ahead: 0,
   behind: 0,
   hasCommits: true,
+  merging: null,
   files: [],
 };
 const running: Session = {

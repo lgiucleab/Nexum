@@ -26,7 +26,8 @@
       "in_use": "This account still has sessions. Delete them first."
     },
     "command": {
-      "empty": "The command is empty."
+      "empty": "The command is empty.",
+      "bad_link": "Only https links can be opened."
     },
     "market": {
       "invalid_id": "That name can't be used.",
@@ -43,7 +44,10 @@
       "failed": "Git couldn't do that.",
       "timeout": "Git took too long and was stopped.",
       "empty_message": "Write a commit message first.",
-      "no_changes": "There are no changes to commit."
+      "no_changes": "There are no changes to commit.",
+      "no_worktree": "This session has no worktree of its own.",
+      "uncommitted": "Commit the worktree's changes first.",
+      "detached": "The project folder has no branch checked out."
     },
     "sync": {
       "signed_out": "You're signed out of your Nexum account. Sign in again to sync.",
@@ -59,6 +63,9 @@
     },
     "clients": {
       "no_method": "No install method works here without admin rights. Follow the steps instead."
+    },
+    "gh": {
+      "missing": "The GitHub CLI (gh) isn't installed, or Nexum can't find it. Install it, then run gh auth login in a Nexum terminal."
     }
   },
   "clients": {
@@ -274,7 +281,20 @@
       "?": "Untracked"
     },
     "clean": "clean",
-    "commitKept": "Commit kept changes"
+    "commitKept": "Commit kept changes",
+    "openPr": "Open PR",
+    "opening": "Opening…",
+    "mergeInto": "Merge into {{branch}}",
+    "mergeIntoProject": "Merge into the project",
+    "prOpen": "PR open on GitHub",
+    "commitFirst": "Commit the worktree's changes first.",
+    "merging": "Merging {{from}} → {{into}}",
+    "conflicts_one": "{{count}} file with conflicts",
+    "conflicts_other": "{{count}} files with conflicts",
+    "resolve": "Resolve conflicts",
+    "abortMerge": "Abort merge",
+    "pullMerge": "Pull and merge",
+    "projectBusy": "Another chat is working in the project folder."
   },
   "market": {
     "title": "Plugins",
@@ -573,6 +593,22 @@
     "discard": "Discard",
     "send": "Send to {{title}}",
     "sendNeedsChat": "Comments can be sent from a chat made on this device.",
-    "promptIntro": "Review comments on your changes. Address each one:"
+    "promptIntro": "Review comments on your changes. Address each one:",
+    "merging": "Merging {{from}} into {{into}}",
+    "finishMerge": "Finish merge",
+    "abortMerge": "Abort merge",
+    "conflictsLeft_one": "{{count}} conflict left",
+    "conflictsLeft_other": "{{count}} conflicts left",
+    "conflict": "Conflict",
+    "use": "Use {{side}}",
+    "useBoth": "Use both",
+    "base": "common base",
+    "startOver": "Start over",
+    "wholeFile": "This file can't be shown line by line (binary, too big, or deleted on one side). Keep one side:",
+    "askResolve": "Ask {{title}} to resolve",
+    "resolvePrompt": "Merging {{from}} into {{into}} stopped on conflicts in {{folder}}. Resolve the conflict markers in these files, keeping what both sides meant, and don't commit:\n{{files}}",
+    "conflictFiles": "Conflicts",
+    "mergedFiles": "Merged cleanly",
+    "markResolved": "Mark resolved"
   }
 }

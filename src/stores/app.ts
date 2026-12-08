@@ -19,7 +19,9 @@ import type {
   GitTarget,
   PermissionDecision,
   ChunkAction,
+  ConflictFile,
   FileDiff,
+  Side,
   Project,
   QueueItem,
   QueueWindow,
@@ -101,7 +103,16 @@ export type State = {
    * already made (so a retry neither waits for nor pays another summary).
    */
   /** The Review screen: its folder, the selected file and that file's chunks. */
-  review: { target: GitTarget; path: string | null; diff: FileDiff | null } | null;
+  review: {
+    target: GitTarget;
+    path: string | null;
+    diff: FileDiff | null;
+    /** The selected file's conflicts, when it is conflicted (code U). */
+    conflict: ConflictFile | null;
+  } | null;
+  /** The PR opened for a session's worktree branch, by session id. */
+  // shortcut: in memory only, lost on restart; upgrade by asking `gh pr view` when the card shows.
+  prUrls: Record<string, string>;
   /** Review comments not sent yet, per target (`targetKey`). */
   reviewComments: Record<string, ReviewComment[]>;
   queueRetry: Record<
@@ -195,6 +206,20 @@ export type Actions = {
   discardComments(): void;
   /** Sends the comments to the reviewed chat as one prompt; clears them when it went out. */
   sendComments(): Promise<void>;
+  /** Merges a session's worktree into its project folder; opens Review on conflicts. */
+  mergeWorktree(sessionId: string): Promise<void>;
+  /** Pushes a session's worktree branch and opens a PR with gh. */
+  openPr(sessionId: string): Promise<void>;
+  /** Pull with a merge commit; opens Review on conflicts. */
+  pullMerge(target: GitTarget): Promise<void>;
+  /** Resolves conflict `index` of the reviewed file (null: the whole file). */
+  resolveConflict(index: number | null, side: Side): Promise<void>;
+  /** Brings the reviewed file's conflicts back. */
+  restartConflicts(): Promise<void>;
+  /** Marks the reviewed conflicted file resolved as it is now. */
+  markResolved(): Promise<void>;
+  /** Commits (abort false) or aborts the target's merge, then leaves Review. */
+  endMerge(target: GitTarget, abort: boolean): Promise<void>;
 };
 
 /** Where the right panel's open/closed choice is kept. */
@@ -227,6 +252,7 @@ export const initialState: State = {
   queueRetry: {},
   review: null,
   reviewComments: {},
+  prUrls: {},
 };
 
 /** How long the runner waits before retrying a queued send that failed. */
@@ -962,18 +988,32 @@ export const useApp = create<State & Actions>()((set, get) => {
     },
 
     async openReview(target, path) {
-      set({ screen: "review", review: { target, path: path ?? null, diff: null } });
+      set({
+        screen: "review",
+        review: { target, path: path ?? null, diff: null, conflict: null },
+      });
       if (path) return get().selectReviewFile(path);
       await get().refreshGit(target);
       const st = get().git[targetKey(target)];
-      const first = st && st !== "loading" ? st.files[0]?.path : undefined;
+      // Mid-merge, the conflicted files are what needs looking at first.
+      const files = st && st !== "loading" ? st.files : [];
+      const first = (files.find((f) => f.code === "U") ?? files[0])?.path;
       if (first) await get().selectReviewFile(first);
     },
 
     async selectReviewFile(path) {
       const review = get().review;
       if (!review) return;
-      set({ review: { ...review, path, diff: null } });
+      set({ review: { ...review, path, diff: null, conflict: null } });
+      const st = get().git[targetKey(review.target)];
+      const conflicted =
+        st && st !== "loading" && st.files.some((f) => f.path === path && f.code === "U");
+      if (conflicted) {
+        const conflict = await attempt(() => api.conflictFile(review.target, path));
+        if (conflict && get().review?.path === path)
+          set((s) => ({ review: s.review && { ...s.review, conflict } }));
+        return;
+      }
       const diff = await attempt(() => api.reviewDiff(review.target, path));
       // Another file may have been picked meanwhile.
       if (diff && get().review?.path === path)
@@ -1029,6 +1069,70 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (comments.length === 0) return;
       if (await get().send({ sessionId: target.sessionId }, commentsPrompt(comments, i18n.t)))
         get().discardComments();
+    },
+
+    async mergeWorktree(sessionId) {
+      const session = findSession(get(), sessionId);
+      if (!session) return;
+      const target = { projectId: session.projectId };
+      let conflicts = false;
+      const ok = await gitAction({ sessionId }, async () => {
+        conflicts = await api.gitMergeWorktree(sessionId);
+      });
+      if (!ok) return;
+      await get().refreshGit(target);
+      if (conflicts) await get().openReview(target);
+    },
+
+    async openPr(sessionId) {
+      let url = "";
+      const ok = await gitAction({ sessionId }, async () => {
+        url = await api.gitOpenPr(sessionId);
+      });
+      if (ok) set((s) => ({ prUrls: { ...s.prUrls, [sessionId]: url } }));
+    },
+
+    async pullMerge(target) {
+      let conflicts = false;
+      const ok = await gitAction(target, async () => {
+        conflicts = await api.gitPullMerge(target);
+      });
+      if (ok && conflicts) await get().openReview(target);
+    },
+
+    async resolveConflict(index, side) {
+      const review = get().review;
+      if (!review?.path) return;
+      const path = review.path;
+      const conflicts = review.conflict?.segments.filter((x) => x.kind === "conflict") ?? [];
+      const shown = index === null ? undefined : conflicts[index];
+      const seen: [string[], string[]] | null =
+        shown?.kind === "conflict" ? [shown.ours, shown.theirs] : null;
+      await gitAction(review.target, () =>
+        api.conflictResolve(review.target, path, index, seen, side),
+      );
+      await get().selectReviewFile(path);
+    },
+
+    async restartConflicts() {
+      const review = get().review;
+      if (!review?.path) return;
+      const path = review.path;
+      await gitAction(review.target, () => api.conflictRestart(review.target, path));
+      await get().selectReviewFile(path);
+    },
+
+    async markResolved() {
+      const review = get().review;
+      if (!review?.path) return;
+      const path = review.path;
+      await gitAction(review.target, () => api.conflictMarkResolved(review.target, path));
+      await get().selectReviewFile(path);
+    },
+
+    async endMerge(target, abort) {
+      if ((await gitAction(target, () => api.gitMergeEnd(target, abort))) && get().review)
+        get().closeReview();
     },
   };
 });

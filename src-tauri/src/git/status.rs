@@ -27,6 +27,8 @@ pub struct GitStatus {
     /// False before the first commit (worktrees need one).
     pub has_commits: bool,
     pub files: Vec<ChangedFile>,
+    /// What is being merged in (branch name), while a merge is in progress.
+    pub merging: Option<String>,
 }
 
 /// The letter shown for an entry's `XY` pair: the working-tree change if

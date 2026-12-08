@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import en from "../../i18n/en.json";
-import type { FileDiff } from "../../lib/api";
+import type { ConflictFile, FileDiff } from "../../lib/api";
 import { initialState, useApp } from "../../stores/app";
 import { ReviewScreen } from "./ReviewScreen";
 
@@ -44,7 +44,7 @@ beforeEach(() => {
     ...initialState,
     ...actions,
     screen: "review",
-    review: { target: { projectId: "p1" }, path: "src/a.rs", diff },
+    review: { target: { projectId: "p1" }, path: "src/a.rs", diff, conflict: null },
     git: {
       "p:p1": {
         branch: "main",
@@ -52,6 +52,7 @@ beforeEach(() => {
         ahead: 0,
         behind: 0,
         hasCommits: true,
+        merging: null,
         files: [
           { path: "src/a.rs", code: "M", staged: true, unstaged: true },
           { path: "src/done.rs", code: "M", staged: true, unstaged: false },
@@ -114,4 +115,68 @@ test("chunk buttons are disabled while an action runs", async () => {
   await vi.waitFor(() =>
     expect(screen.getByRole("button", { name: en.review.keep })).toBeEnabled(),
   );
+});
+
+/** The project folder mid-merge: a.txt conflicted, b.txt merged cleanly. */
+const midMerge = (conflict: ConflictFile) => {
+  const resolveConflict = vi.fn(async () => {});
+  const endMerge = vi.fn(async () => {});
+  useApp.setState({
+    resolveConflict,
+    endMerge,
+    review: { target: { projectId: "p1" }, path: "a.txt", diff: null, conflict },
+    git: {
+      "p:p1": {
+        branch: "main",
+        upstream: null,
+        ahead: 0,
+        behind: 0,
+        hasCommits: true,
+        merging: "nexum/x",
+        files: [
+          { path: "b.txt", code: "A", staged: true, unstaged: false },
+          { path: "a.txt", code: "U", staged: true, unstaged: true },
+        ],
+      },
+    },
+  });
+  return { resolveConflict, endMerge };
+};
+
+test("a conflict shows both sides and the base, and a side resolves it", async () => {
+  const { resolveConflict } = midMerge({
+    path: "a.txt",
+    segments: [
+      { kind: "text", lines: ["a"] },
+      { kind: "conflict", ours: ["mine"], base: ["old"], theirs: ["yours"] },
+    ],
+  });
+  render(<ReviewScreen />);
+  expect(screen.getByText("Merging nexum/x into main")).toBeInTheDocument();
+  expect(screen.getByText("mine")).toBeInTheDocument();
+  expect(screen.getByText("old")).toBeInTheDocument();
+  expect(screen.getByText("yours")).toBeInTheDocument();
+  // Conflicted files come first in the list.
+  const names = screen.getAllByRole("button", { name: /\.txt/ }).map((b) => b.textContent);
+  expect(names[0]).toContain("a.txt");
+  await userEvent.click(screen.getByRole("button", { name: "Use nexum/x" }));
+  expect(resolveConflict).toHaveBeenCalledWith(0, "theirs");
+  // Finish waits until no file is conflicted.
+  expect(screen.getByRole("button", { name: "Finish merge" })).toBeDisabled();
+});
+
+test("a file without markers resolves whole", async () => {
+  const { resolveConflict } = midMerge({ path: "a.txt", segments: [] });
+  render(<ReviewScreen />);
+  await userEvent.click(screen.getByRole("button", { name: "Use main" }));
+  expect(resolveConflict).toHaveBeenCalledWith(null, "ours");
+});
+
+test("a conflicted file can be marked resolved as it is", async () => {
+  midMerge({ path: "a.txt", segments: [] });
+  const markResolved = vi.fn(async () => {});
+  useApp.setState({ markResolved });
+  render(<ReviewScreen />);
+  await userEvent.click(screen.getByRole("button", { name: "Mark resolved" }));
+  expect(markResolved).toHaveBeenCalled();
 });

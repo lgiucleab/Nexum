@@ -26,7 +26,8 @@
       "in_use": "Esta cuenta aún tiene sesiones. Elimínalas primero."
     },
     "command": {
-      "empty": "El comando está vacío."
+      "empty": "El comando está vacío.",
+      "bad_link": "Solo se pueden abrir enlaces https."
     },
     "market": {
       "invalid_id": "Ese nombre no se puede usar.",
@@ -43,7 +44,10 @@
       "failed": "Git no pudo hacerlo.",
       "timeout": "Git tardó demasiado y se detuvo.",
       "empty_message": "Escribe primero un mensaje de commit.",
-      "no_changes": "No hay cambios para hacer commit."
+      "no_changes": "No hay cambios para hacer commit.",
+      "no_worktree": "Esta sesión no tiene worktree propio.",
+      "uncommitted": "Haz commit de los cambios del worktree primero.",
+      "detached": "La carpeta del proyecto no tiene ninguna rama activa."
     },
     "sync": {
       "signed_out": "Cerraste sesión en tu cuenta de Nexum. Vuelve a iniciar sesión para sincronizar.",
@@ -59,6 +63,9 @@
     },
     "clients": {
       "no_method": "Ningún método de instalación funciona aquí sin permisos de administrador. Sigue los pasos."
+    },
+    "gh": {
+      "missing": "La CLI de GitHub (gh) no está instalada o Nexum no la encuentra. Instálala y ejecuta gh auth login en una terminal de Nexum."
     }
   },
   "clients": {
@@ -274,7 +281,20 @@
       "?": "Sin seguimiento"
     },
     "clean": "sin cambios",
-    "commitKept": "Hacer commit de lo aceptado"
+    "commitKept": "Hacer commit de lo aceptado",
+    "openPr": "Abrir PR",
+    "opening": "Abriendo…",
+    "mergeInto": "Fusionar en {{branch}}",
+    "mergeIntoProject": "Fusionar en el proyecto",
+    "prOpen": "PR abierta en GitHub",
+    "commitFirst": "Haz commit de los cambios del worktree primero.",
+    "merging": "Fusionando {{from}} → {{into}}",
+    "conflicts_one": "{{count}} archivo con conflictos",
+    "conflicts_other": "{{count}} archivos con conflictos",
+    "resolve": "Resolver conflictos",
+    "abortMerge": "Cancelar fusión",
+    "pullMerge": "Pull y fusionar",
+    "projectBusy": "Otro chat está trabajando en la carpeta del proyecto."
   },
   "market": {
     "title": "Plugins",
@@ -573,6 +593,22 @@
     "discard": "Descartar",
     "send": "Enviar a {{title}}",
     "sendNeedsChat": "Los comentarios se pueden enviar desde un chat creado en este dispositivo.",
-    "promptIntro": "Comentarios de revisión sobre tus cambios. Atiende cada uno:"
+    "promptIntro": "Comentarios de revisión sobre tus cambios. Atiende cada uno:",
+    "merging": "Fusionando {{from}} en {{into}}",
+    "finishMerge": "Terminar fusión",
+    "abortMerge": "Cancelar fusión",
+    "conflictsLeft_one": "Queda {{count}} conflicto",
+    "conflictsLeft_other": "Quedan {{count}} conflictos",
+    "conflict": "Conflicto",
+    "use": "Usar {{side}}",
+    "useBoth": "Usar ambos",
+    "base": "base común",
+    "startOver": "Empezar de nuevo",
+    "wholeFile": "Este archivo no se puede mostrar línea a línea (binario, demasiado grande o borrado en un lado). Quédate con un lado:",
+    "askResolve": "Pedir a {{title}} que lo resuelva",
+    "resolvePrompt": "La fusión de {{from}} en {{into}} se detuvo por conflictos en {{folder}}. Resuelve los marcadores de conflicto de estos archivos, respetando lo que pretendía cada lado, y no hagas commit:\n{{files}}",
+    "conflictFiles": "Conflictos",
+    "mergedFiles": "Fusionados sin conflictos",
+    "markResolved": "Marcar como resuelto"
   }
 }
