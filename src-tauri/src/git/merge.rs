@@ -448,7 +448,9 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(
-            std::fs::read_to_string(d.path().join("a.txt")).unwrap(),
+            std::fs::read_to_string(d.path().join("a.txt"))
+                .unwrap()
+                .replace("\r\n", "\n"), // autocrlf on Windows checkouts
             "a\nmain\nfeature\n"
         );
         let st = super::super::status(d.path()).await.unwrap().unwrap();
@@ -480,7 +482,9 @@ mod tests {
         abort(d.path()).await.unwrap();
         assert_eq!(merging(d.path()).await, None);
         assert_eq!(
-            std::fs::read_to_string(d.path().join("a.txt")).unwrap(),
+            std::fs::read_to_string(d.path().join("a.txt"))
+                .unwrap()
+                .replace("\r\n", "\n"), // autocrlf on Windows checkouts
             "a\nmain\n"
         );
     }
