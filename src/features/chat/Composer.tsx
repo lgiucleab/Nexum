@@ -1,14 +1,23 @@
 /**
  * The message box: Enter sends, Shift+Enter adds a line. Pills choose the
  * account and worktree (new sessions only), model, effort and permission mode; the right
- * side shows context use and Send, or Stop while a reply is running.
+ * side shows context use, the clock (send later, when a limit resets) and
+ * Send, or Stop while a reply is running.
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUpIcon, BranchIcon, StopIcon } from "../../components/icons";
+import { ArrowUpIcon, BranchIcon, ClockIcon, StopIcon } from "../../components/icons";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { Tip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
-import type { Account } from "../../lib/api";
+import type { Account, QueueWindow } from "../../lib/api";
+import { sendTime } from "./format";
 import { OptionPill, type Choice } from "./OptionPill";
 
 /** The CLI start-up options the pills edit. */
@@ -36,6 +45,12 @@ export type ComposerProps = {
   onAccount: (id: string) => void;
   /** New sessions in a git repository: whether to work in a new worktree. */
   worktree?: { on: boolean; disabled: boolean; onToggle: () => void };
+  /** Existing sessions: the limit windows to queue for (`resetsAt` null = no reading). */
+  queue?: {
+    windows: { window: QueueWindow; resetsAt: number | null }[];
+    /** Queues the text; resolves false when it failed (the text is kept). */
+    onQueue: (text: string, window: QueueWindow, runAfter: number) => Promise<boolean>;
+  };
 };
 
 /** Model aliases the Claude CLI accepts; null = its default. */
@@ -119,6 +134,16 @@ export function Composer(p: ComposerProps) {
               {t("chat.context", { pct: Math.round(p.context * 100) })}
             </span>
           )}
+          {p.queue && (
+            <SendLater
+              {...p.queue}
+              account={p.account?.name ?? ""}
+              disabled={text.trim() === ""}
+              onPick={async (w, at) => {
+                if (await p.queue?.onQueue(text, w, at)) setText("");
+              }}
+            />
+          )}
           {p.running ? (
             <button
               type="button"
@@ -142,6 +167,52 @@ export function Composer(p: ComposerProps) {
         </span>
       </div>
     </div>
+  );
+}
+
+/** The clock button and its "Send when <account>'s limit resets" menu. */
+function SendLater(
+  p: NonNullable<ComposerProps["queue"]> & {
+    account: string;
+    disabled: boolean;
+    onPick: (window: QueueWindow, at: number) => void;
+  },
+) {
+  const { t, i18n } = useTranslation();
+  // Read when the menu opens: a reset already past would send at once.
+  const [now, setNow] = useState(() => Date.now());
+  return (
+    <DropdownMenu onOpenChange={(open) => open && setNow(Date.now())}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          disabled={p.disabled}
+          aria-label={t("queue.sendLater")}
+          className="grid h-7 w-7 place-items-center rounded-full text-dim hover:bg-panel2 hover:text-text disabled:opacity-40"
+        >
+          <ClockIcon />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="end">
+        <DropdownMenuLabel>{t("queue.menuTitle", { account: p.account })}</DropdownMenuLabel>
+        {p.windows.map(({ window, resetsAt: at }) => {
+          const resetsAt = at !== null && at > now ? at : null;
+          return (
+            <DropdownMenuItem
+              key={window}
+              disabled={resetsAt === null}
+              onSelect={() => resetsAt !== null && p.onPick(window, resetsAt)}
+              className="flex justify-between gap-6"
+            >
+              {t(window === "five_hour" ? "queue.fiveHour" : "queue.sevenDay")}
+              <span className="text-[12px] text-faint">
+                {resetsAt === null ? t("queue.noReading") : sendTime(resetsAt, i18n.language)}
+              </span>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

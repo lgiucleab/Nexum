@@ -1,14 +1,17 @@
 /**
  * One session in the sidebar: CLI badge, title, account dot, and a status
- * line (amber when the session is waiting for a permission answer).
+ * line (amber when the session is waiting for a permission answer), and a
+ * clock badge with the earliest send time when a prompt is queued.
  */
 import type { DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ClientBadge } from "../../components/ClientBadge";
+import { ClockIcon } from "../../components/icons";
 import { Kbd } from "../../components/Kbd";
 import type { Account, Session } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { modLabel } from "../../lib/platform";
+import { clock } from "../chat/format";
 import type { sessionLine } from "../chat/transcript";
 
 /** Props: the session, its account, its status line and its ⌘n number (1–9) if any. */
@@ -21,6 +24,8 @@ type Props = {
   onSelect: () => void;
   /** Starts dragging the session onto a pane. */
   onDragStart?: (e: DragEvent) => void;
+  /** The earliest queued prompt's send time (Unix ms), if any. */
+  queuedAt?: number | null;
 };
 
 /** A clickable session row. */
@@ -32,8 +37,9 @@ export function SessionRow({
   active,
   onSelect,
   onDragStart,
+  queuedAt,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const color = account?.color ?? "#64646c";
   const branch = session.worktreePath && session.branch ? session.branch : null;
   return (
@@ -60,6 +66,15 @@ export function SessionRow({
           {session.originDevice && (
             <span className="flex-none rounded-full border border-line2 px-1.5 text-[10.5px] whitespace-nowrap text-faint">
               {t("sidebar.fromOther")}
+            </span>
+          )}
+          {queuedAt != null && (
+            <span
+              aria-label={t("queue.badge", { time: clock(queuedAt, i18n.language) })}
+              className="flex flex-none items-center gap-1 font-mono text-[10.5px] text-amber"
+            >
+              <ClockIcon width={11} height={11} />
+              {clock(queuedAt, i18n.language)}
             </span>
           )}
           {shortcut !== null && <Kbd>{modLabel + shortcut}</Kbd>}
