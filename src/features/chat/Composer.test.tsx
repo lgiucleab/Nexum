@@ -1,5 +1,5 @@
 /** Tests for the message composer. */
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import en from "../../i18n/en.json";
@@ -80,7 +80,7 @@ test("the send-later menu lists the windows and disables one with no reading", a
     },
   });
   render(<Composer {...p} />);
-  await userEvent.type(screen.getByRole("textbox"), "later");
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "later" } });
   await userEvent.click(screen.getByRole("button", { name: en.queue.sendLater }));
   const items = screen.getAllByRole("menuitem");
   expect(items[0]).toHaveTextContent(en.queue.fiveHour);
@@ -97,7 +97,7 @@ test("queuing hands over the text and reset time, then clears the box", async ()
       {...props({ queue: { windows: [{ window: "five_hour", resetsAt: at }], onQueue } })}
     />,
   );
-  await userEvent.type(screen.getByRole("textbox"), "later");
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "later" } });
   await userEvent.click(screen.getByRole("button", { name: en.queue.sendLater }));
   await userEvent.click(screen.getByRole("menuitem"));
   expect(onQueue).toHaveBeenCalledWith("later", "five_hour", at);
@@ -109,7 +109,7 @@ test("a reset already past is disabled", async () => {
     queue: { windows: [{ window: "five_hour", resetsAt: Date.now() - 1000 }], onQueue: vi.fn() },
   });
   render(<Composer {...p} />);
-  await userEvent.type(screen.getByRole("textbox"), "later");
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "later" } });
   await userEvent.click(screen.getByRole("button", { name: en.queue.sendLater }));
   expect(screen.getByRole("menuitem")).toHaveAttribute("aria-disabled", "true");
 });
