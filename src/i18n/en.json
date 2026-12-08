@@ -469,5 +469,58 @@
       "reinstallNode": "Reinstall Node.js for your user only (not for all users), so npm can install without admin rights."
     },
     "done": "Done"
+  },
+  "limits": {
+    "title": "Limits",
+    "updated": "Updated after each turn",
+    "lastReading": "last reading {{ago}}",
+    "rate": "€ per $",
+    "rateLabel": "API cost at",
+    "periodLabel": "Cost period",
+    "period": {
+      "today": "Today",
+      "week": "7 days",
+      "month": "30 days"
+    },
+    "cost": "API cost equivalent",
+    "costSub": "{{period}} · all accounts",
+    "room": "5-hour room left",
+    "roomUnit": "accounts",
+    "roomSub": "sum of what's left in each window",
+    "first": "Runs out first",
+    "firstSub": "{{window}} limit in ~{{in}}",
+    "firstOut": "{{window}} limit may already be used up",
+    "firstNone": "Nothing at risk",
+    "firstNoneSub": "at the current pace",
+    "nextReset": "Next reset",
+    "nextResetSub": "{{name}} · {{window}}",
+    "none": "—",
+    "accounts": "Accounts",
+    "window": {
+      "five_hour": "5-hour",
+      "seven_day": "Weekly"
+    },
+    "percent": "{{pct}}%",
+    "resetsIn": "resets in {{in}}",
+    "resetsAt": "resets {{when}}",
+    "resetAgo": "reset {{ago}}",
+    "runsOut": "At this pace, runs out in ~{{in}}",
+    "safe": "Won't run out before it resets",
+    "stale": "Window has reset since the last turn: likely 0% now",
+    "usedUp": "Used up",
+    "likelyOut": "At this pace, it may already be used up",
+    "nearly": "Nearly used up",
+    "noReadings": "No readings yet: they arrive with this account's next chat turn.",
+    "notReported": "This CLI doesn't report its limits to Nexum.",
+    "duration": "{{h}}h {{m}}m",
+    "durationDays": "{{d}}d {{h}}h",
+    "ago": {
+      "now": "just now",
+      "min": "{{n}} min ago",
+      "hours": "{{n}} h ago",
+      "days": "{{n}} d ago"
+    },
+    "legend": "Bars: grey under 60%, amber 60–89%, red 90%+",
+    "legendForecast": "Forecast uses the readings since the window started; needs at least two"
   }
 }

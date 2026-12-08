@@ -80,8 +80,8 @@ export type State = {
   counts: Record<string, DiffCounts | null>;
   /** Whether the right (Changes) panel is open. */
   rightPanel: boolean;
-  /** Which screen fills the window: the work grid or the plugin marketplace. */
-  screen: "work" | "plugins";
+  /** Which screen fills the window: the work grid, the plugin marketplace or the limits. */
+  screen: "work" | "plugins" | "limits";
   /** The last failed action, shown in the error bar until dismissed. */
   error: ApiError | null;
   /** Text a session's composer starts with ("Continue here" puts its summary there). */

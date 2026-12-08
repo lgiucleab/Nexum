@@ -12,6 +12,7 @@ import { PaneGrid } from "./features/panes/PaneGrid";
 import { Shell } from "./features/shell/Shell";
 import { StartupError } from "./features/shell/StartupError";
 import { cn } from "./lib/cn";
+import { LimitsScreen } from "./features/limits/LimitsScreen";
 import { useApp } from "./stores/app";
 import { useSync } from "./stores/sync";
 
@@ -19,7 +20,7 @@ import { useSync } from "./stores/sync";
 export default function App() {
   const ready = useApp((s) => s.ready);
   const load = useApp((s) => s.load);
-  const plugins = useApp((s) => s.screen === "plugins");
+  const screen = useApp((s) => s.screen);
   useEffect(() => void load(), [load]);
   // Sync events and polling run once the backend is up.
   useEffect(() => (ready === "ok" ? useSync.getState().init() : undefined), [ready]);
@@ -32,11 +33,12 @@ export default function App() {
           <>
             <div
               data-testid="pane-grid"
-              className={cn("flex min-h-0 flex-1 flex-col", plugins && "hidden")}
+              className={cn("flex min-h-0 flex-1 flex-col", screen !== "work" && "hidden")}
             >
               <PaneGrid />
             </div>
-            {plugins && <PluginsScreen />}
+            {screen === "plugins" && <PluginsScreen />}
+            {screen === "limits" && <LimitsScreen />}
           </>
         }
       />

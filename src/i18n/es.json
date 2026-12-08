@@ -469,5 +469,58 @@
       "reinstallNode": "Reinstala Node.js solo para tu usuario (no para todos), para que npm pueda instalar sin permisos de administrador."
     },
     "done": "Listo"
+  },
+  "limits": {
+    "title": "Límites",
+    "updated": "Se actualiza tras cada turno",
+    "lastReading": "última lectura {{ago}}",
+    "rate": "€ por $",
+    "rateLabel": "Coste de API a",
+    "periodLabel": "Periodo del coste",
+    "period": {
+      "today": "Hoy",
+      "week": "7 días",
+      "month": "30 días"
+    },
+    "cost": "Equivalente en coste de API",
+    "costSub": "{{period}} · todas las cuentas",
+    "room": "Margen de 5 horas",
+    "roomUnit": "cuentas",
+    "roomSub": "suma de lo que queda en cada ventana",
+    "first": "Se agota antes",
+    "firstSub": "límite {{window}} en ~{{in}}",
+    "firstOut": "puede que el límite {{window}} ya esté agotado",
+    "firstNone": "Nada en riesgo",
+    "firstNoneSub": "al ritmo actual",
+    "nextReset": "Próximo reinicio",
+    "nextResetSub": "{{name}} · {{window}}",
+    "none": "—",
+    "accounts": "Cuentas",
+    "window": {
+      "five_hour": "5 horas",
+      "seven_day": "Semanal"
+    },
+    "percent": "{{pct}} %",
+    "resetsIn": "se reinicia en {{in}}",
+    "resetsAt": "se reinicia el {{when}}",
+    "resetAgo": "se reinició {{ago}}",
+    "runsOut": "A este ritmo, se agota en ~{{in}}",
+    "safe": "No se agotará antes del reinicio",
+    "stale": "La ventana se ha reiniciado desde el último turno: probablemente 0 % ahora",
+    "usedUp": "Agotado",
+    "likelyOut": "A este ritmo, puede que ya esté agotado",
+    "nearly": "Casi agotado",
+    "noReadings": "Aún no hay lecturas: llegan con el próximo turno de chat de esta cuenta.",
+    "notReported": "Esta CLI no informa de sus límites a Nexum.",
+    "duration": "{{h}} h {{m}} min",
+    "durationDays": "{{d}} d {{h}} h",
+    "ago": {
+      "now": "ahora mismo",
+      "min": "hace {{n}} min",
+      "hours": "hace {{n}} h",
+      "days": "hace {{n}} d"
+    },
+    "legend": "Barras: gris por debajo del 60 %, ámbar 60–89 %, rojo 90 % o más",
+    "legendForecast": "La previsión usa las lecturas desde que empezó la ventana; necesita al menos dos"
   }
 }

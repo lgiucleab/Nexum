@@ -143,6 +143,13 @@ export const PuzzleIcon = (p: SVGProps<SVGSVGElement>) => (
   </Icon>
 );
 
+/** A half-full gauge, for the limits screen. */
+export const GaugeIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M2.5 11a5.5 5.5 0 1 1 11 0M8 11l2.5-3.5" />
+  </Icon>
+);
+
 /** A circular arrow, for refreshing. */
 export const RefreshIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>

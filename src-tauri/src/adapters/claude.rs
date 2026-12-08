@@ -565,8 +565,18 @@ pub fn parse_line(line: &str) -> Vec<AgentEvent> {
                 .flat_map(|m| m.values())
                 .filter_map(|m| m["contextWindow"].as_u64())
                 .max();
+            // `total_cost_usd` is the conversation's running total, carried
+            // across resumes; the per-model costs since the last result are
+            // this turn's own.
+            // shortcut: falls back to the running total when the field is
+            // missing (older CLIs), which over-counts; drop it once unsupported.
+            let since_last = v["model_usage_since_last_result"].as_object().map(|m| {
+                m.values()
+                    .filter_map(|u| u["costUSD"].as_f64())
+                    .sum::<f64>()
+            });
             events.push(AgentEvent::TurnEnd {
-                cost_usd: v["total_cost_usd"].as_f64(),
+                cost_usd: since_last.or(v["total_cost_usd"].as_f64()),
                 is_error: v["is_error"].as_bool().unwrap_or(false),
                 duration_ms: v["duration_ms"].as_u64(),
                 context_tokens,
@@ -668,6 +678,32 @@ mod tests {
     /// Parses every line of a fixture into one flat event list.
     fn parse_all(fixture: &str) -> Vec<AgentEvent> {
         fixture.lines().flat_map(parse_line).collect()
+    }
+
+    /// The `TurnEnd` costs of a recording, as Nexum sees them.
+    fn turn_costs(fixture: &str) -> Vec<f64> {
+        parse_all(fixture)
+            .iter()
+            .filter_map(|e| match e {
+                AgentEvent::TurnEnd { cost_usd, .. } => *cost_usd,
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn turn_cost_is_per_turn_not_cumulative() {
+        let costs = turn_costs(MULTI_TURN);
+        assert_eq!(costs.len(), 2);
+        assert!((costs[0] - 0.307892).abs() < 1e-9, "{costs:?}");
+        assert!((costs[1] - 0.1625562).abs() < 1e-9, "{costs:?}");
+    }
+
+    #[test]
+    fn a_resumed_conversation_counts_only_its_new_turn() {
+        // The CLI's running total carries the earlier process's 0.47 over.
+        let costs = turn_costs(RESUME);
+        assert!((costs[0] - 0.128462).abs() < 1e-9, "{costs:?}");
     }
 
     /// Joins text deltas per turn (split at each `TurnEnd`).
