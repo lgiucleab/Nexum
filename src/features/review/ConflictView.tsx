@@ -100,8 +100,8 @@ export function ConflictView({ conflict, ours, theirs, busy, onResolve }: Props)
               className="grid"
               style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}
             >
-              {columns.map(([label, lines, tint]) => (
-                <div key={label} className="min-w-0 border-r border-line last:border-r-0">
+              {columns.map(([label, lines, tint], c) => (
+                <div key={c} className="min-w-0 border-r border-line last:border-r-0">
                   <div className="border-b border-line px-3 py-0.5 font-sans text-[11px] text-faint">
                     {label}
                   </div>

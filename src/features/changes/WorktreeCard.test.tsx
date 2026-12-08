@@ -107,3 +107,14 @@ test("uncommitted work disables both; an opened PR shows its link", () => {
   expect(screen.getByRole("button", { name: /PR open on GitHub/ })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Open PR" })).toBeNull();
 });
+
+test("merging waits while another chat works in the project folder", () => {
+  useApp.setState({
+    sessions: {
+      p1: [session({}), session({ id: "s2", worktreePath: null, branch: null, status: "running" })],
+    },
+    git: { "s:s1": clean, "p:p1": { ...clean, branch: "main" } },
+  });
+  render(<WorktreeCard sessionId="s1" />);
+  expect(screen.getByRole("button", { name: "Merge into main" })).toBeDisabled();
+});

@@ -57,6 +57,7 @@ const NAMES = [
   "conflictFile",
   "conflictResolve",
   "conflictRestart",
+  "conflictMarkResolved",
 ];
 vi.mock("../lib/api", () =>
   Object.fromEntries(
@@ -717,7 +718,12 @@ test("resolving a conflict and finishing the merge", async () => {
   impl.conflictFile = (_t: unknown, path: unknown) => conflictFileOf(path as string);
   await useApp.getState().openReview({ projectId: "p1" });
   await useApp.getState().resolveConflict(0, "theirs");
-  expect(calls.conflictResolve).toEqual([[{ projectId: "p1" }, "a.txt", 0, "theirs"]]);
+  // The sides on screen go along, so a conflict that changed meanwhile is refused.
+  expect(calls.conflictResolve).toEqual([
+    [{ projectId: "p1" }, "a.txt", 0, [["main"], ["x"]], "theirs"],
+  ]);
+  await useApp.getState().markResolved();
+  expect(calls.conflictMarkResolved).toEqual([[{ projectId: "p1" }, "a.txt"]]);
   await useApp.getState().endMerge({ projectId: "p1" }, false);
   expect(calls.gitMergeEnd).toEqual([[{ projectId: "p1" }, false]]);
   expect(useApp.getState().screen).toBe("work");
@@ -728,4 +734,19 @@ test("opening a PR keeps its link for the session", async () => {
   impl.gitOpenPr = () => "https://github.com/o/r/pull/7";
   await useApp.getState().openPr("s1");
   expect(useApp.getState().prUrls.s1).toBe("https://github.com/o/r/pull/7");
+});
+
+test("Review on a folder mid-merge starts on the first conflicted file", async () => {
+  await useApp.getState().load();
+  impl.gitStatus = () =>
+    status({
+      merging: "nexum/x",
+      files: [
+        { path: "clean.txt", code: "A", staged: true, unstaged: false },
+        { path: "a.txt", code: "U", staged: true, unstaged: true },
+      ],
+    });
+  impl.conflictFile = (_t: unknown, path: unknown) => conflictFileOf(path as string);
+  await useApp.getState().openReview({ projectId: "p1" });
+  expect(useApp.getState().review?.path).toBe("a.txt");
 });

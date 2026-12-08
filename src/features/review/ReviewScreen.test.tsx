@@ -171,3 +171,12 @@ test("a file without markers resolves whole", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Use main" }));
   expect(resolveConflict).toHaveBeenCalledWith(null, "ours");
 });
+
+test("a conflicted file can be marked resolved as it is", async () => {
+  midMerge({ path: "a.txt", segments: [] });
+  const markResolved = vi.fn(async () => {});
+  useApp.setState({ markResolved });
+  render(<ReviewScreen />);
+  await userEvent.click(screen.getByRole("button", { name: "Mark resolved" }));
+  expect(markResolved).toHaveBeenCalled();
+});

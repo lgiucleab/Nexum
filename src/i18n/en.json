@@ -293,7 +293,8 @@
     "conflicts_other": "{{count}} files with conflicts",
     "resolve": "Resolve conflicts",
     "abortMerge": "Abort merge",
-    "pullMerge": "Pull and merge"
+    "pullMerge": "Pull and merge",
+    "projectBusy": "Another chat is working in the project folder."
   },
   "market": {
     "title": "Plugins",
@@ -607,6 +608,7 @@
     "askResolve": "Ask {{title}} to resolve",
     "resolvePrompt": "Merging {{from}} into {{into}} stopped on conflicts in {{folder}}. Resolve the conflict markers in these files, keeping what both sides meant, and don't commit:\n{{files}}",
     "conflictFiles": "Conflicts",
-    "mergedFiles": "Merged cleanly"
+    "mergedFiles": "Merged cleanly",
+    "markResolved": "Mark resolved"
   }
 }

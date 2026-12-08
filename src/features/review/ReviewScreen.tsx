@@ -36,6 +36,7 @@ export function ReviewScreen() {
   const files = st?.files;
   const resolveConflict = useApp((s) => s.resolveConflict);
   const restartConflicts = useApp((s) => s.restartConflicts);
+  const markResolved = useApp((s) => s.markResolved);
   const endMerge = useApp((s) => s.endMerge);
   const select = useApp((s) => s.selectReviewFile);
   const close = useApp((s) => s.closeReview);
@@ -99,14 +100,25 @@ export function ReviewScreen() {
         )}
         <div className="ml-auto flex gap-2">
           {conflict && (
-            <button
-              type="button"
-              disabled={busy}
-              className={BTN}
-              onClick={() => run(restartConflicts)}
-            >
-              {t("review.startOver")}
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                className={BTN}
+                onClick={() => run(restartConflicts)}
+              >
+                {t("review.startOver")}
+              </button>
+              {/* For a file fixed by hand or by a chat, or with example markers in it. */}
+              <button
+                type="button"
+                disabled={busy}
+                className={BTN}
+                onClick={() => run(markResolved)}
+              >
+                {t("review.markResolved")}
+              </button>
+            </>
           )}
           {review.path && !conflict && (
             <>

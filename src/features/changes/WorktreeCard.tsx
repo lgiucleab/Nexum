@@ -17,7 +17,7 @@ export function WorktreeCard({ sessionId }: { sessionId: string }) {
   const busy = useApp((s) => (session ? isBusy(s, session) : false));
   const shared = useApp((s) => (session ? anotherActive(s, session.projectId, sessionId) : false));
   const [asking, setAsking] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<"pr" | "merge" | null>(null);
   const projectId = session?.projectId;
   // The worktree has uncommitted work: landing it would leave that behind.
   const dirty = useApp((s) => {
@@ -34,6 +34,13 @@ export function WorktreeCard({ sessionId }: { sessionId: string }) {
   const mergeWorktree = useApp((s) => s.mergeWorktree);
   const refreshGit = useApp((s) => s.refreshGit);
   const worktree = !!session?.worktreePath;
+  const projectBusy = useApp((s) =>
+    session && projectId
+      ? (s.sessions[projectId] ?? []).some(
+          (x) => x.id !== sessionId && !x.worktreePath && isBusy(s, x),
+        )
+      : false,
+  );
   useEffect(() => {
     if (worktree && projectId) void refreshGit({ projectId });
   }, [worktree, projectId, refreshGit]);
@@ -51,11 +58,13 @@ export function WorktreeCard({ sessionId }: { sessionId: string }) {
       </button>
     );
     /** Runs one landing action at a time. */
-    const land = (action: () => Promise<void>) => {
-      setPending(true);
-      void action().finally(() => setPending(false));
+    const land = (which: "pr" | "merge", action: () => Promise<void>) => {
+      setPending(which);
+      void action().finally(() => setPending(null));
     };
-    const off = busy || dirty || pending;
+    // A chat working in the project folder would have files rewritten under it.
+    const off = busy || dirty || pending !== null;
+    const offMerge = off || projectBusy;
     const small =
       "rounded-[7px] border border-line2 bg-panel2 px-2.5 py-1 text-[12px] text-text disabled:opacity-40";
     return (
@@ -78,17 +87,19 @@ export function WorktreeCard({ sessionId }: { sessionId: string }) {
               type="button"
               disabled={off}
               title={dirty ? t("changes.commitFirst") : undefined}
-              onClick={() => land(() => openPr(session.id))}
+              onClick={() => land("pr", () => openPr(session.id))}
               className="rounded-[7px] bg-amber px-2.5 py-1 text-[12px] font-semibold text-on-amber disabled:opacity-40"
             >
-              {pending ? t("changes.opening") : t("changes.openPr")}
+              {pending === "pr" ? t("changes.opening") : t("changes.openPr")}
             </button>
           )}
           <button
             type="button"
-            disabled={off}
-            title={dirty ? t("changes.commitFirst") : undefined}
-            onClick={() => land(() => mergeWorktree(session.id))}
+            disabled={offMerge}
+            title={
+              dirty ? t("changes.commitFirst") : projectBusy ? t("changes.projectBusy") : undefined
+            }
+            onClick={() => land("merge", () => mergeWorktree(session.id))}
             className={small}
           >
             {base ? t("changes.mergeInto", { branch: base }) : t("changes.mergeIntoProject")}

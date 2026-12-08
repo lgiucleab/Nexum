@@ -216,6 +216,8 @@ export type Actions = {
   resolveConflict(index: number | null, side: Side): Promise<void>;
   /** Brings the reviewed file's conflicts back. */
   restartConflicts(): Promise<void>;
+  /** Marks the reviewed conflicted file resolved as it is now. */
+  markResolved(): Promise<void>;
   /** Commits (abort false) or aborts the target's merge, then leaves Review. */
   endMerge(target: GitTarget, abort: boolean): Promise<void>;
 };
@@ -993,7 +995,9 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (path) return get().selectReviewFile(path);
       await get().refreshGit(target);
       const st = get().git[targetKey(target)];
-      const first = st && st !== "loading" ? st.files[0]?.path : undefined;
+      // Mid-merge, the conflicted files are what needs looking at first.
+      const files = st && st !== "loading" ? st.files : [];
+      const first = (files.find((f) => f.code === "U") ?? files[0])?.path;
       if (first) await get().selectReviewFile(first);
     },
 
@@ -1100,7 +1104,13 @@ export const useApp = create<State & Actions>()((set, get) => {
       const review = get().review;
       if (!review?.path) return;
       const path = review.path;
-      await gitAction(review.target, () => api.conflictResolve(review.target, path, index, side));
+      const conflicts = review.conflict?.segments.filter((x) => x.kind === "conflict") ?? [];
+      const shown = index === null ? undefined : conflicts[index];
+      const seen: [string[], string[]] | null =
+        shown?.kind === "conflict" ? [shown.ours, shown.theirs] : null;
+      await gitAction(review.target, () =>
+        api.conflictResolve(review.target, path, index, seen, side),
+      );
       await get().selectReviewFile(path);
     },
 
@@ -1109,6 +1119,14 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (!review?.path) return;
       const path = review.path;
       await gitAction(review.target, () => api.conflictRestart(review.target, path));
+      await get().selectReviewFile(path);
+    },
+
+    async markResolved() {
+      const review = get().review;
+      if (!review?.path) return;
+      const path = review.path;
+      await gitAction(review.target, () => api.conflictMarkResolved(review.target, path));
       await get().selectReviewFile(path);
     },
 

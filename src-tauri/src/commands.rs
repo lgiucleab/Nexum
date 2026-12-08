@@ -969,11 +969,12 @@ pub async fn conflict_resolve(
     project_id: Option<Uuid>,
     path: String,
     index: Option<usize>,
+    seen: Option<git::merge::Seen>,
     side: git::merge::Side,
 ) -> Result<(), ApiError> {
     let dir = git_dir(state.ready()?, session_id, project_id)?;
     match index {
-        Some(i) => git::merge::resolve(&dir, &path, i, side).await?,
+        Some(i) => git::merge::resolve(&dir, &path, i, seen, side).await?,
         None => git::merge::resolve_file(&dir, &path, side).await?,
     }
     Ok(())
@@ -989,6 +990,18 @@ pub fn open_link(app: tauri::AppHandle, url: String) -> Result<(), ApiError> {
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|e| ApiError::new("unknown", e.to_string()))
+}
+
+/// Marks a conflicted file resolved as it is now.
+#[tauri::command]
+pub async fn conflict_mark_resolved(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    path: String,
+) -> Result<(), ApiError> {
+    let dir = git_dir(state.ready()?, session_id, project_id)?;
+    Ok(git::merge::mark_resolved(&dir, &path).await?)
 }
 
 /// Brings a file's conflicts back.

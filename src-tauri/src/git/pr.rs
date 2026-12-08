@@ -21,7 +21,20 @@ async fn open_with(gh: &OsStr, dir: &Path, branch: &str, base: &str) -> Result<S
     run_full(gh, dir, &[OsStr::new("--version")], READ_TIMEOUT, None)
         .await
         .map_err(gh_err)?;
-    run(dir, &["push", "-u", "origin", branch], NETWORK_TIMEOUT).await?;
+    run(
+        dir,
+        &["push", "-u", "origin", "--", branch],
+        NETWORK_TIMEOUT,
+    )
+    .await?;
+    // The branch may already have a PR (opened earlier, or before a restart).
+    let view = ["pr", "view", branch, "--json", "url", "-q", ".url"];
+    let view: Vec<&OsStr> = view.iter().map(OsStr::new).collect();
+    if let Ok(url) = run_full(gh, dir, &view, NETWORK_TIMEOUT, None).await
+        && url.trim().starts_with("https://")
+    {
+        return Ok(url.trim().to_string());
+    }
     let args = ["pr", "create", "--fill", "--head", branch, "--base", base];
     let args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
     let out = run_full(gh, dir, &args, NETWORK_TIMEOUT, None)

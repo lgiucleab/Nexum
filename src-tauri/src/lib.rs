@@ -107,6 +107,7 @@ pub fn run() {
             commands::conflict_file,
             commands::conflict_resolve,
             commands::conflict_restart,
+            commands::conflict_mark_resolved,
             commands::open_link,
             sync::commands::sync_sign_in,
             sync::commands::sync_sign_out,

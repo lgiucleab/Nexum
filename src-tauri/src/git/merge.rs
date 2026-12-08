@@ -65,57 +65,56 @@ fn is_marker(line: &str, mark: &str) -> bool {
     l == mark || l.strip_prefix(mark).is_some_and(|r| r.starts_with(' '))
 }
 
-/// Splits `text` into plain lines and conflicts. An unfinished conflict
-/// (markers cut short) is kept as plain text, so a rewrite never drops lines.
-fn parse(text: &str) -> Vec<Part<'_>> {
+/// Splits `text` into plain lines and conflicts; None when markers are
+/// ambiguous (a second separator, a marker inside a side), so the file is
+/// only resolved whole rather than rewritten wrong. An unclosed `<<<<<<<`
+/// stays plain text.
+fn parse(text: &str) -> Option<Vec<Part<'_>>> {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
     let mut parts = Vec::new();
     let mut i = 0;
     while i < lines.len() {
-        if !is_marker(lines[i], "<<<<<<<") {
+        let close = is_marker(lines[i], "<<<<<<<")
+            .then(|| (i + 1..lines.len()).find(|&j| is_marker(lines[j], ">>>>>>>")))
+            .flatten();
+        let Some(close) = close else {
             parts.push(Part::Text(lines[i]));
             i += 1;
             continue;
+        };
+        let body = &lines[i + 1..close];
+        let base_at = body.iter().position(|l| is_marker(l, "|||||||"));
+        // With a base (diff3, how Nexum merges) the separator comes after it,
+        // so a "=======" heading underline on our side isn't taken for it.
+        let from = base_at.map_or(0, |b| b + 1);
+        let seps: Vec<usize> = (from..body.len())
+            .filter(|&k| is_marker(body[k], "======="))
+            .collect();
+        let [sep] = seps[..] else { return None };
+        let (ours, base) = match base_at {
+            Some(b) => (&body[..b], Some(&body[b + 1..sep])),
+            None => (&body[..sep], None),
+        };
+        let theirs = &body[sep + 1..];
+        let marked = |ls: &[&str]| {
+            ls.iter().any(|l| {
+                ["<<<<<<<", "|||||||", ">>>>>>>"]
+                    .iter()
+                    .any(|m| is_marker(l, m))
+            })
+        };
+        if marked(ours) || base.is_some_and(marked) || marked(theirs) {
+            return None;
         }
-        // Look for the rest of the markers; give up (plain text) if they're missing.
-        let (mut ours, mut base, mut theirs) = (Vec::new(), None::<Vec<&str>>, Vec::new());
-        let mut j = i + 1;
-        let mut stage = 0; // 0 ours, 1 base, 2 theirs
-        let mut closed = false;
-        while j < lines.len() {
-            let l = lines[j];
-            if stage == 0 && is_marker(l, "|||||||") {
-                base = Some(Vec::new());
-                stage = 1;
-            } else if stage < 2 && is_marker(l, "=======") {
-                stage = 2;
-            } else if stage == 2 && is_marker(l, ">>>>>>>") {
-                closed = true;
-                break;
-            } else {
-                match stage {
-                    0 => ours.push(l),
-                    1 => base.get_or_insert_with(Vec::new).push(l),
-                    _ => theirs.push(l),
-                }
-            }
-            j += 1;
-        }
-        if !closed {
-            parts.push(Part::Text(lines[i]));
-            i += 1;
-            continue;
-        }
-        let raw = lines[i..=j].to_vec();
         parts.push(Part::Conflict {
-            ours,
-            base,
-            theirs,
-            raw,
+            ours: ours.to_vec(),
+            base: base.map(<[&str]>::to_vec),
+            theirs: theirs.to_vec(),
+            raw: lines[i..=close].to_vec(),
         });
-        i = j + 1;
+        i = close + 1;
     }
-    parts
+    Some(parts)
 }
 
 /// Lines without their endings, for display.
@@ -198,6 +197,7 @@ async fn outcome(dir: &Path, result: Result<String, GitError>) -> Result<bool, G
 
 /// Merges `branch` into the branch checked out in `dir` with a merge commit.
 pub async fn merge(dir: &Path, branch: &str) -> Result<bool, GitError> {
+    not_merging(dir).await?;
     let r = run(
         dir,
         &["-c", DIFF3, "merge", "--no-ff", "--no-edit", branch],
@@ -209,6 +209,7 @@ pub async fn merge(dir: &Path, branch: &str) -> Result<bool, GitError> {
 
 /// Pulls and merges when a fast-forward isn't possible.
 pub async fn pull_merge(dir: &Path) -> Result<bool, GitError> {
+    not_merging(dir).await?;
     let r = run(
         dir,
         &["-c", DIFF3, "pull", "--no-rebase", "--no-edit"],
@@ -236,7 +237,7 @@ pub async fn finish(dir: &Path) -> Result<(), GitError> {
 pub async fn conflict_file(dir: &Path, path: &str) -> Result<ConflictFile, GitError> {
     let top = top_for(dir, path).await?;
     let segments = read_text(&top.join(path))
-        .map(|t| segments(&parse(&t)))
+        .and_then(|t| parse(&t).map(|p| segments(&p)))
         .filter(|s| s.iter().any(|x| matches!(x, Segment::Conflict { .. })))
         .unwrap_or_default();
     Ok(ConflictFile {
@@ -245,13 +246,25 @@ pub async fn conflict_file(dir: &Path, path: &str) -> Result<ConflictFile, GitEr
     })
 }
 
+/// Both sides of a conflict as the screen showed them.
+pub type Seen = (Vec<String>, Vec<String>);
+
 /// Resolves conflict number `index` of the file with `side`, then stages
-/// the file when no conflict is left.
-pub async fn resolve(dir: &Path, path: &str, index: usize, side: Side) -> Result<(), GitError> {
+/// the file when no conflict is left. With `seen`, the conflict must still
+/// have those sides: the file is read again, and an agent or editor may
+/// have resolved an earlier one meanwhile, shifting the numbers.
+pub async fn resolve(
+    dir: &Path,
+    path: &str,
+    index: usize,
+    seen: Option<Seen>,
+    side: Side,
+) -> Result<(), GitError> {
     let top = top_for(dir, path).await?;
     let file = top.join(path);
     let text = read_text(&file).ok_or_else(|| GitError::Failed("can't read the file".into()))?;
-    let parts = parse(&text);
+    let parts = parse(&text)
+        .ok_or_else(|| GitError::Failed("the conflict markers can't be read".into()))?;
     let mut n = 0;
     let mut out = String::with_capacity(text.len());
     let mut left = 0;
@@ -260,6 +273,12 @@ pub async fn resolve(dir: &Path, path: &str, index: usize, side: Side) -> Result
             Part::Text(l) => out.push_str(l),
             Part::Conflict { ours, theirs, .. } if n == index => {
                 n += 1;
+                if seen
+                    .as_ref()
+                    .is_some_and(|(o, t)| *o != bare(ours) || *t != bare(theirs))
+                {
+                    return Err(GitError::Failed("that conflict changed; reload".into()));
+                }
                 let chosen: Vec<&str> = match side {
                     Side::Ours => ours.clone(),
                     Side::Theirs => theirs.clone(),
@@ -305,6 +324,25 @@ pub async fn resolve_file(dir: &Path, path: &str, side: Side) -> Result<(), GitE
     Ok(())
 }
 
+/// Marks a file resolved as it is now (fixed by hand or by a chat).
+pub async fn mark_resolved(dir: &Path, path: &str) -> Result<(), GitError> {
+    let top = top_for(dir, path).await?;
+    run(&top, &["add", "--", &spec(path)], WRITE_TIMEOUT)
+        .await
+        .map(|_| ())
+}
+
+/// Fails when a merge is already in progress: git would fail too, and its
+/// leftover MERGE_HEAD would read as new conflicts.
+async fn not_merging(dir: &Path) -> Result<(), GitError> {
+    match merging(dir).await {
+        Some(m) => Err(GitError::Failed(format!(
+            "a merge of {m} is already in progress"
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// Brings the file's conflicts back, undoing its resolutions.
 pub async fn restart(dir: &Path, path: &str) -> Result<(), GitError> {
     let top = top_for(dir, path).await?;
@@ -339,7 +377,7 @@ mod tests {
     #[test]
     fn parse_reads_two_way_and_diff3_conflicts() {
         let text = "top\n<<<<<<< HEAD\nours\n||||||| base\nold\n=======\ntheirs\n>>>>>>> feature\nmid\n<<<<<<< HEAD\no2\n=======\nt2\n>>>>>>> feature\n";
-        let s = segments(&parse(text));
+        let s = segments(&parse(text).unwrap());
         assert_eq!(
             s,
             [
@@ -365,7 +403,7 @@ mod tests {
 
     #[test]
     fn an_unfinished_conflict_stays_plain_text() {
-        let s = segments(&parse("<<<<<<< HEAD\nx\n"));
+        let s = segments(&parse("<<<<<<< HEAD\nx\n").unwrap());
         assert_eq!(
             s,
             [Segment::Text {
@@ -406,7 +444,9 @@ mod tests {
     async fn resolving_the_last_conflict_stages_the_file_and_finish_commits() {
         let d = diverged();
         merge(d.path(), "feature").await.unwrap();
-        resolve(d.path(), "a.txt", 0, Side::Both).await.unwrap();
+        resolve(d.path(), "a.txt", 0, None, Side::Both)
+            .await
+            .unwrap();
         assert_eq!(
             std::fs::read_to_string(d.path().join("a.txt")).unwrap(),
             "a\nmain\nfeature\n"
@@ -421,7 +461,9 @@ mod tests {
     async fn start_over_brings_the_conflict_back() {
         let d = diverged();
         merge(d.path(), "feature").await.unwrap();
-        resolve(d.path(), "a.txt", 0, Side::Theirs).await.unwrap();
+        resolve(d.path(), "a.txt", 0, None, Side::Theirs)
+            .await
+            .unwrap();
         restart(d.path(), "a.txt").await.unwrap();
         let f = conflict_file(d.path(), "a.txt").await.unwrap();
         assert!(
@@ -475,7 +517,65 @@ mod tests {
         )
         .unwrap();
         // Not a real merge: resolve only rewrites the file and stages it.
-        resolve(d.path(), "c.txt", 0, Side::Ours).await.unwrap();
+        resolve(d.path(), "c.txt", 0, None, Side::Ours)
+            .await
+            .unwrap();
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "x\r\no\r\ny\r\n");
+    }
+
+    #[test]
+    fn a_heading_underline_inside_a_diff3_conflict_is_not_its_separator() {
+        let text = "<<<<<<< HEAD\nTitle\n=======\n||||||| base\nOld\n=======\nNew\n>>>>>>> b\n";
+        let s = segments(&parse(text).unwrap());
+        assert_eq!(
+            s,
+            [Segment::Conflict {
+                ours: vec!["Title".into(), "=======".into()],
+                base: Some(vec!["Old".into()]),
+                theirs: vec!["New".into()]
+            }]
+        );
+    }
+
+    #[test]
+    fn ambiguous_markers_make_the_file_whole_only() {
+        // Two-way markers with a second separator: which one is real can't be told.
+        assert!(parse("<<<<<<< a\nx\n=======\ny\n=======\nz\n>>>>>>> b\n").is_none());
+    }
+
+    #[tokio::test]
+    async fn a_conflict_that_changed_on_disk_is_not_resolved() {
+        let d = diverged();
+        merge(d.path(), "feature").await.unwrap();
+        let stale = Some((vec!["other".to_string()], vec!["feature".to_string()]));
+        assert!(
+            resolve(d.path(), "a.txt", 0, stale, Side::Ours)
+                .await
+                .is_err()
+        );
+        let fresh = Some((vec!["main".to_string()], vec!["feature".to_string()]));
+        resolve(d.path(), "a.txt", 0, fresh, Side::Ours)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn mark_resolved_stages_a_file_fixed_by_hand() {
+        let d = diverged();
+        merge(d.path(), "feature").await.unwrap();
+        std::fs::write(d.path().join("a.txt"), "a\nby hand\n").unwrap();
+        mark_resolved(d.path(), "a.txt").await.unwrap();
+        finish(d.path()).await.unwrap();
+        assert_eq!(
+            std::fs::read_to_string(d.path().join("a.txt")).unwrap(),
+            "a\nby hand\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn merging_again_mid_merge_is_an_error_not_conflicts() {
+        let d = diverged();
+        merge(d.path(), "feature").await.unwrap();
+        assert!(merge(d.path(), "feature").await.is_err());
     }
 }

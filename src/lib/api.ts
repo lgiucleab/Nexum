@@ -458,13 +458,20 @@ export const gitMergeEnd = (target: GitTarget, abort: boolean) =>
   call<void>("git_merge_end", { ...target, abort });
 export const conflictFile = (target: GitTarget, path: string) =>
   call<ConflictFile>("conflict_file", { ...target, path });
-/** Resolves conflict `index` with `side`; `index` null resolves the whole file. */
+/**
+ * Resolves conflict `index` with `side`; `index` null resolves the whole
+ * file. `seen` is [ours, theirs] as shown: a conflict that changed is refused.
+ */
 export const conflictResolve = (
   target: GitTarget,
   path: string,
   index: number | null,
+  seen: [string[], string[]] | null,
   side: Side,
-) => call<void>("conflict_resolve", { ...target, path, index, side });
+) => call<void>("conflict_resolve", { ...target, path, index, seen, side });
+/** Marks a conflicted file resolved as it is now. */
+export const conflictMarkResolved = (target: GitTarget, path: string) =>
+  call<void>("conflict_mark_resolved", { ...target, path });
 export const conflictRestart = (target: GitTarget, path: string) =>
   call<void>("conflict_restart", { ...target, path });
 /** Opens an https link in the browser. */
