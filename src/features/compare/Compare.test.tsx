@@ -60,3 +60,10 @@ test("the bar sends to both, stops both and closes", () => {
   fireEvent.click(screen.getByRole("button", { name: "Close compare" }));
   expect(log).toEqual([["send", "again"], ["stop"], ["close"]]);
 });
+
+test("with one account the dialog says a second one is needed", () => {
+  useApp.setState({ accounts: [acc("a1", "Work")] });
+  render(<CompareDialog projectId="p1" accountId="a1" onClose={() => {}} />);
+  expect(screen.getByText("Pick two different accounts")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+});

@@ -26,7 +26,8 @@ export function CompareDialog({ projectId, accountId, onClose }: Props) {
   const [b, setB] = useState(usable.find((x) => x.id !== first)?.id ?? "");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const same = a === b;
+  // With one usable account there is no second one to pick.
+  const same = !b || a === b;
 
   /** Starts both chats; the dialog closes once they are open. */
   async function start() {
