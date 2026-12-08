@@ -3,6 +3,7 @@
 //! and has a timeout, so a missing login or a dead remote fails instead of
 //! hanging.
 
+pub mod review;
 pub mod status;
 pub mod worktree;
 
@@ -246,10 +247,13 @@ pub async fn diff_for_message(dir: &Path) -> Result<String, GitError> {
     Ok(text)
 }
 
-/// Stages everything and commits it; the message goes through stdin so
-/// newlines and quotes reach git untouched.
+/// Commits the kept (staged) changes if there are any, else stages and
+/// commits everything. The message goes through stdin so newlines and quotes
+/// reach git untouched.
 pub async fn commit_all(dir: &Path, message: &str) -> Result<(), GitError> {
-    run(dir, &["add", "-A"], WRITE_TIMEOUT).await?;
+    if !review::has_kept(dir).await? {
+        run(dir, &["add", "-A"], WRITE_TIMEOUT).await?;
+    }
     let args: Vec<&OsStr> = ["commit", "-q", "-F", "-"].iter().map(OsStr::new).collect();
     run_full(OsStr::new(GIT), dir, &args, WRITE_TIMEOUT, Some(message))
         .await
