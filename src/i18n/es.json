@@ -536,6 +536,7 @@
     "sendNow": "Enviar ahora",
     "badge": "En cola, se envía a las {{time}}",
     "sentTitle": "Mensaje en cola enviado",
-    "replyReady": "Respuesta lista"
+    "replyReady": "Respuesta lista",
+    "sendingElsewhere": "Otro dispositivo lo está enviando."
   }
 }

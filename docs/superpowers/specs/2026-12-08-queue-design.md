@@ -25,6 +25,8 @@ PROMPT.md module 7. When an account is out of room, the user writes the prompt n
 - Before sending, a device claims the item on the sync server (`queue_claim`, opaque id only). The first claim wins; claiming again from the same device also wins, so a retry after a failed send works. Without sync, the item is local and needs no claim.
 - **Found while building:** a chat made on another device is read-only there, because `--resume` needs the CLI's local transcript (DESIGN.md, cross-device sync). So a backup device sends the prompt the way "Continue here" works. It summarizes the chat, opens a new chat in the same project on the same account, and sends the summary followed by the queued prompt. This costs one summary run.
 - A backup device skips the item if it has no folder for the project, or if the account isn't signed in there.
+- **Found in review:** a Cancel on one device can race a backup device's send if the deletion hasn't synced yet when the grace period ends. The claim can't prevent this (cancelling doesn't claim). The window is narrow: the cancel has to happen within seconds of the send, after the grace period.
+- **Found in review:** a send counts as done when the CLI accepts the prompt, not when the reply succeeds. Items wait one minute past the reset to avoid racing the provider's own reset. A failed send waits 5 minutes before the runner tries again; Send now retries at once. A device that loses the claim shows "Another device is sending it." (_Claude's calls_)
 - **Found while building:** devices have no names. The card says "Sends from this device" or "Sends from another device", the sidebar's existing wording. The mockup's "MacBook Pro" is not possible yet.
 
 ## Approaches

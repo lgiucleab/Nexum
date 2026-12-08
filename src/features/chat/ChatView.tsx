@@ -14,6 +14,7 @@ import {
   worktreeDefault,
 } from "../../stores/app";
 import { ViewSwitch } from "../panes/ViewSwitch";
+import { dueItems } from "../queue/due";
 import { QueuedCard } from "../queue/QueuedCard";
 import { TerminalView } from "../terminals/TerminalView";
 import { ChatHeader } from "./ChatHeader";
@@ -165,6 +166,19 @@ export function ChatView({ content, compact }: Props) {
             key={q.id}
             item={q}
             account={account?.name ?? ""}
+            canSendNow={
+              dueItems(
+                [q],
+                {
+                  sessions: Object.values(state.sessions).flat(),
+                  projects: state.projects,
+                  status: state.status,
+                  running: state.running,
+                },
+                Infinity,
+              ).length > 0
+            }
+            lost={state.queueRetry[q.id]?.lost}
             onCancel={() => void state.cancelQueued(q.id)}
             onSendNow={() => void state.sendQueued(q, true)}
           />

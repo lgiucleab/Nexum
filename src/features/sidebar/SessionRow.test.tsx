@@ -98,5 +98,5 @@ test("session row shows a clock badge with the earliest send time", () => {
       queuedAt={at}
     />,
   );
-  expect(screen.getByLabelText(/^Queued, sends at (14|02):05/)).toBeInTheDocument();
+  expect(screen.getByLabelText(/^Queued, sends at (14|2):05/)).toBeInTheDocument();
 });

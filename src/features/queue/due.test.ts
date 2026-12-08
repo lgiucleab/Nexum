@@ -27,6 +27,7 @@ const ctx = (s: Session, p: Project = project, signedIn = true) => ({
   sessions: [s],
   projects: [p],
   status: { a: { signedIn, method: null } },
+  running: {} as Record<string, boolean>,
 });
 
 describe("dueItems", () => {
@@ -52,6 +53,17 @@ describe("dueItems", () => {
     const remote = session({ originDevice: "d2" });
     expect(dueItems([other], ctx(remote, { ...project, path: null }), late)).toEqual([]);
     expect(dueItems([other], ctx(remote, project, false), late)).toEqual([]);
+  });
+
+  it("skips a chat open in the CLI view", () => {
+    const c = { ...ctx(session()), running: { "cli:s": true } };
+    expect(dueItems([item()], c, 5000)).toEqual([]);
+  });
+
+  it("sends one item per chat at a time, the earliest", () => {
+    const first = item({ id: "q1", runAfter: 10 });
+    const second = item({ id: "q2", runAfter: 20 });
+    expect(dueItems([first, second], ctx(session()), 5000).map((q) => q.id)).toEqual(["q1"]);
   });
 
   it("skips items whose session isn't here", () => {

@@ -536,6 +536,7 @@
     "sendNow": "Send now",
     "badge": "Queued, sends at {{time}}",
     "sentTitle": "Queued prompt sent",
-    "replyReady": "Reply ready"
+    "replyReady": "Reply ready",
+    "sendingElsewhere": "Another device is sending it."
   }
 }

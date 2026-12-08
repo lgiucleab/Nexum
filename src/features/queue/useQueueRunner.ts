@@ -24,6 +24,7 @@ export function useQueueRunner(active: boolean) {
           sessions: Object.values(s.sessions).flat(),
           projects: s.projects,
           status: s.status,
+          running: s.running,
         };
         for (const item of dueItems(s.queue, ctx, Date.now())) await s.sendQueued(item);
       } finally {

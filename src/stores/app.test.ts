@@ -598,3 +598,21 @@ test("queuing waits a minute past the reset", async () => {
   await useApp.getState().queuePrompt("s1", "later", "five_hour", 1_000_000);
   expect(calls.queueAdd).toEqual([["s1", "later", 1_060_000, "five_hour"]]);
 });
+
+test("a lost claim is remembered quietly and the runner leaves the item alone", async () => {
+  impl.queueClaim = () => false;
+  await useApp.getState().load();
+  await useApp.getState().sendQueued(queued("s1"));
+  expect(useApp.getState().queueRetry.q1?.lost).toBe(true);
+  await useApp.getState().sendQueued(queued("s1"));
+  expect(calls.queueClaim).toHaveLength(1);
+});
+
+test("a claim that can't reach the server shows no error for the runner, but does for Send now", async () => {
+  impl.queueClaim = () => Promise.reject({ code: "sync.network", message: "offline" });
+  await useApp.getState().load();
+  await useApp.getState().sendQueued(queued("s1"));
+  expect(useApp.getState().error).toBeNull();
+  await useApp.getState().sendQueued(queued("s1"), true);
+  expect(useApp.getState().error).toEqual({ code: "sync.network", message: "offline" });
+});

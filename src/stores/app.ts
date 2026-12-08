@@ -97,7 +97,10 @@ export type State = {
    * Queued sends that failed here: when, and the chat a continued send
    * already made (so a retry neither waits for nor pays another summary).
    */
-  queueRetry: Record<string, { failedAt: number; sessionId?: string; text?: string }>;
+  queueRetry: Record<
+    string,
+    { failedAt: number; sessionId?: string; text?: string; lost?: boolean }
+  >;
 };
 
 /** What the window can do. */
@@ -402,9 +405,23 @@ export const useApp = create<State & Actions>()((set, get) => {
   const sendingQueued = new Set<string>();
 
   /** Claims and sends one queued item; on failure records it in `queueRetry`. */
-  async function sendQueuedOnce(item: QueueItem, retry: State["queueRetry"][string] | undefined) {
+  async function sendQueuedOnce(
+    item: QueueItem,
+    retry: State["queueRetry"][string] | undefined,
+    manual: boolean,
+  ) {
     const session = findSession(get(), item.sessionId);
-    if (!session || !(await attempt(() => api.queueClaim(item.id)))) return;
+    if (!session) return;
+    let won: boolean;
+    try {
+      won = await api.queueClaim(item.id);
+    } catch (e) {
+      // Offline: the runner retries quietly; only a click shows the error.
+      if (manual) set({ error: e as ApiError });
+      return failed(item.id, {});
+    }
+    // Another device is sending it: show that on the card and stop asking.
+    if (!won) return failed(item.id, { lost: true });
     let target = retry?.sessionId ?? session.id;
     let text = retry?.text ?? item.prompt;
     if (session.originDevice !== null && !retry?.sessionId) {
@@ -430,7 +447,7 @@ export const useApp = create<State & Actions>()((set, get) => {
   }
 
   /** Records a failed queued send, keeping the chat a continued send made. */
-  function failed(id: string, keep: { sessionId?: string; text?: string }) {
+  function failed(id: string, keep: { sessionId?: string; text?: string; lost?: boolean }) {
     set((s) => ({ queueRetry: { ...s.queueRetry, [id]: { failedAt: Date.now(), ...keep } } }));
   }
 
@@ -782,7 +799,7 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (sendingQueued.has(item.id)) return;
       sendingQueued.add(item.id);
       try {
-        await sendQueuedOnce(item, retry);
+        await sendQueuedOnce(item, retry, now);
       } finally {
         sendingQueued.delete(item.id);
       }

@@ -2,7 +2,7 @@
 
 /** A clock time like 11:42 in the interface language. */
 export function clock(ms: number, language: string): string {
-  return new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit" }).format(ms);
+  return new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" }).format(ms);
 }
 
 /** A send time: the clock time today or tomorrow, the weekday and time further out. */
@@ -10,7 +10,7 @@ export function sendTime(ms: number, language: string, now = Date.now()): string
   if (ms - now < 86_400_000) return clock(ms, language);
   return new Intl.DateTimeFormat(language, {
     weekday: "short",
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
   }).format(ms);
 }
