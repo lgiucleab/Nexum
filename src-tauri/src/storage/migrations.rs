@@ -155,6 +155,11 @@ pub const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX queue_by_session ON queue_items (session_id);
     "#,
+    // 7: cross-account. Both synced.
+    r#"
+    ALTER TABLE accounts ADD COLUMN icon TEXT;        -- NULL = the name's initial
+    ALTER TABLE sessions ADD COLUMN handed_to TEXT;   -- the session this one was handed off to
+    "#,
 ];
 
 /// The schema version a fully migrated database has.

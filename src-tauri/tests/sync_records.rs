@@ -431,7 +431,7 @@ fn apply_never_enqueues() {
         None
     );
     // A later rename keeps that folder.
-    accounts::update(&a.db, s.account_id, "Home", "#222").unwrap();
+    accounts::update(&a.db, s.account_id, "Home", "#222", None).unwrap();
     assert_eq!(
         a.ship(&b, s.account_id, RecordKind::Account),
         Applied::Written
@@ -575,4 +575,43 @@ fn a_queue_deletion_marker_removes_the_item() {
     a.ship(&b, q.id, RecordKind::QueueItem);
     assert_eq!(b.delete(q.id), Applied::Deleted);
     assert!(queue::list(&b.db).unwrap().is_empty());
+}
+
+#[test]
+fn account_icon_and_hand_off_link_travel() {
+    let a = Device::new();
+    let b = Device::new();
+    let s = a.session();
+    let next = sessions::create(
+        &a.db,
+        NewSession {
+            project_id: s.project_id,
+            account_id: s.account_id,
+            client: ClientKind::Claude,
+            title: "next".into(),
+            model: None,
+            worktree_path: None,
+            branch: None,
+            effort: None,
+            permission_mode: None,
+            use_worktree: false,
+        },
+    )
+    .unwrap();
+    accounts::update(&a.db, s.account_id, "Work", "#fff", Some("★")).unwrap();
+    sessions::set_handed_to(&a.db, s.id, next.id).unwrap();
+    for (id, kind) in [
+        (s.account_id, RecordKind::Account),
+        (s.project_id, RecordKind::Project),
+        (next.id, RecordKind::Session),
+        (s.id, RecordKind::Session),
+    ] {
+        a.ship(&b, id, kind);
+    }
+    let acc = accounts::get(&b.db, s.account_id).unwrap().unwrap();
+    assert_eq!(acc.icon.as_deref(), Some("★"));
+    assert_eq!(
+        sessions::get(&b.db, s.id).unwrap().unwrap().handed_to,
+        Some(next.id)
+    );
 }

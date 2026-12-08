@@ -640,6 +640,7 @@ mod tests {
             color: "#fff".into(),
             config_dir: None,
             created_at: 0,
+            icon: None,
         }
     }
 

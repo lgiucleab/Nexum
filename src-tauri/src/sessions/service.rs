@@ -109,6 +109,12 @@ pub const SUMMARY_PROMPT: &str = "The conversation on stdin happened on another 
 /// Starts the first message of a continued session.
 pub const CONTEXT_PREFIX: &str = "Context from a conversation on another device:";
 
+/// The one-shot prompt for "Hand off"; the conversation comes on stdin.
+pub const HAND_OFF_PROMPT: &str = "The conversation on stdin happened with another account. Summarize it so the work can continue in a new conversation: the goal, what was decided, what was done (files and commands), and what is left. Be concise and concrete. Reply with the summary only.";
+
+/// Starts the first message of a handed-off session.
+pub const HAND_OFF_PREFIX: &str = "Context from a conversation on another account:";
+
 /// Most recent history characters sent for a summary.
 // shortcut: a very long chat keeps only its tail; summarize in chunks if users miss early context.
 const HISTORY_MAX: usize = 200_000;
@@ -247,6 +253,31 @@ impl SessionService {
         session_id: Uuid,
         account_id: Uuid,
     ) -> Result<(Session, String), ServiceError> {
+        self.summarize_into(session_id, account_id, false).await
+    }
+
+    /// "Hand off" to another account, on any CLI: like `continue_here`, but
+    /// the new session keeps the old one's worktree and branch, and the old
+    /// one records where it went.
+    pub async fn hand_off(
+        &self,
+        session_id: Uuid,
+        account_id: Uuid,
+    ) -> Result<(Session, String), ServiceError> {
+        let (new, text) = self.summarize_into(session_id, account_id, true).await?;
+        sessions::set_handed_to(&self.db, session_id, new.id)?;
+        Ok((new, text))
+    }
+
+    /// Summarizes `session_id`'s history with `account_id`'s CLI and creates
+    /// the session that continues it. `hand_off` picks the wording and keeps
+    /// the worktree.
+    async fn summarize_into(
+        &self,
+        session_id: Uuid,
+        account_id: Uuid,
+        hand_off: bool,
+    ) -> Result<(Session, String), ServiceError> {
         let old = sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
         let account =
             accounts::get(&self.db, account_id)?.ok_or(ServiceError::NotFound(account_id))?;
@@ -255,9 +286,19 @@ impl SessionService {
             .ok_or(ServiceError::NotFound(old.project_id))?;
         let history = history_text(&messages::list(&self.db, session_id)?);
         let adapter = (self.adapters)(account.client)?;
+        let (prompt, prefix) = if hand_off {
+            (HAND_OFF_PROMPT, HAND_OFF_PREFIX)
+        } else {
+            (SUMMARY_PROMPT, CONTEXT_PREFIX)
+        };
         let summary = adapter
-            .one_shot(&account.to_ref(), &dir, SUMMARY_PROMPT, &history)
+            .one_shot(&account.to_ref(), &dir, prompt, &history)
             .await?;
+        let (worktree_path, branch) = if hand_off {
+            (old.worktree_path, old.branch)
+        } else {
+            (None, None)
+        };
         let session = sessions::create(
             &self.db,
             sessions::NewSession {
@@ -266,14 +307,14 @@ impl SessionService {
                 client: account.client,
                 title: old.title,
                 model: None,
-                worktree_path: None,
-                branch: None,
+                worktree_path,
+                branch,
                 effort: None,
                 permission_mode: None,
                 use_worktree: false,
             },
         )?;
-        Ok((session, format!("{CONTEXT_PREFIX}\n\n{}", summary.trim())))
+        Ok((session, format!("{prefix}\n\n{}", summary.trim())))
     }
 
     /// Removes a session's worktree and branch, uncommitted work included.
@@ -284,11 +325,21 @@ impl SessionService {
         let (Some(path), Some(branch)) = (&session.worktree_path, &session.branch) else {
             return Ok(());
         };
-        let live = self.live(session_id);
+        // A handed-off chat shares its worktree: every chat in it must be idle.
+        let sharers: Vec<Uuid> = sessions::list(&self.db, session.project_id)?
+            .into_iter()
+            .filter(|s| s.worktree_path.as_ref() == Some(path))
+            .map(|s| s.id)
+            .collect();
+        let lives: Vec<_> = sharers.iter().map(|id| self.live(*id)).collect();
         // Held to the end, so no send can start a CLI in the folder meanwhile.
-        let process = live.process.lock().await;
-        if process.is_some() || self.in_cli.lock().unwrap().contains_key(&session_id) {
-            return Err(ServiceError::Busy(session_id));
+        let mut held = Vec::new();
+        for (id, live) in sharers.iter().zip(&lives) {
+            let process = live.process.lock().await;
+            if process.is_some() || self.in_cli.lock().unwrap().contains_key(id) {
+                return Err(ServiceError::Busy(*id));
+            }
+            held.push(process);
         }
         let repo = projects::get(&self.db, session.project_id)?
             .and_then(|p| p.path)
@@ -300,7 +351,9 @@ impl SessionService {
             Err(_) => path.clone(),
         };
         worktree::remove(&repo, &root, branch).await?;
-        sessions::clear_worktree(&self.db, session_id)?;
+        for id in &sharers {
+            sessions::clear_worktree(&self.db, *id)?;
+        }
         Ok(())
     }
 

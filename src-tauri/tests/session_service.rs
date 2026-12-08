@@ -826,3 +826,59 @@ async fn continue_here_creates_session_with_summary() {
     );
     assert_eq!(sessions::list(&e.db, old.project_id).unwrap().len(), 2);
 }
+
+#[tokio::test]
+async fn hand_off_keeps_the_worktree_and_marks_the_old_chat() {
+    let e = env(&["commit_message.txt"]);
+    let old = e
+        .svc
+        .create(e.worktree_request(false), e._dir.path())
+        .await
+        .unwrap();
+    let other = accounts::create(&e.db, ClientKind::Codex, "Codex", "#000", None).unwrap();
+
+    let (new, text) = e.svc.hand_off(old.id, other.id).await.unwrap();
+
+    assert_eq!((new.account_id, new.client), (other.id, ClientKind::Codex));
+    assert_eq!(
+        (&new.worktree_path, &new.branch),
+        (&old.worktree_path, &old.branch)
+    );
+    assert!(
+        text.starts_with("Context from a conversation on another account:\n\n"),
+        "{text}"
+    );
+    let argv = std::fs::read_to_string(&e.argv).unwrap();
+    assert!(argv.contains("another account"), "{argv}");
+    let old = sessions::get(&e.db, old.id).unwrap().unwrap();
+    assert_eq!(old.handed_to, Some(new.id));
+}
+
+#[tokio::test]
+async fn shared_worktree_waits_for_every_chat_and_clears_them_all() {
+    let e = env(&["commit_message.txt", "hang"]);
+    let old = e
+        .svc
+        .create(e.worktree_request(false), e._dir.path())
+        .await
+        .unwrap();
+    let wt = old.worktree_path.clone().unwrap();
+    let other = accounts::create(&e.db, ClientKind::Claude, "Home", "#000", None).unwrap();
+    let (new, _) = e.svc.hand_off(old.id, other.id).await.unwrap();
+    let (sink, _got) = collector();
+    e.svc.send(new.id, "hang", sink).await.unwrap();
+    assert_eq!(
+        e.svc.delete_worktree(old.id).await.unwrap_err().code(),
+        "session.busy"
+    );
+    assert!(wt.exists());
+    e.svc.stop(new.id).await.unwrap();
+    e.svc.delete_worktree(old.id).await.unwrap();
+    assert!(!wt.exists());
+    for id in [old.id, new.id] {
+        assert_eq!(
+            sessions::get(&e.db, id).unwrap().unwrap().worktree_path,
+            None
+        );
+    }
+}

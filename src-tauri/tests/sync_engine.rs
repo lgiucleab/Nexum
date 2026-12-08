@@ -283,7 +283,7 @@ async fn edit_after_pulling_future_stamped_copy_wins() {
     b.engine.push_once().await.unwrap();
     a.engine.pull_once().await.unwrap();
 
-    accounts::update(&a.db, acc.id, "Renamed on A", "#000").unwrap();
+    accounts::update(&a.db, acc.id, "Renamed on A", "#000", None).unwrap();
     let stamp: i64 =
         a.db.with(|c| {
             c.query_row(
