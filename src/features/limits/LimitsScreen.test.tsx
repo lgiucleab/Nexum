@@ -26,6 +26,7 @@ const acct = (id: string, client: Account["client"]): Account => ({
   name: id,
   color: "#d97757",
   configDir: null,
+  icon: null,
   createdAt: 1,
 });
 /** A five-hour reading `ago` ms before now. */

@@ -17,6 +17,7 @@ const account: Account = {
   name: "Work",
   color: "#d97757",
   configDir: null,
+  icon: null,
   createdAt: 1,
 };
 /** An item with overrides. */

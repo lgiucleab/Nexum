@@ -27,6 +27,7 @@ test("add connector opens the terminal and runs nothing itself", async () => {
     name: "Work",
     color: "#d97757",
     configDir: null,
+    icon: null,
     createdAt: 1,
   };
   render(<ConnectorActions account={account} onDone={() => {}} />);

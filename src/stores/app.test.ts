@@ -42,6 +42,7 @@ const NAMES = [
   "gitWriteMessage",
   "sessionsDeleteWorktree",
   "sessionsContinueHere",
+  "sessionsHandOff",
   "queueList",
   "queueAdd",
   "queueRemove",
@@ -108,8 +109,15 @@ vi.mock("../features/terminals/registry", () => ({
   },
 }));
 
-const { useApp, initialState, focusedContent, panelTarget, worktreeDefault, chatAccounts } =
-  await import("./app");
+const {
+  useApp,
+  initialState,
+  focusedContent,
+  panelTarget,
+  worktreeDefault,
+  chatAccounts,
+  compareOpen,
+} = await import("./app");
 
 const account: Account = {
   id: "a1",
@@ -117,6 +125,7 @@ const account: Account = {
   name: "Work",
   color: "#d97757",
   configDir: null,
+  icon: null,
   createdAt: 1,
 };
 const project: Project = { id: "p1", name: "nexum", path: "/p", createdAt: 1 };
@@ -137,6 +146,7 @@ const session = (id: string, extra: Partial<Session> = {}): Session => ({
   effort: null,
   permissionMode: null,
   originDevice: null,
+  handedTo: null,
   ...extra,
 });
 const delta = (text: string): AgentEvent => ({ type: "text_delta", text });
@@ -552,6 +562,7 @@ const queued = (sessionId: string) => ({
   runAfter: 0,
   window: "five_hour" as const,
   originDevice: null,
+  handedTo: null,
   createdAt: 0,
 });
 
@@ -749,4 +760,75 @@ test("Review on a folder mid-merge starts on the first conflicted file", async (
   impl.conflictFile = (_t: unknown, path: unknown) => conflictFileOf(path as string);
   await useApp.getState().openReview({ projectId: "p1" });
   expect(useApp.getState().review?.path).toBe("a.txt");
+});
+
+test("updateAccount saves the icon", async () => {
+  await useApp.getState().load();
+  await useApp.getState().updateAccount("a1", "Work", "#d97757", "★");
+  expect(calls.accountsUpdate).toEqual([["a1", "Work", "#d97757", "★"]]);
+  expect(useApp.getState().accounts[0].icon).toBe("★");
+});
+
+test("handOff opens the new chat with the summary and marks the old one", async () => {
+  impl.sessionsHandOff = () => ({ session: session("new", { accountId: "a2" }), text: "summary" });
+  await useApp.getState().load();
+  impl.sessionsList = () => [session("s1", { handedTo: "new" }), session("s2"), session("new")];
+  await useApp.getState().handOff("s1", "a2");
+  const s = useApp.getState();
+  expect(calls.sessionsHandOff).toEqual([["s1", "a2"]]);
+  expect(s.prefill.new).toBe("summary");
+  expect(focusedContent(s)).toEqual({ kind: "session", id: "new", view: "chat" });
+  expect(s.sessions.p1.find((x) => x.id === "s1")?.handedTo).toBe("new");
+  expect(s.continuing).toBeNull();
+});
+
+test("startCompare opens two new chats side by side and sends to both", async () => {
+  const made = [session("c1"), session("c2", { accountId: "a2" })];
+  impl.sessionsCreate = () => made.shift();
+  impl.accountsList = () => [account, { ...account, id: "a2", client: "codex" }];
+  await useApp.getState().load();
+  expect(await useApp.getState().startCompare("p1", ["a1", "a2"], "Add rate limiting")).toBe(true);
+  const s = useApp.getState();
+  expect(calls.sessionsCreate?.map((c) => (c[0] as { accountId: string }).accountId)).toEqual([
+    "a1",
+    "a2",
+  ]);
+  expect((calls.sessionsCreate?.[0]?.[0] as { title: string }).title).toBe("Add rate limiting");
+  expect(s.layouts.p1.kind).toBe("two");
+  expect(s.layouts.p1.panes).toEqual([
+    { kind: "session", id: "c1", view: "chat" },
+    { kind: "session", id: "c2", view: "chat" },
+  ]);
+  expect(s.compare).toEqual({ projectId: "p1", ids: ["c1", "c2"] });
+  expect(calls.sessionsSend?.map((c) => c.slice(0, 2))).toEqual([
+    ["c1", "Add rate limiting"],
+    ["c2", "Add rate limiting"],
+  ]);
+});
+
+test("sendBoth and stopBoth reach both compared chats; closeCompare ends it", async () => {
+  await useApp.getState().load();
+  useApp.setState({ compare: { projectId: "p1", ids: ["s1", "s2"] } });
+  await useApp.getState().sendBoth("again");
+  expect(calls.sessionsSend?.map((c) => c.slice(0, 2))).toEqual([
+    ["s1", "again"],
+    ["s2", "again"],
+  ]);
+  await useApp.getState().stopBoth();
+  expect(calls.sessionsStop).toEqual([["s1"], ["s2"]]);
+  useApp.getState().closeCompare();
+  expect(useApp.getState().compare).toBeNull();
+});
+
+test("the compare bar shows only while both compared chats are on screen", async () => {
+  await useApp.getState().load();
+  const pane = (id: string) => ({ kind: "session" as const, id, view: "chat" as const });
+  useApp.setState({
+    compare: { projectId: "p1", ids: ["s1", "s2"] },
+    activeProject: "p1",
+    layouts: { p1: { kind: "two", panes: [pane("s1"), pane("s2")], focus: 0 } },
+  });
+  expect(compareOpen(useApp.getState())).toBe(true);
+  useApp.setState({ layouts: { p1: { kind: "two", panes: [pane("s1"), null], focus: 0 } } });
+  expect(compareOpen(useApp.getState())).toBe(false);
 });

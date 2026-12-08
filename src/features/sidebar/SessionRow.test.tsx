@@ -11,6 +11,7 @@ const account: Account = {
   name: "Work",
   color: "#d97757",
   configDir: null,
+  icon: null,
   createdAt: 1,
 };
 const session: Session = {
@@ -29,6 +30,7 @@ const session: Session = {
   effort: null,
   permissionMode: null,
   originDevice: null,
+  handedTo: null,
 };
 
 test("session row shows amber line when a permission is pending", () => {

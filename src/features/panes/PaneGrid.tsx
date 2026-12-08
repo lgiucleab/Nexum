@@ -1,12 +1,14 @@
 /**
  * The main area: the active project's panes in a 1, 2 or 2×2 grid,
- * separated by 1px lines. Shows the add-project hint before any project.
+ * separated by 1px lines, with the compare bar under them while a compare
+ * is open. Shows the add-project hint before any project.
  */
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
 import { isMac } from "../../lib/platform";
-import { activeLayout, useApp } from "../../stores/app";
+import { activeLayout, compareOpen, useApp } from "../../stores/app";
 import { Empty } from "../chat/ChatView";
+import { CompareBar } from "../compare/CompareBar";
 import { PanelToggle } from "../changes/RightPanel";
 import { LayoutSwitch } from "./LayoutSwitch";
 import { Pane } from "./Pane";
@@ -19,6 +21,7 @@ export function PaneGrid() {
   const hasProjects = useApp((s) => s.projects.length > 0);
   const addProject = useApp((s) => s.addProject);
   const layout = useApp(activeLayout);
+  const comparing = useApp(compareOpen);
   if (!hasProjects)
     return (
       <Empty
@@ -46,6 +49,7 @@ export function PaneGrid() {
           />
         ))}
       </div>
+      {comparing && <CompareBar />}
     </div>
   );
 }
