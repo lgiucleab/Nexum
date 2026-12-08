@@ -93,6 +93,11 @@ export type State = {
   continuing: string | null;
   /** Queued prompts on every device, soonest first. */
   queue: QueueItem[];
+  /**
+   * Queued sends that failed here: when, and the chat a continued send
+   * already made (so a retry neither waits for nor pays another summary).
+   */
+  queueRetry: Record<string, { failedAt: number; sessionId?: string; text?: string }>;
 };
 
 /** What the window can do. */
@@ -164,8 +169,9 @@ export type Actions = {
   /**
    * Claims and sends a queued prompt now. A chat from another device goes on
    * in a new chat here, as "Continue here" does, with the summary first.
+   * After a failure the runner waits `RETRY_MS`; `now` ("Send now") doesn't.
    */
-  sendQueued(item: QueueItem): Promise<void>;
+  sendQueued(item: QueueItem, now?: boolean): Promise<void>;
 };
 
 /** Where the right panel's open/closed choice is kept. */
@@ -195,7 +201,13 @@ export const initialState: State = {
   prefill: {},
   continuing: null,
   queue: [],
+  queueRetry: {},
 };
+
+/** How long the runner waits before retrying a queued send that failed. */
+const RETRY_MS = 5 * 60_000;
+/** Extra wait after a reset, so a send doesn't race the provider's own reset or clock skew. */
+const RESET_MARGIN_MS = 60_000;
 
 /** The accounts a new chat session may use: only Claude has a chat adapter so far. */
 export function chatAccounts(accounts: Account[]): Account[] {
@@ -384,6 +396,42 @@ export const useApp = create<State & Actions>()((set, get) => {
         void get().refreshCounts(session.projectId);
       }
     }
+  }
+
+  /** Queued items being sent right now. */
+  const sendingQueued = new Set<string>();
+
+  /** Claims and sends one queued item; on failure records it in `queueRetry`. */
+  async function sendQueuedOnce(item: QueueItem, retry: State["queueRetry"][string] | undefined) {
+    const session = findSession(get(), item.sessionId);
+    if (!session || !(await attempt(() => api.queueClaim(item.id)))) return;
+    let target = retry?.sessionId ?? session.id;
+    let text = retry?.text ?? item.prompt;
+    if (session.originDevice !== null && !retry?.sessionId) {
+      const r = await attempt(() => api.sessionsContinueHere(session.id, session.accountId));
+      if (!r) return failed(item.id, {});
+      const p = r.session.projectId;
+      set((s) => ({
+        sessions: { ...s.sessions, [p]: [...(s.sessions[p] ?? []), r.session] },
+        events: { ...s.events, [r.session.id]: [] },
+      }));
+      target = r.session.id;
+      text = `${r.text}\n\n${item.prompt}`;
+    }
+    if (!(await get().send({ sessionId: target }, text)))
+      return failed(item.id, target === session.id ? {} : { sessionId: target, text });
+    await attempt(() => api.queueRemove(item.id));
+    set((s) => {
+      const queueRetry = { ...s.queueRetry };
+      delete queueRetry[item.id];
+      return { queueRetry };
+    });
+    void api.notify(i18n.t("queue.sentTitle"), session.title).catch(() => undefined);
+  }
+
+  /** Records a failed queued send, keeping the chat a continued send made. */
+  function failed(id: string, keep: { sessionId?: string; text?: string }) {
+    set((s) => ({ queueRetry: { ...s.queueRetry, [id]: { failedAt: Date.now(), ...keep } } }));
   }
 
   /** Creates the draft's session; undefined when the draft is incomplete or creation failed. */
@@ -715,7 +763,9 @@ export const useApp = create<State & Actions>()((set, get) => {
     },
 
     async queuePrompt(sessionId, text, window, runAfter) {
-      const ok = await attempt(() => api.queueAdd(sessionId, text, runAfter, window));
+      const ok = await attempt(() =>
+        api.queueAdd(sessionId, text, runAfter + RESET_MARGIN_MS, window),
+      );
       await get().refreshQueue();
       return !!ok;
     },
@@ -725,27 +775,16 @@ export const useApp = create<State & Actions>()((set, get) => {
       await get().refreshQueue();
     },
 
-    async sendQueued(item) {
-      const session = findSession(get(), item.sessionId);
-      if (!session || !(await attempt(() => api.queueClaim(item.id)))) return;
-      let target = session.id;
-      let text = item.prompt;
-      if (session.originDevice !== null) {
-        const r = await attempt(() => api.sessionsContinueHere(session.id, session.accountId));
-        if (!r) return;
-        const p = r.session.projectId;
-        set((s) => ({
-          sessions: { ...s.sessions, [p]: [...(s.sessions[p] ?? []), r.session] },
-          events: { ...s.events, [r.session.id]: [] },
-        }));
-        target = r.session.id;
-        text = `${r.text}\n\n${item.prompt}`;
-      }
-      // shortcut: a failed send leaves the item queued and the next tick retries
-      // (claiming again from this device still wins); add a retry limit if that loops.
-      if (await get().send({ sessionId: target }, text)) {
-        await attempt(() => api.queueRemove(item.id));
-        void api.notify(i18n.t("queue.sentTitle"), session.title).catch(() => undefined);
+    async sendQueued(item, now = false) {
+      const retry = get().queueRetry[item.id];
+      if (!now && retry && Date.now() - retry.failedAt < RETRY_MS) return;
+      // A click on "Send now" while the runner sends the same item would send it twice.
+      if (sendingQueued.has(item.id)) return;
+      sendingQueued.add(item.id);
+      try {
+        await sendQueuedOnce(item, retry);
+      } finally {
+        sendingQueued.delete(item.id);
       }
       await get().refreshQueue();
     },

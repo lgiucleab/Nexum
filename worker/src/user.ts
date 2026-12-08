@@ -534,7 +534,6 @@ function recovery_put(this: UserSync, a: Record<string, unknown>) {
   );
 }
 
-/** The server functions by wire name (the old `sync_` name without the prefix). */
 /** How long a queue claim is kept (ms): long past any limit window. */
 const CLAIM_TTL_MS = 30 * 86_400_000;
 
@@ -553,6 +552,7 @@ function queue_claim(this: UserSync, a: Record<string, unknown>) {
   return { won: owner === device };
 }
 
+/** The server functions by wire name (the old `sync_` name without the prefix). */
 const METHODS: Record<string, Method> = {
   push,
   pull,

@@ -567,3 +567,34 @@ test("sendQueued continues another device's chat here, summary first", async () 
   expect(calls.sessionsSend?.[0]?.slice(0, 2)).toEqual(["new", "summary\n\nadd tests"]);
   expect(calls.queueRemove).toEqual([["q1"]]);
 });
+
+test("sendQueued twice at once sends the item once", async () => {
+  impl.queueClaim = () => true;
+  await useApp.getState().load();
+  await Promise.all([
+    useApp.getState().sendQueued(queued("s1")),
+    useApp.getState().sendQueued(queued("s1")),
+  ]);
+  expect(calls.sessionsSend).toHaveLength(1);
+});
+
+test("a failed queued send waits before retrying, and reuses the chat it made", async () => {
+  impl.sessionsList = () => [session("s1", { originDevice: "d2" })];
+  impl.queueClaim = () => true;
+  impl.sessionsContinueHere = () => ({ session: session("new"), text: "summary" });
+  impl.sessionsSend = () => Promise.reject({ code: "x", message: "limit" });
+  await useApp.getState().load();
+  await useApp.getState().sendQueued(queued("s1"));
+  await useApp.getState().sendQueued(queued("s1"));
+  expect(calls.sessionsSend).toHaveLength(1);
+  // "Send now" retries at once, in the chat the first attempt made.
+  await useApp.getState().sendQueued(queued("s1"), true);
+  expect(calls.sessionsContinueHere).toHaveLength(1);
+  expect(calls.sessionsSend?.[1]?.[0]).toBe("new");
+});
+
+test("queuing waits a minute past the reset", async () => {
+  await useApp.getState().load();
+  await useApp.getState().queuePrompt("s1", "later", "five_hour", 1_000_000);
+  expect(calls.queueAdd).toEqual([["s1", "later", 1_060_000, "five_hour"]]);
+});

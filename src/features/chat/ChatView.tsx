@@ -166,7 +166,7 @@ export function ChatView({ content, compact }: Props) {
             item={q}
             account={account?.name ?? ""}
             onCancel={() => void state.cancelQueued(q.id)}
-            onSendNow={() => void state.sendQueued(q)}
+            onSendNow={() => void state.sendQueued(q, true)}
           />
         ))}
       {remote && !cli && <ContinueHere session={remote} />}

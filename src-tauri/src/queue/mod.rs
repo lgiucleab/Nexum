@@ -98,6 +98,19 @@ pub fn remove(db: &Db, id: Uuid) -> Result<(), StorageError> {
     })
 }
 
+/// Whether item `id` was queued on this device (false if it isn't here).
+/// Without a server claim, only such items may be sent: another device's
+/// item could also be sent there.
+pub fn queued_here(db: &Db, id: Uuid) -> Result<bool, StorageError> {
+    db.with(|c| {
+        c.query_row(
+            "SELECT count(*) > 0 FROM queue_items WHERE id = ?1 AND origin_device IS NULL",
+            [id.to_string()],
+            |r| r.get(0),
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,5 +139,23 @@ mod tests {
         remove(&db, soon.id).unwrap();
         assert_eq!(list(&db).unwrap().len(), 1);
         assert!(outbox(&db).contains(&(soon.id.to_string(), true)));
+    }
+
+    #[test]
+    fn only_items_queued_here_are_ours_without_the_server() {
+        let (_d, db) = test_db();
+        let s = session(&db);
+        let mine = add(&db, s.id, "a", 10, "five_hour").unwrap();
+        let other = add(&db, s.id, "b", 10, "five_hour").unwrap();
+        db.with(|c| {
+            c.execute(
+                "UPDATE queue_items SET origin_device = ?2 WHERE id = ?1",
+                [other.id.to_string(), Uuid::now_v7().to_string()],
+            )
+        })
+        .unwrap();
+        assert!(queued_here(&db, mine.id).unwrap());
+        assert!(!queued_here(&db, other.id).unwrap());
+        assert!(!queued_here(&db, Uuid::now_v7()).unwrap());
     }
 }
