@@ -35,17 +35,20 @@ function Changes({ target }: { target: GitTarget }) {
   const sessionId = "sessionId" in target ? target.sessionId : null;
   const session = useApp((s) => (sessionId ? findSession(s, sessionId) : undefined));
   const projectId = session?.projectId ?? ("projectId" in target ? target.projectId : null);
-  const { refreshGit, commit, pull, push, initGit, writeMessage, openReview } = useApp(
-    useShallow((s) => ({
-      refreshGit: s.refreshGit,
-      commit: s.commit,
-      pull: s.pull,
-      push: s.push,
-      initGit: s.initGit,
-      writeMessage: s.writeMessage,
-      openReview: s.openReview,
-    })),
-  );
+  const { refreshGit, commit, pull, push, initGit, writeMessage, openReview, pullMerge, endMerge } =
+    useApp(
+      useShallow((s) => ({
+        refreshGit: s.refreshGit,
+        commit: s.commit,
+        pull: s.pull,
+        push: s.push,
+        initGit: s.initGit,
+        writeMessage: s.writeMessage,
+        openReview: s.openReview,
+        pullMerge: s.pullMerge,
+        endMerge: s.endMerge,
+      })),
+    );
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState<string | null>(null);
 
@@ -83,6 +86,7 @@ function Changes({ target }: { target: GitTarget }) {
     );
 
   const canCommit = message.trim() !== "" && st.files.length > 0 && pending === null;
+  const conflicts = st.files.filter((f) => f.code === "U").length;
   const sync = !st.upstream
     ? t("changes.noUpstream")
     : st.ahead === 0 && st.behind === 0
@@ -100,6 +104,38 @@ function Changes({ target }: { target: GitTarget }) {
         <BranchIcon />
         <span className="truncate">{st.branch ?? t("changes.detached")}</span>
       </div>
+      {st.merging && (
+        <div className="mx-3 my-1.5 flex flex-col gap-2 rounded-[10px] border border-amber/40 bg-amber/10 p-2.5 text-[12px]">
+          <b className="text-amber">
+            {t("changes.merging", {
+              from: st.merging,
+              into: st.branch ?? t("changes.detached"),
+            })}
+          </b>
+          {conflicts > 0 && (
+            <span className="text-dim">{t("changes.conflicts", { count: conflicts })}</span>
+          )}
+          <div className="flex gap-1.5">
+            {conflicts > 0 && (
+              <button
+                type="button"
+                onClick={() => void openReview(target)}
+                className="rounded-[7px] bg-amber px-2.5 py-1 text-[12px] font-semibold text-on-amber"
+              >
+                {t("changes.resolve")}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={pending !== null}
+              onClick={() => void run("abort", () => endMerge(target, true))}
+              className={BUTTON}
+            >
+              {t("changes.abortMerge")}
+            </button>
+          </div>
+        </div>
+      )}
       <textarea
         aria-label={t("changes.message")}
         placeholder={t("changes.message")}
@@ -161,6 +197,17 @@ function Changes({ target }: { target: GitTarget }) {
       )}
       <div className="mx-3 mt-3 flex items-center gap-1.5 text-[12px] text-dim">
         <span className="mr-auto">{sync}</span>
+        {/* Both sides moved on: a fast-forward pull can't work, a merge can. */}
+        {st.ahead > 0 && st.behind > 0 && (
+          <button
+            type="button"
+            disabled={pending !== null}
+            onClick={() => void run("pullMerge", () => pullMerge(target))}
+            className={BUTTON}
+          >
+            {t("changes.pullMerge")}
+          </button>
+        )}
         <button
           type="button"
           disabled={pending !== null}

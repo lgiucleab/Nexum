@@ -14,6 +14,7 @@ import {
 } from "../../components/ui/dialog";
 import { CheckIcon, XIcon } from "../../components/icons";
 import { GitError, errorText } from "../changes/ChangesTab";
+import { ConflictView } from "./ConflictView";
 import type { DiffLine, Hunk } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { findSession, targetKey, useApp } from "../../stores/app";
@@ -28,10 +29,14 @@ const LINE: Record<string, string> = { "+": "bg-green/10", "-": "bg-red/10" };
 export function ReviewScreen() {
   const { t } = useTranslation();
   const review = useApp((s) => s.review);
-  const files = useApp((s) => {
+  const st = useApp((s) => {
     const st = s.review && s.git[targetKey(s.review.target)];
-    return st && st !== "loading" ? st.files : undefined;
+    return st && st !== "loading" ? st : undefined;
   });
+  const files = st?.files;
+  const resolveConflict = useApp((s) => s.resolveConflict);
+  const restartConflicts = useApp((s) => s.restartConflicts);
+  const endMerge = useApp((s) => s.endMerge);
   const select = useApp((s) => s.selectReviewFile);
   const close = useApp((s) => s.closeReview);
   const reviewWholeFile = useApp((s) => s.reviewWholeFile);
@@ -49,9 +54,41 @@ export function ReviewScreen() {
   };
   const diff = review.diff;
   const left = diff?.hunks.filter((h) => !h.kept).length ?? 0;
+  const conflict = review.conflict;
+  const unresolved = files?.filter((f) => f.code === "U").length ?? 0;
+  // Conflicted files first: they are what a merge is waiting on.
+  const listed = [...(files ?? [])].sort((a, b) => +(b.code === "U") - +(a.code === "U"));
+  const into = st?.branch ?? t("changes.detached");
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {st?.merging && (
+        <div className="flex items-center gap-2 border-b border-line bg-amber/10 px-4 py-1.5 text-[12px]">
+          <b className="text-amber">{t("review.merging", { from: st.merging, into })}</b>
+          {unresolved > 0 && (
+            <span className="text-dim">{t("review.conflictsLeft", { count: unresolved })}</span>
+          )}
+          <AskToResolve merging={st.merging} into={into} />
+          <div className="ml-auto flex gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              className={BTN}
+              onClick={() => run(() => endMerge(review.target, true))}
+            >
+              {t("review.abortMerge")}
+            </button>
+            <button
+              type="button"
+              disabled={busy || unresolved > 0}
+              onClick={() => run(() => endMerge(review.target, false))}
+              className="rounded-[7px] bg-amber px-2.5 py-0.5 text-[12px] font-semibold text-on-amber disabled:opacity-40"
+            >
+              {t("review.finishMerge")}
+            </button>
+          </div>
+        </div>
+      )}
       <header className="flex items-center gap-2 border-b border-line px-4 py-2">
         <h1 className="text-[13px] font-semibold">{t("review.title")}</h1>
         {review.path && <span className="truncate font-mono text-[12px]">{review.path}</span>}
@@ -61,7 +98,17 @@ export function ReviewScreen() {
           </span>
         )}
         <div className="ml-auto flex gap-2">
-          {review.path && (
+          {conflict && (
+            <button
+              type="button"
+              disabled={busy}
+              className={BTN}
+              onClick={() => run(restartConflicts)}
+            >
+              {t("review.startOver")}
+            </button>
+          )}
+          {review.path && !conflict && (
             <>
               <button type="button" disabled={busy} className={BTN} onClick={() => setUndo("file")}>
                 {t("review.undoFile")}
@@ -86,7 +133,7 @@ export function ReviewScreen() {
       <div className="flex min-h-0 flex-1">
         <nav className="w-60 shrink-0 overflow-y-auto border-r border-line py-2">
           <div className="px-3.5 pb-1 text-[11px] uppercase text-faint">{t("review.files")}</div>
-          {(files ?? []).map((f) => (
+          {listed.map((f) => (
             <button
               key={f.path}
               type="button"
@@ -101,7 +148,15 @@ export function ReviewScreen() {
               {(f.code === "?" || f.code === "A") && (
                 <span className="text-[11px] text-green">{t("review.new")}</span>
               )}
-              {f.staged && !f.unstaged && (
+              {f.code === "U" && (
+                <span
+                  aria-label={t("changes.status.U")}
+                  className="ml-auto font-mono text-[11px] text-amber"
+                >
+                  {f.code}
+                </span>
+              )}
+              {f.code !== "U" && f.staged && !f.unstaged && (
                 <span role="img" aria-label={t("review.kept")} className="ml-auto text-green">
                   <CheckIcon />
                 </span>
@@ -115,6 +170,14 @@ export function ReviewScreen() {
             <p className="text-[12.5px] text-faint">{t("review.noChanges")}</p>
           ) : !review.path ? (
             <p className="text-[12.5px] text-faint">{t("review.pick")}</p>
+          ) : conflict ? (
+            <ConflictView
+              conflict={conflict}
+              ours={into}
+              theirs={st?.merging ?? ""}
+              busy={busy}
+              onResolve={(index, side) => run(() => resolveConflict(index, side))}
+            />
           ) : diff?.binary ? (
             <p className="text-[12.5px] text-faint">{t("review.binary")}</p>
           ) : (
@@ -340,5 +403,40 @@ function CommentsBar() {
         )}
       </div>
     </footer>
+  );
+}
+
+/** "Ask <chat> to resolve": sends the chat of the merged branch the list of conflicted files. */
+function AskToResolve({ merging, into }: { merging: string; into: string }) {
+  const { t } = useTranslation();
+  const target = useApp((s) => s.review?.target);
+  const projectId = target && "projectId" in target ? target.projectId : undefined;
+  const session = useApp((s) =>
+    Object.values(s.sessions)
+      .flat()
+      .find((x) => x.branch === merging && x.projectId === projectId),
+  );
+  const folder = useApp((s) => s.projects.find((p) => p.id === projectId)?.path);
+  const files = useApp((s) => {
+    const st = target && s.git[targetKey(target)];
+    return st && st !== "loading" ? st.files : undefined;
+  });
+  const send = useApp((s) => s.send);
+  if (!session || !folder) return null;
+  const conflicted = (files ?? []).filter((f) => f.code === "U").map((f) => `- ${f.path}`);
+  if (conflicted.length === 0) return null;
+  return (
+    <button
+      type="button"
+      className={BTN}
+      onClick={() =>
+        void send(
+          { sessionId: session.id },
+          t("review.resolvePrompt", { from: merging, into, folder, files: conflicted.join("\n") }),
+        )
+      }
+    >
+      {t("review.askResolve", { title: session.title })}
+    </button>
   );
 }

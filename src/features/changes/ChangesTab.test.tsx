@@ -19,6 +19,7 @@ const status = (extra: Partial<GitStatus> = {}): GitStatus => ({
   behind: 0,
   hasCommits: true,
   files: [],
+  merging: null,
   ...extra,
 });
 const session: Session = {
@@ -146,4 +147,38 @@ test("Review and a file row open the Review screen; kept changes rename Commit",
   expect(openReview).toHaveBeenLastCalledWith({ projectId: "p1" });
   fireEvent.click(screen.getByText("a.rs"));
   expect(openReview).toHaveBeenLastCalledWith({ projectId: "p1" }, "src/a.rs");
+});
+
+test("during a merge the tab shows the banner with Resolve and Abort", () => {
+  const openReview = vi.fn(async () => {});
+  const endMerge = vi.fn(async () => {});
+  useApp.setState({
+    openReview,
+    endMerge,
+    git: {
+      "p:p1": status({
+        merging: "nexum/x",
+        files: [{ path: "a.txt", code: "U", staged: true, unstaged: true }],
+      }),
+    },
+  });
+  render(<ChangesTab />);
+  expect(screen.getByText("Merging nexum/x → main")).toBeInTheDocument();
+  expect(screen.getByText("1 file with conflicts")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Resolve conflicts" }));
+  expect(openReview).toHaveBeenCalledWith({ projectId: "p1" });
+  fireEvent.click(screen.getByRole("button", { name: "Abort merge" }));
+  expect(endMerge).toHaveBeenCalledWith({ projectId: "p1" }, true);
+});
+
+test("Pull and merge shows only when the branch is both ahead and behind", () => {
+  const pullMerge = vi.fn(async () => {});
+  useApp.setState({ pullMerge, git: { "p:p1": status({ ahead: 1, behind: 0 }) } });
+  const { unmount } = render(<ChangesTab />);
+  expect(screen.queryByRole("button", { name: "Pull and merge" })).toBeNull();
+  unmount();
+  useApp.setState({ git: { "p:p1": status({ ahead: 1, behind: 2 }) } });
+  render(<ChangesTab />);
+  fireEvent.click(screen.getByRole("button", { name: "Pull and merge" }));
+  expect(pullMerge).toHaveBeenCalledWith({ projectId: "p1" });
 });

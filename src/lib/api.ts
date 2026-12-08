@@ -416,6 +416,8 @@ export type GitStatus = {
   behind: number;
   hasCommits: boolean;
   files: ChangedFile[];
+  /** What is being merged in, while a merge is in progress. */
+  merging: string | null;
 };
 /** Lines changed against HEAD, and untracked files. */
 export type DiffCounts = { added: number; removed: number; untracked: number };
@@ -437,6 +439,36 @@ export const reviewApply = (target: GitTarget, patch: string, action: ChunkActio
 export const reviewFile = (target: GitTarget, path: string, undo: boolean) =>
   call<void>("review_file", { ...target, path, undo });
 export const gitPush = (target: GitTarget) => call<void>("git_push", target);
+/** A part of a conflicted file (`git::merge::Segment`); `base` only with diff3 markers. */
+export type Segment =
+  | { kind: "text"; lines: string[] }
+  | { kind: "conflict"; ours: string[]; base: string[] | null; theirs: string[] };
+/** A conflicted file; no segments when it can only be resolved whole. */
+export type ConflictFile = { path: string; segments: Segment[] };
+export type Side = "ours" | "theirs" | "both";
+/** Merges a session's worktree branch into the project folder; true on conflicts. */
+export const gitMergeWorktree = (sessionId: string) =>
+  call<boolean>("git_merge_worktree", { sessionId });
+/** Pushes a session's worktree branch and opens a PR with gh; the PR's URL. */
+export const gitOpenPr = (sessionId: string) => call<string>("git_open_pr", { sessionId });
+/** Pull with a merge commit; true on conflicts. */
+export const gitPullMerge = (target: GitTarget) => call<boolean>("git_pull_merge", target);
+/** Commits (abort false) or aborts the merge in progress. */
+export const gitMergeEnd = (target: GitTarget, abort: boolean) =>
+  call<void>("git_merge_end", { ...target, abort });
+export const conflictFile = (target: GitTarget, path: string) =>
+  call<ConflictFile>("conflict_file", { ...target, path });
+/** Resolves conflict `index` with `side`; `index` null resolves the whole file. */
+export const conflictResolve = (
+  target: GitTarget,
+  path: string,
+  index: number | null,
+  side: Side,
+) => call<void>("conflict_resolve", { ...target, path, index, side });
+export const conflictRestart = (target: GitTarget, path: string) =>
+  call<void>("conflict_restart", { ...target, path });
+/** Opens an https link in the browser. */
+export const openLink = (url: string) => call<void>("open_link", { url });
 /** A commit message for the session's changes, from a one-shot CLI run. */
 export const gitWriteMessage = (sessionId: string) =>
   call<string>("git_write_message", { sessionId });

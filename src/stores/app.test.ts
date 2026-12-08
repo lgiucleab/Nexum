@@ -50,6 +50,13 @@ const NAMES = [
   "reviewDiff",
   "reviewApply",
   "reviewFile",
+  "gitMergeWorktree",
+  "gitOpenPr",
+  "gitPullMerge",
+  "gitMergeEnd",
+  "conflictFile",
+  "conflictResolve",
+  "conflictRestart",
 ];
 vi.mock("../lib/api", () =>
   Object.fromEntries(
@@ -402,6 +409,7 @@ const status = (extra: Partial<GitStatus> = {}): GitStatus => ({
   behind: 0,
   hasCommits: true,
   files: [],
+  merging: null,
   ...extra,
 });
 
@@ -675,4 +683,49 @@ test("sending review comments makes one prompt for the chat and clears them", as
   expect(prompt).toContain("Use a const");
   expect(prompt).toContain("src/b.rs:9");
   expect(useApp.getState().reviewComments["s:s1"] ?? []).toEqual([]);
+});
+
+/** The project folder mid-merge, with one conflicted file. */
+const conflicted = () =>
+  status({
+    merging: "nexum/x",
+    files: [{ path: "a.txt", code: "U", staged: true, unstaged: true }],
+  });
+const conflictFileOf = (path: string) => ({
+  path,
+  segments: [{ kind: "conflict", ours: ["main"], base: ["b"], theirs: ["x"] }],
+});
+
+test("a worktree merge that stops on conflicts opens Review on the project folder", async () => {
+  await useApp.getState().load();
+  impl.gitMergeWorktree = () => true;
+  impl.gitStatus = conflicted;
+  impl.conflictFile = (_t: unknown, path: unknown) => conflictFileOf(path as string);
+  await useApp.getState().mergeWorktree("s1");
+  const s = useApp.getState();
+  expect(calls.gitMergeWorktree).toEqual([["s1"]]);
+  expect(s.screen).toBe("review");
+  expect(s.review?.target).toEqual({ projectId: "p1" });
+  expect(s.review?.path).toBe("a.txt");
+  expect(s.review?.conflict?.segments).toHaveLength(1);
+  expect(calls.reviewDiff).toBeUndefined();
+});
+
+test("resolving a conflict and finishing the merge", async () => {
+  await useApp.getState().load();
+  impl.gitStatus = conflicted;
+  impl.conflictFile = (_t: unknown, path: unknown) => conflictFileOf(path as string);
+  await useApp.getState().openReview({ projectId: "p1" });
+  await useApp.getState().resolveConflict(0, "theirs");
+  expect(calls.conflictResolve).toEqual([[{ projectId: "p1" }, "a.txt", 0, "theirs"]]);
+  await useApp.getState().endMerge({ projectId: "p1" }, false);
+  expect(calls.gitMergeEnd).toEqual([[{ projectId: "p1" }, false]]);
+  expect(useApp.getState().screen).toBe("work");
+});
+
+test("opening a PR keeps its link for the session", async () => {
+  await useApp.getState().load();
+  impl.gitOpenPr = () => "https://github.com/o/r/pull/7";
+  await useApp.getState().openPr("s1");
+  expect(useApp.getState().prUrls.s1).toBe("https://github.com/o/r/pull/7");
 });
