@@ -56,6 +56,8 @@ pub fn run() {
             commands::accounts_list,
             commands::accounts_add,
             commands::accounts_update,
+            commands::shared_config_status,
+            commands::shared_config_copy,
             commands::accounts_remove,
             commands::accounts_status,
             commands::clients_check,

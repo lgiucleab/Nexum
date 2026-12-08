@@ -4,6 +4,7 @@
 
 pub mod claude;
 pub mod login;
+pub mod shared;
 
 use crate::adapters::{AccountRef, ClientKind};
 use crate::storage::{
