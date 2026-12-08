@@ -53,7 +53,8 @@ export function HandOffMenu({ session }: { session: Session }) {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          disabled={working}
+          // Mid-turn the summary would miss the end of the reply.
+          disabled={working || session.status === "running"}
           className="rounded-[7px] border border-line2 bg-panel2 px-2.5 py-0.5 text-[12px] disabled:opacity-50"
         >
           {t(working ? "chat.handOff.working" : "chat.handOff.button")}

@@ -258,12 +258,20 @@ impl SessionService {
 
     /// "Hand off" to another account, on any CLI: like `continue_here`, but
     /// the new session keeps the old one's worktree and branch, and the old
-    /// one records where it went.
+    /// one records where it went. Refused mid-turn (the summary would miss
+    /// the end); the old chat's idle CLI is ended so it can't hold the worktree.
     pub async fn hand_off(
         &self,
         session_id: Uuid,
         account_id: Uuid,
     ) -> Result<(Session, String), ServiceError> {
+        let live = self.live(session_id);
+        if live.turns.load(Ordering::SeqCst) > 0
+            || self.in_cli.lock().unwrap().contains_key(&session_id)
+        {
+            return Err(ServiceError::Busy(session_id));
+        }
+        stop_live(&self.db, session_id, &live).await?;
         let (new, text) = self.summarize_into(session_id, account_id, true).await?;
         sessions::set_handed_to(&self.db, session_id, new.id)?;
         Ok((new, text))
@@ -295,7 +303,10 @@ impl SessionService {
             .one_shot(&account.to_ref(), &dir, prompt, &history)
             .await?;
         let (worktree_path, branch) = if hand_off {
-            (old.worktree_path, old.branch)
+            // Read again: the worktree may have been deleted while the summary ran.
+            let now =
+                sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+            (now.worktree_path, now.branch)
         } else {
             (None, None)
         };

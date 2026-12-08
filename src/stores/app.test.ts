@@ -832,3 +832,17 @@ test("the compare bar shows only while both compared chats are on screen", async
   useApp.setState({ layouts: { p1: { kind: "two", panes: [pane("s1"), null], focus: 0 } } });
   expect(compareOpen(useApp.getState())).toBe(false);
 });
+
+test("startCompare keeps the first chat in the list when the second can't be made", async () => {
+  const made: (Session | Promise<never>)[] = [
+    session("c1"),
+    Promise.reject({ code: "x", message: "no" }),
+  ];
+  impl.sessionsCreate = () => made.shift();
+  impl.accountsList = () => [account, { ...account, id: "a2" }];
+  await useApp.getState().load();
+  impl.sessionsList = () => [session("s1"), session("s2"), session("c1")];
+  expect(await useApp.getState().startCompare("p1", ["a1", "a2"], "go")).toBe(false);
+  expect(useApp.getState().sessions.p1.map((x) => x.id)).toContain("c1");
+  expect(useApp.getState().compare).toBeNull();
+});

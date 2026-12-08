@@ -521,7 +521,6 @@ export const useApp = create<State & Actions>()((set, get) => {
     set((s) => ({ queueRetry: { ...s.queueRetry, [id]: { failedAt: Date.now(), ...keep } } }));
   }
 
-  /** Creates the draft's session; undefined when the draft is incomplete or creation failed. */
   /** Runs a summarizing call ("Continue here", "Hand off") for `sessionId`
    * and opens the session it made, with the summary in its composer. */
   async function summarized(
@@ -541,6 +540,7 @@ export const useApp = create<State & Actions>()((set, get) => {
     await get().open({ kind: "session", id: r.session.id, view: "chat" });
   }
 
+  /** Creates the draft's session; undefined when the draft is incomplete or creation failed. */
   async function createFromDraft(projectId: string, text: string): Promise<Session | undefined> {
     const { draft, accounts } = get();
     const account = accounts.find((a) => a.id === draft.accountId);
@@ -925,7 +925,11 @@ export const useApp = create<State & Actions>()((set, get) => {
             useWorktree: canWorktree(get(), projectId),
           }),
         );
-        if (!session) return false;
+        if (!session) {
+          // The first chat (and its worktree) exists: show it in the list.
+          if (made.length > 0) await refreshSessions(projectId);
+          return false;
+        }
         made.push(session);
       }
       const [a, b] = made;
@@ -1068,11 +1072,15 @@ export const useApp = create<State & Actions>()((set, get) => {
     },
 
     async deleteWorktree(sessionId) {
-      const done = await attempt(() => api.sessionsDeleteWorktree(sessionId).then(() => true));
       const session = findSession(get(), sessionId);
+      // A handed-off chat shares the worktree: it goes for all of them.
+      const sharers = (session ? (get().sessions[session.projectId] ?? []) : []).filter(
+        (x) => x.id === sessionId || (!!x.worktreePath && x.worktreePath === session?.worktreePath),
+      );
+      const done = await attempt(() => api.sessionsDeleteWorktree(sessionId).then(() => true));
       if (!done || !session) return;
       await refreshSessions(session.projectId);
-      await get().refreshGit({ sessionId });
+      await Promise.all(sharers.map((x) => get().refreshGit({ sessionId: x.id })));
     },
 
     toggleRightPanel() {
