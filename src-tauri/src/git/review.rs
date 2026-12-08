@@ -374,7 +374,10 @@ mod tests {
         apply(d.path(), &f.hunks[1].patch, Action::Undo)
             .await
             .unwrap();
-        let text = std::fs::read_to_string(d.path().join("n.txt")).unwrap();
+        // With `core.autocrlf=true` (Windows runners) git writes CRLF back, as a checkout would.
+        let text = std::fs::read_to_string(d.path().join("n.txt"))
+            .unwrap()
+            .replace("\r\n", "\n");
         assert!(text.starts_with("one\n"));
         assert!(text.contains("\n25\n"));
     }
