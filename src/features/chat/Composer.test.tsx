@@ -68,3 +68,48 @@ test("context use is shown as a percentage", () => {
   render(<Composer {...props({ context: 0.22 })} />);
   expect(screen.getByText("22% context")).toBeInTheDocument();
 });
+
+test("the send-later menu lists the windows and disables one with no reading", async () => {
+  const p = props({
+    queue: {
+      windows: [
+        { window: "five_hour", resetsAt: Date.now() + 3_600_000 },
+        { window: "seven_day", resetsAt: null },
+      ],
+      onQueue: vi.fn(async () => true),
+    },
+  });
+  render(<Composer {...p} />);
+  await userEvent.type(screen.getByRole("textbox"), "later");
+  await userEvent.click(screen.getByRole("button", { name: en.queue.sendLater }));
+  const items = screen.getAllByRole("menuitem");
+  expect(items[0]).toHaveTextContent(en.queue.fiveHour);
+  expect(items[0]).not.toHaveAttribute("aria-disabled");
+  expect(items[1]).toHaveTextContent(en.queue.noReading);
+  expect(items[1]).toHaveAttribute("aria-disabled", "true");
+});
+
+test("queuing hands over the text and reset time, then clears the box", async () => {
+  const at = Date.now() + 3_600_000;
+  const onQueue = vi.fn(async () => true);
+  render(
+    <Composer
+      {...props({ queue: { windows: [{ window: "five_hour", resetsAt: at }], onQueue } })}
+    />,
+  );
+  await userEvent.type(screen.getByRole("textbox"), "later");
+  await userEvent.click(screen.getByRole("button", { name: en.queue.sendLater }));
+  await userEvent.click(screen.getByRole("menuitem"));
+  expect(onQueue).toHaveBeenCalledWith("later", "five_hour", at);
+  expect(screen.getByRole("textbox")).toHaveValue("");
+});
+
+test("a reset already past is disabled", async () => {
+  const p = props({
+    queue: { windows: [{ window: "five_hour", resetsAt: Date.now() - 1000 }], onQueue: vi.fn() },
+  });
+  render(<Composer {...p} />);
+  await userEvent.type(screen.getByRole("textbox"), "later");
+  await userEvent.click(screen.getByRole("button", { name: en.queue.sendLater }));
+  expect(screen.getByRole("menuitem")).toHaveAttribute("aria-disabled", "true");
+});

@@ -305,6 +305,30 @@ pub async fn sync_recover(state: State<'_, AppState>, text: String) -> Result<()
     then_sync(&state, d.recover(&text)).await
 }
 
+/// Claims queued prompt `id` so exactly one device sends it. When sync is
+/// off or not set up here there is no server to ask: only items queued on
+/// this device may then be sent, since the device that queued another one
+/// may send it too.
+#[tauri::command]
+pub async fn queue_claim(state: State<'_, AppState>, id: Uuid) -> Result<bool, ApiError> {
+    let ready = state.ready()?;
+    let local = || crate::queue::queued_here(&ready.db, id);
+    let Some(p) = &ready.sync else {
+        return Ok(local()?);
+    };
+    let me = p
+        .keys
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .map(|k| k.device_id);
+    let on = ready.db.with(super::outbox::is_enabled)?;
+    match me {
+        Some(me) if on => Ok(p.transport.queue_claim(id, me).await?),
+        _ => Ok(local()?),
+    }
+}
+
 /// The trusted devices.
 #[tauri::command]
 pub async fn sync_devices(state: State<'_, AppState>) -> Result<Vec<DeviceInfo>, ApiError> {

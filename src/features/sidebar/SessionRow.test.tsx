@@ -84,3 +84,19 @@ test("session row shows the shortcut for the first nine rows only", () => {
   );
   expect(screen.queryByText(/\d$/)).toBeNull();
 });
+
+test("session row shows a clock badge with the earliest send time", () => {
+  const at = new Date(2026, 11, 8, 14, 5).getTime();
+  render(
+    <SessionRow
+      session={session}
+      account={account}
+      line={null}
+      shortcut={null}
+      active={false}
+      onSelect={() => {}}
+      queuedAt={at}
+    />,
+  );
+  expect(screen.getByLabelText(/^Queued, sends at (14|2):05/)).toBeInTheDocument();
+});

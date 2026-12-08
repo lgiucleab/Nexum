@@ -14,6 +14,8 @@ import {
   worktreeDefault,
 } from "../../stores/app";
 import { ViewSwitch } from "../panes/ViewSwitch";
+import { dueItems } from "../queue/due";
+import { QueuedCard } from "../queue/QueuedCard";
 import { TerminalView } from "../terminals/TerminalView";
 import { ChatHeader } from "./ChatHeader";
 import { Composer, type Options } from "./Composer";
@@ -111,6 +113,13 @@ export function ChatView({ content, compact }: Props) {
   const running = session?.status === "running";
   // Made on another device: read-only here, no CLI view.
   const remote = session?.originDevice ? session : null;
+  const queued = session ? state.queue.filter((q) => q.sessionId === session.id) : [];
+  const usage = account ? state.usage[account.id]?.usage : undefined;
+  /** A window's reset time from the latest reading (Unix ms), or null without one. */
+  const resetOf = (key: "five_hour" | "seven_day") => {
+    const ms = Date.parse(usage?.[`${key}_resets_at`] ?? "");
+    return Number.isNaN(ms) ? null : ms;
+  };
   const options: Options = session
     ? { model: session.model, effort: session.effort, permissionMode: session.permissionMode }
     : { model: draft.model, effort: draft.effort, permissionMode: draft.permissionMode };
@@ -151,6 +160,29 @@ export function ChatView({ content, compact }: Props) {
         />
       )}
       {draftProject && <WorktreeNotice projectId={draftProject} />}
+      {!cli &&
+        queued.map((q) => (
+          <QueuedCard
+            key={q.id}
+            item={q}
+            account={account?.name ?? ""}
+            canSendNow={
+              dueItems(
+                [q],
+                {
+                  sessions: Object.values(state.sessions).flat(),
+                  projects: state.projects,
+                  status: state.status,
+                  running: state.running,
+                },
+                Infinity,
+              ).length > 0
+            }
+            lost={state.queueRetry[q.id]?.lost}
+            onCancel={() => void state.cancelQueued(q.id)}
+            onSendNow={() => void state.sendQueued(q, true)}
+          />
+        ))}
       {remote && !cli && <ContinueHere session={remote} />}
       {!cli && !remote && (
         <Composer
@@ -173,6 +205,17 @@ export function ChatView({ content, compact }: Props) {
           onStop={() => session && void stop(session.id)}
           onOptions={(p) => (running ? setPending(p) : void setOptions(session?.id ?? null, p))}
           onAccount={(accountId) => void setOptions(null, { accountId })}
+          queue={
+            session
+              ? {
+                  windows: [
+                    { window: "five_hour", resetsAt: resetOf("five_hour") },
+                    { window: "seven_day", resetsAt: resetOf("seven_day") },
+                  ],
+                  onQueue: (text, w, at) => state.queuePrompt(session.id, text, w, at),
+                }
+              : undefined
+          }
           worktree={
             draftProject && state.git[`p:${draftProject}`] !== null
               ? {

@@ -12,6 +12,7 @@ pub mod market;
 pub mod market_commands;
 pub mod process;
 pub mod projects;
+pub mod queue;
 pub mod sessions;
 pub mod storage;
 pub mod sync;
@@ -28,6 +29,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // Only Rust calls it (open a skill folder or OpenCode's config); no JS permission.
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(adapters::pty::PtyService::default())
         .manage(market::service::MarketState::default())
         .setup(|app| {
@@ -62,6 +64,11 @@ pub fn run() {
             commands::projects_list,
             commands::projects_add,
             commands::projects_remove,
+            commands::queue_list,
+            commands::queue_add,
+            commands::queue_remove,
+            sync::commands::queue_claim,
+            commands::notify,
             commands::sessions_list,
             commands::sessions_create,
             commands::sessions_messages,

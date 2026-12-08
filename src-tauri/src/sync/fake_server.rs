@@ -34,6 +34,8 @@ struct UserData {
     /// (device, epoch) → handout.
     handouts: BTreeMap<(Uuid, u32), Handout>,
     recovery: Option<DevicePublic>,
+    /// Queued prompt → the device that claimed it.
+    claims: HashMap<Uuid, Uuid>,
 }
 
 /// Everything the server stores.
@@ -397,6 +399,13 @@ impl SyncTransport for FakeUser {
                 ..UserData::default()
             };
             Ok(())
+        })
+    }
+
+    /// Same rules as the Worker's `queue_claim` (minus the 30-day pruning).
+    async fn queue_claim(&self, item: Uuid, device: Uuid) -> Result<bool, SyncError> {
+        self.with("queue_claim", |u, _| {
+            Ok(*u.claims.entry(item).or_insert(device) == device)
         })
     }
 }

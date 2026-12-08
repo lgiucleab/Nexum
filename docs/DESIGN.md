@@ -135,7 +135,7 @@ Split in two after phase 0 (all operations kept):
 - `permission_rules`: id, project_id, client, tool, pattern, created_at ("always allow", kept by Nexum)
 - `usage_snapshots`: account_id, ts, status (e.g. `allowed_warning`), five_hour_pct, five_hour_resets_at, seven_day_pct, seven_day_resets_at, cost_usd
 - `layouts`: id, project_id, kind (single, two, grid), panes_json (which session, terminal or command is in each pane, and its view)
-- `queue_items`: id, account_id, project_id, prompt, run_after, status
+- `queue_items`: id, session_id, prompt, run_after, window (five_hour, seven_day), origin_device (NULL = this device), created_at, updated_at. A synced record: the device that queued it sends it at `run_after`, another open device after a 2-minute grace, and the Worker's `queue_claim` makes sure only one sends it. Sent and cancelled items are deleted. Design: `docs/superpowers/specs/2026-12-08-queue-design.md`.
 
 ### Repository layout
 

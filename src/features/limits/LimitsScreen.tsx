@@ -63,7 +63,7 @@ function WindowBar({ k, s, now }: { k: WindowKey; s: WindowState; now: number })
     else {
       const when = new Intl.DateTimeFormat(i18n.language, {
         weekday: "short",
-        hour: "2-digit",
+        hour: "numeric",
         minute: "2-digit",
       }).format(s.resetsAt);
       reset = t("limits.resetsAt", { when });

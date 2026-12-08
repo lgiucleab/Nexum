@@ -337,6 +337,16 @@ impl TokenSource for Fixed {
     }
 }
 
+/// The first device to claim a queued prompt wins, again on retry; another
+/// device loses; claims are per user.
+async fn queue_claim_is_first_device_wins(a: &dyn SyncTransport, b: &dyn SyncTransport) {
+    let (item, one, two) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+    assert!(a.queue_claim(item, one).await.unwrap());
+    assert!(a.queue_claim(item, one).await.unwrap());
+    assert!(!a.queue_claim(item, two).await.unwrap());
+    assert!(b.queue_claim(item, two).await.unwrap());
+}
+
 /// Two live transports, one per test user, or `None` if the variables are missing.
 fn live() -> Option<(CloudflareTransport, CloudflareTransport)> {
     let var = |k: &str| std::env::var(format!("NEXUM_SYNC_TEST_{k}")).ok();
@@ -396,6 +406,7 @@ scenarios!(
     push_after_wipe_with_old_generation_is_refused,
     missing_request_is_conflict,
     duplicate_handouts_are_invalid,
+    queue_claim_is_first_device_wins,
 );
 
 /// The fake counts calls, keeps a settable clock and exposes what it stores.

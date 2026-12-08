@@ -38,6 +38,8 @@ function Row(props: { session: Session; shortcut: number | null }) {
     return c?.kind === "session" && c.id === props.session.id;
   });
   const open = useApp((s) => s.open);
+  // The queue is sorted by send time, so the first match is the earliest.
+  const queuedAt = useApp((s) => s.queue.find((q) => q.sessionId === props.session.id)?.runAfter);
   const line = useLine(sessionEvents);
   return (
     <SessionRow
@@ -45,6 +47,7 @@ function Row(props: { session: Session; shortcut: number | null }) {
       account={account}
       line={line}
       shortcut={props.shortcut}
+      queuedAt={queuedAt}
       active={active}
       onSelect={() => void open({ kind: "session", id: props.session.id, view: "chat" })}
       onDragStart={(e) => dragContent(e, { kind: "session", id: props.session.id, view: "chat" })}

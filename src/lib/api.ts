@@ -321,6 +321,30 @@ export type AccountUsage = {
 };
 /** Every account's recent readings and its turn cost since `since` (ms). */
 export const usageHistory = (since: number) => call<AccountUsage[]>("usage_history", { since });
+/** Which limit window a queued prompt waits for. */
+export type QueueWindow = "five_hour" | "seven_day";
+/** A prompt waiting for a limit reset (`queue::QueueItem`); `originDevice` null = this device. */
+export type QueueItem = {
+  id: string;
+  sessionId: string;
+  prompt: string;
+  runAfter: number;
+  window: QueueWindow;
+  originDevice: string | null;
+  createdAt: number;
+};
+export const queueList = () => call<QueueItem[]>("queue_list");
+export const queueAdd = (
+  sessionId: string,
+  prompt: string,
+  runAfter: number,
+  window: QueueWindow,
+) => call<QueueItem>("queue_add", { sessionId, prompt, runAfter, window });
+export const queueRemove = (id: string) => call<void>("queue_remove", { id });
+/** Shows an OS notification. */
+export const notify = (title: string, body: string) => call<void>("notify", { title, body });
+/** True if this device may send the item (exactly one device wins). */
+export const queueClaim = (id: string) => call<boolean>("queue_claim", { id });
 /** Opens the OS folder picker; null when cancelled. */
 export const projectsPickFolder = () => call<string | null>("projects_pick_folder");
 /** Picks this device's folder for a synced project; false = cancelled. */

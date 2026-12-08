@@ -139,6 +139,22 @@ pub const MIGRATIONS: &[&str] = &[
     -- already SQLCipher-encrypted with its key in the OS secret store.
     CREATE TABLE sync_secrets (name TEXT PRIMARY KEY, value BLOB NOT NULL);
     "#,
+    // 6: queued prompts, synced. The phase-1 placeholder table was never
+    // written to, so it is replaced: an item now belongs to a session.
+    r#"
+    DROP TABLE queue_items;
+    CREATE TABLE queue_items (
+        id TEXT PRIMARY KEY,
+        session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+        prompt TEXT NOT NULL,
+        run_after INTEGER NOT NULL,
+        window TEXT NOT NULL,           -- five_hour or seven_day: which reset it waits for
+        origin_device TEXT,             -- NULL = queued on this device
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX queue_by_session ON queue_items (session_id);
+    "#,
 ];
 
 /// The schema version a fully migrated database has.

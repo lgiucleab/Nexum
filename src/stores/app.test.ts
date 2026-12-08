@@ -41,6 +41,12 @@ const NAMES = [
   "gitInit",
   "gitWriteMessage",
   "sessionsDeleteWorktree",
+  "sessionsContinueHere",
+  "queueList",
+  "queueAdd",
+  "queueRemove",
+  "queueClaim",
+  "notify",
 ];
 vi.mock("../lib/api", () =>
   Object.fromEntries(
@@ -141,6 +147,7 @@ beforeEach(() => {
     sessionsMessages: () => [],
     commandsList: () => [],
     layoutsGet: () => null,
+    queueList: () => [],
   };
   useApp.setState(initialState);
 });
@@ -520,4 +527,92 @@ test("a missing CLI leaves the account status unknown without an error", async (
   await useApp.getState().refreshAccount("a1");
   expect(useApp.getState().status.a1).toBe("unknown");
   expect(useApp.getState().error).toBeNull();
+});
+
+/** A queued prompt in session `sessionId`. */
+const queued = (sessionId: string) => ({
+  id: "q1",
+  sessionId,
+  prompt: "add tests",
+  runAfter: 0,
+  window: "five_hour" as const,
+  originDevice: null,
+  createdAt: 0,
+});
+
+test("sendQueued sends into the same chat, then drops the item and notifies", async () => {
+  impl.queueClaim = () => true;
+  await useApp.getState().load();
+  await useApp.getState().sendQueued(queued("s1"));
+  expect(calls.sessionsSend?.[0]?.slice(0, 2)).toEqual(["s1", "add tests"]);
+  expect(calls.queueRemove).toEqual([["q1"]]);
+  expect(calls.notify).toHaveLength(1);
+});
+
+test("sendQueued does nothing when another device won the claim", async () => {
+  impl.queueClaim = () => false;
+  await useApp.getState().load();
+  await useApp.getState().sendQueued(queued("s1"));
+  expect(calls.sessionsSend).toBeUndefined();
+  expect(calls.queueRemove).toBeUndefined();
+});
+
+test("sendQueued continues another device's chat here, summary first", async () => {
+  impl.sessionsList = () => [session("s1", { originDevice: "d2" })];
+  impl.queueClaim = () => true;
+  impl.sessionsContinueHere = () => ({ session: session("new"), text: "summary" });
+  await useApp.getState().load();
+  await useApp.getState().sendQueued(queued("s1"));
+  expect(calls.sessionsContinueHere).toEqual([["s1", "a1"]]);
+  expect(calls.sessionsSend?.[0]?.slice(0, 2)).toEqual(["new", "summary\n\nadd tests"]);
+  expect(calls.queueRemove).toEqual([["q1"]]);
+});
+
+test("sendQueued twice at once sends the item once", async () => {
+  impl.queueClaim = () => true;
+  await useApp.getState().load();
+  await Promise.all([
+    useApp.getState().sendQueued(queued("s1")),
+    useApp.getState().sendQueued(queued("s1")),
+  ]);
+  expect(calls.sessionsSend).toHaveLength(1);
+});
+
+test("a failed queued send waits before retrying, and reuses the chat it made", async () => {
+  impl.sessionsList = () => [session("s1", { originDevice: "d2" })];
+  impl.queueClaim = () => true;
+  impl.sessionsContinueHere = () => ({ session: session("new"), text: "summary" });
+  impl.sessionsSend = () => Promise.reject({ code: "x", message: "limit" });
+  await useApp.getState().load();
+  await useApp.getState().sendQueued(queued("s1"));
+  await useApp.getState().sendQueued(queued("s1"));
+  expect(calls.sessionsSend).toHaveLength(1);
+  // "Send now" retries at once, in the chat the first attempt made.
+  await useApp.getState().sendQueued(queued("s1"), true);
+  expect(calls.sessionsContinueHere).toHaveLength(1);
+  expect(calls.sessionsSend?.[1]?.[0]).toBe("new");
+});
+
+test("queuing waits a minute past the reset", async () => {
+  await useApp.getState().load();
+  await useApp.getState().queuePrompt("s1", "later", "five_hour", 1_000_000);
+  expect(calls.queueAdd).toEqual([["s1", "later", 1_060_000, "five_hour"]]);
+});
+
+test("a lost claim is remembered quietly and the runner leaves the item alone", async () => {
+  impl.queueClaim = () => false;
+  await useApp.getState().load();
+  await useApp.getState().sendQueued(queued("s1"));
+  expect(useApp.getState().queueRetry.q1?.lost).toBe(true);
+  await useApp.getState().sendQueued(queued("s1"));
+  expect(calls.queueClaim).toHaveLength(1);
+});
+
+test("a claim that can't reach the server shows no error for the runner, but does for Send now", async () => {
+  impl.queueClaim = () => Promise.reject({ code: "sync.network", message: "offline" });
+  await useApp.getState().load();
+  await useApp.getState().sendQueued(queued("s1"));
+  expect(useApp.getState().error).toBeNull();
+  await useApp.getState().sendQueued(queued("s1"), true);
+  expect(useApp.getState().error).toEqual({ code: "sync.network", message: "offline" });
 });

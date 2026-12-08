@@ -522,5 +522,21 @@
     },
     "legend": "Barras: gris por debajo del 60 %, ámbar 60–89 %, rojo 90 % o más",
     "legendForecast": "La previsión usa las lecturas desde que empezó la ventana; necesita al menos dos"
+  },
+  "queue": {
+    "sendLater": "Enviar más tarde",
+    "menuTitle": "Enviar cuando se reinicie el límite de {{account}}",
+    "fiveHour": "Ventana de 5 horas",
+    "sevenDay": "Ventana semanal",
+    "noReading": "Aún sin lectura",
+    "queuedAt": "En cola · se envía a las {{time}} cuando se reinicie la {{window}} de {{account}}",
+    "fromThisDevice": "Se envía desde este dispositivo. Si está apagado, lo envía el siguiente dispositivo abierto.",
+    "fromOtherDevice": "Se envía desde otro dispositivo. Si está apagado, lo envía este dispositivo.",
+    "cancel": "Cancelar",
+    "sendNow": "Enviar ahora",
+    "badge": "En cola, se envía a las {{time}}",
+    "sentTitle": "Mensaje en cola enviado",
+    "replyReady": "Respuesta lista",
+    "sendingElsewhere": "Otro dispositivo lo está enviando."
   }
 }
