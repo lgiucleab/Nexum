@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS device_keys (
   PRIMARY KEY (device_id, epoch)
 );
 CREATE TABLE IF NOT EXISTS recovery (id INTEGER PRIMARY KEY CHECK (id = 1), public_key TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS queue_claims (id TEXT PRIMARY KEY, device TEXT NOT NULL, at INTEGER NOT NULL);
 `;
 
 /** The counters row. */
@@ -534,6 +535,24 @@ function recovery_put(this: UserSync, a: Record<string, unknown>) {
 }
 
 /** The server functions by wire name (the old `sync_` name without the prefix). */
+/** How long a queue claim is kept (ms): long past any limit window. */
+const CLAIM_TTL_MS = 30 * 86_400_000;
+
+/**
+ * Claims queued prompt `id` for `device` so only one device sends it. The
+ * first claimer wins; the same device claiming again wins too (a retry after
+ * a crash), any other device loses.
+ */
+function queue_claim(this: UserSync, a: Record<string, unknown>) {
+  const id = uuid(a.id, "id");
+  const device = uuid(a.device, "device");
+  const now = Date.now();
+  this.run("DELETE FROM queue_claims WHERE at < ?", now - CLAIM_TTL_MS);
+  this.run("INSERT OR IGNORE INTO queue_claims (id, device, at) VALUES (?, ?, ?)", id, device, now);
+  const owner = this.run("SELECT device FROM queue_claims WHERE id = ?", id).one().device;
+  return { won: owner === device };
+}
+
 const METHODS: Record<string, Method> = {
   push,
   pull,
@@ -552,4 +571,5 @@ const METHODS: Record<string, Method> = {
   handouts,
   recovery_get,
   recovery_put,
+  queue_claim,
 };
