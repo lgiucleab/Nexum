@@ -979,6 +979,18 @@ pub async fn conflict_resolve(
     Ok(())
 }
 
+/// Opens a web link (a PR) in the default browser; only https.
+#[tauri::command]
+pub fn open_link(app: tauri::AppHandle, url: String) -> Result<(), ApiError> {
+    use tauri_plugin_opener::OpenerExt;
+    if !url.starts_with("https://") {
+        return Err(ApiError::new("command.bad_link", "only https links open"));
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| ApiError::new("unknown", e.to_string()))
+}
+
 /// Brings a file's conflicts back.
 #[tauri::command]
 pub async fn conflict_restart(
