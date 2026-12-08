@@ -18,6 +18,8 @@ import type {
   GitStatus,
   GitTarget,
   PermissionDecision,
+  ChunkAction,
+  FileDiff,
   Project,
   QueueItem,
   QueueWindow,
@@ -26,6 +28,7 @@ import type {
   UsageSnapshot,
 } from "../lib/api";
 import { fromStored, type TimedEvent } from "../features/chat/transcript";
+import { commentsPrompt, type ReviewComment } from "../features/review/prompt";
 import { terminals, type Opener } from "../features/terminals/registry";
 import {
   EMPTY_LAYOUT,
@@ -84,7 +87,7 @@ export type State = {
   /** Whether the right (Changes) panel is open. */
   rightPanel: boolean;
   /** Which screen fills the window: the work grid, the plugin marketplace or the limits. */
-  screen: "work" | "plugins" | "limits";
+  screen: "work" | "plugins" | "limits" | "review";
   /** The last failed action, shown in the error bar until dismissed. */
   error: ApiError | null;
   /** Text a session's composer starts with ("Continue here" puts its summary there). */
@@ -97,6 +100,10 @@ export type State = {
    * Queued sends that failed here: when, and the chat a continued send
    * already made (so a retry neither waits for nor pays another summary).
    */
+  /** The Review screen: its folder, the selected file and that file's chunks. */
+  review: { target: GitTarget; path: string | null; diff: FileDiff | null } | null;
+  /** Review comments not sent yet, per target (`targetKey`). */
+  reviewComments: Record<string, ReviewComment[]>;
   queueRetry: Record<
     string,
     { failedAt: number; sessionId?: string; text?: string; lost?: boolean }
@@ -175,6 +182,19 @@ export type Actions = {
    * After a failure the runner waits `RETRY_MS`; `now` ("Send now") doesn't.
    */
   sendQueued(item: QueueItem, now?: boolean): Promise<void>;
+  /** Opens the Review screen for `target`, on `path` or its first changed file. */
+  openReview(target: GitTarget, path?: string): Promise<void>;
+  selectReviewFile(path: string): Promise<void>;
+  closeReview(): void;
+  /** Keeps, unkeeps or undoes one chunk of the reviewed file. */
+  reviewChunk(patch: string, action: ChunkAction): Promise<void>;
+  /** Keeps or undoes the whole reviewed file. */
+  reviewWholeFile(undo: boolean): Promise<void>;
+  addComment(c: ReviewComment): void;
+  removeComment(index: number): void;
+  discardComments(): void;
+  /** Sends the comments to the reviewed chat as one prompt; clears them when it went out. */
+  sendComments(): Promise<void>;
 };
 
 /** Where the right panel's open/closed choice is kept. */
@@ -205,6 +225,8 @@ export const initialState: State = {
   continuing: null,
   queue: [],
   queueRetry: {},
+  review: null,
+  reviewComments: {},
 };
 
 /** How long the runner waits before retrying a queued send that failed. */
@@ -937,6 +959,76 @@ export const useApp = create<State & Actions>()((set, get) => {
 
     setScreen(screen) {
       set({ screen });
+    },
+
+    async openReview(target, path) {
+      set({ screen: "review", review: { target, path: path ?? null, diff: null } });
+      if (path) return get().selectReviewFile(path);
+      await get().refreshGit(target);
+      const st = get().git[targetKey(target)];
+      const first = st && st !== "loading" ? st.files[0]?.path : undefined;
+      if (first) await get().selectReviewFile(first);
+    },
+
+    async selectReviewFile(path) {
+      const review = get().review;
+      if (!review) return;
+      set({ review: { ...review, path, diff: null } });
+      const diff = await attempt(() => api.reviewDiff(review.target, path));
+      // Another file may have been picked meanwhile.
+      if (diff && get().review?.path === path)
+        set((s) => ({ review: s.review && { ...s.review, diff } }));
+    },
+
+    closeReview() {
+      set({ screen: "work", review: null });
+    },
+
+    async reviewChunk(patch, action) {
+      const review = get().review;
+      if (!review?.path) return;
+      await gitAction(review.target, () => api.reviewApply(review.target, patch, action));
+      await get().selectReviewFile(review.path);
+    },
+
+    async reviewWholeFile(undo) {
+      const review = get().review;
+      if (!review?.path) return;
+      await gitAction(review.target, () => api.reviewFile(review.target, review.path!, undo));
+      await get().selectReviewFile(review.path);
+    },
+
+    addComment(c) {
+      const key = get().review && targetKey(get().review!.target);
+      if (!key) return;
+      set((s) => ({
+        reviewComments: { ...s.reviewComments, [key]: [...(s.reviewComments[key] ?? []), c] },
+      }));
+    },
+
+    removeComment(index) {
+      const key = get().review && targetKey(get().review!.target);
+      if (!key) return;
+      set((s) => ({
+        reviewComments: {
+          ...s.reviewComments,
+          [key]: (s.reviewComments[key] ?? []).filter((_, i) => i !== index),
+        },
+      }));
+    },
+
+    discardComments() {
+      const key = get().review && targetKey(get().review!.target);
+      if (key) set((s) => ({ reviewComments: { ...s.reviewComments, [key]: [] } }));
+    },
+
+    async sendComments() {
+      const target = get().review?.target;
+      if (!target || !("sessionId" in target)) return;
+      const comments = get().reviewComments[targetKey(target)] ?? [];
+      if (comments.length === 0) return;
+      if (await get().send({ sessionId: target.sessionId }, commentsPrompt(comments, i18n.t)))
+        get().discardComments();
     },
   };
 });

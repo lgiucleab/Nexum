@@ -83,7 +83,11 @@ test("commit is disabled without a message or without changes", () => {
   fireEvent.change(box(), { target: { value: "feat: x" } });
   expect(button()).toBeDisabled(); // no changes
   unmount();
-  useApp.setState({ git: { "p:p1": status({ files: [{ path: "a.rs", code: "M" }] }) } });
+  useApp.setState({
+    git: {
+      "p:p1": status({ files: [{ path: "a.rs", code: "M", staged: false, unstaged: true }] }),
+    },
+  });
   render(<ChangesTab />);
   expect(button()).toBeDisabled(); // no message
   fireEvent.change(box(), { target: { value: "feat: x" } });
@@ -93,7 +97,11 @@ test("commit is disabled without a message or without changes", () => {
 
 test("write with Claude fills the message", async () => {
   focusSession();
-  useApp.setState({ git: { "s:s1": status({ files: [{ path: "a.rs", code: "M" }] }) } });
+  useApp.setState({
+    git: {
+      "s:s1": status({ files: [{ path: "a.rs", code: "M", staged: false, unstaged: true }] }),
+    },
+  });
   render(<ChangesTab />);
   fireEvent.click(screen.getByRole("button", { name: /Write with Claude/ }));
   expect(await screen.findByDisplayValue(/feat: add rows/)).toBeInTheDocument();
@@ -104,8 +112,8 @@ test("files show name, folder and status letter", () => {
   render(
     <ChangedFiles
       files={[
-        { path: "src/a b/é.ts", code: "M" },
-        { path: "top.md", code: "?" },
+        { path: "src/a b/é.ts", code: "M", staged: false, unstaged: true },
+        { path: "top.md", code: "?", staged: false, unstaged: true },
       ]}
     />,
   );
@@ -120,4 +128,22 @@ test("git errors show their text instead of the init offer", () => {
   render(<ChangesTab />);
   expect(screen.getByText(/Git isn't installed/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Initialize git" })).toBeNull();
+});
+
+test("Review and a file row open the Review screen; kept changes rename Commit", () => {
+  const openReview = vi.fn(async () => {});
+  useApp.setState({
+    openReview,
+    git: {
+      "p:p1": status({
+        files: [{ path: "src/a.rs", code: "M", staged: true, unstaged: false }],
+      }),
+    },
+  });
+  render(<ChangesTab />);
+  expect(screen.getByRole("button", { name: "Commit kept changes" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Review" }));
+  expect(openReview).toHaveBeenLastCalledWith({ projectId: "p1" });
+  fireEvent.click(screen.getByText("a.rs"));
+  expect(openReview).toHaveBeenLastCalledWith({ projectId: "p1" }, "src/a.rs");
 });

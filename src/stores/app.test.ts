@@ -47,6 +47,9 @@ const NAMES = [
   "queueRemove",
   "queueClaim",
   "notify",
+  "reviewDiff",
+  "reviewApply",
+  "reviewFile",
 ];
 vi.mock("../lib/api", () =>
   Object.fromEntries(
@@ -406,7 +409,8 @@ test("turn_end refreshes the session's git status and project counts", async () 
   await useApp.getState().load();
   await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
   await useApp.getState().send({ sessionId: "s1" }, "hi");
-  impl.gitStatus = () => status({ files: [{ path: "a.rs", code: "M" }] });
+  impl.gitStatus = () =>
+    status({ files: [{ path: "a.rs", code: "M", staged: false, unstaged: true }] });
   impl.gitCounts = () => ({ added: 3, removed: 1, untracked: 0 });
   delete calls.gitStatus;
   delete calls.gitCounts;
@@ -414,7 +418,9 @@ test("turn_end refreshes the session's git status and project counts", async () 
   await flush();
   expect(calls.gitStatus).toEqual([[{ sessionId: "s1" }]]);
   expect(calls.gitCounts).toEqual([["p1"]]);
-  expect(useApp.getState().git["s:s1"]).toEqual(status({ files: [{ path: "a.rs", code: "M" }] }));
+  expect(useApp.getState().git["s:s1"]).toEqual(
+    status({ files: [{ path: "a.rs", code: "M", staged: false, unstaged: true }] }),
+  );
   expect(useApp.getState().counts.p1).toEqual({ added: 3, removed: 1, untracked: 0 });
 });
 
@@ -615,4 +621,58 @@ test("a claim that can't reach the server shows no error for the runner, but doe
   expect(useApp.getState().error).toBeNull();
   await useApp.getState().sendQueued(queued("s1"), true);
   expect(useApp.getState().error).toEqual({ code: "sync.network", message: "offline" });
+});
+
+/** A one-chunk diff of `path`. */
+const fileDiff = (path: string, kept = false) => ({
+  path,
+  binary: false,
+  untracked: false,
+  hunks: [
+    {
+      header: "@@ -1 +1 @@",
+      lines: [{ kind: "+", old: null, new: 1, text: "x" }],
+      kept,
+      patch: "P",
+    },
+  ],
+});
+
+test("openReview shows the review screen with the file's chunks", async () => {
+  impl.reviewDiff = (_t: unknown, path: unknown) => fileDiff(path as string);
+  await useApp.getState().load();
+  await useApp.getState().openReview({ sessionId: "s1" }, "src/a.rs");
+  const s = useApp.getState();
+  expect(s.screen).toBe("review");
+  expect(s.review?.path).toBe("src/a.rs");
+  expect(s.review?.diff?.hunks).toHaveLength(1);
+  expect(calls.reviewDiff).toEqual([[{ sessionId: "s1" }, "src/a.rs"]]);
+});
+
+test("keeping a chunk applies its patch and reloads the file", async () => {
+  impl.reviewDiff = (_t: unknown, path: unknown) => fileDiff(path as string);
+  await useApp.getState().load();
+  await useApp.getState().openReview({ sessionId: "s1" }, "src/a.rs");
+  impl.reviewDiff = (_t: unknown, path: unknown) => fileDiff(path as string, true);
+  await useApp.getState().reviewChunk("P", "keep");
+  expect(calls.reviewApply).toEqual([[{ sessionId: "s1" }, "P", "keep"]]);
+  expect(useApp.getState().review?.diff?.hunks[0].kept).toBe(true);
+});
+
+test("sending review comments makes one prompt for the chat and clears them", async () => {
+  impl.reviewDiff = (_t: unknown, path: unknown) => fileDiff(path as string);
+  await useApp.getState().load();
+  await useApp.getState().openReview({ sessionId: "s1" }, "src/a.rs");
+  useApp
+    .getState()
+    .addComment({ path: "src/a.rs", line: 3, code: "let t = 1;", text: "Use a const" });
+  useApp.getState().addComment({ path: "src/b.rs", line: 9, code: "x()", text: "Why?" });
+  await useApp.getState().sendComments();
+  const [sessionId, prompt] = calls.sessionsSend?.[0] ?? [];
+  expect(sessionId).toBe("s1");
+  expect(prompt).toContain("src/a.rs:3");
+  expect(prompt).toContain("let t = 1;");
+  expect(prompt).toContain("Use a const");
+  expect(prompt).toContain("src/b.rs:9");
+  expect(useApp.getState().reviewComments["s:s1"] ?? []).toEqual([]);
 });

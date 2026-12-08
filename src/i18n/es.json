@@ -273,7 +273,8 @@
       "U": "Conflicto",
       "?": "Sin seguimiento"
     },
-    "clean": "sin cambios"
+    "clean": "sin cambios",
+    "commitKept": "Hacer commit de lo aceptado"
   },
   "market": {
     "title": "Plugins",
@@ -538,5 +539,40 @@
     "sentTitle": "Mensaje en cola enviado",
     "replyReady": "Respuesta lista",
     "sendingElsewhere": "Otro dispositivo lo está enviando."
+  },
+  "review": {
+    "open": "Revisar",
+    "title": "Revisión",
+    "close": "Cerrar",
+    "files": "Cambios",
+    "chunksLeft_one": "Queda {{count}} bloque",
+    "chunksLeft_other": "Quedan {{count}} bloques",
+    "allKept": "Todo aceptado",
+    "keep": "Aceptar",
+    "unkeep": "Quitar",
+    "undo": "Deshacer",
+    "kept": "Aceptado",
+    "keepFile": "Aceptar archivo",
+    "undoFile": "Deshacer archivo",
+    "new": "nuevo",
+    "binary": "Archivo binario o muy grande, no se muestra.",
+    "noChanges": "No hay cambios que revisar.",
+    "pick": "Elige un archivo.",
+    "undoTitle": "¿Deshacer este cambio?",
+    "undoChunkBody": "El bloque vuelve a como estaba en el archivo. Nexum no puede recuperarlo.",
+    "undoFileBody": "El archivo vuelve a su último commit, incluidos los bloques aceptados. Un archivo nuevo se borra.",
+    "undoConfirm": "Deshacer",
+    "cancel": "Cancelar",
+    "comment": "Comentar la línea {{line}}",
+    "commentPlaceholder": "¿Qué debería cambiar aquí?",
+    "addComment": "Añadir",
+    "yourComment": "Tu comentario · línea {{line}}",
+    "remove": "Quitar",
+    "comments_one": "{{count}} comentario",
+    "comments_other": "{{count}} comentarios",
+    "discard": "Descartar",
+    "send": "Enviar a {{title}}",
+    "sendNeedsChat": "Los comentarios se pueden enviar desde un chat creado en este dispositivo.",
+    "promptIntro": "Comentarios de revisión sobre tus cambios. Atiende cada uno:"
   }
 }

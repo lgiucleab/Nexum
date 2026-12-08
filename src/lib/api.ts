@@ -392,7 +392,22 @@ export const layoutsGet = (projectId: string) =>
   call<StoredLayout | null>("layouts_get", { projectId });
 export const layoutsSave = (layout: StoredLayout) => call<void>("layouts_save", { layout });
 /** One changed file; `code` is M, A, D, R, U (conflict) or ? (untracked). */
-export type ChangedFile = { path: string; code: string };
+export type ChangedFile = {
+  path: string;
+  code: string;
+  /** Something of it is kept (staged). */
+  staged: boolean;
+  /** Something of it isn't kept yet. */
+  unstaged: boolean;
+};
+/** One diff line (`git::review::Line`): kind is " ", "+" or "-". */
+export type DiffLine = { kind: string; old: number | null; new: number | null; text: string };
+/** One chunk; `patch` goes back to `reviewApply`. */
+export type Hunk = { header: string; lines: DiffLine[]; kept: boolean; patch: string };
+/** One file's chunks, kept first (`git::review::FileDiff`). */
+export type FileDiff = { path: string; binary: boolean; untracked: boolean; hunks: Hunk[] };
+/** What a chunk's patch does. */
+export type ChunkAction = "keep" | "unkeep" | "undo";
 /** A folder's git state (`git::GitStatus`). `branch` null = detached HEAD. */
 export type GitStatus = {
   branch: string | null;
@@ -410,10 +425,17 @@ export type GitTarget = { sessionId: string } | { projectId: string };
 export const gitStatus = (target: GitTarget) => call<GitStatus | null>("git_status", target);
 export const gitCounts = (projectId: string) =>
   call<DiffCounts | null>("git_counts", { projectId });
-/** Commits every change, untracked files included. */
+/** Commits the kept changes if any, else every change (untracked files included). */
 export const gitCommit = (target: GitTarget, message: string) =>
   call<void>("git_commit", { ...target, message });
 export const gitPull = (target: GitTarget) => call<void>("git_pull", target);
+export const reviewDiff = (target: GitTarget, path: string) =>
+  call<FileDiff>("review_diff", { ...target, path });
+export const reviewApply = (target: GitTarget, patch: string, action: ChunkAction) =>
+  call<void>("review_apply", { ...target, patch, action });
+/** Keeps a whole file, or undoes it (`undo`: back to HEAD, or deleted if new). */
+export const reviewFile = (target: GitTarget, path: string, undo: boolean) =>
+  call<void>("review_file", { ...target, path, undo });
 export const gitPush = (target: GitTarget) => call<void>("git_push", target);
 /** A commit message for the session's changes, from a one-shot CLI run. */
 export const gitWriteMessage = (sessionId: string) =>

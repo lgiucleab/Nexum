@@ -13,6 +13,7 @@ import { Shell } from "./features/shell/Shell";
 import { StartupError } from "./features/shell/StartupError";
 import { cn } from "./lib/cn";
 import { LimitsScreen } from "./features/limits/LimitsScreen";
+import { ReviewScreen } from "./features/review/ReviewScreen";
 import { useQueueRunner } from "./features/queue/useQueueRunner";
 import { useApp } from "./stores/app";
 import { useSync } from "./stores/sync";
@@ -41,6 +42,7 @@ export default function App() {
             </div>
             {screen === "plugins" && <PluginsScreen />}
             {screen === "limits" && <LimitsScreen />}
+            {screen === "review" && <ReviewScreen />}
           </>
         }
       />

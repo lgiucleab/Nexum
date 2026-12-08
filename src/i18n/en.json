@@ -273,7 +273,8 @@
       "U": "Conflict",
       "?": "Untracked"
     },
-    "clean": "clean"
+    "clean": "clean",
+    "commitKept": "Commit kept changes"
   },
   "market": {
     "title": "Plugins",
@@ -538,5 +539,40 @@
     "sentTitle": "Queued prompt sent",
     "replyReady": "Reply ready",
     "sendingElsewhere": "Another device is sending it."
+  },
+  "review": {
+    "open": "Review",
+    "title": "Review",
+    "close": "Close",
+    "files": "Changes",
+    "chunksLeft_one": "{{count}} chunk left",
+    "chunksLeft_other": "{{count}} chunks left",
+    "allKept": "All kept",
+    "keep": "Keep",
+    "unkeep": "Unkeep",
+    "undo": "Undo",
+    "kept": "Kept",
+    "keepFile": "Keep file",
+    "undoFile": "Undo file",
+    "new": "new",
+    "binary": "Binary or large file, not shown.",
+    "noChanges": "No changes to review.",
+    "pick": "Pick a file.",
+    "undoTitle": "Undo this change?",
+    "undoChunkBody": "The chunk goes back to how it was in the file. This can't be undone from Nexum.",
+    "undoFileBody": "The file goes back to its last commit, kept chunks included. A new file is deleted.",
+    "undoConfirm": "Undo",
+    "cancel": "Cancel",
+    "comment": "Comment on line {{line}}",
+    "commentPlaceholder": "What should change here?",
+    "addComment": "Add",
+    "yourComment": "Your comment · line {{line}}",
+    "remove": "Remove",
+    "comments_one": "{{count}} comment",
+    "comments_other": "{{count}} comments",
+    "discard": "Discard",
+    "send": "Send to {{title}}",
+    "sendNeedsChat": "Comments can be sent from a chat made on this device.",
+    "promptIntro": "Review comments on your changes. Address each one:"
   }
 }

@@ -9,6 +9,10 @@ use serde::Serialize;
 pub struct ChangedFile {
     pub path: String,
     pub code: char,
+    /// Review: something of it is kept (staged).
+    pub staged: bool,
+    /// Review: something of it isn't kept yet (unstaged or untracked).
+    pub unstaged: bool,
 }
 
 /// A working folder's git state.
@@ -66,6 +70,9 @@ pub fn parse(out: &str) -> GitStatus {
             }
             continue;
         }
+        // `XY`: the staged and the unstaged change ('.' = none); untracked is "??".
+        let xy = entry.split(' ').nth(1).unwrap_or("..");
+        let xy = if entry.starts_with('?') { ".?" } else { xy };
         // The path is the last field and may contain spaces, hence splitn.
         let (code, path) = match entry.split(' ').next() {
             Some("1") => entry
@@ -90,6 +97,8 @@ pub fn parse(out: &str) -> GitStatus {
         s.files.push(ChangedFile {
             path: path.into(),
             code,
+            staged: !xy.starts_with('.'),
+            unstaged: !xy.ends_with('.'),
         });
     }
     s
@@ -121,6 +130,18 @@ mod tests {
         assert_eq!(s.upstream.as_deref(), Some("origin/main"));
         assert_eq!((s.ahead, s.behind, s.has_commits), (2, 1, true));
         let files: Vec<(&str, char)> = s.files.iter().map(|f| (f.path.as_str(), f.code)).collect();
+        let kept: Vec<(bool, bool)> = s.files.iter().map(|f| (f.staged, f.unstaged)).collect();
+        assert_eq!(
+            kept,
+            [
+                (false, true),
+                (true, false),
+                (true, false),
+                (true, false),
+                (true, true),
+                (false, true)
+            ]
+        );
         assert_eq!(
             files,
             [

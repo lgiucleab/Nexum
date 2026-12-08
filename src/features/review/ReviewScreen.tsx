@@ -1,0 +1,344 @@
+/**
+ * The Review screen: the changed files on the left, the selected file's
+ * chunks on the right with Keep / Unkeep / Undo, and comments on lines that
+ * go to the chat as one prompt. Kept means staged in git.
+ */
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "../../components/ui/dialog";
+import { CheckIcon, XIcon } from "../../components/icons";
+import { GitError, errorText } from "../changes/ChangesTab";
+import type { DiffLine, Hunk } from "../../lib/api";
+import { cn } from "../../lib/cn";
+import { findSession, targetKey, useApp } from "../../stores/app";
+
+const BTN =
+  "rounded-[7px] border border-line2 bg-panel2 px-2.5 py-0.5 text-[12px] disabled:opacity-40";
+
+/** Line background and sign color per diff line kind. */
+const LINE: Record<string, string> = { "+": "bg-green/10", "-": "bg-red/10" };
+
+/** The whole screen; renders nothing when no review is open. */
+export function ReviewScreen() {
+  const { t } = useTranslation();
+  const review = useApp((s) => s.review);
+  const files = useApp((s) => {
+    const st = s.review && s.git[targetKey(s.review.target)];
+    return st && st !== "loading" ? st.files : undefined;
+  });
+  const select = useApp((s) => s.selectReviewFile);
+  const close = useApp((s) => s.closeReview);
+  const reviewWholeFile = useApp((s) => s.reviewWholeFile);
+  const reviewChunk = useApp((s) => s.reviewChunk);
+  // What the Undo dialog would revert: one chunk's patch, or the whole file.
+  const [undo, setUndo] = useState<{ patch: string } | "file" | null>(null);
+  // One git action at a time: a second click on a stale patch would fail.
+  const [busy, setBusy] = useState(false);
+  const error = useApp((s) => (s.review ? s.gitOutput[targetKey(s.review.target)] : undefined));
+  if (!review) return null;
+  /** Runs one action, locking the buttons until it ends. */
+  const run = (action: () => Promise<void>) => {
+    setBusy(true);
+    void action().finally(() => setBusy(false));
+  };
+  const diff = review.diff;
+  const left = diff?.hunks.filter((h) => !h.kept).length ?? 0;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header className="flex items-center gap-2 border-b border-line px-4 py-2">
+        <h1 className="text-[13px] font-semibold">{t("review.title")}</h1>
+        {review.path && <span className="truncate font-mono text-[12px]">{review.path}</span>}
+        {diff && diff.hunks.length > 0 && (
+          <span className="text-[11.5px] text-faint">
+            {left ? t("review.chunksLeft", { count: left }) : t("review.allKept")}
+          </span>
+        )}
+        <div className="ml-auto flex gap-2">
+          {review.path && (
+            <>
+              <button type="button" disabled={busy} className={BTN} onClick={() => setUndo("file")}>
+                {t("review.undoFile")}
+              </button>
+              <button
+                type="button"
+                className={BTN}
+                disabled={busy}
+                onClick={() => run(() => reviewWholeFile(false))}
+              >
+                {t("review.keepFile")}
+              </button>
+            </>
+          )}
+          <button type="button" className={`${BTN} flex items-center gap-1`} onClick={close}>
+            <XIcon />
+            {t("review.close")}
+          </button>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <nav className="w-60 shrink-0 overflow-y-auto border-r border-line py-2">
+          <div className="px-3.5 pb-1 text-[11px] uppercase text-faint">{t("review.files")}</div>
+          {(files ?? []).map((f) => (
+            <button
+              key={f.path}
+              type="button"
+              title={f.path}
+              onClick={() => void select(f.path)}
+              className={cn(
+                "flex w-full items-center gap-2 px-3.5 py-1 text-left text-[12.5px]",
+                f.path === review.path && "bg-panel2",
+              )}
+            >
+              <span className="truncate">{f.path.slice(f.path.lastIndexOf("/") + 1)}</span>
+              {(f.code === "?" || f.code === "A") && (
+                <span className="text-[11px] text-green">{t("review.new")}</span>
+              )}
+              {f.staged && !f.unstaged && (
+                <span role="img" aria-label={t("review.kept")} className="ml-auto text-green">
+                  <CheckIcon />
+                </span>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        <main className="min-w-0 flex-1 overflow-y-auto p-4">
+          {files?.length === 0 ? (
+            <p className="text-[12.5px] text-faint">{t("review.noChanges")}</p>
+          ) : !review.path ? (
+            <p className="text-[12.5px] text-faint">{t("review.pick")}</p>
+          ) : diff?.binary ? (
+            <p className="text-[12.5px] text-faint">{t("review.binary")}</p>
+          ) : (
+            diff?.hunks.map((h) => (
+              <Chunk
+                key={h.header + h.kept}
+                hunk={h}
+                path={review.path!}
+                untracked={diff.untracked}
+                busy={busy}
+                onKeep={() =>
+                  run(() =>
+                    diff.untracked
+                      ? reviewWholeFile(false)
+                      : reviewChunk(h.patch, h.kept ? "unkeep" : "keep"),
+                  )
+                }
+                onUndo={() => setUndo(diff.untracked ? "file" : { patch: h.patch })}
+              />
+            ))
+          )}
+        </main>
+      </div>
+
+      {error && <GitError text={errorText(error, t)} target={review.target} />}
+      <CommentsBar />
+
+      <Dialog open={undo !== null} onOpenChange={(o) => !o && setUndo(null)}>
+        <DialogContent>
+          <DialogTitle>{t("review.undoTitle")}</DialogTitle>
+          <DialogDescription>
+            {t(undo === "file" ? "review.undoFileBody" : "review.undoChunkBody")}
+          </DialogDescription>
+          <div className="flex justify-end gap-2">
+            <DialogClose className={BTN}>{t("review.cancel")}</DialogClose>
+            <button
+              type="button"
+              onClick={() => {
+                const u = undo;
+                if (u)
+                  run(() => (u === "file" ? reviewWholeFile(true) : reviewChunk(u.patch, "undo")));
+                setUndo(null);
+              }}
+              className="rounded-[7px] bg-red px-3 py-1 text-[12px] font-semibold text-bg"
+            >
+              {t("review.undoConfirm")}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+/** Props of one chunk card. An untracked file's single chunk acts on the whole file. */
+type ChunkProps = {
+  hunk: Hunk;
+  path: string;
+  untracked: boolean;
+  busy: boolean;
+  onKeep: () => void;
+  onUndo: () => void;
+};
+
+/** One chunk: its header, Keep or Unkeep, Undo, and the lines with comments. */
+function Chunk({ hunk, path, untracked, busy, onKeep, onUndo }: ChunkProps) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState<DiffLine | null>(null);
+  return (
+    <section
+      className={cn(
+        "mb-3 overflow-hidden rounded-[9px] border border-line",
+        hunk.kept && "opacity-70",
+      )}
+    >
+      <div className="flex items-center gap-2 border-b border-line bg-panel2 px-3 py-1">
+        <span className="font-mono text-[11.5px] text-faint">{hunk.header}</span>
+        {hunk.kept && (
+          <span className="flex items-center gap-1 text-[11.5px] text-green">
+            <CheckIcon />
+            {t("review.kept")}
+          </span>
+        )}
+        <div className="ml-auto flex gap-2">
+          {!hunk.kept && (
+            <button type="button" disabled={busy} className={BTN} onClick={onUndo}>
+              {t("review.undo")}
+            </button>
+          )}
+          {(!hunk.kept || !untracked) && (
+            <button type="button" disabled={busy} className={BTN} onClick={onKeep}>
+              {t(hunk.kept ? "review.unkeep" : "review.keep")}
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="font-mono text-[12px]">
+        {hunk.lines.map((l, i) => (
+          <div key={i}>
+            <Row line={l} onComment={() => setOpen(l)} />
+            <LineComments path={path} line={l} />
+            {open === l && <CommentBox path={path} line={l} onDone={() => setOpen(null)} />}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** The number a comment points at: the new side, or the old one for a removed line. */
+const lineNo = (l: DiffLine) => l.new ?? l.old ?? 0;
+
+/** One diff line; its number is the button that opens a comment. */
+function Row({ line, onComment }: { line: DiffLine; onComment: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className={cn("flex", LINE[line.kind])}>
+      <button
+        type="button"
+        aria-label={t("review.comment", { line: lineNo(line) })}
+        onClick={onComment}
+        className="w-12 shrink-0 pr-2 text-right text-faint hover:text-text"
+      >
+        {lineNo(line)}
+      </button>
+      <span className="w-4 shrink-0 text-faint">{line.kind}</span>
+      <span className="whitespace-pre-wrap break-all">{line.text}</span>
+    </div>
+  );
+}
+
+/** Comments already added on this line, each with Remove. */
+function LineComments({ path, line }: { path: string; line: DiffLine }) {
+  const { t } = useTranslation();
+  const all = useApp((s) => (s.review ? s.reviewComments[targetKey(s.review.target)] : undefined));
+  const remove = useApp((s) => s.removeComment);
+  return (all ?? []).map((c, i) =>
+    c.path === path && c.line === lineNo(line) && c.code === line.text ? (
+      <div
+        key={i}
+        className="mx-3 my-1 rounded-[7px] border border-line bg-panel2 px-3 py-1.5 font-sans"
+      >
+        <div className="flex items-center text-[11px] text-faint">
+          {t("review.yourComment", { line: c.line })}
+          <button type="button" className="ml-auto" onClick={() => remove(i)}>
+            {t("review.remove")}
+          </button>
+        </div>
+        <div className="text-[12.5px]">{c.text}</div>
+      </div>
+    ) : null,
+  );
+}
+
+/** The comment input under a line; Add saves it with the line's code. */
+function CommentBox({ path, line, onDone }: { path: string; line: DiffLine; onDone: () => void }) {
+  const { t } = useTranslation();
+  const addComment = useApp((s) => s.addComment);
+  const [text, setText] = useState("");
+  const add = () => {
+    if (!text.trim()) return;
+    addComment({ path, line: lineNo(line), code: line.text, text: text.trim() });
+    onDone();
+  };
+  return (
+    <div className="mx-3 my-1 flex gap-2 font-sans">
+      <textarea
+        autoFocus
+        rows={2}
+        value={text}
+        placeholder={t("review.commentPlaceholder")}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            add();
+          }
+          if (e.key === "Escape") onDone();
+        }}
+        className="flex-1 rounded-[7px] border border-line2 bg-panel2 px-2 py-1 text-[12.5px]"
+      />
+      <div className="flex flex-col gap-1">
+        <button type="button" className={BTN} onClick={add}>
+          {t("review.addComment")}
+        </button>
+        <button type="button" className={BTN} onClick={onDone}>
+          {t("review.cancel")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The bar under the review: comment count, Discard, and Send to the chat. */
+function CommentsBar() {
+  const { t } = useTranslation();
+  const target = useApp((s) => s.review?.target);
+  const comments = useApp((s) => (target ? s.reviewComments[targetKey(target)] : undefined));
+  const title = useApp((s) =>
+    target && "sessionId" in target ? findSession(s, target.sessionId)?.title : undefined,
+  );
+  const discard = useApp((s) => s.discardComments);
+  const send = useApp((s) => s.sendComments);
+  if (!comments?.length) return null;
+  return (
+    <footer className="flex items-center gap-3 border-t border-line px-4 py-2 text-[12.5px]">
+      <span>{t("review.comments", { count: comments.length })}</span>
+      <div className="ml-auto flex items-center gap-2">
+        {title === undefined && (
+          <span className="text-[11.5px] text-faint">{t("review.sendNeedsChat")}</span>
+        )}
+        <button type="button" className={BTN} onClick={discard}>
+          {t("review.discard")}
+        </button>
+        {title !== undefined && (
+          <button
+            type="button"
+            onClick={() => void send()}
+            className="rounded-[7px] bg-amber px-3 py-1 text-[12px] font-semibold text-on-amber"
+          >
+            {t("review.send", { title })}
+          </button>
+        )}
+      </div>
+    </footer>
+  );
+}
