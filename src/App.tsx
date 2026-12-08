@@ -13,6 +13,7 @@ import { Shell } from "./features/shell/Shell";
 import { StartupError } from "./features/shell/StartupError";
 import { cn } from "./lib/cn";
 import { LimitsScreen } from "./features/limits/LimitsScreen";
+import { useQueueRunner } from "./features/queue/useQueueRunner";
 import { useApp } from "./stores/app";
 import { useSync } from "./stores/sync";
 
@@ -24,6 +25,7 @@ export default function App() {
   useEffect(() => void load(), [load]);
   // Sync events and polling run once the backend is up.
   useEffect(() => (ready === "ok" ? useSync.getState().init() : undefined), [ready]);
+  useQueueRunner(ready === "ok");
   if (ready === "loading") return null;
   if (ready !== "ok") return <StartupError error={ready} />;
   return (

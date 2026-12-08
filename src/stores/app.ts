@@ -7,6 +7,7 @@
 import { Channel } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import * as api from "../lib/api";
+import i18n from "../i18n";
 import type {
   Account,
   AccountStatus,
@@ -18,6 +19,8 @@ import type {
   GitTarget,
   PermissionDecision,
   Project,
+  QueueItem,
+  QueueWindow,
   SavedCommand,
   Session,
   UsageSnapshot,
@@ -88,6 +91,8 @@ export type State = {
   prefill: Record<string, string>;
   /** Session whose "Continue here" summary is being made. */
   continuing: string | null;
+  /** Queued prompts on every device, soonest first. */
+  queue: QueueItem[];
 };
 
 /** What the window can do. */
@@ -147,6 +152,20 @@ export type Actions = {
   toggleRightPanel(): void;
   /** Shows the work grid or the plugin marketplace. */
   setScreen(screen: State["screen"]): void;
+  refreshQueue(): Promise<void>;
+  /** Queues `text` in a session until `runAfter`. False when it failed. */
+  queuePrompt(
+    sessionId: string,
+    text: string,
+    window: QueueWindow,
+    runAfter: number,
+  ): Promise<boolean>;
+  cancelQueued(id: string): Promise<void>;
+  /**
+   * Claims and sends a queued prompt now. A chat from another device goes on
+   * in a new chat here, as "Continue here" does, with the summary first.
+   */
+  sendQueued(item: QueueItem): Promise<void>;
 };
 
 /** Where the right panel's open/closed choice is kept. */
@@ -175,6 +194,7 @@ export const initialState: State = {
   error: null,
   prefill: {},
   continuing: null,
+  queue: [],
 };
 
 /** The accounts a new chat session may use: only Claude has a chat adapter so far. */
@@ -358,6 +378,8 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (event.type !== "user_message") void get().refreshAccount(session.accountId);
       // The agent may have changed files.
       if (event.type === "turn_end") {
+        if (!document.hasFocus())
+          void api.notify(i18n.t("queue.replyReady"), session.title).catch(() => undefined);
         void get().refreshGit({ sessionId });
         void get().refreshCounts(session.projectId);
       }
@@ -469,6 +491,7 @@ export const useApp = create<State & Actions>()((set, get) => {
         activeProject: projects[0]?.id ?? null,
         status: Object.fromEntries(accounts.map((a) => [a.id, "unknown" as const])),
       });
+      void get().refreshQueue();
       // Sessions restored into panes need their history.
       for (const l of Object.values(layouts))
         for (const p of l.panes) if (p?.kind === "session") void loadHistory(p.id);
@@ -684,6 +707,47 @@ export const useApp = create<State & Actions>()((set, get) => {
       const projects = await attempt(() => api.projectsList());
       if (projects) set({ projects });
       void get().refreshCounts(projectId);
+    },
+
+    async refreshQueue() {
+      const queue = await attempt(() => api.queueList());
+      if (queue) set({ queue });
+    },
+
+    async queuePrompt(sessionId, text, window, runAfter) {
+      const ok = await attempt(() => api.queueAdd(sessionId, text, runAfter, window));
+      await get().refreshQueue();
+      return !!ok;
+    },
+
+    async cancelQueued(id) {
+      await attempt(() => api.queueRemove(id));
+      await get().refreshQueue();
+    },
+
+    async sendQueued(item) {
+      const session = findSession(get(), item.sessionId);
+      if (!session || !(await attempt(() => api.queueClaim(item.id)))) return;
+      let target = session.id;
+      let text = item.prompt;
+      if (session.originDevice !== null) {
+        const r = await attempt(() => api.sessionsContinueHere(session.id, session.accountId));
+        if (!r) return;
+        const p = r.session.projectId;
+        set((s) => ({
+          sessions: { ...s.sessions, [p]: [...(s.sessions[p] ?? []), r.session] },
+          events: { ...s.events, [r.session.id]: [] },
+        }));
+        target = r.session.id;
+        text = `${r.text}\n\n${item.prompt}`;
+      }
+      // shortcut: a failed send leaves the item queued and the next tick retries
+      // (claiming again from this device still wins); add a retry limit if that loops.
+      if (await get().send({ sessionId: target }, text)) {
+        await attempt(() => api.queueRemove(item.id));
+        void api.notify(i18n.t("queue.sentTitle"), session.title).catch(() => undefined);
+      }
+      await get().refreshQueue();
     },
 
     async continueHere(sessionId, accountId) {

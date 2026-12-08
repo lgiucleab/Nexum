@@ -29,6 +29,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // Only Rust calls it (open a skill folder or OpenCode's config); no JS permission.
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(adapters::pty::PtyService::default())
         .manage(market::service::MarketState::default())
         .setup(|app| {
@@ -67,6 +68,7 @@ pub fn run() {
             commands::queue_add,
             commands::queue_remove,
             sync::commands::queue_claim,
+            commands::notify,
             commands::sessions_list,
             commands::sessions_create,
             commands::sessions_messages,

@@ -550,6 +550,15 @@ pub fn queue_remove(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError
     Ok(())
 }
 
+/// Shows an OS notification (texts come translated from the UI). Runs on the
+/// Rust side so the webview needs no notification permission. Failures are
+/// ignored: a missed notification must never break a send.
+#[tauri::command]
+pub fn notify(app: tauri::AppHandle, title: String, body: String) {
+    use tauri_plugin_notification::NotificationExt;
+    let _ = app.notification().builder().title(title).body(body).show();
+}
+
 /// Pushes a local change soon, so other devices see it without waiting for a poll.
 fn local_change(ready: &Ready) {
     if let Some(p) = &ready.sync {

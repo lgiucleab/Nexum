@@ -341,6 +341,8 @@ export const queueAdd = (
   window: QueueWindow,
 ) => call<QueueItem>("queue_add", { sessionId, prompt, runAfter, window });
 export const queueRemove = (id: string) => call<void>("queue_remove", { id });
+/** Shows an OS notification. */
+export const notify = (title: string, body: string) => call<void>("notify", { title, body });
 /** True if this device may send the item (exactly one device wins). */
 export const queueClaim = (id: string) => call<boolean>("queue_claim", { id });
 /** Opens the OS folder picker; null when cancelled. */

@@ -522,5 +522,20 @@
     },
     "legend": "Bars: grey under 60%, amber 60–89%, red 90%+",
     "legendForecast": "Forecast uses the readings since the window started; needs at least two"
+  },
+  "queue": {
+    "sendLater": "Send later",
+    "menuTitle": "Send when {{account}}'s limit resets",
+    "fiveHour": "5-hour window",
+    "sevenDay": "Weekly window",
+    "noReading": "No reading yet",
+    "queuedAt": "Queued · sends at {{time}} when {{account}}'s {{window}} resets",
+    "fromThisDevice": "Sends from this device. If it's off, the next open device sends it.",
+    "fromOtherDevice": "Sends from another device. If it's off, this device sends it.",
+    "cancel": "Cancel",
+    "sendNow": "Send now",
+    "badge": "Queued, sends at {{time}}",
+    "sentTitle": "Queued prompt sent",
+    "replyReady": "Reply ready"
   }
 }

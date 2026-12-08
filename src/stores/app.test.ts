@@ -41,6 +41,12 @@ const NAMES = [
   "gitInit",
   "gitWriteMessage",
   "sessionsDeleteWorktree",
+  "sessionsContinueHere",
+  "queueList",
+  "queueAdd",
+  "queueRemove",
+  "queueClaim",
+  "notify",
 ];
 vi.mock("../lib/api", () =>
   Object.fromEntries(
@@ -141,6 +147,7 @@ beforeEach(() => {
     sessionsMessages: () => [],
     commandsList: () => [],
     layoutsGet: () => null,
+    queueList: () => [],
   };
   useApp.setState(initialState);
 });
@@ -520,4 +527,43 @@ test("a missing CLI leaves the account status unknown without an error", async (
   await useApp.getState().refreshAccount("a1");
   expect(useApp.getState().status.a1).toBe("unknown");
   expect(useApp.getState().error).toBeNull();
+});
+
+/** A queued prompt in session `sessionId`. */
+const queued = (sessionId: string) => ({
+  id: "q1",
+  sessionId,
+  prompt: "add tests",
+  runAfter: 0,
+  window: "five_hour" as const,
+  originDevice: null,
+  createdAt: 0,
+});
+
+test("sendQueued sends into the same chat, then drops the item and notifies", async () => {
+  impl.queueClaim = () => true;
+  await useApp.getState().load();
+  await useApp.getState().sendQueued(queued("s1"));
+  expect(calls.sessionsSend?.[0]?.slice(0, 2)).toEqual(["s1", "add tests"]);
+  expect(calls.queueRemove).toEqual([["q1"]]);
+  expect(calls.notify).toHaveLength(1);
+});
+
+test("sendQueued does nothing when another device won the claim", async () => {
+  impl.queueClaim = () => false;
+  await useApp.getState().load();
+  await useApp.getState().sendQueued(queued("s1"));
+  expect(calls.sessionsSend).toBeUndefined();
+  expect(calls.queueRemove).toBeUndefined();
+});
+
+test("sendQueued continues another device's chat here, summary first", async () => {
+  impl.sessionsList = () => [session("s1", { originDevice: "d2" })];
+  impl.queueClaim = () => true;
+  impl.sessionsContinueHere = () => ({ session: session("new"), text: "summary" });
+  await useApp.getState().load();
+  await useApp.getState().sendQueued(queued("s1"));
+  expect(calls.sessionsContinueHere).toEqual([["s1", "a1"]]);
+  expect(calls.sessionsSend?.[0]?.slice(0, 2)).toEqual(["new", "summary\n\nadd tests"]);
+  expect(calls.queueRemove).toEqual([["q1"]]);
 });
