@@ -4,6 +4,7 @@ import { beforeEach, expect, test } from "vitest";
 import "../../i18n";
 import type { Account, Session } from "../../lib/api";
 import { useApp } from "../../stores/app";
+import { TooltipProvider } from "../../components/ui/tooltip";
 import { HandedOffNote, HandOffMenu } from "./HandOff";
 
 const acc = (id: string, name: string, extra: Partial<Account> = {}): Account => ({
@@ -78,4 +79,21 @@ test("the old chat names where it went and opens it", () => {
   expect(screen.getByText(/Handed off to Personal/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Open" }));
   expect(opened).toEqual([{ kind: "session", id: "s2", view: "chat" }]);
+});
+
+test("with no other account to take the chat, the button is greyed out and says why", async () => {
+  useApp.setState({ accounts: [acc("a1", "Work"), acc("a3", "Old")] });
+  render(
+    <TooltipProvider>
+      <HandOffMenu session={session("s1")} />
+    </TooltipProvider>,
+  );
+  const button = screen.getByRole("button", { name: "Hand off" });
+  expect(button).toHaveAttribute("aria-disabled", "true");
+  fireEvent.focus(button);
+  expect(
+    (await screen.findAllByText("No other account can take this chat")).length,
+  ).toBeGreaterThan(0);
+  fireEvent.pointerDown(button, { button: 0, ctrlKey: false });
+  expect(screen.queryByRole("menu")).toBeNull();
 });

@@ -316,7 +316,7 @@ function Row({ line, onComment }: { line: DiffLine; onComment: () => void }) {
         {lineNo(line)}
       </button>
       <span className="w-4 shrink-0 text-faint">{line.kind}</span>
-      <span className="whitespace-pre-wrap break-all">{line.text}</span>
+      <span className="wrap-break-word whitespace-pre-wrap">{line.text}</span>
     </div>
   );
 }

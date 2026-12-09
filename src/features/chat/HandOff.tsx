@@ -13,6 +13,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { Tip } from "../../components/ui/tooltip";
 import type { Account, ClientKind, Session } from "../../lib/api";
 import { chatAccounts, findSession, useApp } from "../../stores/app";
 import { accountMark } from "../accounts/mark";
@@ -48,6 +49,21 @@ export function HandOffMenu({ session }: { session: Session }) {
     ([, list]) => list.length > 0,
   );
 
+  const button = "rounded-[7px] border border-line2 bg-panel2 px-2.5 py-0.5 text-[12px]";
+  // Nobody to hand to: greyed out, and the tooltip says why (aria-disabled keeps it hoverable).
+  if (groups.length === 0 && !working)
+    return (
+      <Tip label={t("chat.handOff.none")}>
+        <button
+          type="button"
+          aria-disabled="true"
+          className={`${button} cursor-default opacity-50`}
+        >
+          {t("chat.handOff.button")}
+        </button>
+      </Tip>
+    );
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -55,16 +71,13 @@ export function HandOffMenu({ session }: { session: Session }) {
           type="button"
           // Mid-turn the summary would miss the end of the reply.
           disabled={working || session.status === "running"}
-          className="rounded-[7px] border border-line2 bg-panel2 px-2.5 py-0.5 text-[12px] disabled:opacity-50"
+          className={`${button} disabled:opacity-50`}
         >
           {t(working ? "chat.handOff.working" : "chat.handOff.button")}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[240px]">
         <DropdownMenuLabel>{t("chat.handOff.title")}</DropdownMenuLabel>
-        {groups.length === 0 && (
-          <p className="px-2 py-1.5 text-[12px] text-dim">{t("chat.handOff.none")}</p>
-        )}
         {groups.map(([client, list]) => (
           <Fragment key={client}>
             <DropdownMenuLabel>{t(`clients.${client}`)}</DropdownMenuLabel>
