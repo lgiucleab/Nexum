@@ -16,6 +16,12 @@ pub enum AgentEvent {
     SessionStarted {
         cli_session_id: String,
         model: Option<String>,
+        /// The `/` commands that work in chat (not the terminal-only ones), by name.
+        #[serde(default)]
+        commands: Vec<String>,
+        /// Which of `commands` are skills.
+        #[serde(default)]
+        skills: Vec<String>,
     },
     /// A chunk of assistant text, streamed as it is generated.
     TextDelta { text: String },

@@ -478,10 +478,21 @@ pub fn parse_line(line: &str) -> Vec<AgentEvent> {
     let str_of = |v: &Value| v.as_str().map(str::to_string);
     match v["type"].as_str() {
         Some("system") => match v["subtype"].as_str() {
-            Some("init") => vec![AgentEvent::SessionStarted {
-                cli_session_id: str_of(&v["session_id"]).unwrap_or_default(),
-                model: str_of(&v["model"]),
-            }],
+            Some("init") => {
+                let names = |key: &str| {
+                    v[key]
+                        .as_array()
+                        .map(|a| a.iter().filter_map(str_of).collect())
+                        .unwrap_or_default()
+                };
+                vec![AgentEvent::SessionStarted {
+                    cli_session_id: str_of(&v["session_id"]).unwrap_or_default(),
+                    model: str_of(&v["model"]),
+                    // `slash_commands` already leaves out `terminal_slash_commands`.
+                    commands: names("slash_commands"),
+                    skills: names("skills"),
+                }]
+            }
             // status, hooks, commands_changed, post_turn_summary: nothing for the UI yet.
             _ => vec![],
         },
@@ -746,6 +757,7 @@ mod tests {
             AgentEvent::SessionStarted {
                 cli_session_id,
                 model,
+                ..
             } => {
                 assert!(!cli_session_id.is_empty());
                 assert_eq!(model.as_deref(), Some("claude-opus-5-5"));
@@ -869,6 +881,23 @@ mod tests {
         let events =
             parse_line(r#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}"#);
         assert_eq!(events, vec![AgentEvent::Usage(UsageInfo::default())]);
+    }
+
+    #[test]
+    fn init_reports_the_chat_commands_and_which_are_skills() {
+        let line = r#"{"type":"system","subtype":"init","session_id":"s","model":"m",
+            "slash_commands":["recap","review:go","compact"],
+            "terminal_slash_commands":["config"],"skills":["review:go"]}"#
+            .replace('\n', "");
+        assert_eq!(
+            parse_line(&line),
+            vec![AgentEvent::SessionStarted {
+                cli_session_id: "s".into(),
+                model: Some("m".into()),
+                commands: vec!["recap".into(), "review:go".into(), "compact".into()],
+                skills: vec!["review:go".into()],
+            }]
+        );
     }
 
     #[test]
