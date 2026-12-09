@@ -1,5 +1,5 @@
 /** Tests for "Share config": the comparison table, the hook warning and the copy. */
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import "../../i18n";
 import type { Account, SharedStatus } from "../../lib/api";
@@ -75,8 +75,8 @@ test("copies the ticked items to the ticked accounts and reports the backups", a
   fireEvent.click(screen.getByRole("button", { name: "Copy to 1 account" }));
   expect(await screen.findByText(/2 replaced items were backed up/)).toBeInTheDocument();
   expect(calls.copy).toEqual([["a1", ["a2"], ["CLAUDE.md", "settings.json"]]]);
-  // The table is read again after the copy.
-  expect(calls.status).toHaveLength(2);
+  // The table is read again after the copy (that read may land after the message).
+  await waitFor(() => expect(calls.status).toHaveLength(2));
 });
 
 test("can't copy when every ticked account already has the same files", async () => {
