@@ -1,5 +1,5 @@
 /** Tests for the IDE view: open a file, edit and save, the agent's changes, the preview address. */
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import "../../i18n";
 import en from "../../i18n/en.json";
@@ -171,6 +171,8 @@ test("New file asks for a name in the tree, creates it and opens it", async () =
   });
   fireEvent.click(await screen.findByRole("menuitem", { name: en.ide.newFile }));
   const box = screen.getByRole("textbox", { name: en.ide.name });
+  // The menu hands focus back as it closes: the box must end up with it.
+  await waitFor(() => expect(box).toHaveFocus());
   fireEvent.change(box, { target: { value: "src/b.ts" } });
   fireEvent.keyDown(box, { key: "Enter" });
   expect(await screen.findByRole("tab", { name: "b.ts" })).toBeInTheDocument();

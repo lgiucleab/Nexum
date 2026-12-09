@@ -347,6 +347,13 @@ function NameBox({ depth, initial, label, onDone }: NameBoxProps) {
   const [value, setValue] = useState(initial);
   // Enter and then blur would finish twice: only the first counts.
   const done = useRef(false);
+  const box = useRef<HTMLInputElement>(null);
+  // Focus after the menu that opened this box has closed: while it is open,
+  // its focus trap takes focus back from an autoFocus.
+  useEffect(() => {
+    const timer = setTimeout(() => box.current?.focus());
+    return () => clearTimeout(timer);
+  }, []);
   const end = (name: string | null) => {
     if (done.current) return;
     done.current = true;
@@ -355,7 +362,7 @@ function NameBox({ depth, initial, label, onDone }: NameBoxProps) {
   return (
     <div className="py-[1px] pr-1.5" style={{ paddingLeft: 6 + depth * 12 + 14 }}>
       <input
-        autoFocus
+        ref={box}
         aria-label={label}
         value={value}
         onChange={(e) => setValue(e.target.value)}
