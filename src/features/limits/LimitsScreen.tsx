@@ -11,6 +11,8 @@ import { usageHistory, type Account, type AccountUsage } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useApp } from "../../stores/app";
 import {
+  DEFAULT_RATE,
+  RATE_KEY,
   parseRate,
   roomLeft,
   sinceFor,
@@ -21,9 +23,6 @@ import {
   type WindowState,
 } from "./math";
 
-/** Where the € per $ rate is kept on this device. */
-const RATE_KEY = "nexum.eurPerUsd";
-const DEFAULT_RATE = "0.92";
 const WINDOWS: WindowKey[] = ["five_hour", "seven_day"];
 const PERIODS: Period[] = ["today", "week", "month"];
 

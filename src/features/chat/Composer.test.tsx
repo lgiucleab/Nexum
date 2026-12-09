@@ -1,5 +1,5 @@
 /** Tests for the message composer. */
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import en from "../../i18n/en.json";
@@ -181,4 +181,15 @@ test("no / menu for accounts whose CLI doesn't report commands", async () => {
   render(<Composer {...props({ commands: undefined })} />);
   await userEvent.type(screen.getByRole("textbox"), "/");
   expect(screen.queryByText(en.chat.mention.commands)).not.toBeInTheDocument();
+});
+
+test("a file sent from the Files tab is added as @path, only to its own composer", async () => {
+  const { mention } = await import("./mentions");
+  render(<Composer {...props({ id: "s1" })} />);
+  const box = screen.getByRole("textbox") as HTMLTextAreaElement;
+  await userEvent.type(box, "look at");
+  act(() => mention("s2", "other.ts"));
+  expect(box.value).toBe("look at");
+  act(() => mention("s1", "src/my file.ts"));
+  expect(box.value).toBe('look at @"src/my file.ts" ');
 });

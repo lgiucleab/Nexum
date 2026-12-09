@@ -43,6 +43,7 @@ export const ERROR_CODES = [
   "sync.wrong_recovery_key",
   "sync.code_mismatch",
   "command.bad_icon",
+  "command.bad_path",
   "shared.not_claude",
   "shared.same_folder",
   "shared.copy_failed",
@@ -514,6 +515,11 @@ export const conflictRestart = (target: GitTarget, path: string) =>
   call<void>("conflict_restart", { ...target, path });
 /** Opens an https link in the browser. */
 export const openLink = (url: string) => call<void>("open_link", { url });
+/** Opens a file of the target's folder (`path` relative to it) in the default app. */
+export const openProjectFile = (
+  target: { sessionId: string } | { projectId: string },
+  path: string,
+) => call<void>("open_project_file", { ...target, path });
 /** A commit message for the session's changes, from a one-shot CLI run. */
 export const gitWriteMessage = (sessionId: string) =>
   call<string>("git_write_message", { sessionId });

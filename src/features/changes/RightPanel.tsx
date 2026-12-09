@@ -1,13 +1,15 @@
 /**
- * The right panel beside the pane grid: tabs Agent · Changes · Files (only
- * Changes works in this version), and the button that shows or hides it.
+ * The right panel beside the pane grid: tabs Agent · Changes · Files, and the
+ * button that shows or hides it.
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PanelIcon } from "../../components/icons";
 import { cn } from "../../lib/cn";
 import { useApp } from "../../stores/app";
+import { AgentTab } from "./AgentTab";
 import { ChangesTab } from "./ChangesTab";
+import { FilesTab } from "./FilesTab";
 
 const TABS = ["agent", "changes", "files"] as const;
 
@@ -36,11 +38,7 @@ export function RightPanel() {
           </button>
         ))}
       </div>
-      {tab === "changes" ? (
-        <ChangesTab />
-      ) : (
-        <p className="px-3.5 py-2 text-[12px] text-faint">{t("changes.soon")}</p>
-      )}
+      {tab === "agent" ? <AgentTab /> : tab === "changes" ? <ChangesTab /> : <FilesTab />}
     </aside>
   );
 }

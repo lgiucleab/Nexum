@@ -19,7 +19,15 @@ import { Tip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
 import type { Account, QueueWindow } from "../../lib/api";
 import { sendTime } from "./format";
-import { activeToken, insertPick, rank, type Token } from "./mentions";
+import {
+  MENTION_EVENT,
+  activeToken,
+  insertPick,
+  mentionValue,
+  rank,
+  type MentionDetail,
+  type Token,
+} from "./mentions";
 import { OptionPill, type Choice } from "./OptionPill";
 
 /** The CLI start-up options the pills edit. */
@@ -40,6 +48,8 @@ export type ComposerProps = {
   context: number | null;
   /** What the box starts with ("Continue here" puts its summary there). */
   initialText?: string;
+  /** The session id (or a draft's project id) the Files tab's `@` targets. */
+  id?: string;
   /** Sends the text; resolves false when it failed (the text is kept). */
   onSend: (text: string) => Promise<boolean>;
   onStop: () => void;
@@ -83,6 +93,20 @@ export function Composer(p: ComposerProps) {
   // onChange and onSelect both fire for one keystroke: this keeps it to one read.
   const reading = useRef(false);
   const [selected, setSelected] = useState(0);
+  // A file picked in the Files tab for this composer goes at the end of the text.
+  useEffect(() => {
+    if (!p.id) return;
+    const onMention = (e: Event) => {
+      const detail = (e as CustomEvent<MentionDetail>).detail;
+      if (detail.id !== p.id) return;
+      detail.received = true;
+      const path = detail.path;
+      setText((t) => `${t}${t && !/\s$/.test(t) ? " " : ""}${mentionValue(path)} `);
+      box.current?.focus();
+    };
+    window.addEventListener(MENTION_EVENT, onMention);
+    return () => window.removeEventListener(MENTION_EVENT, onMention);
+  }, [p.id]);
   // Where the caret goes after a pick, applied once the new text is on screen.
   const pendingCaret = useRef<number | null>(null);
   useLayoutEffect(() => {

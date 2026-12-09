@@ -215,6 +215,7 @@ export function ChatView({ content, compact }: Props) {
           accounts={chatAccounts(accounts)}
           isDraft={isDraft}
           initialText={content.kind === "session" ? state.prefill[content.id] : undefined}
+          id={content.kind === "session" ? content.id : content.projectId}
           running={running}
           options={options}
           context={context}

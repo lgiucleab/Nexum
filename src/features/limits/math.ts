@@ -81,6 +81,10 @@ export function soonest<T extends { at: number | null }>(items: T[]): T | null {
   }, null);
 }
 
+/** Where the € per $ rate is kept on this device, and its default. */
+export const RATE_KEY = "nexum.eurPerUsd";
+export const DEFAULT_RATE = "0.92";
+
 /** A € per $ rate typed by the user (a comma also works as the decimal mark). */
 export function parseRate(text: string): number | null {
   const n = Number(text.trim().replace(",", "."));

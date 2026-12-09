@@ -44,11 +44,29 @@ export function rank(items: string[], query: string): string[] {
 
 /** Replaces the token (up to `caret`) with the pick and a space; returns the new text and caret. */
 export function insertPick(text: string, caret: number, token: Token, pick: string) {
-  // Claude reads `@"a b.md"` as one path; unquoted, the space would end it.
-  const value = token.kind === "@" && /\s/.test(pick) ? `@"${pick}"` : `${token.kind}${pick}`;
+  const value = token.kind === "@" ? mentionValue(pick) : `/${pick}`;
   const inserted = `${value} `;
   return {
     text: text.slice(0, token.start) + inserted + text.slice(caret),
     caret: token.start + inserted.length,
   };
+}
+
+/** `@path` as Claude reads it: quoted when the path has a space, which would end it. */
+export function mentionValue(path: string): string {
+  return /\s/.test(path) ? `@"${path}"` : `@${path}`;
+}
+
+/** Window event the Files tab sends to add a file to one composer. */
+export const MENTION_EVENT = "nexum:mention";
+
+/** What a mention event carries; the composer that takes it sets `received`. */
+export type MentionDetail = { id: string; path: string; received?: boolean };
+
+/** Asks the composer of `id` (a session id, or a draft's project id) to add
+ * `@path`; false when no such composer is on screen. */
+export function mention(id: string, path: string): boolean {
+  const detail: MentionDetail = { id, path };
+  window.dispatchEvent(new CustomEvent(MENTION_EVENT, { detail }));
+  return !!detail.received;
 }
