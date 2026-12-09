@@ -30,7 +30,9 @@ type Entry = {
 };
 
 const entries = new Map<string, Entry>();
-const listeners = new Set<(key: string, running: boolean) => void>();
+/** Called with (key, running, code); `code` only when the program exited by itself. */
+type Listener = (key: string, running: boolean, code?: number | null) => void;
+const listeners = new Set<Listener>();
 /** Panes that asked to show a key before it started; `start` attaches to them. */
 const waiting = new Map<string, HTMLElement>();
 let parking: HTMLDivElement | null = null;
@@ -49,9 +51,9 @@ function park(): HTMLDivElement {
   return parking;
 }
 
-/** Tells every subscriber that `key` started or stopped. */
-function notify(key: string, running: boolean) {
-  for (const fn of listeners) fn(key, running);
+/** Tells every subscriber that `key` started or stopped (with its exit code if it ended by itself). */
+function notify(key: string, running: boolean, code?: number | null) {
+  for (const fn of listeners) fn(key, running, code);
 }
 
 /** Fits the terminal to its element and tells the PTY the new size. */
@@ -103,7 +105,8 @@ export const terminals = {
       e.id = null;
       if (!e.running) return;
       e.running = false;
-      notify(key, false);
+      // A PTY Nexum killed (closed terminal, Stop) didn't finish by itself.
+      notify(key, false, e.killed ? undefined : (m.code ?? null));
     };
     notify(key, true);
     try {
@@ -160,7 +163,7 @@ export const terminals = {
   },
 
   /** Called with (key, running) whenever a PTY starts or exits. Returns the unsubscribe. */
-  subscribe(fn: (key: string, running: boolean) => void): () => void {
+  subscribe(fn: Listener): () => void {
     listeners.add(fn);
     return () => listeners.delete(fn);
   },

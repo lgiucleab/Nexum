@@ -1,7 +1,7 @@
 /**
  * The left rail: Nexum's mark, one ring per account (with its menu), add
  * account, the limits and plugins screens, and settings (language, sync,
- * shared config).
+ * shared config, notifications).
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,6 +20,7 @@ import { setLanguage } from "../../i18n";
 import { useApp } from "../../stores/app";
 import { useSync } from "../../stores/sync";
 import { ApproveDevice } from "../sync/ApproveDevice";
+import { NotificationsDialog } from "../notifications/NotificationsDialog";
 import { SyncDialog } from "../sync/SyncSettings";
 import { AccountDialog } from "./AccountDialog";
 import { AccountRing } from "./AccountRing";
@@ -40,6 +41,7 @@ export function Rail() {
   const [dialog, setDialog] = useState<{ editing: Account | null } | null>(null);
   const [signIn, setSignIn] = useState<Account | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [notifying, setNotifying] = useState(false);
   /** Signs in, or opens "Set up this device" when the CLI is missing here. */
   const startSignIn = (a: Account) =>
     void useSetup
@@ -162,6 +164,9 @@ export function Rail() {
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setSyncOpen(true)}>{t("sync.menu")}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setSharing(true)}>{t("shared.menu")}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setNotifying(true)}>
+            {t("notify.menu")}
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => useSetup.getState().show()}>
             {t("setup.openFromSettings")}
           </DropdownMenuItem>
@@ -178,6 +183,7 @@ export function Rail() {
       )}
       {signIn && <SignInDialog account={signIn} onClose={() => setSignIn(null)} />}
       {sharing && <SharedConfigDialog onClose={() => setSharing(false)} />}
+      {notifying && <NotificationsDialog onClose={() => setNotifying(false)} />}
       <SyncDialog />
       <ApproveDevice />
     </nav>

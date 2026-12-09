@@ -1,5 +1,6 @@
 /** Tests for the app store, with the backend API mocked. */
 import { beforeEach, expect, test, vi } from "vitest";
+import i18n from "../i18n";
 import type { Account, AgentEvent, GitStatus, Project, Session } from "../lib/api";
 
 /** Every API call made, by wrapper name. */
@@ -87,7 +88,7 @@ const term = {
   started: [] as string[],
   killed: [] as string[],
   live: new Set<string>(),
-  listener: (() => {}) as (key: string, running: boolean) => void,
+  listener: (() => {}) as (key: string, running: boolean, code?: number | null) => void,
 };
 vi.mock("../features/terminals/registry", () => ({
   terminals: {
@@ -154,6 +155,8 @@ const delta = (text: string): AgentEvent => ({ type: "text_delta", text });
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
+  // Nexum in the background, so notifications go out.
+  vi.spyOn(document, "hasFocus").mockReturnValue(false);
   for (const k of Object.keys(calls)) delete calls[k];
   channels.length = 0;
   term.started = [];
@@ -888,4 +891,94 @@ test("the command list also comes from a session's stored history", async () => 
     .flat()
     .find((x) => x.id === "s1")?.accountId;
   expect(useApp.getState().cliCommands[account!]).toEqual({ names: ["recap"], skills: [] });
+});
+
+/** Opens s1 and sends, so channel 0 carries s1's live events. */
+async function liveS1() {
+  localStorage.clear();
+  await useApp.getState().load();
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().send({ sessionId: "s1" }, "hi");
+  delete calls.notify;
+}
+
+test("a permission request notifies after a moment, unless it was answered automatically", async () => {
+  await liveS1();
+  vi.useFakeTimers();
+  try {
+    channels[0].onmessage({ type: "permission_request", id: "r1", tool: "Bash", input: {} });
+    channels[0].onmessage({ type: "permission_request", id: "r2", tool: "Edit", input: {} });
+    channels[0].onmessage({
+      type: "permission_answered",
+      id: "r2",
+      decision: "allow",
+      automatic: true,
+    });
+    await vi.advanceTimersByTimeAsync(2000);
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(calls.notify).toHaveLength(1);
+  expect(calls.notify[0][0]).toContain("Work");
+  expect(calls.notify[0][1]).toContain("Bash");
+});
+
+test("a failed turn notifies as a failure, not as a reply", async () => {
+  await liveS1();
+  channels[0].onmessage({ type: "turn_end", cost_usd: null, is_error: true });
+  await flush();
+  expect(calls.notify).toHaveLength(1);
+  expect(calls.notify[0][0]).toBe(i18n.t("notify.failedTitle", { account: "Work" }));
+});
+
+test("a limit at 100% notifies once per window", async () => {
+  await liveS1();
+  const usage: AgentEvent = {
+    type: "usage",
+    five_hour_pct: 100,
+    five_hour_resets_at: null,
+    seven_day_pct: 10,
+    seven_day_resets_at: null,
+  };
+  channels[0].onmessage(usage);
+  channels[0].onmessage(usage);
+  expect(calls.notify).toHaveLength(1);
+  expect(calls.notify[0][0]).toBe(i18n.t("notify.limitTitle", { account: "Work" }));
+});
+
+test("a saved command that exits notifies with its exit code; a closed shell doesn't", async () => {
+  impl.commandsList = () => [{ id: "c1", projectId: "p1", command: "bun run test", createdAt: 1 }];
+  await liveS1();
+  term.listener("command:c1", false, 1);
+  term.listener("terminal:t9", false, undefined);
+  expect(calls.notify).toHaveLength(1);
+  expect(calls.notify[0][1]).toContain("bun run test");
+  expect(calls.notify[0][1]).toContain("1");
+});
+
+test("a turn that fails right after a limit is reached sends one notification, not two", async () => {
+  await liveS1();
+  channels[0].onmessage({
+    type: "usage",
+    five_hour_pct: 100,
+    five_hour_resets_at: "1900000000",
+    seven_day_pct: 10,
+    seven_day_resets_at: null,
+  });
+  channels[0].onmessage({ type: "turn_end", cost_usd: null, is_error: true });
+  expect(calls.notify).toHaveLength(1);
+});
+
+test("a permission request whose turn ended before the delay doesn't notify", async () => {
+  await liveS1();
+  vi.useFakeTimers();
+  try {
+    channels[0].onmessage({ type: "permission_request", id: "r1", tool: "Bash", input: {} });
+    channels[0].onmessage({ type: "turn_end", cost_usd: null, is_error: false });
+    delete calls.notify; // the "Reply ready" one
+    await vi.advanceTimersByTimeAsync(2000);
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(calls.notify).toBeUndefined();
 });
