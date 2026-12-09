@@ -1,9 +1,10 @@
-# Release: on a v* tag, check the tag matches the app version, build
-# installers and signed update files for macOS, Windows and Linux, and attach
-# them to a draft GitHub release. The update files come from
-# src-tauri/tauri.release.conf.json, merged over the base config. Publishing
-# the draft (by hand) is what makes it visible to installed copies' updater. Code signing switches on per OS once
-# its secrets exist (see docs/RELEASING.md); until then installers are unsigned.
+# Release: on a v* tag, check the tag matches the app version and the update
+# public key is set, build installers and signed update files for macOS,
+# Windows and Linux, and attach them to a draft GitHub release. The update
+# files come from src-tauri/tauri.release.conf.json, merged over the base
+# config. Publishing the draft (by hand) is what makes it visible to installed
+# copies' updater. Code signing switches on per OS once its secrets exist (see
+# docs/RELEASING.md); until then installers are unsigned.
 name: Release
 
 on:
@@ -29,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - name: Tag matches the app version
+      - name: Tag matches the app version, update key is set
         run: bun scripts/check-version.ts "${{ github.ref_name }}"
       - uses: dtolnay/rust-toolchain@stable
         with:

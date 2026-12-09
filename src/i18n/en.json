@@ -795,9 +795,10 @@
     "download": "Download",
     "downloading": "Downloading the update… {{pct}}",
     "upToDate": "Nexum is up to date",
-    "confirmRunning": "Restarting stops the running chat. Restart anyway?",
+    "confirmRunning": "Restarting stops running sessions and terminals. Restart anyway?",
     "restartAnyway": "Restart",
     "cancel": "Cancel",
-    "menu": "Check for updates"
+    "menu": "Check for updates",
+    "failed": "Couldn't install the update"
   }
 }

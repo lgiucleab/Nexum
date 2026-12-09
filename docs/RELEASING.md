@@ -11,9 +11,11 @@ How to cut a release, the update key, and the secrets that turn on code signing.
    git push origin v0.2.0
    ```
 3. The **Release** workflow checks that the tag matches the version (`scripts/check-version.ts`). It then builds every installer and the update files into a **draft** GitHub release.
-4. Open the draft on GitHub, check the files and write the notes, then click **Publish**.
+4. Open the draft on GitHub and check the files. `latest.json` must be there and list `darwin-aarch64`, `darwin-x86_64`, `windows-x86_64` and `linux-x86_64`; without it, installed copies won't see the release. Then write the notes and click **Publish**.
    - Publishing is what makes the release the "latest", and installed copies find it from there (`releases/latest/download/latest.json`). Nothing reaches users before you publish.
    - Releases are never marked "prerelease", because GitHub's latest link skips those.
+
+**First release:** do a dry run first. Push a tag for the current version, check that the draft has every installer, the `.sig` files and a complete `latest.json`, then delete the draft and the tag. The matrix jobs write `latest.json` in parallel, and only a real run on GitHub shows that none of them drop a platform.
 
 ## The update key (required for updates)
 
@@ -31,7 +33,7 @@ Installed copies only install an update signed with this key. It's free and made
 
 Without the secret, the release build stops with "A public key has been found, but no private key". Normal CI and local builds don't make update files, so they don't need the key.
 
-<!-- shortcut: plugins.updater.pubkey is empty until the owner adds it; update checks fail (silently at startup) until then. -->
+The release workflow refuses to build while `plugins.updater.pubkey` is empty, because a copy built without the key could never verify a later update.
 
 ## macOS signing and notarization (optional, Apple Developer account)
 
@@ -59,4 +61,4 @@ See https://v2.tauri.app/distribute/sign/windows/ for both.
 
 ## Linux
 
-The AppImage and `.deb` update themselves. A `.deb` update asks for the admin password, because it installs with `dpkg`. If an update can't install, the app shows the error and a **Download** button that opens the releases page.
+The AppImage updates itself. A `.deb` install updates itself only if `latest.json` has a `linux-x86_64-deb` entry (check this in the dry run); otherwise it gets the error and Download path described below. A `.deb` update asks for the admin password, because it installs with `dpkg`. If an update can't install, the app shows the error and a **Download** button that opens the releases page.

@@ -13,9 +13,11 @@ const button = "rounded-md border border-line2 px-2 py-0.5 hover:text-text";
 export function UpdateBanner() {
   const { t, i18n } = useTranslation();
   const { update, phase, progress, hidden, install, later } = useUpdates();
-  // A restart kills the CLI processes, so a running turn would be cut off.
-  const running = useApp((s) =>
-    Object.values(s.sessions).some((list) => list.some((x) => x.status === "running")),
+  // A restart kills every child process: chat turns, CLI views, shells and commands.
+  const running = useApp(
+    (s) =>
+      Object.values(s.running).some(Boolean) ||
+      Object.values(s.sessions).some((list) => list.some((x) => x.status === "running")),
   );
   const [confirming, setConfirming] = useState(false);
 
@@ -43,9 +45,11 @@ export function UpdateBanner() {
       <span className="flex-1">
         {phase === "downloading"
           ? t("updates.downloading", { pct })
-          : confirming
-            ? t("updates.confirmRunning")
-            : t("updates.ready", { version: update.version })}
+          : phase === "failed"
+            ? t("updates.failed")
+            : confirming
+              ? t("updates.confirmRunning")
+              : t("updates.ready", { version: update.version })}
       </span>
       {phase === "found" && !confirming && (
         <>
@@ -63,7 +67,14 @@ export function UpdateBanner() {
       )}
       {phase === "found" && confirming && (
         <>
-          <button type="button" className={button} onClick={() => void install()}>
+          <button
+            type="button"
+            className={button}
+            onClick={() => {
+              setConfirming(false);
+              void install();
+            }}
+          >
             {t("updates.restartAnyway")}
           </button>
           <button type="button" className={button} onClick={() => setConfirming(false)}>
@@ -72,9 +83,14 @@ export function UpdateBanner() {
         </>
       )}
       {phase === "failed" && (
-        <button type="button" className={button} onClick={() => void openLink(RELEASES_URL)}>
-          {t("updates.download")}
-        </button>
+        <>
+          <button type="button" className={button} onClick={() => void openLink(RELEASES_URL)}>
+            {t("updates.download")}
+          </button>
+          <button type="button" className={button} onClick={later}>
+            {t("updates.later")}
+          </button>
+        </>
       )}
     </div>
   );

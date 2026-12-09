@@ -53,7 +53,7 @@ test("asks before restarting over a running session", async () => {
   await act(() => useUpdates.getState().checkNow(false));
   fireEvent.click(screen.getByRole("button", { name: "Restart to update" }));
   expect(
-    screen.getByText("Restarting stops the running chat. Restart anyway?"),
+    screen.getByText("Restarting stops running sessions and terminals. Restart anyway?"),
   ).toBeInTheDocument();
   expect(install).not.toHaveBeenCalled();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Restart" })));
@@ -98,4 +98,28 @@ test("a manual check shows a dismissed update again", async () => {
   expect(screen.queryByText("Nexum 0.2.0 is ready")).toBeNull();
   await act(() => useUpdates.getState().checkNow(true));
   expect(screen.getByText("Nexum 0.2.0 is ready")).toBeInTheDocument();
+});
+
+test("asks before restarting over a running CLI view, terminal or command", async () => {
+  const install = found();
+  useApp.setState({ running: { "cli:s1": true } });
+  render(<UpdateBanner />);
+  await act(() => useUpdates.getState().checkNow(false));
+  fireEvent.click(screen.getByRole("button", { name: "Restart to update" }));
+  expect(
+    screen.getByText("Restarting stops running sessions and terminals. Restart anyway?"),
+  ).toBeInTheDocument();
+  expect(install).not.toHaveBeenCalled();
+});
+
+test("after a failed install the banner says so and can be dismissed", async () => {
+  found("0.2.0", true);
+  useApp.setState({ running: { "terminal:t1": true } });
+  render(<UpdateBanner />);
+  await act(() => useUpdates.getState().checkNow(false));
+  fireEvent.click(screen.getByRole("button", { name: "Restart to update" }));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Restart" })));
+  expect(screen.getByText("Couldn't install the update")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Later" }));
+  expect(screen.queryByText("Couldn't install the update")).toBeNull();
 });

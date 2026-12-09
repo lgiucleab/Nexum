@@ -795,9 +795,10 @@
     "download": "Descargar",
     "downloading": "Descargando la actualización… {{pct}}",
     "upToDate": "Nexum está al día",
-    "confirmRunning": "Reiniciar detiene el chat en curso. ¿Reiniciar igualmente?",
+    "confirmRunning": "Reiniciar detiene las sesiones y terminales en curso. ¿Reiniciar igualmente?",
     "restartAnyway": "Reiniciar",
     "cancel": "Cancelar",
-    "menu": "Buscar actualizaciones"
+    "menu": "Buscar actualizaciones",
+    "failed": "No se pudo instalar la actualización"
   }
 }
