@@ -33,6 +33,8 @@ const entries = new Map<string, Entry>();
 /** Called with (key, running, code); `code` only when the program exited by itself. */
 type Listener = (key: string, running: boolean, code?: number | null) => void;
 const listeners = new Set<Listener>();
+/** Readers of a key's output as text (the IDE view looks for its dev server's address). */
+const watchers = new Map<string, Set<(text: string) => void>>();
 /** Panes that asked to show a key before it started; `start` attaches to them. */
 const waiting = new Map<string, HTMLElement>();
 let parking: HTMLDivElement | null = null;
@@ -99,8 +101,19 @@ export const terminals = {
     }
 
     const channel = new Channel<PtyMessage>();
+    const decoder = new TextDecoder();
     channel.onmessage = (m) => {
-      if (m.kind === "data") return term.write(base64ToBytes(m.data));
+      if (m.kind === "data") {
+        const bytes = base64ToBytes(m.data);
+        term.write(bytes);
+        const fns = watchers.get(key);
+        if (fns?.size) {
+          // `stream`: a character split across two chunks decodes once whole.
+          const text = decoder.decode(bytes, { stream: true });
+          for (const fn of fns) fn(text);
+        }
+        return;
+      }
       term.write(`\r\n${i18n.t("terminal.exited", { code: m.code ?? "?" })}\r\n`);
       e.id = null;
       if (!e.running) return;
@@ -122,6 +135,13 @@ export const terminals = {
         notify(key, false);
       }
     }
+  },
+
+  /** Calls `fn` with each piece of `key`'s output as text; returns the unsubscribe. */
+  watch(key: string, fn: (text: string) => void): () => void {
+    const fns = watchers.get(key) ?? new Set();
+    watchers.set(key, fns.add(fn));
+    return () => fns.delete(fn);
   },
 
   /** Shows the terminal inside `el` (moves the xterm DOM node; the PTY keeps running). */

@@ -12,6 +12,7 @@ use crate::adapters::install;
 use crate::adapters::pty::{PtyEvent, PtyService, command_args};
 use crate::adapters::{AdapterError, AgentAdapter, ClientKind};
 use crate::events::{AgentEvent, PermissionDecision};
+use crate::files;
 use crate::git;
 use crate::layouts::{self, Layout};
 use crate::projects::commands::{self as saved, SavedCommand};
@@ -68,6 +69,19 @@ impl From<AdapterError> for ApiError {
             "cli.missing"
         } else {
             "cli.failed"
+        };
+        Self::new(code, e)
+    }
+}
+
+impl From<files::FileError> for ApiError {
+    fn from(e: files::FileError) -> Self {
+        let code = match e {
+            files::FileError::Outside => "command.bad_path",
+            files::FileError::Private => "file.private",
+            files::FileError::TooBig => "file.too_big",
+            files::FileError::NotText => "file.not_text",
+            files::FileError::Io(_) => "file.failed",
         };
         Self::new(code, e)
     }
@@ -140,6 +154,10 @@ pub const ERROR_CODES: &[&str] = &[
     "sync.code_mismatch",
     "command.bad_icon",
     "command.bad_path",
+    "file.private",
+    "file.too_big",
+    "file.not_text",
+    "file.failed",
     "shared.not_claude",
     "shared.same_folder",
     "shared.copy_failed",
@@ -286,20 +304,23 @@ fn project_dir(ready: &Ready, id: Uuid) -> Result<PathBuf, ApiError> {
         .ok_or(ServiceError::NotFound(id))?)
 }
 
-/// Opens the user's shell in a PTY, in the project's folder when one is
-/// given, else in the home folder.
+/// Opens the user's shell in a PTY: in a session's folder (its worktree, if
+/// any), else the project's folder, else the home folder.
 #[tauri::command]
 pub fn pty_open_shell(
     state: State<'_, AppState>,
     pty: State<'_, PtyService>,
     project_id: Option<Uuid>,
+    session_id: Option<Uuid>,
     cols: u16,
     rows: u16,
     on_output: Channel<PtyMessage>,
 ) -> Result<String, ApiError> {
-    let cwd = match project_id {
-        Some(id) => project_dir(state.ready()?, id)?,
-        None => home_dir(),
+    // A session's shell (IDE view) runs in its worktree, if it has one.
+    let cwd = match (session_id, project_id) {
+        (Some(_), _) => git_dir(state.ready()?, session_id, None)?,
+        (None, Some(id)) => project_dir(state.ready()?, id)?,
+        (None, None) => home_dir(),
     };
     open_pty(
         &pty,
@@ -1150,29 +1171,50 @@ pub async fn conflict_resolve(
     Ok(())
 }
 
-/// Opens a web link (a PR) in the default browser; only https.
+/// Whether `url` may be opened: any https link, or a local dev server.
+fn link_allowed(url: &str) -> bool {
+    url.starts_with("https://")
+        || [
+            "http://localhost:",
+            "http://localhost/",
+            "http://127.0.0.1:",
+            "http://127.0.0.1/",
+        ]
+        .iter()
+        .any(|p| url.starts_with(p))
+}
+
+/// Opens a web link (a PR, or the IDE view's preview) in the default browser.
 #[tauri::command]
 pub fn open_link(app: tauri::AppHandle, url: String) -> Result<(), ApiError> {
     use tauri_plugin_opener::OpenerExt;
-    if !url.starts_with("https://") {
-        return Err(ApiError::new("command.bad_link", "only https links open"));
+    if !link_allowed(&url) {
+        return Err(ApiError::new(
+            "command.bad_link",
+            "only https and localhost links open",
+        ));
     }
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|e| ApiError::new("unknown", e.to_string()))
 }
 
-/// `rel` under `dir`, if it is a relative path to an existing file or folder
-/// that stays inside `dir` once links and `..` are resolved.
-fn inside(dir: &Path, rel: &str) -> Option<PathBuf> {
-    if Path::new(rel).is_absolute() {
-        return None;
-    }
-    let joined = dir.join(rel);
-    let full = joined.canonicalize().ok()?;
-    // The canonical form is only for the check: on Windows it is a `\\?\` path
-    // that some apps can't open.
-    full.starts_with(dir.canonicalize().ok()?).then_some(joined)
+/// The project file `path` of the target, refusing files outside it or in a
+/// CLI's private folders.
+fn project_file(
+    r: &Ready,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    path: &str,
+) -> Result<PathBuf, ApiError> {
+    let dir = git_dir(r, session_id, project_id)?;
+    let mut extra = vec![r.data_dir.clone()];
+    extra.extend(
+        accounts::list(&r.db)?
+            .into_iter()
+            .filter_map(|a| a.config_dir),
+    );
+    Ok(files::resolve(&dir, path, &home_dir(), &extra)?)
 }
 
 /// Opens one of a session's or project's files in the OS default app.
@@ -1185,12 +1227,35 @@ pub fn open_project_file(
     path: String,
 ) -> Result<(), ApiError> {
     use tauri_plugin_opener::OpenerExt;
-    let dir = git_dir(state.ready()?, session_id, project_id)?;
-    let file = inside(&dir, &path)
-        .ok_or_else(|| ApiError::new("command.bad_path", "not a file of this project"))?;
+    let file = project_file(state.ready()?, session_id, project_id, &path)?;
     app.opener()
         .open_path(file.to_string_lossy(), None::<&str>)
         .map_err(|e| ApiError::new("unknown", e.to_string()))
+}
+
+/// A project file's text, for the IDE view's editor.
+#[tauri::command(async)]
+pub fn read_project_file(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    path: String,
+) -> Result<String, ApiError> {
+    let file = project_file(state.ready()?, session_id, project_id, &path)?;
+    Ok(files::read_text(&file)?)
+}
+
+/// Saves the IDE view's text over an existing project file.
+#[tauri::command(async)]
+pub fn write_project_file(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    path: String,
+    text: String,
+) -> Result<(), ApiError> {
+    let file = project_file(state.ready()?, session_id, project_id, &path)?;
+    Ok(files::write_text(&file, &text)?)
 }
 
 /// Marks a conflicted file resolved as it is now.
@@ -1336,17 +1401,13 @@ mod tests {
     use crate::storage::test_db;
 
     #[test]
-    fn inside_keeps_paths_in_the_folder() {
-        let t = tempfile::tempdir().unwrap();
-        let d = t.path().join("project");
-        std::fs::create_dir_all(d.join("src")).unwrap();
-        std::fs::write(d.join("src/a.ts"), "").unwrap();
-        std::fs::write(t.path().join("outside.txt"), "").unwrap();
-        assert!(inside(&d, "src/a.ts").is_some());
-        assert!(inside(&d, "../outside.txt").is_none());
-        assert!(inside(&d, "missing.ts").is_none());
-        let abs = d.join("src/a.ts").to_string_lossy().into_owned();
-        assert!(inside(&d, &abs).is_none(), "absolute paths are refused");
+    fn links_open_for_https_and_local_dev_servers_only() {
+        assert!(link_allowed("https://github.com/a/b/pull/1"));
+        assert!(link_allowed("http://localhost:5173/"));
+        assert!(link_allowed("http://127.0.0.1:3000"));
+        assert!(!link_allowed("http://example.com"));
+        assert!(!link_allowed("http://localhost.evil.com/"));
+        assert!(!link_allowed("file:///etc/passwd"));
     }
 
     #[test]

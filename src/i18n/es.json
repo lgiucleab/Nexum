@@ -27,7 +27,7 @@
     },
     "command": {
       "empty": "El comando está vacío.",
-      "bad_link": "Solo se pueden abrir enlaces https.",
+      "bad_link": "Solo se pueden abrir enlaces https y localhost.",
       "bad_icon": "El icono de una cuenta debe ser un solo símbolo.",
       "bad_path": "Ese archivo no está en este proyecto."
     },
@@ -73,6 +73,12 @@
       "not_claude": "Solo las cuentas de Claude pueden compartir configuración.",
       "same_folder": "Esas dos cuentas usan la misma carpeta.",
       "copy_failed": "No se pudo copiar la configuración."
+    },
+    "file": {
+      "private": "Nexum no abre archivos de la carpeta de ajustes de una CLI.",
+      "too_big": "Este archivo es demasiado grande para abrirlo aquí (más de 2 MB).",
+      "not_text": "Este archivo no es texto, así que no se puede abrir en el editor.",
+      "failed": "No se pudo leer ni guardar el archivo."
     }
   },
   "clients": {
@@ -246,7 +252,8 @@
       "noMatch": "No hay coincidencias.",
       "skill": "skill",
       "loading": "Cargando archivos…"
-    }
+    },
+    "ide": "IDE"
   },
   "panes": {
     "dropHere": "Suelta aquí una sesión, terminal o comando",
@@ -732,5 +739,23 @@
     "noLimits": "Aún no hay lectura de límites para esta cuenta.",
     "tools": "Herramientas usadas",
     "noTools": "Aún no se han usado herramientas."
+  },
+  "ide": {
+    "unsaved": "Cambios sin guardar",
+    "close": "Cerrar {{name}}",
+    "conflict": "El agente cambió {{name}} mientras tenías cambios sin guardar.",
+    "loadTheirs": "Cargar los suyos",
+    "keepMine": "Mantener los míos",
+    "empty": "Elige un archivo para abrirlo. ⌘S o Ctrl+S guarda.",
+    "terminal": "Terminal",
+    "preview": "Vista previa",
+    "url": "Dirección de la vista previa",
+    "reload": "Recargar la vista previa",
+    "openBrowser": "Abrir en el navegador",
+    "previewEmpty": "Inicia un servidor de desarrollo en el terminal, o escribe una dirección localhost.",
+    "onlyLocal": "Solo se pueden previsualizar direcciones localhost y 127.0.0.1.",
+    "urlExample": "http://localhost:3000",
+    "waiting": "El agente espera tu permiso para usar {{tool}}.",
+    "toChat": "Responder en el chat"
   }
 }

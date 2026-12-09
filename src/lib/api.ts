@@ -44,6 +44,10 @@ export const ERROR_CODES = [
   "sync.code_mismatch",
   "command.bad_icon",
   "command.bad_path",
+  "file.private",
+  "file.too_big",
+  "file.not_text",
+  "file.failed",
   "shared.not_claude",
   "shared.same_folder",
   "shared.copy_failed",
@@ -398,6 +402,14 @@ export const ptyOpenShell = (
   onOutput: Channel<PtyMessage>,
 ) => call<string>("pty_open_shell", { projectId, cols, rows, onOutput });
 
+/** Opens the user's shell in a session's folder (its worktree, if any); returns the PTY id. */
+export const ptyOpenSessionShell = (
+  sessionId: string,
+  cols: number,
+  rows: number,
+  onOutput: Channel<PtyMessage>,
+) => call<string>("pty_open_shell", { sessionId, cols, rows, onOutput });
+
 /** Opens the session in the CLI view (the interactive CLI in a PTY); returns the PTY id. */
 export const sessionsOpenCli = (
   id: string,
@@ -515,6 +527,17 @@ export const conflictRestart = (target: GitTarget, path: string) =>
   call<void>("conflict_restart", { ...target, path });
 /** Opens an https link in the browser. */
 export const openLink = (url: string) => call<void>("open_link", { url });
+/** A project file's text (`path` relative to the target's folder). */
+export const readProjectFile = (
+  target: { sessionId: string } | { projectId: string },
+  path: string,
+) => call<string>("read_project_file", { ...target, path });
+/** Saves text over an existing project file. */
+export const writeProjectFile = (
+  target: { sessionId: string } | { projectId: string },
+  path: string,
+  text: string,
+) => call<void>("write_project_file", { ...target, path, text });
 /** Opens a file of the target's folder (`path` relative to it) in the default app. */
 export const openProjectFile = (
   target: { sessionId: string } | { projectId: string },
