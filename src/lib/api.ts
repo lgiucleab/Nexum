@@ -48,6 +48,7 @@ export const ERROR_CODES = [
   "file.too_big",
   "file.not_text",
   "file.failed",
+  "file.exists",
   "shared.not_claude",
   "shared.same_folder",
   "shared.copy_failed",

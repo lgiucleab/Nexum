@@ -78,7 +78,8 @@
       "private": "Nexum doesn't open files from a CLI's own settings folder.",
       "too_big": "This file is too big to open here (over 2 MB).",
       "not_text": "This file isn't text, so it can't be opened in the editor.",
-      "failed": "The file couldn't be read or saved."
+      "failed": "The file couldn't be read or saved.",
+      "exists": "A file or folder with that name already exists."
     }
   },
   "clients": {
