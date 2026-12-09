@@ -528,8 +528,10 @@ export const conflictRestart = (target: GitTarget, path: string) =>
 /** Opens an https link in the browser. */
 export const openLink = (url: string) => call<void>("open_link", { url });
 /** A project file's text (`path` relative to the target's folder). */
-export const readProjectFile = (target: { sessionId: string } | { projectId: string }, path: string) =>
-  call<string>("read_project_file", { ...target, path });
+export const readProjectFile = (
+  target: { sessionId: string } | { projectId: string },
+  path: string,
+) => call<string>("read_project_file", { ...target, path });
 /** Saves text over an existing project file. */
 export const writeProjectFile = (
   target: { sessionId: string } | { projectId: string },

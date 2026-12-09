@@ -304,8 +304,8 @@ fn project_dir(ready: &Ready, id: Uuid) -> Result<PathBuf, ApiError> {
         .ok_or(ServiceError::NotFound(id))?)
 }
 
-/// Opens the user's shell in a PTY, in the project's folder when one is
-/// given, else in the home folder.
+/// Opens the user's shell in a PTY: in a session's folder (its worktree, if
+/// any), else the project's folder, else the home folder.
 #[tauri::command]
 pub fn pty_open_shell(
     state: State<'_, AppState>,
@@ -1171,12 +1171,28 @@ pub async fn conflict_resolve(
     Ok(())
 }
 
-/// Opens a web link (a PR) in the default browser; only https.
+/// Whether `url` may be opened: any https link, or a local dev server.
+fn link_allowed(url: &str) -> bool {
+    url.starts_with("https://")
+        || [
+            "http://localhost:",
+            "http://localhost/",
+            "http://127.0.0.1:",
+            "http://127.0.0.1/",
+        ]
+        .iter()
+        .any(|p| url.starts_with(p))
+}
+
+/// Opens a web link (a PR, or the IDE view's preview) in the default browser.
 #[tauri::command]
 pub fn open_link(app: tauri::AppHandle, url: String) -> Result<(), ApiError> {
     use tauri_plugin_opener::OpenerExt;
-    if !url.starts_with("https://") {
-        return Err(ApiError::new("command.bad_link", "only https links open"));
+    if !link_allowed(&url) {
+        return Err(ApiError::new(
+            "command.bad_link",
+            "only https and localhost links open",
+        ));
     }
     app.opener()
         .open_url(url, None::<&str>)
@@ -1383,6 +1399,16 @@ pub fn usage_history(
 mod tests {
     use super::*;
     use crate::storage::test_db;
+
+    #[test]
+    fn links_open_for_https_and_local_dev_servers_only() {
+        assert!(link_allowed("https://github.com/a/b/pull/1"));
+        assert!(link_allowed("http://localhost:5173/"));
+        assert!(link_allowed("http://127.0.0.1:3000"));
+        assert!(!link_allowed("http://example.com"));
+        assert!(!link_allowed("http://localhost.evil.com/"));
+        assert!(!link_allowed("file:///etc/passwd"));
+    }
 
     #[test]
     fn errors_serialize_with_code() {

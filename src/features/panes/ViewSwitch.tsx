@@ -1,6 +1,7 @@
 /**
- * The Chat/CLI switch: shows a session as Nexum's chat or as the real CLI in
- * a terminal. Used in the full chat header and, smaller, in pane footers.
+ * The Chat · CLI · IDE switch: shows a session as Nexum's chat, as the real
+ * CLI in a terminal, or as an IDE on its folder. Used in the full chat header
+ * and, smaller, in pane footers.
  */
 import { useTranslation } from "react-i18next";
 import { Tip } from "../../components/ui/tooltip";
@@ -9,15 +10,16 @@ import { cn } from "../../lib/cn";
 import { useApp } from "../../stores/app";
 
 /** Props: the session, the view it shows now, and whether to draw the small version. */
-type Props = { session: Session; view: "chat" | "cli"; mini?: boolean };
+type Props = { session: Session; view: "chat" | "cli" | "ide"; mini?: boolean };
 
-/** Two buttons, the active one highlighted. Opening the CLI waits for a running turn. */
+/** Three buttons, the active one highlighted. Opening the CLI waits for a running turn. */
 export function ViewSwitch({ session, view, mini = false }: Props) {
   const { t } = useTranslation();
   const openCli = useApp((s) => s.openCli);
   const closeCli = useApp((s) => s.closeCli);
+  const showView = useApp((s) => s.showView);
   // Two CLIs on one conversation would fork it, so the chat's turn must end first.
-  const blocked = view === "chat" && session.status === "running";
+  const blocked = view !== "cli" && session.status === "running";
   const item = (on: boolean) =>
     cn(
       mini ? "rounded px-2 py-px text-[11px]" : "rounded-md px-3 py-0.5 text-[12px]",
@@ -32,7 +34,7 @@ export function ViewSwitch({ session, view, mini = false }: Props) {
       type="button"
       disabled={blocked}
       aria-pressed={view === "cli"}
-      onClick={() => view === "chat" && void openCli(session.id)}
+      onClick={() => view !== "cli" && void openCli(session.id)}
       className={item(view === "cli")}
     >
       {t("chat.cli")}
@@ -47,7 +49,11 @@ export function ViewSwitch({ session, view, mini = false }: Props) {
       <button
         type="button"
         aria-pressed={view === "chat"}
-        onClick={() => view === "cli" && void closeCli(session.id)}
+        onClick={() =>
+          view === "cli"
+            ? void closeCli(session.id)
+            : view === "ide" && void showView(session.id, "chat")
+        }
         className={item(view === "chat")}
       >
         {t("chat.chat")}
@@ -59,6 +65,14 @@ export function ViewSwitch({ session, view, mini = false }: Props) {
       ) : (
         cli
       )}
+      <button
+        type="button"
+        aria-pressed={view === "ide"}
+        onClick={() => view !== "ide" && void showView(session.id, "ide")}
+        className={item(view === "ide")}
+      >
+        {t("chat.ide")}
+      </button>
     </div>
   );
 }

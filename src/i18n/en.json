@@ -27,7 +27,7 @@
     },
     "command": {
       "empty": "The command is empty.",
-      "bad_link": "Only https links can be opened.",
+      "bad_link": "Only https and localhost links can be opened.",
       "bad_icon": "An account icon must be one symbol.",
       "bad_path": "That file isn't in this project."
     },
@@ -252,7 +252,8 @@
       "noMatch": "Nothing matches.",
       "skill": "skill",
       "loading": "Loading files…"
-    }
+    },
+    "ide": "IDE"
   },
   "panes": {
     "dropHere": "Drop a session, terminal or command here",
@@ -738,5 +739,21 @@
     "noLimits": "No limit reading for this account yet.",
     "tools": "Tools used",
     "noTools": "No tools used yet."
+  },
+  "ide": {
+    "unsaved": "Unsaved changes",
+    "close": "Close {{name}}",
+    "conflict": "The agent changed {{name}} while you had unsaved edits.",
+    "loadTheirs": "Load theirs",
+    "keepMine": "Keep mine",
+    "empty": "Pick a file to open it. ⌘S or Ctrl+S saves.",
+    "terminal": "Terminal",
+    "preview": "Preview",
+    "url": "Preview address",
+    "reload": "Reload the preview",
+    "openBrowser": "Open in the browser",
+    "previewEmpty": "Start a dev server in the terminal, or type a localhost address.",
+    "onlyLocal": "Only localhost and 127.0.0.1 addresses can be previewed.",
+    "urlExample": "http://localhost:3000"
   }
 }

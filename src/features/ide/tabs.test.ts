@@ -1,0 +1,33 @@
+/** Tests for the IDE view's editor tabs: open, edit, save, and the agent's changes. */
+import { expect, test } from "vitest";
+import { closeTab, edit, openTab, saved, sync, type Tabs } from "./tabs";
+
+const empty: Tabs = { list: [], active: null };
+
+test("opening a tab twice keeps one; closing picks a neighbour", () => {
+  let t = openTab(empty, "a.ts", "A");
+  t = openTab(t, "b.ts", "B");
+  t = openTab(t, "a.ts", "ignored");
+  expect(t.list.map((x) => x.path)).toEqual(["a.ts", "b.ts"]);
+  expect(t.active).toBe("a.ts");
+  expect(t.list[0].text).toBe("A");
+  t = closeTab(t, "a.ts");
+  expect(t.active).toBe("b.ts");
+});
+
+test("an edit makes a tab dirty until it is saved", () => {
+  let t = edit(openTab(empty, "a.ts", "A"), "a.ts", "A2");
+  expect(t.list[0]).toMatchObject({ text: "A2", base: "A" });
+  t = saved(t, "a.ts", "A2");
+  expect(t.list[0]).toMatchObject({ text: "A2", base: "A2" });
+});
+
+test("the agent's change reloads a clean tab, and stops at a dirty one", () => {
+  let t = openTab(openTab(empty, "a.ts", "A"), "b.ts", "B");
+  t = edit(t, "b.ts", "mine");
+  t = sync(t, { "a.ts": "A-agent", "b.ts": "B-agent" });
+  expect(t.list[0]).toMatchObject({ text: "A-agent", base: "A-agent", conflict: null });
+  expect(t.list[1]).toMatchObject({ text: "mine", base: "B", conflict: "B-agent" });
+  // Unchanged disk text leaves everything as it is.
+  expect(sync(t, { "a.ts": "A-agent" })).toBe(t);
+});
