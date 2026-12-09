@@ -119,7 +119,15 @@ export type UsageInfo = {
 
 /** A normalized CLI event (`events::AgentEvent`; fields stay snake_case). */
 export type AgentEvent =
-  | { type: "session_started"; cli_session_id: string; model: string | null }
+  | {
+      type: "session_started";
+      cli_session_id: string;
+      model: string | null;
+      /** The `/` commands that work in chat; older stored events lack them. */
+      commands?: string[];
+      /** Which of `commands` are skills. */
+      skills?: string[];
+    }
   | { type: "text_delta"; text: string }
   | { type: "tool_call"; id: string; name: string; input: unknown }
   | { type: "tool_result"; id: string; output: string; is_error: boolean }
@@ -453,6 +461,8 @@ export type DiffCounts = { added: number; removed: number; untracked: number };
 export type GitTarget = { sessionId: string } | { projectId: string };
 /** The folder's git state; null when it is not a repository. */
 export const gitStatus = (target: GitTarget) => call<GitStatus | null>("git_status", target);
+/** Project files for the composer's `@` picker; null when not a repository. */
+export const gitFiles = (target: GitTarget) => call<string[] | null>("git_files", target);
 export const gitCounts = (projectId: string) =>
   call<DiffCounts | null>("git_counts", { projectId });
 /** Commits the kept changes if any, else every change (untracked files included). */

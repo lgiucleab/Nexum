@@ -235,6 +235,15 @@
       "none": "No other account can take this chat",
       "note": "Handed off to {{account}}",
       "open": "Open"
+    },
+    "mention": {
+      "files": "Files",
+      "commands": "Commands",
+      "help": "↑↓ choose · Enter insert · Esc close",
+      "noCommands": "Commands appear after this account's first message.",
+      "notRepo": "Files appear here when the project is a git repository.",
+      "noMatch": "Nothing matches.",
+      "skill": "skill"
     }
   },
   "panes": {

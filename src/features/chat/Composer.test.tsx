@@ -114,3 +114,39 @@ test("a reset already past is disabled", async () => {
   await userEvent.click(screen.getByRole("button", { name: en.queue.sendLater }));
   expect(screen.getByRole("menuitem")).toHaveAttribute("aria-disabled", "true");
 });
+
+test("@ lists project files; Enter inserts the path instead of sending", async () => {
+  const files = vi.fn(async () => ["src/main.rs", "docs/readme.md"]);
+  const p = props({ files });
+  render(<Composer {...p} />);
+  const box = screen.getByRole("textbox");
+  await userEvent.type(box, "fix @mai");
+  expect(await screen.findByRole("option", { name: "src/main.rs" })).toBeInTheDocument();
+  expect(screen.queryByRole("option", { name: "docs/readme.md" })).not.toBeInTheDocument();
+  await userEvent.type(box, "{Enter}");
+  expect(box).toHaveValue("fix @src/main.rs ");
+  expect(p.onSend).not.toHaveBeenCalled();
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  expect(files).toHaveBeenCalledTimes(1);
+});
+
+test("/ lists the account's commands, marks skills, and arrows move the choice", async () => {
+  const p = props({ commands: { names: ["recap", "sp:review"], skills: ["sp:review"] } });
+  render(<Composer {...p} />);
+  const box = screen.getByRole("textbox");
+  await userEvent.type(box, "/");
+  expect(screen.getByRole("option", { name: /sp:review/ })).toHaveTextContent(
+    en.chat.mention.skill,
+  );
+  await userEvent.type(box, "{ArrowDown}{Tab}");
+  expect(box).toHaveValue("/sp:review ");
+});
+
+test("/ without a command list says when commands appear; Esc closes the menu", async () => {
+  render(<Composer {...props({ commands: null })} />);
+  const box = screen.getByRole("textbox");
+  await userEvent.type(box, "/");
+  expect(screen.getByText(en.chat.mention.noCommands)).toBeInTheDocument();
+  await userEvent.type(box, "{Escape}");
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+});

@@ -846,3 +846,23 @@ test("startCompare keeps the first chat in the list when the second can't be mad
   expect(useApp.getState().sessions.p1.map((x) => x.id)).toContain("c1");
   expect(useApp.getState().compare).toBeNull();
 });
+
+test("the CLI's command list is kept per account from its start-up event", async () => {
+  await useApp.getState().load();
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().send({ sessionId: "s1" }, "hi");
+  channels[0].onmessage({
+    type: "session_started",
+    cli_session_id: "c",
+    model: null,
+    commands: ["recap", "sp:go"],
+    skills: ["sp:go"],
+  });
+  const account = Object.values(useApp.getState().sessions)
+    .flat()
+    .find((x) => x.id === "s1")?.accountId;
+  expect(useApp.getState().cliCommands[account!]).toEqual({
+    names: ["recap", "sp:go"],
+    skills: ["sp:go"],
+  });
+});

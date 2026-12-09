@@ -4,6 +4,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import * as api from "../../lib/api";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import {
   anotherActive,
@@ -225,6 +226,14 @@ export function ChatView({ content, compact }: Props) {
               text,
             )
           }
+          files={() =>
+            api.gitFiles(
+              content.kind === "session"
+                ? { sessionId: content.id }
+                : { projectId: content.projectId },
+            )
+          }
+          commands={account ? (state.cliCommands[account.id] ?? null) : null}
           onStop={() => session && void stop(session.id)}
           onOptions={(p) => (running ? setPending(p) : void setOptions(session?.id ?? null, p))}
           onAccount={(accountId) => void setOptions(null, { accountId })}

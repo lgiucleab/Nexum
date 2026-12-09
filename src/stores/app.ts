@@ -94,6 +94,8 @@ export type State = {
   error: ApiError | null;
   /** Text a session's composer starts with ("Continue here" puts its summary there). */
   prefill: Record<string, string>;
+  /** Each account's `/` commands as its CLI last reported them (memory only). */
+  cliCommands: Record<string, { names: string[]; skills: string[] }>;
   /** Session whose "Continue here" or "Hand off" summary is being made. */
   continuing: string | null;
   /** The two chats a compare sends to, while its bar is open. In memory only. */
@@ -259,6 +261,7 @@ export const initialState: State = {
   screen: "work",
   error: null,
   prefill: {},
+  cliCommands: {},
   continuing: null,
   compare: null,
   queue: [],
@@ -455,6 +458,11 @@ export const useApp = create<State & Actions>()((set, get) => {
         [sessionId]: [...(s.events[sessionId] ?? []), { event, at: Date.now() }],
       },
     }));
+    if (event.type === "session_started" && event.commands) {
+      const accountId = findSession(get(), sessionId)?.accountId;
+      const list = { names: event.commands, skills: event.skills ?? [] };
+      if (accountId) set((s) => ({ cliCommands: { ...s.cliCommands, [accountId]: list } }));
+    }
     // These change what the backend knows about the session or the account.
     if (event.type === "user_message" || event.type === "turn_end" || event.type === "exited") {
       const session = findSession(get(), sessionId);
