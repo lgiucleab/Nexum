@@ -1265,7 +1265,7 @@ pub fn rename_project_file(
     let (dir, extra) = project_folder(state.ready()?, session_id, project_id)?;
     let home = home_dir();
     let from = files::resolve(&dir, &from, &home, &extra)?;
-    let to = files::new_path(&dir, &to, &home, &extra)?;
+    let to = files::rename_target(&dir, &to, &from, &home, &extra)?;
     Ok(files::rename(&from, &to)?)
 }
 
@@ -1295,11 +1295,15 @@ pub async fn search_project(
     if query.trim().is_empty() {
         return Ok(Some(Vec::new()));
     }
-    let Some(found) = git::grep(&dir, &query).await? else {
+    let home = home_dir();
+    if files::is_private(&dir, &home, &extra) {
+        return Ok(Some(Vec::new()));
+    }
+    // git never opens a CLI's folder; the filter below is a second guard (rule 2).
+    let exclude = files::private_within(&dir, &home, &extra);
+    let Some(found) = git::grep(&dir, &query, &exclude).await? else {
         return Ok(None);
     };
-    // A project at the home folder could match inside a CLI's folder (rule 2).
-    let home = home_dir();
     let mut private = std::collections::HashMap::new();
     Ok(Some(
         found

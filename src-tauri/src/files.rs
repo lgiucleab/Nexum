@@ -51,20 +51,41 @@ pub fn is_private(path: &Path, home: &Path, extra: &[PathBuf]) -> bool {
     }
 }
 
-/// `is_private` for a path that is already canonical (or will be, once created).
-fn private_canonical(path: &Path, home: &Path, extra: &[PathBuf]) -> bool {
-    let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
-    let roots = [
+/// The private folders, canonical: the CLIs' own, then `extra`. One that
+/// doesn't exist yet is placed under the canonical home folder, so it still
+/// compares right where home is behind a link (macOS `/var`).
+fn private_roots(home: &Path, extra: &[PathBuf]) -> Vec<PathBuf> {
+    let canon_home = canon(home);
+    let canon = |p: &Path| {
+        p.canonicalize().unwrap_or_else(|_| {
+            p.strip_prefix(home)
+                .map(|rel| canon_home.join(rel))
+                .unwrap_or_else(|_| p.to_path_buf())
+        })
+    };
+    [
         home.join(".claude"),
         home.join(".codex"),
         home.join(".gemini"),
         home.join(".config").join("opencode"),
         home.join(".local").join("share").join("opencode"),
-    ];
-    if roots
+    ]
+    .iter()
+    .chain(extra)
+    .map(|r| canon(r))
+    .collect()
+}
+
+/// `p` canonical, or as given when it doesn't exist.
+fn canon(p: &Path) -> PathBuf {
+    p.canonicalize().unwrap_or_else(|_| p.to_path_buf())
+}
+
+/// `is_private` for a path that is already canonical (or will be, once created).
+fn private_canonical(path: &Path, home: &Path, extra: &[PathBuf]) -> bool {
+    if private_roots(home, extra)
         .iter()
-        .chain(extra)
-        .any(|r| path.starts_with(canon(r)))
+        .any(|r| path.starts_with(r))
     {
         return true;
     }
@@ -72,6 +93,34 @@ fn private_canonical(path: &Path, home: &Path, extra: &[PathBuf]) -> bool {
         && path
             .file_name()
             .is_some_and(|n| n.to_string_lossy().starts_with(".claude"))
+}
+
+/// Git pathspecs that leave out every private folder (and the home `.claude*`
+/// files) found inside `dir`, so a search never makes git read them.
+pub fn private_within(dir: &Path, home: &Path, extra: &[PathBuf]) -> Vec<String> {
+    let dir = canon(dir);
+    // Pathspecs use `/` on every OS.
+    let slash = |rel: &Path| {
+        rel.components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join("/")
+    };
+    let mut out: Vec<String> = private_roots(home, extra)
+        .iter()
+        .filter_map(|r| r.strip_prefix(&dir).ok())
+        .filter(|rel| !rel.as_os_str().is_empty())
+        .map(|rel| format!(":(exclude,literal){}", slash(rel)))
+        .collect();
+    if let Ok(rel) = canon(home).strip_prefix(&dir) {
+        let at = slash(rel);
+        out.push(if at.is_empty() {
+            ":(exclude,glob).claude*".into()
+        } else {
+            format!(":(exclude,glob){at}/.claude*")
+        });
+    }
+    out
 }
 
 /// Resolves `rel` in `dir` for a read or a save, refusing private files.
@@ -83,6 +132,14 @@ pub fn resolve(
 ) -> Result<PathBuf, FileError> {
     let path = inside(dir, rel).ok_or(FileError::Outside)?;
     if is_private(&path, home, extra) {
+        return Err(FileError::Private);
+    }
+    // A folder holding a private one: renaming or trashing it would take that along.
+    let full = canon(&path);
+    if private_roots(home, extra)
+        .iter()
+        .any(|r| r.starts_with(&full))
+    {
         return Err(FileError::Private);
     }
     Ok(path)
@@ -115,6 +172,21 @@ pub fn new_path(
     Ok(path)
 }
 
+/// `new_path` for a rename of `from` (from `resolve`): a name that only
+/// differs in case is the same file on macOS and Windows, not a clash.
+pub fn rename_target(
+    dir: &Path,
+    to: &str,
+    from: &Path,
+    home: &Path,
+    extra: &[PathBuf],
+) -> Result<PathBuf, FileError> {
+    match new_path(dir, to, home, extra) {
+        Err(FileError::Exists) if canon(&dir.join(to)) == canon(from) => Ok(dir.join(to)),
+        other => other,
+    }
+}
+
 /// Creates an empty file, or a folder, at a path from `new_path`.
 pub fn create(path: &Path, folder: bool) -> Result<(), FileError> {
     if folder {
@@ -137,7 +209,17 @@ pub fn rename(from: &Path, to: &Path) -> Result<(), FileError> {
 
 /// Moves a file or folder (from `resolve`) to the system Trash / Recycle Bin.
 pub fn trash(path: &Path) -> Result<(), FileError> {
-    trash::delete(path).map_err(|e| FileError::Io(io::Error::other(e.to_string())))
+    #[allow(unused_mut)]
+    let mut ctx = trash::TrashContext::default();
+    // The default asks Finder through AppleScript, which needs the user's OK
+    // to control Finder; the system call needs nothing (no "Put Back", though).
+    #[cfg(target_os = "macos")]
+    {
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        ctx.set_delete_method(DeleteMethod::NsFileManager);
+    }
+    ctx.delete(path)
+        .map_err(|e| FileError::Io(io::Error::other(e.to_string())))
 }
 
 /// A text file's contents, up to `MAX_BYTES`.
@@ -244,6 +326,45 @@ mod tests {
         assert!(matches!(in_home(".claude"), Err(FileError::Private)));
         assert!(matches!(in_home(".claude.json"), Err(FileError::Private)));
         assert!(in_home("notes.md").is_ok());
+    }
+
+    #[test]
+    fn a_folder_holding_a_private_one_is_private_too() {
+        let t = tempfile::tempdir().unwrap();
+        let home = t.path();
+        fs::create_dir_all(home.join(".config/opencode")).unwrap();
+        fs::create_dir_all(home.join(".config/other")).unwrap();
+        let none: [PathBuf; 0] = [];
+        // Trashing or renaming `.config` would take OpenCode's folder along.
+        assert!(matches!(
+            resolve(home, ".config", home, &none),
+            Err(FileError::Private)
+        ));
+        assert!(resolve(home, ".config/other", home, &none).is_ok());
+        assert_eq!(
+            private_within(home, home, &none).len(),
+            6,
+            "5 CLI roots + home .claude* files"
+        );
+    }
+
+    #[test]
+    fn a_case_only_rename_is_not_a_clash() {
+        let (_t, d) = setup();
+        let none: [PathBuf; 0] = [];
+        let from = d.join("src/a.ts");
+        let to = rename_target(&d, "src/A.ts", &from, &d, &none).unwrap();
+        rename(&from, &to).unwrap();
+        assert!(
+            fs::read_dir(d.join("src"))
+                .unwrap()
+                .any(|e| e.unwrap().file_name() == "A.ts")
+        );
+        fs::write(d.join("src/b.ts"), "").unwrap();
+        assert!(matches!(
+            rename_target(&d, "src/b.ts", &to, &d, &none),
+            Err(FileError::Exists)
+        ));
     }
 
     #[test]

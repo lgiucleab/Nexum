@@ -191,11 +191,15 @@ pub struct Match {
 
 /// Lines containing `query` (any case, as plain text) in tracked files and new
 /// files that aren't ignored, binary files skipped. None when `dir` is not a
-/// repository.
-pub async fn grep(dir: &Path, query: &str) -> Result<Option<Vec<Match>>, GitError> {
+/// repository. `exclude` are pathspecs git must not search at all.
+pub async fn grep(
+    dir: &Path,
+    query: &str,
+    exclude: &[String],
+) -> Result<Option<Vec<Match>>, GitError> {
     // shortcut: git still prints every match before the cut (20 per file);
     // stream and stop at MAX_MATCHES if huge repos make searches slow.
-    let args = [
+    let args = vec![
         "grep",
         "-n",
         "-I",
@@ -206,7 +210,12 @@ pub async fn grep(dir: &Path, query: &str) -> Result<Option<Vec<Match>>, GitErro
         "--max-count=20",
         "-e",
         query,
+        "--",
     ];
+    let args: Vec<&str> = args
+        .into_iter()
+        .chain(exclude.iter().map(String::as_str))
+        .collect();
     let out = match run(dir, &args, READ_TIMEOUT).await {
         Ok(out) => out,
         Err(GitError::NotRepo) => return Ok(None),
@@ -456,7 +465,12 @@ mod tests {
         std::fs::create_dir_all(d.path().join("build")).unwrap();
         std::fs::write(d.path().join("build/out.js"), "Verify\n").unwrap();
         std::fs::write(d.path().join("new.ts"), "x\nconst ok = verify(a);\n").unwrap();
-        let got = grep(d.path(), "VERIFY").await.unwrap().unwrap();
+        std::fs::create_dir_all(d.path().join("secret")).unwrap();
+        std::fs::write(d.path().join("secret/k.txt"), "verify\n").unwrap();
+        let got = grep(d.path(), "VERIFY", &[":(exclude)secret".into()])
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(
             got,
             [Match {
@@ -466,14 +480,14 @@ mod tests {
             }]
         );
         assert!(
-            grep(d.path(), "nothing-like-this")
+            grep(d.path(), "nothing-like-this", &[])
                 .await
                 .unwrap()
                 .unwrap()
                 .is_empty()
         );
         let plain = tempfile::tempdir().unwrap();
-        assert_eq!(grep(plain.path(), "x").await.unwrap(), None);
+        assert_eq!(grep(plain.path(), "x", &[]).await.unwrap(), None);
     }
 
     #[tokio::test]

@@ -60,7 +60,11 @@ export function IdeView({ session }: { session: Session }) {
   const waiting = useMemo(() => sessionLine(buildTranscript(events ?? [])), [events]);
   const [side, setSide] = useState<"files" | "search">("files");
   const [goto, setGoto] = useState<{ path: string; line: number } | null>(null);
-  const [trashing, setTrashing] = useState<{ path: string; folder: boolean } | null>(null);
+  // The question on screen, and how to tell the tree what came of it.
+  const [trashing, setTrashing] = useState<{
+    path: string;
+    done: (ok: boolean) => void;
+  } | null>(null);
   /** Re-reads git status, which refreshes the tree. */
   const refresh = () => void useApp.getState().refreshGit(target);
   const trashWord = { context: isWindows ? "win" : undefined };
@@ -158,17 +162,19 @@ export function IdeView({ session }: { session: Session }) {
         return false;
       }
     },
-    trash: (path, folder) => setTrashing({ path, folder }),
+    trash: (path) => new Promise((done) => setTrashing({ path, done })),
   };
 
   /** Moves the file or folder the dialog asked about to the Trash. */
-  async function trash(path: string) {
+  async function trash(path: string): Promise<boolean> {
     try {
       await api.trashProjectFile(target, path);
       change((t) => dropPath(t, path));
       refresh();
+      return true;
     } catch (e) {
       report(e);
+      return false;
     }
   }
 
@@ -220,7 +226,14 @@ export function IdeView({ session }: { session: Session }) {
           />
         )}
       </aside>
-      <Dialog open={!!trashing} onOpenChange={(o) => !o && setTrashing(null)}>
+      <Dialog
+        open={!!trashing}
+        onOpenChange={(o) => {
+          if (o || !trashing) return;
+          trashing.done(false);
+          setTrashing(null);
+        }}
+      >
         <DialogContent>
           <DialogTitle>
             {t("ide.trashTitle", { ...trashWord, name: trashing?.path.split("/").pop() })}
@@ -233,7 +246,7 @@ export function IdeView({ session }: { session: Session }) {
             <button
               type="button"
               onClick={() => {
-                if (trashing) void trash(trashing.path);
+                if (trashing) void trash(trashing.path).then(trashing.done);
                 setTrashing(null);
               }}
               className="rounded-[7px] bg-red px-3 py-1 text-[12px] font-semibold text-bg"
@@ -373,7 +386,10 @@ function Dock({ sessionId, termKey }: { sessionId: string; termKey: string }) {
   );
 
   return (
-    <div className="@container flex flex-none flex-col border-t border-line" style={{ height }}>
+    <div
+      className="@container flex flex-none flex-col border-t border-line"
+      style={{ height: Math.min(height, Math.max(80, window.innerHeight * 0.7)) }}
+    >
       <div
         role="separator"
         aria-orientation="horizontal"
@@ -390,6 +406,7 @@ function Dock({ sessionId, termKey }: { sessionId: string; termKey: string }) {
         }}
         onPointerMove={(e) => drag.current && resize(drag.current.h + drag.current.y - e.clientY)}
         onPointerUp={() => (drag.current = null)}
+        onLostPointerCapture={() => (drag.current = null)}
         className="flex h-[7px] flex-none cursor-row-resize items-center justify-center border-b border-line outline-none focus-visible:bg-panel2"
       >
         <span className="h-[3px] w-9 rounded-full bg-line2" />

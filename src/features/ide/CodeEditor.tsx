@@ -61,9 +61,12 @@ export function CodeEditor({ scope, path, text, onChange, onSave, goto }: Props)
     if (api.editor.getModel() !== model) api.editor.setModel(model);
   }, [api, scope, path, text]);
 
-  // A search result was clicked: show its line (each click is a new object).
+  // A search result was clicked: show its line, once per click (each click is a
+  // new object; coming back to the tab later must not jump again).
+  const shown = useRef<object | null>(null);
   useEffect(() => {
-    if (!api || !goto) return;
+    if (!api || !goto || shown.current === goto) return;
+    shown.current = goto;
     api.editor.revealLineInCenter(goto.line);
     api.editor.setPosition({ lineNumber: goto.line, column: 1 });
     api.editor.focus();

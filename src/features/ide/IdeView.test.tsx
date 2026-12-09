@@ -229,3 +229,37 @@ test("the dock's height changes with the arrow keys on its bar and is remembered
   expect(bar).toHaveAttribute("aria-valuenow", "240");
   expect(localStorage.getItem("nexum.ide.dock")).toBe("240");
 });
+
+test("Rename from the filtered list starts from the file's name, not its path", async () => {
+  disk["src/a.ts"] = "";
+  render(<IdeView session={session} />);
+  fireEvent.change(await screen.findByPlaceholderText(en.changes.filterFiles), {
+    target: { value: "src/a" },
+  });
+  await menuFor("src/a.ts");
+  fireEvent.click(await screen.findByRole("menuitem", { name: en.ide.rename }));
+  const box = screen.getByRole("textbox", { name: en.ide.name });
+  expect(box).toHaveValue("a.ts");
+  fireEvent.change(box, { target: { value: "b.ts" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  await act(async () => {});
+  expect(calls.rename).toEqual([["src/a.ts", "src/b.ts"]]);
+});
+
+test("an empty folder made in the tree goes away when it is trashed", async () => {
+  render(<IdeView session={session} />);
+  fireEvent.pointerDown(await screen.findByRole("button", { name: en.ide.new }), {
+    button: 0,
+    ctrlKey: false,
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: en.ide.newFolder }));
+  const box = screen.getByRole("textbox", { name: en.ide.name });
+  fireEvent.change(box, { target: { value: "lib" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  await menuFor("lib");
+  fireEvent.click(await screen.findByRole("menuitem", { name: en.ide.trash }));
+  fireEvent.click(await screen.findByRole("button", { name: en.ide.trash }));
+  await act(async () => {});
+  expect(calls.trash).toEqual([["lib"]]);
+  expect(screen.queryByRole("button", { name: "lib" })).toBeNull();
+});

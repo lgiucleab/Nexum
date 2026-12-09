@@ -27,8 +27,8 @@ import { buildTree, statusLetter, type Node } from "./tree";
 export type TreeActions = {
   create: (path: string, folder: boolean) => Promise<boolean>;
   rename: (from: string, to: string) => Promise<boolean>;
-  /** Asks, then trashes (the caller shows the question). */
-  trash: (path: string, folder: boolean) => void;
+  /** Asks, then trashes (the caller shows the question); false if cancelled or failed. */
+  trash: (path: string, folder: boolean) => Promise<boolean>;
 };
 
 /** Props: the folder's target, what a file click does, the file shown now, a note above the count, and the menus' actions. */
@@ -115,6 +115,12 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
       setDirs((d) => [...d, path]);
   }
 
+  /** Trashes after the caller's question; folders made here go from the tree too. */
+  async function trash(path: string, folder: boolean) {
+    if (actions && (await actions.trash(path, folder)))
+      setDirs((d) => d.filter((x) => x !== path && !x.startsWith(`${path}/`)));
+  }
+
   /** The name box, `depth` levels in. */
   const nameBox = (key: string, depth: number, initial = "") => (
     <NameBox
@@ -141,7 +147,7 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
         type="button"
         aria-label={t("ide.more", { name: path.split("/").pop() })}
         onClick={(e) => openMenu(e, path, folder)}
-        className="hidden text-faint group-hover:inline hover:text-text focus:inline"
+        className="text-faint opacity-0 group-hover:opacity-100 hover:text-text focus:opacity-100"
       >
         <DotsIcon width={12} height={12} />
       </button>
@@ -158,7 +164,7 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
   /** One file row; `label` is its name in the tree, its path in the filter. */
   const fileRow = (path: string, label: string, depth: number) =>
     editing?.kind === "rename" && editing.path === path ? (
-      nameBox(path, depth, label)
+      nameBox(path, depth, path.split("/").pop())
     ) : (
       <div
         key={path}
@@ -193,7 +199,7 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
           onClick={() =>
             void api.openProjectFile(target, path).catch((e) => useApp.setState({ error: e }))
           }
-          className="hidden text-faint group-hover:inline hover:text-text"
+          className="text-faint opacity-0 group-hover:opacity-100 hover:text-text focus:opacity-100"
         >
           <OpenIcon width={12} height={12} />
         </button>
@@ -312,7 +318,7 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onSelect={() => actions.trash(menu.path, menu.folder)}
+              onSelect={() => void trash(menu.path, menu.folder)}
               className="text-red"
             >
               {t("ide.trash", { context: isWindows ? "win" : undefined })}
