@@ -73,6 +73,12 @@
       "not_claude": "Only Claude accounts can share config.",
       "same_folder": "Those two accounts use the same folder.",
       "copy_failed": "Copying the config failed."
+    },
+    "file": {
+      "private": "Nexum doesn't open files from a CLI's own settings folder.",
+      "too_big": "This file is too big to open here (over 2 MB).",
+      "not_text": "This file isn't text, so it can't be opened in the editor.",
+      "failed": "The file couldn't be read or saved."
     }
   },
   "clients": {

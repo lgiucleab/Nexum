@@ -9,6 +9,7 @@ const RAW_MESSAGE = new Set([
   "market.cli_failed",
   "market.catalog_failed",
   "shared.copy_failed",
+  "file.failed",
 ]);
 
 /** The error strip; renders nothing when there is no error. */
