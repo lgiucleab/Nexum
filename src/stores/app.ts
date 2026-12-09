@@ -32,6 +32,7 @@ import type {
 import { fromStored, type TimedEvent } from "../features/chat/transcript";
 import { commentsPrompt, type ReviewComment } from "../features/review/prompt";
 import { terminals, type Opener } from "../features/terminals/registry";
+import { limitsReached, send as notify } from "../features/notifications/notify";
 import {
   EMPTY_LAYOUT,
   parseLayout,
@@ -451,14 +452,83 @@ export const useApp = create<State & Actions>()((set, get) => {
 
   // Terminal starts and exits from the registry. A CLI view whose CLI ended
   // (the user quit it, or it crashed) hands its pane back to the chat.
-  terminals.subscribe((key, isRunning) => {
+  terminals.subscribe((key, isRunning, code) => {
     set((s) => ({ running: { ...s.running, [key]: isRunning } }));
+    // `code` is set only when the program ended by itself (not killed by Nexum).
+    if (!isRunning && code !== undefined) terminalFinished(key, code);
     if (isRunning || !key.startsWith("cli:")) return;
     const sessionId = key.slice(4);
     setView(sessionId, "chat");
     const session = findSession(get(), sessionId);
     if (session) void refreshSessions(session.projectId);
   });
+
+  /** Notifies that a shell or saved command (not a CLI view) exited. */
+  function terminalFinished(key: string, code: number | null) {
+    const [kind, id] = key.split(":");
+    if (kind !== "terminal" && kind !== "command") return;
+    const s = get();
+    const command = Object.values(s.commands)
+      .flat()
+      .find((c) => c.id === id);
+    const projectId =
+      command?.projectId ??
+      Object.entries(s.terminalsByProject).find(([, list]) => list.some((t) => t.id === id))?.[0];
+    const project = s.projects.find((p) => p.id === projectId)?.name ?? "";
+    notify(
+      "terminal",
+      i18n.t("notify.terminalTitle", { project }),
+      i18n.t("notify.terminalBody", {
+        name: command?.command ?? i18n.t("notify.shell"),
+        code: code ?? "?",
+      }),
+    );
+  }
+
+  /** Limit windows already reported, so each is reported once. */
+  const limitsSeen = new Set<string>();
+
+  /** Sends the notifications a live event calls for. */
+  function notifyFor(sessionId: string, event: AgentEvent) {
+    const session = findSession(get(), sessionId);
+    if (!session) return;
+    const account = get().accounts.find((a) => a.id === session.accountId)?.name ?? "";
+    if (event.type === "permission_request") {
+      // Nexum answers "Always allow" requests itself right after; only an
+      // unanswered one is worth interrupting for.
+      setTimeout(() => {
+        const answered = (get().events[sessionId] ?? []).some(
+          (t) => t.event.type === "permission_answered" && t.event.id === event.id,
+        );
+        if (!answered)
+          notify(
+            "permission",
+            i18n.t("notify.permissionTitle", { account }),
+            i18n.t("notify.permissionBody", { title: session.title, tool: event.tool }),
+          );
+      }, 1500);
+    } else if (event.type === "turn_end") {
+      if (event.is_error)
+        notify("failure", i18n.t("notify.failedTitle", { account }), session.title);
+      else notify("reply", i18n.t("queue.replyReady"), session.title);
+    } else if (event.type === "usage") {
+      for (const r of limitsReached(session.accountId, event, limitsSeen)) {
+        const limit = i18n.t(`notify.${r.window}`);
+        const time = r.resetsAt
+          ? new Date(r.resetsAt).toLocaleString(i18n.language, {
+              weekday: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : null;
+        notify(
+          "failure",
+          i18n.t("notify.limitTitle", { account }),
+          time ? i18n.t("notify.resets", { limit, time }) : limit,
+        );
+      }
+    }
+  }
 
   /** Stores one live event for its own session, whichever session is on screen. */
   function onEvent(sessionId: string, event: AgentEvent) {
@@ -471,6 +541,7 @@ export const useApp = create<State & Actions>()((set, get) => {
       },
     }));
     rememberCommands(sessionId, event);
+    notifyFor(sessionId, event);
     // These change what the backend knows about the session or the account.
     if (event.type === "user_message" || event.type === "turn_end" || event.type === "exited") {
       const session = findSession(get(), sessionId);
@@ -479,8 +550,6 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (event.type !== "user_message") void get().refreshAccount(session.accountId);
       // The agent may have changed files.
       if (event.type === "turn_end") {
-        if (!document.hasFocus())
-          void api.notify(i18n.t("queue.replyReady"), session.title).catch(() => undefined);
         void get().refreshGit({ sessionId });
         void get().refreshCounts(session.projectId);
       }
@@ -529,7 +598,7 @@ export const useApp = create<State & Actions>()((set, get) => {
       delete queueRetry[item.id];
       return { queueRetry };
     });
-    void api.notify(i18n.t("queue.sentTitle"), session.title).catch(() => undefined);
+    notify("queued", i18n.t("queue.sentTitle"), session.title);
   }
 
   /** Records a failed queued send, keeping the chat a continued send made. */
