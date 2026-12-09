@@ -28,7 +28,8 @@
     "command": {
       "empty": "El comando está vacío.",
       "bad_link": "Solo se pueden abrir enlaces https.",
-      "bad_icon": "El icono de una cuenta debe ser un solo símbolo."
+      "bad_icon": "El icono de una cuenta debe ser un solo símbolo.",
+      "bad_path": "Ese archivo no está en este proyecto."
     },
     "market": {
       "invalid_id": "Ese nombre no se puede usar.",
@@ -269,7 +270,6 @@
     "agent": "Agente",
     "changes": "Cambios",
     "files": "Archivos",
-    "soon": "Llegará en una versión posterior.",
     "notRepo": "Esta carpeta no es un repositorio git, así que las sesiones no pueden tener su propio worktree. Las sesiones compartirán la carpeta.",
     "init": "Inicializar git",
     "detached": "HEAD separado",
@@ -321,7 +321,12 @@
     "resolve": "Resolver conflictos",
     "abortMerge": "Cancelar fusión",
     "pullMerge": "Pull y fusionar",
-    "projectBusy": "Otro chat está trabajando en la carpeta del proyecto."
+    "projectBusy": "Otro chat está trabajando en la carpeta del proyecto.",
+    "filterFiles": "Filtrar archivos…",
+    "fileCount_one": "{{count}} archivo",
+    "fileCount_other": "{{count}} archivos",
+    "openFile": "Abrir en la app predeterminada",
+    "filesNotRepo": "Esta carpeta no es un repositorio git, así que sus archivos no se pueden listar aquí."
   },
   "market": {
     "title": "Plugins",
@@ -707,5 +712,24 @@
     "onlyUnfocusedHint": "Silencio mientras miras la app.",
     "clickNote": "En macOS, al pulsar una notificación, Nexum pasa al frente.",
     "close": "Cerrar"
+  },
+  "agent": {
+    "empty": "Enfoca un chat para ver su agente.",
+    "session": "Sesión",
+    "default": "predeterminado",
+    "branch": "Rama",
+    "context": "Contexto",
+    "contextValue": "{{used}} de {{total}} tokens · {{pct}} %",
+    "noContext": "Se muestra tras la primera respuesta.",
+    "thisSession": "Esta sesión",
+    "turns": "Turnos",
+    "cost": "Coste equivalente en API",
+    "files": "Archivos editados",
+    "limits": "Límites de la cuenta",
+    "fiveHour": "5 horas",
+    "weekly": "Semanal",
+    "noLimits": "Aún no hay lectura de límites para esta cuenta.",
+    "tools": "Herramientas usadas",
+    "noTools": "Aún no se han usado herramientas."
   }
 }

@@ -28,7 +28,8 @@
     "command": {
       "empty": "The command is empty.",
       "bad_link": "Only https links can be opened.",
-      "bad_icon": "An account icon must be one symbol."
+      "bad_icon": "An account icon must be one symbol.",
+      "bad_path": "That file isn't in this project."
     },
     "market": {
       "invalid_id": "That name can't be used.",
@@ -269,7 +270,6 @@
     "agent": "Agent",
     "changes": "Changes",
     "files": "Files",
-    "soon": "Coming in a later version.",
     "notRepo": "This folder isn't a git repository, so sessions can't get their own worktree. Sessions will share the folder.",
     "init": "Initialize git",
     "detached": "Detached HEAD",
@@ -321,7 +321,12 @@
     "resolve": "Resolve conflicts",
     "abortMerge": "Abort merge",
     "pullMerge": "Pull and merge",
-    "projectBusy": "Another chat is working in the project folder."
+    "projectBusy": "Another chat is working in the project folder.",
+    "filterFiles": "Filter files…",
+    "fileCount_one": "{{count}} file",
+    "fileCount_other": "{{count}} files",
+    "openFile": "Open in default app",
+    "filesNotRepo": "This folder isn't a git repository, so its files can't be listed here."
   },
   "market": {
     "title": "Plugins",
@@ -707,5 +712,24 @@
     "onlyUnfocusedHint": "Stay quiet while you're looking at the app.",
     "clickNote": "On macOS, clicking a notification brings Nexum forward.",
     "close": "Close"
+  },
+  "agent": {
+    "empty": "Focus a chat to see its agent.",
+    "session": "Session",
+    "default": "default",
+    "branch": "Branch",
+    "context": "Context",
+    "contextValue": "{{used}} of {{total}} tokens · {{pct}}%",
+    "noContext": "Shown after the first reply.",
+    "thisSession": "This session",
+    "turns": "Turns",
+    "cost": "API cost equivalent",
+    "files": "Files edited",
+    "limits": "Account limits",
+    "fiveHour": "5-hour",
+    "weekly": "Weekly",
+    "noLimits": "No limit reading for this account yet.",
+    "tools": "Tools used",
+    "noTools": "No tools used yet."
   }
 }

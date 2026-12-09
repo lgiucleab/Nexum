@@ -187,3 +187,10 @@ export const DeviceIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M1.5 13h13" />
   </Icon>
 );
+
+/** An arrow leaving a box, for opening in another app. */
+export const OpenIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" />
+  </Icon>
+);
