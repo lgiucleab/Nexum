@@ -53,11 +53,16 @@ test("shows the tree with git letters; folders open on click", async () => {
 
 test("a file click adds @path to the focused composer; ↗ opens it", async () => {
   const got: unknown[] = [];
-  const listen = (e: Event) => got.push((e as CustomEvent).detail);
+  const listen = (e: Event) => {
+    const d = (e as CustomEvent).detail;
+    got.push({ id: d.id, path: d.path });
+    d.received = true;
+  };
   window.addEventListener("nexum:mention", listen);
   render(<FilesTab />);
   fireEvent.click(await screen.findByRole("button", { name: "README.md" }));
   expect(got).toEqual([{ id: "s1", path: "README.md" }]);
+  expect(screen.queryByText(en.changes.noComposer)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: `${en.changes.openFile} README.md` }));
   await vi.waitFor(() => expect(calls.open).toEqual([[{ sessionId: "s1" }, "README.md"]]));
   window.removeEventListener("nexum:mention", listen);
@@ -77,4 +82,10 @@ test("a folder that isn't a git repository says so", async () => {
   files = null;
   render(<FilesTab />);
   expect(await screen.findByText(en.changes.filesNotRepo)).toBeInTheDocument();
+});
+
+test("a file click with no chat composer showing says so", async () => {
+  render(<FilesTab />);
+  fireEvent.click(await screen.findByRole("button", { name: "README.md" }));
+  expect(screen.getByText(en.changes.noComposer)).toBeInTheDocument();
 });

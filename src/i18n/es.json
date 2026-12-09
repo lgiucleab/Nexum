@@ -326,7 +326,8 @@
     "fileCount_one": "{{count}} archivo",
     "fileCount_other": "{{count}} archivos",
     "openFile": "Abrir en la app predeterminada",
-    "filesNotRepo": "Esta carpeta no es un repositorio git, así que sus archivos no se pueden listar aquí."
+    "filesNotRepo": "Esta carpeta no es un repositorio git, así que sus archivos no se pueden listar aquí.",
+    "noComposer": "Abre el chat de esta sesión para añadir archivos a un mensaje."
   },
   "market": {
     "title": "Plugins",

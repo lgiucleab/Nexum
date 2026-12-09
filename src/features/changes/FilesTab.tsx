@@ -40,6 +40,8 @@ function Files({ target }: { target: GitTarget }) {
   const [files, setFiles] = useState<string[] | null | undefined>(undefined);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [query, setQuery] = useState("");
+  // Shown when a file was clicked but no chat composer (CLI view, terminal) took it.
+  const [noComposer, setNoComposer] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -74,7 +76,7 @@ function Files({ target }: { target: GitTarget }) {
     >
       <button
         type="button"
-        onClick={() => mention(id, path)}
+        onClick={() => setNoComposer(!mention(id, path))}
         className="flex min-w-0 flex-1 items-center gap-1.5 py-[2px] text-left"
       >
         <span className="flex-1 truncate">{label}</span>
@@ -147,6 +149,11 @@ function Files({ target }: { target: GitTarget }) {
           rows(tree, 0)
         )}
       </div>
+      {noComposer && (
+        <p role="status" className="border-t border-line px-3 py-2 text-[11.5px] text-amber">
+          {t("changes.noComposer")}
+        </p>
+      )}
       <p className="border-t border-line px-3 py-2 text-[11.5px] text-faint">
         {t("changes.fileCount", { count: files?.length ?? 0 })}
       </p>

@@ -19,7 +19,15 @@ import { Tip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
 import type { Account, QueueWindow } from "../../lib/api";
 import { sendTime } from "./format";
-import { MENTION_EVENT, activeToken, insertPick, mentionValue, rank, type Token } from "./mentions";
+import {
+  MENTION_EVENT,
+  activeToken,
+  insertPick,
+  mentionValue,
+  rank,
+  type MentionDetail,
+  type Token,
+} from "./mentions";
 import { OptionPill, type Choice } from "./OptionPill";
 
 /** The CLI start-up options the pills edit. */
@@ -89,8 +97,10 @@ export function Composer(p: ComposerProps) {
   useEffect(() => {
     if (!p.id) return;
     const onMention = (e: Event) => {
-      const { id, path } = (e as CustomEvent<{ id: string; path: string }>).detail;
-      if (id !== p.id) return;
+      const detail = (e as CustomEvent<MentionDetail>).detail;
+      if (detail.id !== p.id) return;
+      detail.received = true;
+      const path = detail.path;
       setText((t) => `${t}${t && !/\s$/.test(t) ? " " : ""}${mentionValue(path)} `);
       box.current?.focus();
     };

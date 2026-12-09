@@ -1168,8 +1168,11 @@ fn inside(dir: &Path, rel: &str) -> Option<PathBuf> {
     if Path::new(rel).is_absolute() {
         return None;
     }
-    let full = dir.join(rel).canonicalize().ok()?;
-    full.starts_with(dir.canonicalize().ok()?).then_some(full)
+    let joined = dir.join(rel);
+    let full = joined.canonicalize().ok()?;
+    // The canonical form is only for the check: on Windows it is a `\\?\` path
+    // that some apps can't open.
+    full.starts_with(dir.canonicalize().ok()?).then_some(joined)
 }
 
 /// Opens one of a session's or project's files in the OS default app.
