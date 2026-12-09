@@ -45,6 +45,9 @@ zeroize = "1.9.2"
 tokio-tungstenite = { version = "0.30.0", features = ["connect", "rustls-tls-webpki-roots"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 tauri-plugin-notification = "2"
+# In-app updates from GitHub Releases, and the relaunch after installing one.
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 
 
 # Smaller, faster release binaries (https://tauri.app/concept/size/).
