@@ -419,9 +419,17 @@ fn claude_dir(r: &Ready, id: Uuid) -> Result<(Account, PathBuf), ApiError> {
     Ok((a, dir))
 }
 
+/// Whether two account folders are the same folder (through links, `..` or
+/// case on macOS/Windows). A folder that doesn't exist yet is compared as written.
+fn same_dir(a: &Path, b: &Path) -> bool {
+    let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    real(a) == real(b)
+}
+
 /// The source's shared items, how every other Claude account compares, and
 /// the source's hooks that name its own folder.
-#[tauri::command]
+// `async`: it reads whole folders, which must not freeze the window.
+#[tauri::command(async)]
 pub fn shared_config_status(
     state: State<'_, AppState>,
     source: Uuid,
@@ -464,7 +472,7 @@ pub struct SharedCopied {
 }
 
 /// Copies `items` from `source` to each of `targets` (see `shared::copy`).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn shared_config_copy(
     state: State<'_, AppState>,
     source: Uuid,
@@ -479,7 +487,7 @@ pub fn shared_config_copy(
     for id in targets {
         let (_, to) = claude_dir(r, id)?;
         // Copying a folder onto itself would move the source into its own backup.
-        if to == from {
+        if same_dir(&to, &from) {
             return Err(ApiError::new(
                 "shared.same_folder",
                 "that account uses the same folder",

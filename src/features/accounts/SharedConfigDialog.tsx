@@ -50,6 +50,10 @@ export function SharedConfigDialog({ onClose }: { onClose: () => void }) {
   const sourceName = claude.find((a) => a.id === source)?.name ?? "";
   const items = (status?.items ?? []).filter((i) => i.count !== null && !offItems.has(i.name));
   const targets = (status?.targets ?? []).filter((x) => !offTargets.has(x.accountId));
+  // Whether some ticked cell is not already "same": otherwise a copy would do nothing.
+  const changes = targets.some((x) =>
+    items.some((i) => x.states[status!.items.indexOf(i)] !== "same"),
+  );
 
   /** Copies the ticked items to the ticked accounts, then reads the table again. */
   async function copy() {
@@ -87,6 +91,8 @@ export function SharedConfigDialog({ onClose }: { onClose: () => void }) {
             value={source}
             onChange={(e) => {
               setSource(e.target.value);
+              // The old table belongs to the old source: no copying from it meanwhile.
+              setStatus(null);
               setDone(null);
             }}
             className="rounded-md border border-line2 bg-panel2 px-2 py-1 text-[13px] text-text"
@@ -200,7 +206,7 @@ export function SharedConfigDialog({ onClose }: { onClose: () => void }) {
             </button>
             <button
               type="button"
-              disabled={busy || items.length === 0 || targets.length === 0}
+              disabled={busy || !changes}
               onClick={() => void copy()}
               className="rounded-[7px] bg-amber px-3 py-1 font-semibold whitespace-nowrap text-on-amber disabled:opacity-40"
             >

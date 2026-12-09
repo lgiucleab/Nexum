@@ -78,3 +78,24 @@ test("copies the ticked items to the ticked accounts and reports the backups", a
   // The table is read again after the copy.
   expect(calls.status).toHaveLength(2);
 });
+
+test("can't copy when every ticked account already has the same files", async () => {
+  render(<SharedConfigDialog onClose={() => {}} />);
+  await screen.findByText("differs");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Personal" }));
+  expect(screen.getByRole("button", { name: "Copy to 1 account" })).toBeDisabled();
+});
+
+test("switching the source clears the old table until the new one arrives", async () => {
+  render(<SharedConfigDialog onClose={() => {}} />);
+  await screen.findByText("differs");
+  let release: (s: SharedStatus) => void = () => {};
+  const pending = new Promise<SharedStatus>((r) => (release = r));
+  const api = await import("../../lib/api");
+  vi.spyOn(api, "sharedConfigStatus").mockReturnValueOnce(pending);
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "a2" } });
+  expect(screen.queryByText("differs")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Copy to/ })).toBeDisabled();
+  release(status);
+  expect(await screen.findByText("differs")).toBeInTheDocument();
+});
