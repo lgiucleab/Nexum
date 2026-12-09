@@ -257,6 +257,23 @@ export const accountsAdd = (
 ) => call<Account>("accounts_add", { client, name, color, useDefaultLogin });
 export const accountsUpdate = (id: string, name: string, color: string, icon: string | null) =>
   call<void>("accounts_update", { id, name, color, icon });
+/** How a target account's shared item compares with the source's. */
+export type ItemState = "same" | "differs" | "missing";
+/** What the "Share config" dialog shows for one source account. */
+export type SharedStatus = {
+  /** Each shared item, with its file count in the source (null = the source lacks it). */
+  items: { name: string; count: number | null }[];
+  /** Every other Claude account; `states` follows `items` (null where the source lacks it). */
+  targets: { accountId: string; states: (ItemState | null)[] }[];
+  /** Hooks in the source's settings that name its own folder. */
+  hooks: { event: string; command: string }[];
+};
+/** Compares `source`'s shared config items with every other Claude account. */
+export const sharedConfigStatus = (source: string) =>
+  call<SharedStatus>("shared_config_status", { source });
+/** Copies `items` from `source` to `targets`, backing up what it replaces. */
+export const sharedConfigCopy = (source: string, targets: string[], items: string[]) =>
+  call<{ backedUp: number }>("shared_config_copy", { source, targets, items });
 export const accountsRemove = (id: string) => call<void>("accounts_remove", { id });
 /** The account's sign-in status; `null` when its CLI cannot tell (Gemini, OpenCode). */
 export const accountsStatus = (id: string) => call<AccountStatus | null>("accounts_status", { id });

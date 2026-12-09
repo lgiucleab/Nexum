@@ -1,6 +1,7 @@
 /**
  * The left rail: Nexum's mark, one ring per account (with its menu), add
- * account, the limits and plugins screens, and settings (language, sync).
+ * account, the limits and plugins screens, and settings (language, sync,
+ * shared config).
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,6 +24,7 @@ import { SyncDialog } from "../sync/SyncSettings";
 import { AccountDialog } from "./AccountDialog";
 import { AccountRing } from "./AccountRing";
 import { useSetup } from "../../stores/setup";
+import { SharedConfigDialog } from "./SharedConfigDialog";
 import { SignInDialog } from "./SignInDialog";
 
 /** The rail column. */
@@ -37,6 +39,7 @@ export function Rail() {
   const setScreen = useApp((s) => s.setScreen);
   const [dialog, setDialog] = useState<{ editing: Account | null } | null>(null);
   const [signIn, setSignIn] = useState<Account | null>(null);
+  const [sharing, setSharing] = useState(false);
   /** Signs in, or opens "Set up this device" when the CLI is missing here. */
   const startSignIn = (a: Account) =>
     void useSetup
@@ -158,6 +161,7 @@ export function Rail() {
           <DropdownMenuItem onSelect={() => setLanguage("es")}>{t("settings.es")}</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setSyncOpen(true)}>{t("sync.menu")}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setSharing(true)}>{t("shared.menu")}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => useSetup.getState().show()}>
             {t("setup.openFromSettings")}
           </DropdownMenuItem>
@@ -173,6 +177,7 @@ export function Rail() {
         />
       )}
       {signIn && <SignInDialog account={signIn} onClose={() => setSignIn(null)} />}
+      {sharing && <SharedConfigDialog onClose={() => setSharing(false)} />}
       <SyncDialog />
       <ApproveDevice />
     </nav>
