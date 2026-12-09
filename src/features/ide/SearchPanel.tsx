@@ -91,7 +91,8 @@ export function SearchPanel({ target, onPick }: Props) {
         <p className="border-t border-line px-3 py-2 text-[11.5px] text-faint">
           {found.length >= CAP
             ? t("ide.capped", { count: CAP })
-            : t("ide.matches", { count: found.length, files: groups.length })}
+            : // Two plurals: "1 match in 1 file", "3 matches in 2 files".
+              `${t("ide.matches", { count: found.length })} ${t("ide.inFiles", { count: groups.length })}`}
         </p>
       )}
     </div>

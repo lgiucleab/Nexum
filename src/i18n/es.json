@@ -762,8 +762,8 @@
     "search": "Buscar",
     "searchPlaceholder": "Buscar en los archivos…",
     "noMatches": "Sin resultados.",
-    "matches_one": "{{count}} resultado en {{files}} archivos",
-    "matches_other": "{{count}} resultados en {{files}} archivos",
+    "matches_one": "{{count}} resultado",
+    "matches_other": "{{count}} resultados",
     "capped": "Se muestran los primeros {{count}} resultados.",
     "new": "Nuevo archivo o carpeta",
     "newFile": "Nuevo archivo…",
@@ -779,6 +779,8 @@
     "trashText": "Puedes recuperarlo desde la Papelera. Se pierden los cambios sin guardar de sus pestañas abiertas.",
     "trashText_win": "Puedes recuperarlo desde la Papelera de reciclaje. Se pierden los cambios sin guardar de sus pestañas abiertas.",
     "cancel": "Cancelar",
-    "resize": "Cambiar el tamaño de la terminal y la vista previa"
+    "resize": "Cambiar el tamaño de la terminal y la vista previa",
+    "inFiles_one": "en {{count}} archivo",
+    "inFiles_other": "en {{count}} archivos"
   }
 }

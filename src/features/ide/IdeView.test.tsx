@@ -217,6 +217,7 @@ test("Search finds lines across files; a click opens the file at that line", asy
   });
   const hit = await screen.findByRole("button", { name: /let b = 2;/ });
   expect(screen.getByRole("button", { name: /let a = 1;/ })).toBeInTheDocument();
+  expect(screen.getByText("2 matches in 2 files")).toBeInTheDocument();
   fireEvent.click(hit);
   expect(await screen.findByRole("tab", { name: "b.ts" })).toBeInTheDocument();
   expect(screen.getByLabelText("editor")).toHaveAttribute("data-line", "2");
