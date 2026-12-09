@@ -80,6 +80,9 @@
       "not_text": "This file isn't text, so it can't be opened in the editor.",
       "failed": "The file couldn't be read or saved.",
       "exists": "A file or folder with that name already exists."
+    },
+    "update": {
+      "failed": "Couldn't check for or install the update."
     }
   },
   "clients": {
@@ -784,5 +787,18 @@
     "resize": "Resize the terminal and preview",
     "inFiles_one": "in {{count}} file",
     "inFiles_other": "in {{count}} files"
+  },
+  "updates": {
+    "ready": "Nexum {{version}} is ready",
+    "restart": "Restart to update",
+    "later": "Later",
+    "download": "Download",
+    "downloading": "Downloading the update… {{pct}}",
+    "upToDate": "Nexum is up to date",
+    "confirmRunning": "Restarting stops running sessions and terminals. Restart anyway?",
+    "restartAnyway": "Restart",
+    "cancel": "Cancel",
+    "menu": "Check for updates",
+    "failed": "Couldn't install the update"
   }
 }

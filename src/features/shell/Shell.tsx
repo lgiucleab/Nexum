@@ -4,7 +4,7 @@
  * (hidden on the plugins and limits screens, which have no project to show
  * changes for).
  */
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { isMac } from "../../lib/platform";
 import { Rail } from "../accounts/Rail";
 import { RightPanel } from "../changes/RightPanel";
@@ -13,10 +13,17 @@ import { useApp } from "../../stores/app";
 import { Sidebar } from "../sidebar/Sidebar";
 import { ErrorBar } from "./ErrorBar";
 import { Titlebar } from "./Titlebar";
+import { UpdateBanner } from "../updates/UpdateBanner";
+import { useUpdates } from "../updates/store";
 
 /** The window layout around `main`. */
 export function Shell({ main }: { main: ReactNode }) {
   useGitRefresh();
+  // Look for a new version shortly after launch, once startup work has settled.
+  useEffect(() => {
+    const id = setTimeout(() => void useUpdates.getState().checkNow(false), 10_000);
+    return () => clearTimeout(id);
+  }, []);
   const work = useApp((s) => s.screen === "work");
   return (
     <div className="flex h-full flex-col">
@@ -26,6 +33,7 @@ export function Shell({ main }: { main: ReactNode }) {
         <Sidebar />
         <main className="flex min-w-0 flex-1 flex-col">
           <ErrorBar />
+          <UpdateBanner />
           {main}
         </main>
         {work && <RightPanel />}

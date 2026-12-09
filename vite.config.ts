@@ -23,7 +23,7 @@ export default defineConfig({
     watch: { ignored: ["**/src-tauri/**"] },
   },
   test: {
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
     // Components need a DOM; the plain-logic tests run in it just as well.
     environment: "jsdom",
     setupFiles: ["src/test/setup.ts"],

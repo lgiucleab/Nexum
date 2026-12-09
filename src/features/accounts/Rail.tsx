@@ -17,6 +17,7 @@ import {
 import { Tip } from "../../components/ui/tooltip";
 import type { Account } from "../../lib/api";
 import { setLanguage } from "../../i18n";
+import { useUpdates } from "../updates/store";
 import { useApp } from "../../stores/app";
 import { useSync } from "../../stores/sync";
 import { ApproveDevice } from "../sync/ApproveDevice";
@@ -177,6 +178,9 @@ export function Rail() {
           <DropdownMenuItem onSelect={() => setSharing(true)}>{t("shared.menu")}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setNotifying(true)}>
             {t("notify.menu")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void useUpdates.getState().checkNow(true)}>
+            {t("updates.menu")}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => useSetup.getState().show()}>
             {t("setup.openFromSettings")}

@@ -31,6 +31,8 @@ pub fn run() {
         // Only Rust calls it (open a skill folder or OpenCode's config); no JS permission.
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(adapters::pty::PtyService::default())
         .manage(market::service::MarketState::default())
         .setup(|app| {

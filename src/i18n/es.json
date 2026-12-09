@@ -80,6 +80,9 @@
       "not_text": "Este archivo no es texto, así que no se puede abrir en el editor.",
       "failed": "No se pudo leer ni guardar el archivo.",
       "exists": "Ya existe un archivo o carpeta con ese nombre."
+    },
+    "update": {
+      "failed": "No se pudo buscar o instalar la actualización."
     }
   },
   "clients": {
@@ -784,5 +787,18 @@
     "resize": "Cambiar el tamaño de la terminal y la vista previa",
     "inFiles_one": "en {{count}} archivo",
     "inFiles_other": "en {{count}} archivos"
+  },
+  "updates": {
+    "ready": "Nexum {{version}} está listo",
+    "restart": "Reiniciar para actualizar",
+    "later": "Más tarde",
+    "download": "Descargar",
+    "downloading": "Descargando la actualización… {{pct}}",
+    "upToDate": "Nexum está al día",
+    "confirmRunning": "Reiniciar detiene las sesiones y terminales en curso. ¿Reiniciar igualmente?",
+    "restartAnyway": "Reiniciar",
+    "cancel": "Cancelar",
+    "menu": "Buscar actualizaciones",
+    "failed": "No se pudo instalar la actualización"
   }
 }

@@ -38,5 +38,11 @@
     ],
     "shortDescription": "Several AI coding CLIs and accounts in one app",
     "license": "AGPL-3.0-only"
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": ["https://github.com/lgiucleab/Nexum/releases/latest/download/latest.json"]
+    }
   }
 }
