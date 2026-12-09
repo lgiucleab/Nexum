@@ -78,7 +78,7 @@ export function SharedConfigDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-[720px]">
+      <DialogContent className="w-[640px]">
         <DialogTitle>{t("shared.title")}</DialogTitle>
         <DialogDescription>{t("shared.body")}</DialogDescription>
         <label className="flex items-center gap-2 text-[12px] text-dim">
@@ -202,7 +202,7 @@ export function SharedConfigDialog({ onClose }: { onClose: () => void }) {
               type="button"
               disabled={busy || items.length === 0 || targets.length === 0}
               onClick={() => void copy()}
-              className="rounded-[7px] bg-amber px-3 py-1 font-semibold text-on-amber disabled:opacity-40"
+              className="rounded-[7px] bg-amber px-3 py-1 font-semibold whitespace-nowrap text-on-amber disabled:opacity-40"
             >
               {t(busy ? "shared.copying" : "shared.copy", { count: targets.length })}
             </button>
