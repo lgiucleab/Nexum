@@ -27,7 +27,8 @@
     },
     "command": {
       "empty": "The command is empty.",
-      "bad_link": "Only https links can be opened."
+      "bad_link": "Only https links can be opened.",
+      "bad_icon": "An account icon must be one symbol."
     },
     "market": {
       "invalid_id": "That name can't be used.",
@@ -66,6 +67,11 @@
     },
     "gh": {
       "missing": "The GitHub CLI (gh) isn't installed, or Nexum can't find it. Install it, then run gh auth login in a Nexum terminal."
+    },
+    "shared": {
+      "not_claude": "Only Claude accounts can share config.",
+      "same_folder": "Those two accounts use the same folder.",
+      "copy_failed": "Copying the config failed."
     }
   },
   "clients": {
@@ -637,5 +643,30 @@
     "close": "Close compare",
     "hint": "Sends the same message to both chats",
     "same": "Pick two different accounts"
+  },
+  "shared": {
+    "menu": "Share config…",
+    "title": "Share config between accounts",
+    "body": "Copies your own files from one account to others. Sign-ins, plugins and MCP servers are never copied.",
+    "from": "From",
+    "defaultLogin": "default login",
+    "item": "Item",
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "notInSource": "not in {{account}}",
+    "same": "same",
+    "differs": "differs",
+    "missing": "missing",
+    "hooksTitle_one": "{{count}} hook uses {{account}}'s own folder.",
+    "hooksTitle_other": "{{count}} hooks use {{account}}'s own folder.",
+    "hooksBody": "In other accounts they would run {{account}}'s copy of the script. Use $CLAUDE_CONFIG_DIR in the command so each account runs its own copy.",
+    "backupNote": "Replaced files are moved to nexum-backup/ in each account first.",
+    "copy_one": "Copy to {{count}} account",
+    "copy_other": "Copy to {{count}} accounts",
+    "copying": "Copying…",
+    "done": "Copied. {{count}} replaced items were backed up.",
+    "noTargets": "Add another Claude account to share config with it.",
+    "cancel": "Cancel",
+    "close": "Close"
   }
 }

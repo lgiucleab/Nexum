@@ -5,7 +5,7 @@
 
 use crate::accounts::claude::AccountStatus;
 use crate::accounts::login::{auth_status, login_command};
-use crate::accounts::{self, Account};
+use crate::accounts::{self, Account, shared};
 use crate::adapters::claude::ClaudeAdapter;
 use crate::adapters::discovery::find_cli;
 use crate::adapters::install;
@@ -138,6 +138,10 @@ pub const ERROR_CODES: &[&str] = &[
     "sync.sign_in_failed",
     "sync.wrong_recovery_key",
     "sync.code_mismatch",
+    "command.bad_icon",
+    "shared.not_claude",
+    "shared.same_folder",
+    "shared.copy_failed",
 ];
 
 /// What the commands work with once the database is open.
@@ -373,6 +377,131 @@ pub fn accounts_update(
         &color,
         icon.as_deref(),
     )?)
+}
+
+/// One shared-config item as the source has it: its file count, or None
+/// when the source lacks it.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedItem {
+    name: &'static str,
+    count: Option<usize>,
+}
+
+/// How each of a target account's items compares with the source's
+/// (None where the source lacks the item), in `ITEMS` order.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedTarget {
+    account_id: Uuid,
+    states: Vec<Option<shared::ItemState>>,
+}
+
+/// What the "Share config" dialog shows for one source account.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedStatus {
+    items: Vec<SharedItem>,
+    targets: Vec<SharedTarget>,
+    hooks: Vec<shared::HookWarning>,
+}
+
+/// A Claude account's config folder; other CLIs keep theirs elsewhere.
+fn claude_dir(r: &Ready, id: Uuid) -> Result<(Account, PathBuf), ApiError> {
+    let a = account(r, id)?;
+    if a.client != ClientKind::Claude {
+        return Err(ApiError::new(
+            "shared.not_claude",
+            "only Claude accounts share config",
+        ));
+    }
+    let dir = shared::account_dir(a.config_dir.as_deref(), &home_dir());
+    Ok((a, dir))
+}
+
+/// Whether two account folders are the same folder (through links, `..` or
+/// case on macOS/Windows). A folder that doesn't exist yet is compared as written.
+fn same_dir(a: &Path, b: &Path) -> bool {
+    let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    real(a) == real(b)
+}
+
+/// The source's shared items, how every other Claude account compares, and
+/// the source's hooks that name its own folder.
+// `async`: it reads whole folders, which must not freeze the window.
+#[tauri::command(async)]
+pub fn shared_config_status(
+    state: State<'_, AppState>,
+    source: Uuid,
+) -> Result<SharedStatus, ApiError> {
+    let r = state.ready()?;
+    let (_, from) = claude_dir(r, source)?;
+    let targets = accounts::list(&r.db)?
+        .into_iter()
+        .filter(|a| a.client == ClientKind::Claude && a.id != source)
+        .map(|a| {
+            let to = shared::account_dir(a.config_dir.as_deref(), &home_dir());
+            SharedTarget {
+                account_id: a.id,
+                states: shared::ITEMS
+                    .iter()
+                    .map(|i| shared::compare(&from, &to, i))
+                    .collect(),
+            }
+        })
+        .collect();
+    let settings = std::fs::read_to_string(from.join("settings.json")).unwrap_or_default();
+    Ok(SharedStatus {
+        items: shared::ITEMS
+            .iter()
+            .map(|&name| SharedItem {
+                name,
+                count: shared::count(&from, name),
+            })
+            .collect(),
+        targets,
+        hooks: shared::hook_warnings(&settings, &from),
+    })
+}
+
+/// How a copy went: how many replaced items were backed up.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedCopied {
+    backed_up: usize,
+}
+
+/// Copies `items` from `source` to each of `targets` (see `shared::copy`).
+#[tauri::command(async)]
+pub fn shared_config_copy(
+    state: State<'_, AppState>,
+    source: Uuid,
+    targets: Vec<Uuid>,
+    items: Vec<String>,
+) -> Result<SharedCopied, ApiError> {
+    let r = state.ready()?;
+    let (_, from) = claude_dir(r, source)?;
+    let items: Vec<&str> = items.iter().map(String::as_str).collect();
+    // Checked for every target before any copy, so a bad one changes nothing.
+    let mut dirs = Vec::new();
+    for id in targets {
+        let (_, to) = claude_dir(r, id)?;
+        // Copying a folder onto itself would move the source into its own backup.
+        if same_dir(&to, &from) {
+            return Err(ApiError::new(
+                "shared.same_folder",
+                "that account uses the same folder",
+            ));
+        }
+        dirs.push(to);
+    }
+    let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S").to_string();
+    let mut backed_up = 0;
+    for to in dirs {
+        backed_up += shared::copy(&from, &to, &items, &stamp)
+            .map_err(|e| ApiError::new("shared.copy_failed", e))?;
+    }
+    Ok(SharedCopied { backed_up })
 }
 
 /// Forgets an account (its folder stays on disk).

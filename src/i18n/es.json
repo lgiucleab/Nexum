@@ -27,7 +27,8 @@
     },
     "command": {
       "empty": "El comando está vacío.",
-      "bad_link": "Solo se pueden abrir enlaces https."
+      "bad_link": "Solo se pueden abrir enlaces https.",
+      "bad_icon": "El icono de una cuenta debe ser un solo símbolo."
     },
     "market": {
       "invalid_id": "Ese nombre no se puede usar.",
@@ -66,6 +67,11 @@
     },
     "gh": {
       "missing": "La CLI de GitHub (gh) no está instalada o Nexum no la encuentra. Instálala y ejecuta gh auth login en una terminal de Nexum."
+    },
+    "shared": {
+      "not_claude": "Solo las cuentas de Claude pueden compartir configuración.",
+      "same_folder": "Esas dos cuentas usan la misma carpeta.",
+      "copy_failed": "No se pudo copiar la configuración."
     }
   },
   "clients": {
@@ -637,5 +643,30 @@
     "close": "Cerrar comparación",
     "hint": "Envía el mismo mensaje a los dos chats",
     "same": "Elige dos cuentas distintas"
+  },
+  "shared": {
+    "menu": "Compartir configuración…",
+    "title": "Compartir configuración entre cuentas",
+    "body": "Copia tus propios archivos de una cuenta a otras. Nunca se copian inicios de sesión, plugins ni servidores MCP.",
+    "from": "Desde",
+    "defaultLogin": "inicio de sesión predeterminado",
+    "item": "Elemento",
+    "files_one": "{{count}} archivo",
+    "files_other": "{{count}} archivos",
+    "notInSource": "no está en {{account}}",
+    "same": "igual",
+    "differs": "distinto",
+    "missing": "falta",
+    "hooksTitle_one": "{{count}} hook usa la carpeta propia de {{account}}.",
+    "hooksTitle_other": "{{count}} hooks usan la carpeta propia de {{account}}.",
+    "hooksBody": "En otras cuentas ejecutarían la copia del script de {{account}}. Usa $CLAUDE_CONFIG_DIR en el comando para que cada cuenta ejecute la suya.",
+    "backupNote": "Antes, los archivos que se reemplazan se mueven a nexum-backup/ en cada cuenta.",
+    "copy_one": "Copiar a {{count}} cuenta",
+    "copy_other": "Copiar a {{count}} cuentas",
+    "copying": "Copiando…",
+    "done": "Copiado. Se guardó copia de {{count}} elementos reemplazados.",
+    "noTargets": "Añade otra cuenta de Claude para compartir la configuración con ella.",
+    "cancel": "Cancelar",
+    "close": "Cerrar"
   }
 }

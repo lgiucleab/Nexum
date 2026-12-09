@@ -4,7 +4,12 @@ import { XIcon } from "../../components/icons";
 import { useApp } from "../../stores/app";
 
 /** Codes whose backend message (git's or a CLI's own words) is shown after the text. */
-const RAW_MESSAGE = new Set(["git.failed", "market.cli_failed", "market.catalog_failed"]);
+const RAW_MESSAGE = new Set([
+  "git.failed",
+  "market.cli_failed",
+  "market.catalog_failed",
+  "shared.copy_failed",
+]);
 
 /** The error strip; renders nothing when there is no error. */
 export function ErrorBar() {
