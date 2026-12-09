@@ -34,9 +34,11 @@
 ### Task 1: Tag and version check
 
 **Files:**
+
 - Create: `scripts/check-version.ts`, `scripts/check-version.test.ts`
 
 **Interfaces:**
+
 - Produces: `export function versionMismatch(tag: string, version: string): string | null`, which returns an English error message on a mismatch and `null` when they match. Running it as a CLI (`bun scripts/check-version.ts <tag>`) reads `src-tauri/tauri.conf.json`, prints the message and exits 1 on a mismatch.
 
 - [ ] **Step 1: Write the failing tests**
@@ -51,9 +53,11 @@
 ### Task 2: Updater and process plugins
 
 **Files:**
+
 - Modify: `src-tauri/Cargo.toml`, `src-tauri/src/lib.rs` (plugin registration), `src-tauri/capabilities/default.json`, `src-tauri/tauri.conf.json`, `package.json`
 
 **Interfaces:**
+
 - Produces: JS imports `check` from `@tauri-apps/plugin-updater` and `relaunch` from `@tauri-apps/plugin-process`, usable by Task 3.
 
 - [ ] **Step 1:** Run `bun add @tauri-apps/plugin-updater @tauri-apps/plugin-process`. In `Cargo.toml` add `tauri-plugin-updater = "2"` and `tauri-plugin-process = "2"`, both behind `[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]`, the way the Tauri docs show.
@@ -68,10 +72,12 @@
 ### Task 3: Update banner and menu item
 
 **Files:**
+
 - Create: `src/features/updates/store.ts`, `src/features/updates/UpdateBanner.tsx`, `src/features/updates/UpdateBanner.test.tsx`
 - Modify: `src/features/shell/Shell.tsx` (render `<UpdateBanner />` after `<ErrorBar />`, and start the 10 s startup check), `src/features/accounts/Rail.tsx` (menu item), `src/i18n/en.json`, `src/i18n/es.json`
 
 **Interfaces:**
+
 - Consumes: Task 2's `check`, `relaunch`.
 - Produces:
   - `useUpdates` Zustand store, state `{ update: Update | null; phase: "idle" | "found" | "downloading" | "upToDate" | "manualOnly"; progress: number | null; hidden: boolean }`.
@@ -103,6 +109,7 @@
 ### Task 4: Release workflow and docs
 
 **Files:**
+
 - Modify: `.github/workflows/release.yml`, `README.md`, `README.es.md`
 - Create: `docs/RELEASING.md`
 
