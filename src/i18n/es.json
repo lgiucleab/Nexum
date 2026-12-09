@@ -754,6 +754,8 @@
     "openBrowser": "Abrir en el navegador",
     "previewEmpty": "Inicia un servidor de desarrollo en el terminal, o escribe una dirección localhost.",
     "onlyLocal": "Solo se pueden previsualizar direcciones localhost y 127.0.0.1.",
-    "urlExample": "http://localhost:3000"
+    "urlExample": "http://localhost:3000",
+    "waiting": "El agente espera tu permiso para usar {{tool}}.",
+    "toChat": "Responder en el chat"
   }
 }

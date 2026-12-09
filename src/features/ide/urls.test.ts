@@ -12,4 +12,7 @@ test("finds the first localhost address, ignoring colors", () => {
     "http://127.0.0.1:3000",
   );
   expect(localUrl("Listening on https://example.com")).toBeNull();
+  // A dev server always prints a port; https can't be framed (the CSP allows http only).
+  expect(localUrl("curl http://localhost/api")).toBeNull();
+  expect(localUrl("https://localhost:8443")).toBeNull();
 });

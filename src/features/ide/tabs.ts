@@ -42,9 +42,10 @@ export const loadTheirs = (t: Tabs, path: string) =>
     x.conflict === null ? x : { ...x, text: x.conflict, base: x.conflict, conflict: null },
   );
 
-/** Keeps the user's edits; the next save overwrites the agent's version. */
+/** Keeps the user's edits; the next save overwrites the agent's version. Its
+ * text becomes the base, so the same version isn't reported again. */
 export const keepMine = (t: Tabs, path: string) =>
-  update(t, path, (x) => ({ ...x, conflict: null }));
+  update(t, path, (x) => ({ ...x, base: x.conflict ?? x.base, conflict: null }));
 
 /**
  * Applies fresh disk texts: a clean tab whose file changed reloads; a dirty

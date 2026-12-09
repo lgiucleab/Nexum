@@ -65,7 +65,7 @@ beforeEach(() => {
   for (const k of Object.keys(disk)) delete disk[k];
   for (const k of Object.keys(calls)) delete calls[k];
   disk["a.ts"] = "let a = 1;";
-  useIde.setState({ tabs: {}, url: {} });
+  useIde.setState({ tabs: {}, url: {}, typed: {} });
   useApp.setState({ ...initialState, sessions: { p1: [session] }, git: { "s:s1": status(0) } });
 });
 
@@ -93,6 +93,36 @@ test("the agent's change to a file with unsaved edits asks which to keep", async
   fireEvent.click(await screen.findByRole("button", { name: en.ide.loadTheirs }));
   expect(editor.value).toBe("theirs");
   expect(screen.queryByLabelText(en.ide.unsaved)).toBeNull();
+});
+
+test("a running turn waiting for permission says so, since its card is in the chat", () => {
+  useApp.setState({
+    events: {
+      s1: [{ at: 0, event: { type: "permission_request", id: "r1", tool: "Bash", input: {} } }],
+    },
+  });
+  render(<IdeView session={session} />);
+  expect(screen.getByText(en.ide.waiting.replace("{{tool}}", "Bash"))).toBeInTheDocument();
+});
+
+test("the view refreshes its own git state, so the agent's changes arrive", () => {
+  const refreshed: unknown[] = [];
+  useApp.setState({ refreshGit: async (t) => void refreshed.push(t) });
+  render(<IdeView session={session} />);
+  expect(refreshed).toEqual([{ sessionId: "s1" }]);
+});
+
+test("an address split across output chunks is read whole; a typed one is kept", async () => {
+  render(<IdeView session={session} />);
+  act(() => output?.("  Local: http://localhost:51"));
+  act(() => output?.("73/\n"));
+  fireEvent.click(screen.getByRole("tab", { name: en.ide.preview }));
+  const box = screen.getByLabelText(en.ide.url);
+  expect(box).toHaveValue("http://localhost:5173/");
+  fireEvent.change(box, { target: { value: "http://localhost:8080/" } });
+  fireEvent.blur(box);
+  act(() => output?.("curl http://localhost:3000/api\n"));
+  expect(screen.getByLabelText(en.ide.url)).toHaveValue("http://localhost:8080/");
 });
 
 test("the first localhost address the terminal prints fills the preview", async () => {

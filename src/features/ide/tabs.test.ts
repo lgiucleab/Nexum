@@ -1,6 +1,6 @@
 /** Tests for the IDE view's editor tabs: open, edit, save, and the agent's changes. */
 import { expect, test } from "vitest";
-import { closeTab, edit, openTab, saved, sync, type Tabs } from "./tabs";
+import { closeTab, edit, keepMine, openTab, saved, sync, type Tabs } from "./tabs";
 
 const empty: Tabs = { list: [], active: null };
 
@@ -30,4 +30,11 @@ test("the agent's change reloads a clean tab, and stops at a dirty one", () => {
   expect(t.list[1]).toMatchObject({ text: "mine", base: "B", conflict: "B-agent" });
   // Unchanged disk text leaves everything as it is.
   expect(sync(t, { "a.ts": "A-agent" })).toBe(t);
+});
+
+test("keeping my edits sticks: the same agent version doesn't ask again", () => {
+  let t = edit(openTab(empty, "a.ts", "A"), "a.ts", "mine");
+  t = keepMine(sync(t, { "a.ts": "theirs" }), "a.ts");
+  expect(t.list[0]).toMatchObject({ text: "mine", conflict: null });
+  expect(sync(t, { "a.ts": "theirs" })).toBe(t);
 });

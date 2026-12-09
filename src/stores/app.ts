@@ -1185,6 +1185,8 @@ export const useApp = create<State & Actions>()((set, get) => {
       const sharers = (session ? (get().sessions[session.projectId] ?? []) : []).filter(
         (x) => x.id === sessionId || (!!x.worktreePath && x.worktreePath === session?.worktreePath),
       );
+      // An IDE shell in the folder would keep it open (Windows refuses to remove it then).
+      await Promise.all(sharers.map((x) => terminals.kill(`ide:${x.id}`)));
       const done = await attempt(() => api.sessionsDeleteWorktree(sessionId).then(() => true));
       if (!done || !session) return;
       await refreshSessions(session.projectId);

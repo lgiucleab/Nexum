@@ -995,3 +995,9 @@ test("showView switches a session to the IDE and back; from the CLI view it clos
   expect(term.killed).toContain("cli:s1");
   expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "ide" });
 });
+
+test("deleting a worktree stops the session's IDE shell, which would hold the folder open", async () => {
+  await useApp.getState().load();
+  await useApp.getState().deleteWorktree("s1");
+  expect(term.killed).toContain("ide:s1");
+});

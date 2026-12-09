@@ -754,6 +754,8 @@
     "openBrowser": "Open in the browser",
     "previewEmpty": "Start a dev server in the terminal, or type a localhost address.",
     "onlyLocal": "Only localhost and 127.0.0.1 addresses can be previewed.",
-    "urlExample": "http://localhost:3000"
+    "urlExample": "http://localhost:3000",
+    "waiting": "The agent is waiting for your OK to use {{tool}}.",
+    "toChat": "Answer in Chat"
   }
 }

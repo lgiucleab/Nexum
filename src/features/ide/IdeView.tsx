@@ -4,7 +4,7 @@
  * localhost address (bottom). The agent keeps working while it is open; its
  * changes reload clean tabs and ask about tabs with unsaved edits.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RefreshIcon, OpenIcon, XIcon } from "../../components/icons";
 import * as api from "../../lib/api";
@@ -12,6 +12,7 @@ import type { ApiError, Session } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { targetKey, useApp } from "../../stores/app";
 import { FileTree } from "../changes/FileTree";
+import { buildTranscript, sessionLine } from "../chat/transcript";
 import { TerminalView } from "../terminals/TerminalView";
 import { terminals } from "../terminals/registry";
 import { CodeEditor } from "./CodeEditor";
@@ -32,21 +33,45 @@ export function IdeView({ session }: { session: Session }) {
   const change = (fn: (t: Tabs) => Tabs) => useIde.getState().change(id, fn);
   const status = useApp((s) => s.git[targetKey({ sessionId: id })]);
   const tab = tabs.list.find((x) => x.path === tabs.active) ?? null;
+  // A permission card lives in the chat, which this view hides.
+  const events = useApp((s) => s.events[id]);
+  const waiting = useMemo(() => sessionLine(buildTranscript(events ?? [])), [events]);
 
   // The shell, and the dev server address it prints. Watch first, so no output is missed.
   useEffect(() => {
+    // Whole lines only: an address can arrive split across two chunks.
+    let partial = "";
     const stop = terminals.watch(termKey, (text) => {
-      const url = localUrl(text);
-      if (url) useIde.getState().setUrl(id, url);
+      const lines = (partial + text).split(/\r?\n/);
+      partial = lines.pop()!.slice(-500);
+      for (const line of lines) {
+        const url = localUrl(line);
+        if (url) useIde.getState().setUrl(id, url);
+      }
     });
     void terminals.start(termKey, (c, r, ch) => api.ptyOpenSessionShell(id, c, r, ch));
     return stop;
   }, [id, termKey]);
 
-  // Git status is re-read after each turn and every few seconds: check open files then.
+  // This session's git status, on its own clock: the app's refresh only covers the
+  // right panel's target, and a changed status is what re-reads the open files.
+  useEffect(() => {
+    const refresh = () => void useApp.getState().refreshGit({ sessionId: id });
+    refresh();
+    const timer = setInterval(() => document.visibilityState === "visible" && refresh(), 10_000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [id]);
+
+  // When the status changes (after a turn, or files changed), re-read the open files.
   useEffect(() => {
     const open = useIde.getState().tabs[id]?.list ?? [];
     if (!open.length) return;
+    // A save that lands while these reads run makes their text stale: drop those.
+    const bases = new Map(open.map((x) => [x.path, x.base]));
     let live = true;
     void Promise.all(
       open.map((x) =>
@@ -56,7 +81,13 @@ export function IdeView({ session }: { session: Session }) {
         ),
       ),
     ).then((read) => {
-      if (live) change((t) => sync(t, Object.fromEntries(read.filter((r) => r !== null))));
+      if (!live) return;
+      change((t) => {
+        const fresh = read.filter(
+          (r) => r !== null && t.list.find((x) => x.path === r[0])?.base === bases.get(r[0]),
+        );
+        return sync(t, Object.fromEntries(fresh as [string, string][]));
+      });
     });
     return () => {
       live = false;
@@ -142,6 +173,18 @@ export function IdeView({ session }: { session: Session }) {
             );
           })}
         </div>
+        {waiting?.kind === "needs" && (
+          <div className="flex flex-none items-center gap-2.5 border-b border-[#5a4016] bg-[#2a1f0c] px-3 py-1 text-[12px] text-[#f5d39b]">
+            {t("ide.waiting", { tool: waiting.tool })}
+            <button
+              type="button"
+              onClick={() => void useApp.getState().showView(id, "chat")}
+              className="rounded-[5px] border border-[#5a4016] px-2 text-text"
+            >
+              {t("ide.toChat")}
+            </button>
+          </div>
+        )}
         {tab?.conflict != null && (
           <div className="flex flex-none items-center gap-2.5 border-b border-[#5a4016] bg-[#2a1f0c] px-3 py-1 text-[12px] text-[#f5d39b]">
             {t("ide.conflict", { name: tab.path.split("/").pop() })}
@@ -228,7 +271,7 @@ function Dock({ sessionId, termKey }: { sessionId: string; termKey: string }) {
             className="flex items-center gap-1.5 border-b border-line px-2 py-1"
             onSubmit={(e) => {
               e.preventDefault();
-              if (typed !== null) useIde.getState().setUrl(sessionId, typed.trim());
+              if (typed !== null) useIde.getState().setUrl(sessionId, typed.trim(), true);
               setTyped(null);
             }}
           >
