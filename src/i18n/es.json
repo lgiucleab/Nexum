@@ -235,6 +235,16 @@
       "none": "Ninguna otra cuenta puede seguir este chat",
       "note": "Pasado a {{account}}",
       "open": "Abrir"
+    },
+    "mention": {
+      "files": "Archivos",
+      "commands": "Comandos",
+      "help": "↑↓ elegir · Enter insertar · Esc cerrar",
+      "noCommands": "Los comandos aparecen tras el primer mensaje de esta cuenta.",
+      "notRepo": "Los archivos aparecen aquí cuando el proyecto es un repositorio git.",
+      "noMatch": "No hay coincidencias.",
+      "skill": "skill",
+      "loading": "Cargando archivos…"
     }
   },
   "panes": {

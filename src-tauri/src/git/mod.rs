@@ -151,6 +151,33 @@ pub async fn is_repo(dir: &Path) -> Result<bool, GitError> {
     }
 }
 
+/// The most paths `files` returns; a bigger tree is cut there.
+pub const MAX_FILES: usize = 20_000;
+
+/// Tracked files plus new files that aren't ignored, relative to `dir`, with
+/// `/` separators (git's own). None when `dir` is not a repository.
+pub async fn files(dir: &Path) -> Result<Option<Vec<String>>, GitError> {
+    // -z: names come raw, never quoted, so spaces and accents survive.
+    let out = match run(
+        dir,
+        &["ls-files", "-co", "--exclude-standard", "-z"],
+        READ_TIMEOUT,
+    )
+    .await
+    {
+        Ok(out) => out,
+        Err(GitError::NotRepo) => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    Ok(Some(
+        out.split('\0')
+            .filter(|p| !p.is_empty())
+            .take(MAX_FILES)
+            .map(str::to_string)
+            .collect(),
+    ))
+}
+
 /// Makes `dir` a git repository.
 pub async fn init(dir: &Path) -> Result<(), GitError> {
     run(dir, &["init", "-q"], READ_TIMEOUT).await.map(|_| ())
@@ -369,6 +396,21 @@ mod tests {
         paths.sort();
         assert_eq!(paths, ["a b.txt", "it's.rs", "é.md"]);
         assert_eq!(s.branch.as_deref(), Some("main"));
+    }
+
+    #[tokio::test]
+    async fn files_lists_tracked_and_new_files_but_not_ignored_ones() {
+        let d = repo_with_commit();
+        std::fs::write(d.path().join(".gitignore"), "build/\n").unwrap();
+        std::fs::create_dir_all(d.path().join("build")).unwrap();
+        std::fs::write(d.path().join("build/out.js"), "x").unwrap();
+        std::fs::create_dir_all(d.path().join("src")).unwrap();
+        std::fs::write(d.path().join("src/a b.rs"), "x").unwrap();
+        let mut got = files(d.path()).await.unwrap().unwrap();
+        got.sort();
+        assert_eq!(got, [".gitignore", "a.txt", "src/a b.rs"]);
+        let plain = tempfile::tempdir().unwrap();
+        assert_eq!(files(plain.path()).await.unwrap(), None);
     }
 
     #[tokio::test]

@@ -921,6 +921,17 @@ pub async fn git_status(
     Ok(git::status(&dir).await?)
 }
 
+/// The project files the composer's `@` picker offers; None if not a repo.
+#[tauri::command]
+pub async fn git_files(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+) -> Result<Option<Vec<String>>, ApiError> {
+    let dir = git_dir(state.ready()?, session_id, project_id)?;
+    Ok(git::files(&dir).await?)
+}
+
 /// Lines changed in a project's own folder, for the sidebar.
 #[tauri::command]
 pub async fn git_counts(

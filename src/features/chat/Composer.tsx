@@ -2,9 +2,10 @@
  * The message box: Enter sends, Shift+Enter adds a line. Pills choose the
  * account and worktree (new sessions only), model, effort and permission mode; the right
  * side shows context use, the clock (send later, when a limit resets) and
- * Send, or Stop while a reply is running.
+ * Send, or Stop while a reply is running. `@` picks a project file and `/`
+ * a command; picking only inserts text.
  */
-import { useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUpIcon, BranchIcon, ClockIcon, StopIcon } from "../../components/icons";
 import {
@@ -18,6 +19,7 @@ import { Tip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
 import type { Account, QueueWindow } from "../../lib/api";
 import { sendTime } from "./format";
+import { activeToken, insertPick, rank, type Token } from "./mentions";
 import { OptionPill, type Choice } from "./OptionPill";
 
 /** The CLI start-up options the pills edit. */
@@ -45,6 +47,10 @@ export type ComposerProps = {
   onAccount: (id: string) => void;
   /** New sessions in a git repository: whether to work in a new worktree. */
   worktree?: { on: boolean; disabled: boolean; onToggle: () => void };
+  /** Lists the project's files for `@` (null: not a git repository). */
+  files?: () => Promise<string[] | null>;
+  /** The account's `/` commands, as its CLI last reported them; null before it has run. */
+  commands?: { names: string[]; skills: string[] } | null;
   /** Existing sessions: the limit windows to queue for (`resetsAt` null = no reading). */
   queue?: {
     windows: { window: QueueWindow; resetsAt: number | null }[];
@@ -65,6 +71,78 @@ export function Composer(p: ComposerProps) {
   const { t } = useTranslation();
   const [text, setText] = useState(p.initialText ?? "");
   const canSend = text.trim() !== "" && !(p.isDraft && !p.account);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const listId = useId();
+  const [caret, setCaret] = useState(text.length);
+  // The menu only shows while the box has focus.
+  const [focused, setFocused] = useState(false);
+  // Esc hides the menu until the text changes.
+  const [dismissed, setDismissed] = useState(false);
+  // undefined: not read yet; read when the caret reaches an `@` word, dropped when it leaves.
+  const [fileList, setFileList] = useState<string[] | null | "loading" | undefined>(undefined);
+  // onChange and onSelect both fire for one keystroke: this keeps it to one read.
+  const reading = useRef(false);
+  const [selected, setSelected] = useState(0);
+  // Where the caret goes after a pick, applied once the new text is on screen.
+  const pendingCaret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (pendingCaret.current === null) return;
+    box.current?.setSelectionRange(pendingCaret.current, pendingCaret.current);
+    pendingCaret.current = null;
+  }, [text]);
+
+  const token = focused && !dismissed ? activeToken(text, caret) : null;
+  // `@` needs a file source; `/` a CLI that reports commands (undefined = it doesn't).
+  const menu = token && (token.kind === "@" ? p.files : p.commands !== undefined) ? token : null;
+  const list = menu?.kind === "@" ? fileList : menu ? p.commands?.names : undefined;
+  const query = menu?.query;
+  // Ranking 20 000 paths is too slow to redo on every arrow press.
+  const rows = useMemo(
+    () => (Array.isArray(list) && query !== undefined ? rank(list, query) : []),
+    [list, query],
+  );
+  const loading = menu?.kind === "@" && fileList === "loading";
+  const empty = !menu
+    ? null
+    : loading
+      ? t("chat.mention.loading")
+      : menu.kind === "/" && !p.commands
+        ? t("chat.mention.noCommands")
+        : menu.kind === "@" && fileList === null
+          ? t("chat.mention.notRepo")
+          : null;
+  const current = Math.min(selected, rows.length - 1);
+
+  /** Tracks the caret; reads the files when it reaches an `@` word, forgets them when it leaves. */
+  function follow(next: string, at: number) {
+    setCaret(at);
+    if (activeToken(next, at)?.kind !== "@") {
+      if (!reading.current) setFileList(undefined);
+    } else if (fileList === undefined && p.files && !reading.current) {
+      reading.current = true;
+      setFileList("loading");
+      p.files()
+        .then(setFileList, () => setFileList(null))
+        .finally(() => (reading.current = false));
+    }
+  }
+
+  /** Takes in typed text: a fresh menu (Esc undone, first row chosen). */
+  function edit(next: string, at: number) {
+    setText(next);
+    setDismissed(false);
+    setSelected(0);
+    follow(next, at);
+  }
+
+  /** Inserts the picked row in place of the token. */
+  function pick(t: Token, value: string) {
+    const r = insertPick(text, caret, t, value);
+    pendingCaret.current = r.caret;
+    setText(r.text);
+    setCaret(r.caret);
+    setFileList(undefined);
+  }
 
   /** Sends and clears the box, unless sending failed. */
   async function send() {
@@ -83,13 +161,58 @@ export function Composer(p: ComposerProps) {
     values.map((value) => ({ value, label: label(value) }));
 
   return (
-    <div className="mx-[18px] mb-3.5 rounded-[14px] border border-line2 bg-panel px-3 py-2.5">
+    <div className="relative mx-[18px] mb-3.5 rounded-[14px] border border-line2 bg-panel px-3 py-2.5">
+      {menu && (
+        <MentionMenu
+          kind={menu.kind}
+          rows={rows}
+          skills={p.commands?.skills ?? []}
+          selected={current}
+          empty={empty}
+          id={listId}
+          onPick={(v) => pick(menu, v)}
+        />
+      )}
       <textarea
+        ref={box}
         value={text}
         rows={Math.min(8, Math.max(2, text.split("\n").length))}
-        onChange={(e) => setText(e.target.value)}
+        aria-controls={menu ? listId : undefined}
+        aria-activedescendant={menu && rows.length > 0 ? `${listId}-${current}` : undefined}
+        onChange={(e) => edit(e.target.value, e.target.selectionStart)}
+        onSelect={(e) => follow(e.currentTarget.value, e.currentTarget.selectionStart)}
+        onFocus={(e) => {
+          setFocused(true);
+          follow(e.currentTarget.value, e.currentTarget.selectionStart);
+        }}
+        onBlur={() => setFocused(false)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+          // Keys inside an IME composition belong to the IME (picking a candidate).
+          if (e.nativeEvent.isComposing) return;
+          if (menu && e.key === "Escape") {
+            e.preventDefault();
+            setDismissed(true);
+            return;
+          }
+          if (menu && rows.length > 0) {
+            const move = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+            if (move) {
+              e.preventDefault();
+              setSelected((current + move + rows.length) % rows.length);
+              return;
+            }
+            if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
+              e.preventDefault();
+              pick(menu, rows[current]);
+              return;
+            }
+          }
+          // A half-typed `@path` must not be sent while the list is still coming.
+          if (loading && (e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
+            e.preventDefault();
+            return;
+          }
+          if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
             void send();
           }
@@ -240,5 +363,79 @@ function WorktreePill({ on, disabled, onToggle }: NonNullable<ComposerProps["wor
       {/* A disabled button gets no hover events, so the tip sits on a wrapper. */}
       <span className="inline-flex">{pill}</span>
     </Tip>
+  );
+}
+
+/** The popover above the composer listing files (`@`) or commands (`/`). */
+function MentionMenu(p: {
+  kind: "@" | "/";
+  rows: string[];
+  skills: string[];
+  selected: number;
+  /** Shown instead of rows (loading, no repository, no command list yet). */
+  empty: string | null;
+  /** The listbox id; row `i` is `${id}-${i}` (the textarea points at it). */
+  id: string;
+  onPick: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  const list = useRef<HTMLUListElement>(null);
+  // Arrows can move the choice past the visible rows: keep it in view.
+  useEffect(() => {
+    list.current?.children[p.selected]?.scrollIntoView?.({ block: "nearest" });
+  }, [p.selected]);
+  // The dimmed part: a file's folder, or a command's plugin.
+  const split = (v: string) => {
+    const at = p.kind === "@" ? v.lastIndexOf("/") + 1 : v.indexOf(":") + 1;
+    return [v.slice(0, at), v.slice(at)];
+  };
+  return (
+    <div className="absolute bottom-full left-0 mb-1.5 w-[420px] max-w-full overflow-hidden rounded-[10px] border border-line2 bg-panel shadow-[0_10px_30px_#0008]">
+      <div className="px-3 pt-2 pb-1 text-[10.5px] tracking-[.06em] text-faint uppercase">
+        {t(p.kind === "@" ? "chat.mention.files" : "chat.mention.commands")}
+      </div>
+      {p.empty ? (
+        <p className="px-3 py-2.5 text-[12px] text-faint">{p.empty}</p>
+      ) : p.rows.length === 0 ? (
+        <p className="px-3 py-2.5 text-[12px] text-faint">{t("chat.mention.noMatch")}</p>
+      ) : (
+        <ul ref={list} id={p.id} role="listbox" className="max-h-[240px] overflow-y-auto">
+          {p.rows.map((v, i) => {
+            const [dim, main] = split(v);
+            return (
+              <li
+                key={v}
+                id={`${p.id}-${i}`}
+                role="option"
+                aria-selected={i === p.selected}
+                // mousedown, not click: the textarea keeps its focus and caret.
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  p.onPick(v);
+                }}
+                className={cn(
+                  "flex cursor-pointer items-baseline gap-2 px-3 py-[5px] font-mono text-[12px]",
+                  i === p.selected && "bg-panel2 shadow-[inset_2px_0_var(--color-amber)]",
+                )}
+              >
+                <span className="truncate">
+                  {p.kind === "/" && "/"}
+                  <span className="text-faint">{dim}</span>
+                  {main}
+                </span>
+                {p.skills.includes(v) && (
+                  <span className="ml-auto rounded border border-line2 px-1.5 font-sans text-[10px] text-dim">
+                    {t("chat.mention.skill")}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="border-t border-line px-3 py-1.5 text-[10.5px] text-faint">
+        {t("chat.mention.help")}
+      </div>
+    </div>
   );
 }

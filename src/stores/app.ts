@@ -94,6 +94,8 @@ export type State = {
   error: ApiError | null;
   /** Text a session's composer starts with ("Continue here" puts its summary there). */
   prefill: Record<string, string>;
+  /** Each account's `/` commands as its CLI last reported them (memory only). */
+  cliCommands: Record<string, { names: string[]; skills: string[] }>;
   /** Session whose "Continue here" or "Hand off" summary is being made. */
   continuing: string | null;
   /** The two chats a compare sends to, while its bar is open. In memory only. */
@@ -259,6 +261,7 @@ export const initialState: State = {
   screen: "work",
   error: null,
   prefill: {},
+  cliCommands: {},
   continuing: null,
   compare: null,
   queue: [],
@@ -387,6 +390,18 @@ export const useApp = create<State & Actions>()((set, get) => {
     set((s) => ({
       events: { ...s.events, [id]: [...fromStored(history), ...(s.events[id] ?? [])] },
     }));
+    // So `/` works after a restart, before the account runs again (a live list wins).
+    const started = [...history].reverse().find((m) => m.event.type === "session_started")?.event;
+    if (started) rememberCommands(id, started, true);
+  }
+
+  /** Keeps the account's `/` commands from a start-up event; `ifMissing` keeps a newer list. */
+  function rememberCommands(sessionId: string, event: AgentEvent, ifMissing = false) {
+    if (event.type !== "session_started" || !event.commands) return;
+    const accountId = findSession(get(), sessionId)?.accountId;
+    if (!accountId || (ifMissing && get().cliCommands[accountId])) return;
+    const list = { names: event.commands, skills: event.skills ?? [] };
+    set((s) => ({ cliCommands: { ...s.cliCommands, [accountId]: list } }));
   }
 
   /** Replaces a project's layout and saves it (one small row, so no debounce). */
@@ -455,6 +470,7 @@ export const useApp = create<State & Actions>()((set, get) => {
         [sessionId]: [...(s.events[sessionId] ?? []), { event, at: Date.now() }],
       },
     }));
+    rememberCommands(sessionId, event);
     // These change what the backend knows about the session or the account.
     if (event.type === "user_message" || event.type === "turn_end" || event.type === "exited") {
       const session = findSession(get(), sessionId);
