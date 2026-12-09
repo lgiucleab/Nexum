@@ -139,6 +139,7 @@ pub const ERROR_CODES: &[&str] = &[
     "sync.wrong_recovery_key",
     "sync.code_mismatch",
     "command.bad_icon",
+    "command.bad_path",
     "shared.not_claude",
     "shared.same_folder",
     "shared.copy_failed",
@@ -1161,6 +1162,34 @@ pub fn open_link(app: tauri::AppHandle, url: String) -> Result<(), ApiError> {
         .map_err(|e| ApiError::new("unknown", e.to_string()))
 }
 
+/// `rel` under `dir`, if it is a relative path to an existing file or folder
+/// that stays inside `dir` once links and `..` are resolved.
+fn inside(dir: &Path, rel: &str) -> Option<PathBuf> {
+    if Path::new(rel).is_absolute() {
+        return None;
+    }
+    let full = dir.join(rel).canonicalize().ok()?;
+    full.starts_with(dir.canonicalize().ok()?).then_some(full)
+}
+
+/// Opens one of a session's or project's files in the OS default app.
+#[tauri::command]
+pub fn open_project_file(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    path: String,
+) -> Result<(), ApiError> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = git_dir(state.ready()?, session_id, project_id)?;
+    let file = inside(&dir, &path)
+        .ok_or_else(|| ApiError::new("command.bad_path", "not a file of this project"))?;
+    app.opener()
+        .open_path(file.to_string_lossy(), None::<&str>)
+        .map_err(|e| ApiError::new("unknown", e.to_string()))
+}
+
 /// Marks a conflicted file resolved as it is now.
 #[tauri::command]
 pub async fn conflict_mark_resolved(
@@ -1302,6 +1331,20 @@ pub fn usage_history(
 mod tests {
     use super::*;
     use crate::storage::test_db;
+
+    #[test]
+    fn inside_keeps_paths_in_the_folder() {
+        let t = tempfile::tempdir().unwrap();
+        let d = t.path().join("project");
+        std::fs::create_dir_all(d.join("src")).unwrap();
+        std::fs::write(d.join("src/a.ts"), "").unwrap();
+        std::fs::write(t.path().join("outside.txt"), "").unwrap();
+        assert!(inside(&d, "src/a.ts").is_some());
+        assert!(inside(&d, "../outside.txt").is_none());
+        assert!(inside(&d, "missing.ts").is_none());
+        let abs = d.join("src/a.ts").to_string_lossy().into_owned();
+        assert!(inside(&d, &abs).is_none(), "absolute paths are refused");
+    }
 
     #[test]
     fn errors_serialize_with_code() {
