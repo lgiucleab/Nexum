@@ -1,7 +1,7 @@
 /** Tests for the limits screen's arithmetic: forecasts, stale windows, totals and the euro rate. */
 import { expect, test } from "vitest";
 import type { UsageSnapshot } from "../../lib/api";
-import { parseRate, roomLeft, sinceFor, soonest, windowState } from "./math";
+import { accountUsed, parseRate, roomLeft, sinceFor, soonest, windowState } from "./math";
 
 const H = 3_600_000;
 const NOW = Date.parse("2026-12-08T12:00:00Z");
@@ -91,6 +91,21 @@ test("readings from before this window started are not used", () => {
 
 test("room left sums what each known window still has, in accounts", () => {
   expect(roomLeft([40, 100, 0, null])).toBeCloseTo(0.6 + 0 + 1);
+});
+
+test("a window at 100% is out now, with no forecast", () => {
+  const reset = NOW + 2 * H;
+  const s = windowState([snap(NOW - H, 100, reset)], "five_hour", NOW);
+  expect(s.out).toBe(true);
+  expect(windowState([snap(NOW - H, 99, reset)], "five_hour", NOW).out).toBe(false);
+  // Once it resets, it isn't out any more.
+  expect(windowState([snap(NOW - 3 * H, 100, NOW - H)], "five_hour", NOW).out).toBe(false);
+});
+
+test("an account has as much room as its fullest window leaves", () => {
+  expect(accountUsed([20, 100])).toBe(100);
+  expect(accountUsed([null, 30])).toBe(30);
+  expect(accountUsed([null, null])).toBeNull();
 });
 
 test("soonest picks the earliest time and skips unknown ones", () => {

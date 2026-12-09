@@ -20,7 +20,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { isWindows } from "../../lib/platform";
+import { isWindows, modLabel } from "../../lib/platform";
 import { FileTree, type TreeActions } from "../changes/FileTree";
 import { buildTranscript, sessionLine } from "../chat/transcript";
 import { TerminalView } from "../terminals/TerminalView";
@@ -341,7 +341,9 @@ export function IdeView({ session }: { session: Session }) {
             goto={goto?.path === tab.path ? goto : undefined}
           />
         ) : (
-          <p className="grid flex-1 place-items-center text-[12px] text-faint">{t("ide.empty")}</p>
+          <p className="grid flex-1 place-items-center text-[12px] text-faint">
+            {t("ide.empty", { key: `${modLabel}S` })}
+          </p>
         )}
         <Dock sessionId={id} termKey={termKey} />
       </div>

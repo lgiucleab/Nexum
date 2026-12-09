@@ -174,7 +174,6 @@
     "resumed": "✳ Sesión reanudada",
     "resumedModel": "✳ Sesión reanudada · {{model}}",
     "turnFailed": "El turno terminó con un error",
-    "cost": "{{value}} $",
     "seconds": "{{value}} s",
     "fiveHour": "límite de 5 horas {{pct}} %",
     "tools_one": "{{count}} herramienta",
@@ -428,7 +427,8 @@
     "iRemovedIt": "Ya lo quité",
     "disabledPill": "Desactivado",
     "setupHintAsk": "Responde a las preguntas en el terminal; las claves y los secretos se quedan en la CLI.",
-    "consentInstall": "Nexum ejecutará este comando de instalación oficial en un terminal:"
+    "consentInstall": "Nexum ejecutará este comando de instalación oficial en un terminal:",
+    "loading": "Cargando…"
   },
   "sync": {
     "menu": "Sincronización…",
@@ -546,9 +546,9 @@
     },
     "cost": "Equivalente en coste de API",
     "costSub": "{{period}} · todas las cuentas",
-    "room": "Margen de 5 horas",
+    "room": "Margen ahora",
     "roomUnit": "cuentas",
-    "roomSub": "suma de lo que queda en cada ventana",
+    "roomSub": "en cuentas, antes de cualquier límite",
     "first": "Se agota antes",
     "firstSub": "límite {{window}} en ~{{in}}",
     "firstOut": "puede que el límite {{window}} ya esté agotado",
@@ -583,7 +583,8 @@
       "days": "hace {{n}} d"
     },
     "legend": "Barras: gris por debajo del 60 %, ámbar 60–89 %, rojo 90 % o más",
-    "legendForecast": "La previsión usa las lecturas desde que empezó la ventana; necesita al menos dos"
+    "legendForecast": "La previsión usa las lecturas desde que empezó la ventana; necesita al menos dos",
+    "firstUsedUp": "{{window}}: límite agotado"
   },
   "queue": {
     "sendLater": "Enviar más tarde",
@@ -747,7 +748,7 @@
     "conflict": "El agente cambió {{name}} mientras tenías cambios sin guardar.",
     "loadTheirs": "Cargar los suyos",
     "keepMine": "Mantener los míos",
-    "empty": "Elige un archivo para abrirlo. ⌘S o Ctrl+S guarda.",
+    "empty": "Elige un archivo para abrirlo. {{key}} guarda.",
     "terminal": "Terminal",
     "preview": "Vista previa",
     "url": "Dirección de la vista previa",

@@ -1,5 +1,5 @@
 /** Tests for the plugins screen: banners, cards and the result count line. */
-import { fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen } from "@testing-library/react";
 import { beforeEach, expect, test } from "vitest";
 import "../../i18n";
 import { TooltipProvider } from "../../components/ui/tooltip";
@@ -87,4 +87,10 @@ test("stale catalog shows the error text", () => {
     catalog: { source: "geminicli.com", fetchedAt: null, stale: true, error: "connection refused" },
   });
   expect(screen.getByText(/connection refused/)).toBeInTheDocument();
+});
+
+test("while the first page loads, the grid says so", () => {
+  show({});
+  act(() => useMarket.setState({ page: null, busy: true }));
+  expect(screen.getByText("Loading…")).toBeInTheDocument();
 });

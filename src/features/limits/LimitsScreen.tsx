@@ -14,6 +14,8 @@ import {
   DEFAULT_RATE,
   RATE_KEY,
   parseRate,
+  accountUsed,
+  barColor,
   roomLeft,
   sinceFor,
   soonest,
@@ -42,13 +44,6 @@ function ago(t: TFunction, ms: number): string {
   if (min < 60) return t("limits.ago.min", { n: min });
   if (min < 1440) return t("limits.ago.hours", { n: Math.floor(min / 60) });
   return t("limits.ago.days", { n: Math.floor(min / 1440) });
-}
-
-/** The bar colour for a percent: grey, amber from 60, red from 90. */
-function barColor(used: number): string {
-  if (used >= 90) return "bg-red";
-  if (used >= 60) return "bg-amber";
-  return "bg-dim";
 }
 
 /** One window's label, bar and forecast line. */
@@ -177,10 +172,14 @@ export function LimitsScreen() {
   );
   const claude = rows.filter((r) => r.account.client === "claude");
   const total = rows.reduce((sum, r) => sum + r.cost, 0);
-  const known = claude.map((r) => r.windows.five_hour.used).filter((u) => u != null);
+  const known = claude
+    .map((r) => accountUsed(WINDOWS.map((k) => r.windows[k].used)))
+    .filter((u) => u != null);
   const pairs = claude.flatMap((r) => WINDOWS.map((k) => ({ r, k, s: r.windows[k] })));
-  // A window that has likely run out already comes first.
-  const first = soonest(pairs.map((p) => ({ ...p, at: p.s.likelyOut ? 0 : p.s.runsOutAt })));
+  // A window that is (or has likely) run out already comes first.
+  const first = soonest(
+    pairs.map((p) => ({ ...p, at: p.s.out || p.s.likelyOut ? 0 : p.s.runsOutAt })),
+  );
   const reset = soonest(pairs.map((p) => ({ ...p, at: p.s.stale ? null : p.s.resetsAt })));
   const lastTs = Math.max(0, ...rows.map((r) => r.lastTs ?? 0));
 
@@ -243,7 +242,7 @@ export function LimitsScreen() {
             label={t("limits.room")}
             value={
               known.length
-                ? `${roomLeft(known).toFixed(1)} ${t("limits.roomUnit")}`
+                ? `${new Intl.NumberFormat(i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(roomLeft(known))} ${t("limits.roomUnit")}`
                 : t("limits.none")
             }
             sub={t("limits.roomSub")}
@@ -254,12 +253,14 @@ export function LimitsScreen() {
               value={first.r.account.name}
               tone="text-amber"
               sub={
-                first.s.likelyOut
-                  ? t("limits.firstOut", { window: t(`limits.window.${first.k}`) })
-                  : t("limits.firstSub", {
-                      window: t(`limits.window.${first.k}`),
-                      in: duration(t, (first.at as number) - now),
-                    })
+                first.s.out
+                  ? t("limits.firstUsedUp", { window: t(`limits.window.${first.k}`) })
+                  : first.s.likelyOut
+                    ? t("limits.firstOut", { window: t(`limits.window.${first.k}`) })
+                    : t("limits.firstSub", {
+                        window: t(`limits.window.${first.k}`),
+                        in: duration(t, (first.at as number) - now),
+                      })
               }
             />
           ) : (
