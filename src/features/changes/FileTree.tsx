@@ -1,28 +1,55 @@
 /**
  * A project folder's files as a tree with git status letters and a filter:
  * the Files tab and the IDE view both show it. Clicking a file calls
- * `onPick`; the open button opens it in the default app.
+ * `onPick`; the open button opens it in the default app. Given `actions`
+ * (the IDE view), a ＋ menu and a right-click menu create, rename and trash
+ * files and folders, with the name typed in the tree.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronIcon, OpenIcon } from "../../components/icons";
+import { ChevronIcon, DotsIcon, OpenIcon, PlusIcon } from "../../components/icons";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import * as api from "../../lib/api";
 import type { GitTarget } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { isWindows } from "../../lib/platform";
 import { targetKey, useApp } from "../../stores/app";
 import { MAX_ROWS, rank } from "../chat/mentions";
 import { buildTree, statusLetter, type Node } from "./tree";
 
-/** Props: the folder's target, what a file click does, the file shown now, and a note above the count. */
+/** What the tree's menus do; each resolves to whether it worked. */
+export type TreeActions = {
+  create: (path: string, folder: boolean) => Promise<boolean>;
+  rename: (from: string, to: string) => Promise<boolean>;
+  /** Asks, then trashes (the caller shows the question). */
+  trash: (path: string, folder: boolean) => void;
+};
+
+/** Props: the folder's target, what a file click does, the file shown now, a note above the count, and the menus' actions. */
 type Props = {
   target: GitTarget;
   onPick: (path: string) => void;
   active?: string | null;
   note?: React.ReactNode;
+  actions?: TreeActions;
 };
 
+/** A name being typed: a new file or folder in `dir`, or a new name for `path`. */
+type Editing = { kind: "file" | "folder"; dir: string } | { kind: "rename"; path: string };
+
+/** The folder holding `path` ("" for the top level). */
+const parentOf = (path: string) => path.split("/").slice(0, -1).join("/");
+/** `name` in folder `dir`. */
+const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
+
 /** The tree for one target (key it by the target: it reads the list once per change set). */
-export function FileTree({ target, onPick, active, note }: Props) {
+export function FileTree({ target, onPick, active, note, actions }: Props) {
   const { t } = useTranslation();
   const status = useApp((s) => s.git[targetKey(target)]);
   const codes = useMemo(
@@ -39,6 +66,12 @@ export function FileTree({ target, onPick, active, note }: Props) {
   const [files, setFiles] = useState<string[] | null | undefined>(undefined);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; path: string; folder: boolean } | null>(
+    null,
+  );
+  // Folders made here stay visible while empty (git only lists files).
+  const [dirs, setDirs] = useState<string[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -53,7 +86,66 @@ export function FileTree({ target, onPick, active, note }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [changed]);
 
-  const tree = useMemo(() => buildTree(files ?? []), [files]);
+  const tree = useMemo(() => buildTree(files ?? [], dirs), [files, dirs]);
+
+  /** Starts typing a new file's or folder's name in `dir`, opening it. */
+  const startNew = (kind: "file" | "folder", dir: string) => {
+    setQuery("");
+    if (dir) setOpen((o) => new Set(o).add(dir));
+    setEditing({ kind, dir });
+  };
+
+  /** Finishes the name box: creates or renames, or cancels on null. */
+  async function finish(name: string | null) {
+    const was = editing;
+    setEditing(null);
+    if (!was || !actions || !name) return;
+    if (was.kind === "rename") {
+      const to = join(parentOf(was.path), name);
+      if (to !== was.path && (await actions.rename(was.path, to)))
+        setDirs((d) =>
+          d.map((x) =>
+            x === was.path || x.startsWith(`${was.path}/`) ? to + x.slice(was.path.length) : x,
+          ),
+        );
+      return;
+    }
+    const path = join(was.dir, name);
+    if ((await actions.create(path, was.kind === "folder")) && was.kind === "folder")
+      setDirs((d) => [...d, path]);
+  }
+
+  /** The name box, `depth` levels in. */
+  const nameBox = (key: string, depth: number, initial = "") => (
+    <NameBox
+      key={key}
+      depth={depth}
+      initial={initial}
+      label={t("ide.name")}
+      onDone={(n) => void finish(n)}
+    />
+  );
+
+  /** Opens the actions menu for a row at the pointer (or under its ⋯ button). */
+  const openMenu = (e: React.MouseEvent, path: string, folder: boolean) => {
+    if (!actions) return;
+    e.preventDefault();
+    const box = e.currentTarget.getBoundingClientRect();
+    setMenu({ x: e.clientX || box.left, y: e.clientY || box.bottom, path, folder });
+  };
+
+  /** The ⋯ button that opens a row's menu without a right-click. */
+  const moreButton = (path: string, folder: boolean) =>
+    actions && (
+      <button
+        type="button"
+        aria-label={t("ide.more", { name: path.split("/").pop() })}
+        onClick={(e) => openMenu(e, path, folder)}
+        className="hidden text-faint group-hover:inline hover:text-text focus:inline"
+      >
+        <DotsIcon width={12} height={12} />
+      </button>
+    );
 
   /** Opens or closes a folder. */
   const toggle = (path: string) =>
@@ -64,67 +156,89 @@ export function FileTree({ target, onPick, active, note }: Props) {
     });
 
   /** One file row; `label` is its name in the tree, its path in the filter. */
-  const fileRow = (path: string, label: string, depth: number) => (
-    <div
-      key={path}
-      className={cn(
-        "group flex items-center gap-1.5 rounded-[5px] pr-1.5 hover:bg-panel2",
-        path === active && "bg-panel2",
-      )}
-      style={{ paddingLeft: 6 + depth * 12 + 14 }}
-    >
-      <button
-        type="button"
-        onClick={() => onPick(path)}
-        className="flex min-w-0 flex-1 items-center gap-1.5 py-[2px] text-left"
-      >
-        <span className="flex-1 truncate">{label}</span>
-        {codes.get(path) && (
-          <span
-            className={cn(
-              "w-3 text-center text-[10.5px] font-semibold",
-              ["A", "U"].includes(codes.get(path)!) ? "text-green" : "text-amber",
-            )}
-          >
-            {codes.get(path)}
-          </span>
+  const fileRow = (path: string, label: string, depth: number) =>
+    editing?.kind === "rename" && editing.path === path ? (
+      nameBox(path, depth, label)
+    ) : (
+      <div
+        key={path}
+        onContextMenu={(e) => openMenu(e, path, false)}
+        className={cn(
+          "group flex items-center gap-1.5 rounded-[5px] pr-1.5 hover:bg-panel2",
+          path === active && "bg-panel2",
         )}
-      </button>
-      <button
-        type="button"
-        aria-label={`${t("changes.openFile")} ${path}`}
-        title={t("changes.openFile")}
-        onClick={() =>
-          void api.openProjectFile(target, path).catch((e) => useApp.setState({ error: e }))
-        }
-        className="hidden text-faint group-hover:inline hover:text-text"
+        style={{ paddingLeft: 6 + depth * 12 + 14 }}
       >
-        <OpenIcon width={12} height={12} />
-      </button>
-    </div>
-  );
+        <button
+          type="button"
+          onClick={() => onPick(path)}
+          className="flex min-w-0 flex-1 items-center gap-1.5 py-[2px] text-left"
+        >
+          <span className="flex-1 truncate">{label}</span>
+          {codes.get(path) && (
+            <span
+              className={cn(
+                "w-3 text-center text-[10.5px] font-semibold",
+                ["A", "U"].includes(codes.get(path)!) ? "text-green" : "text-amber",
+              )}
+            >
+              {codes.get(path)}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          aria-label={`${t("changes.openFile")} ${path}`}
+          title={t("changes.openFile")}
+          onClick={() =>
+            void api.openProjectFile(target, path).catch((e) => useApp.setState({ error: e }))
+          }
+          className="hidden text-faint group-hover:inline hover:text-text"
+        >
+          <OpenIcon width={12} height={12} />
+        </button>
+        {moreButton(path, false)}
+      </div>
+    );
 
   /** A folder's rows (and, when open, its children's). */
   const rows = (nodes: Node[], depth: number): React.ReactNode[] =>
     nodes.flatMap((n) =>
       n.children
         ? [
-            <button
-              key={n.path}
-              type="button"
-              aria-expanded={open.has(n.path)}
-              onClick={() => toggle(n.path)}
-              className="flex w-full items-center gap-1.5 rounded-[5px] py-[2px] text-left text-dim hover:bg-panel2"
-              style={{ paddingLeft: 6 + depth * 12 }}
-            >
-              <ChevronIcon
-                width={10}
-                height={10}
-                className={cn("flex-none text-faint", open.has(n.path) && "rotate-90")}
-              />
-              <span className="truncate">{n.name}</span>
-            </button>,
-            ...(open.has(n.path) ? rows(n.children, depth + 1) : []),
+            editing?.kind === "rename" && editing.path === n.path ? (
+              nameBox(n.path, depth, n.name)
+            ) : (
+              <div
+                key={n.path}
+                onContextMenu={(e) => openMenu(e, n.path, true)}
+                className="group flex items-center rounded-[5px] pr-1.5 hover:bg-panel2"
+              >
+                <button
+                  type="button"
+                  aria-expanded={open.has(n.path)}
+                  onClick={() => toggle(n.path)}
+                  className="flex min-w-0 flex-1 items-center gap-1.5 py-[2px] text-left text-dim"
+                  style={{ paddingLeft: 6 + depth * 12 }}
+                >
+                  <ChevronIcon
+                    width={10}
+                    height={10}
+                    className={cn("flex-none text-faint", open.has(n.path) && "rotate-90")}
+                  />
+                  <span className="truncate">{n.name}</span>
+                </button>
+                {moreButton(n.path, true)}
+              </div>
+            ),
+            ...(open.has(n.path)
+              ? [
+                  ...(editing && editing.kind !== "rename" && editing.dir === n.path
+                    ? [nameBox("new", depth + 1)]
+                    : []),
+                  ...rows(n.children, depth + 1),
+                ]
+              : []),
           ]
         : [fileRow(n.path, n.name, depth)],
     );
@@ -133,12 +247,32 @@ export function FileTree({ target, onPick, active, note }: Props) {
     return <p className="px-3.5 py-2 text-[12px] text-faint">{t("changes.filesNotRepo")}</p>;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={t("changes.filterFiles")}
-        className="mx-2.5 mb-2 rounded-[7px] border border-line2 bg-bg px-2 py-1 text-[12px] outline-none placeholder:text-faint"
-      />
+      <div className="mx-2.5 mb-2 flex items-center gap-1.5">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("changes.filterFiles")}
+          className="min-w-0 flex-1 rounded-[7px] border border-line2 bg-bg px-2 py-1 text-[12px] outline-none placeholder:text-faint"
+        />
+        {actions && (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={t("ide.new")}
+              className="rounded-[6px] p-1 text-faint hover:bg-panel2 hover:text-text"
+            >
+              <PlusIcon width={13} height={13} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
+              <DropdownMenuItem onSelect={() => startNew("file", "")}>
+                {t("ide.newFile")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => startNew("folder", "")}>
+                {t("ide.newFolder")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 text-[12.5px]">
         {files === undefined ? (
           <p className="px-2 text-[12px] text-faint">{t("chat.mention.loading")}</p>
@@ -147,13 +281,91 @@ export function FileTree({ target, onPick, active, note }: Props) {
             .slice(0, MAX_ROWS)
             .map((p) => fileRow(p, p, 0))
         ) : (
-          rows(tree, 0)
+          <>
+            {editing && editing.kind !== "rename" && editing.dir === "" && nameBox("new", 0)}
+            {rows(tree, 0)}
+          </>
         )}
       </div>
+      {menu && actions && (
+        <DropdownMenu open onOpenChange={(o) => !o && setMenu(null)}>
+          <DropdownMenuTrigger asChild>
+            <span aria-hidden className="fixed h-0 w-0" style={{ left: menu.x, top: menu.y }} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" onCloseAutoFocus={(e) => e.preventDefault()}>
+            <DropdownMenuItem
+              onSelect={() => startNew("file", menu.folder ? menu.path : parentOf(menu.path))}
+            >
+              {t("ide.newFile")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => startNew("folder", menu.folder ? menu.path : parentOf(menu.path))}
+            >
+              {t("ide.newFolder")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setEditing({ kind: "rename", path: menu.path })}>
+              {t("ide.rename")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(menu.path)}>
+              {t("ide.copyPath")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => actions.trash(menu.path, menu.folder)}
+              className="text-red"
+            >
+              {t("ide.trash", { context: isWindows ? "win" : undefined })}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       {note}
       <p className="border-t border-line px-3 py-2 text-[11.5px] text-faint">
         {t("changes.fileCount", { count: files?.length ?? 0 })}
       </p>
+    </div>
+  );
+}
+
+/** Props: how deep the box sits, the name to start from, its label, and what happens on Enter (the name) or Esc / leaving it (null). */
+type NameBoxProps = {
+  depth: number;
+  initial: string;
+  label: string;
+  onDone: (name: string | null) => void;
+};
+
+/** The box a new or changed name is typed in, in place of a tree row. */
+function NameBox({ depth, initial, label, onDone }: NameBoxProps) {
+  const [value, setValue] = useState(initial);
+  // Enter and then blur would finish twice: only the first counts.
+  const done = useRef(false);
+  const end = (name: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(name);
+  };
+  return (
+    <div className="py-[1px] pr-1.5" style={{ paddingLeft: 6 + depth * 12 + 14 }}>
+      <input
+        autoFocus
+        aria-label={label}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onFocus={(e) =>
+          e.currentTarget.setSelectionRange(
+            0,
+            value.lastIndexOf(".") > 0 ? value.lastIndexOf(".") : value.length,
+          )
+        }
+        onKeyDown={(e) => {
+          if (e.key === "Enter") end(value.trim() || null);
+          if (e.key === "Escape") end(null);
+        }}
+        onBlur={() => end(null)}
+        className="w-full rounded-[4px] border border-amber bg-bg px-1.5 text-[12.5px] outline-none"
+      />
     </div>
   );
 }

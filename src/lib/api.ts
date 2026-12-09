@@ -534,6 +534,35 @@ export const readProjectFile = (
   path: string,
 ) => call<string>("read_project_file", { ...target, path });
 /** Saves text over an existing project file. */
+/** Creates an empty file, or a folder, at `path` (never over an existing one). */
+export const createProjectFile = (
+  target: { sessionId: string } | { projectId: string },
+  path: string,
+  folder: boolean,
+) => call<void>("create_project_file", { ...target, path, folder });
+
+/** Renames or moves a file or folder inside the project. */
+export const renameProjectFile = (
+  target: { sessionId: string } | { projectId: string },
+  from: string,
+  to: string,
+) => call<void>("rename_project_file", { ...target, from, to });
+
+/** Moves a file or folder to the system Trash / Recycle Bin. */
+export const trashProjectFile = (
+  target: { sessionId: string } | { projectId: string },
+  path: string,
+) => call<void>("trash_project_file", { ...target, path });
+
+/** One line a search matched. */
+export type SearchMatch = { path: string; line: number; text: string };
+
+/** Lines containing `query` (any case) in the project's files; null if not a repository. */
+export const searchProject = (
+  target: { sessionId: string } | { projectId: string },
+  query: string,
+) => call<SearchMatch[] | null>("search_project", { ...target, query });
+
 export const writeProjectFile = (
   target: { sessionId: string } | { projectId: string },
   path: string,

@@ -21,3 +21,12 @@ test("git status codes become one letter", () => {
   expect(statusLetter("UU")).toBe("U");
   expect(statusLetter(" D")).toBe("D");
 });
+
+test("empty folders the user just made show as folders", () => {
+  const tree = buildTree(["src/a.ts"], ["lib", "src/new"]);
+  expect(tree.map((n) => [n.name, !!n.children])).toEqual([
+    ["lib", true],
+    ["src", true],
+  ]);
+  expect(tree[1].children?.map((n) => n.name)).toEqual(["new", "a.ts"]);
+});

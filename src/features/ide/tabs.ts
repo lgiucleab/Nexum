@@ -23,6 +23,22 @@ export function closeTab(t: Tabs, path: string): Tabs {
   return { list, active };
 }
 
+/** Whether `path` is `root` or inside the folder `root`. */
+const under = (path: string, root: string) => path === root || path.startsWith(`${root}/`);
+
+/** `from` (a file or a folder) was renamed to `to`: its open tabs follow. */
+export function movePath(t: Tabs, from: string, to: string): Tabs {
+  const move = (p: string) => (under(p, from) ? to + p.slice(from.length) : p);
+  return {
+    list: t.list.map((x) => ({ ...x, path: move(x.path) })),
+    active: t.active && move(t.active),
+  };
+}
+
+/** `path` (a file or a folder) went to the Trash: its tabs close. */
+export const dropPath = (t: Tabs, path: string) =>
+  t.list.filter((x) => under(x.path, path)).reduce((acc, x) => closeTab(acc, x.path), t);
+
 /** Changes one tab. */
 function update(t: Tabs, path: string, change: (x: Tab) => Tab): Tabs {
   return { ...t, list: t.list.map((x) => (x.path === path ? change(x) : x)) };

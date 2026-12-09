@@ -1,7 +1,8 @@
 /**
  * The IDE view's editor: one Monaco editor that shows the active tab's text.
  * Each open file gets its own Monaco model (so undo history is per file);
- * the language comes from the file name. ⌘S / Ctrl+S calls `onSave`.
+ * the language comes from the file name. ⌘S / Ctrl+S calls `onSave`; a new
+ * `goto` moves the cursor to that line.
  */
 import { useEffect, useRef, useState } from "react";
 import type * as Monaco from "monaco-editor";
@@ -13,10 +14,11 @@ type Props = {
   text: string;
   onChange: (text: string) => void;
   onSave: () => void;
+  goto?: { line: number };
 };
 
 /** The editor (blank until Monaco has loaded). */
-export function CodeEditor({ scope, path, text, onChange, onSave }: Props) {
+export function CodeEditor({ scope, path, text, onChange, onSave, goto }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<{
     m: typeof Monaco;
@@ -58,6 +60,14 @@ export function CodeEditor({ scope, path, text, onChange, onSave }: Props) {
     if (model.getValue() !== text) model.setValue(text);
     if (api.editor.getModel() !== model) api.editor.setModel(model);
   }, [api, scope, path, text]);
+
+  // A search result was clicked: show its line (each click is a new object).
+  useEffect(() => {
+    if (!api || !goto) return;
+    api.editor.revealLineInCenter(goto.line);
+    api.editor.setPosition({ lineNumber: goto.line, column: 1 });
+    api.editor.focus();
+  }, [api, goto]);
 
   // Models of this scope go when the view does.
   useEffect(

@@ -2,22 +2,44 @@
  * A session's IDE view: its folder's files (left), an editor with tabs
  * (centre), and a dock with a shell in that folder and a preview of a
  * localhost address (bottom). The agent keeps working while it is open; its
- * changes reload clean tabs and ask about tabs with unsaved edits.
+ * changes reload clean tabs and ask about tabs with unsaved edits. The left
+ * side switches between the file tree (with create, rename and Trash) and a
+ * search across files; the dock's height is dragged and remembered.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RefreshIcon, OpenIcon, XIcon } from "../../components/icons";
 import * as api from "../../lib/api";
 import type { ApiError, Session } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { targetKey, useApp } from "../../stores/app";
-import { FileTree } from "../changes/FileTree";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "../../components/ui/dialog";
+import { isWindows } from "../../lib/platform";
+import { FileTree, type TreeActions } from "../changes/FileTree";
 import { buildTranscript, sessionLine } from "../chat/transcript";
 import { TerminalView } from "../terminals/TerminalView";
 import { terminals } from "../terminals/registry";
 import { CodeEditor } from "./CodeEditor";
 import { NO_TABS, useIde } from "./store";
-import { closeTab, edit, keepMine, loadTheirs, openTab, saved, sync, type Tabs } from "./tabs";
+import { SearchPanel } from "./SearchPanel";
+import {
+  closeTab,
+  dropPath,
+  edit,
+  keepMine,
+  loadTheirs,
+  movePath,
+  openTab,
+  saved,
+  sync,
+  type Tabs,
+} from "./tabs";
 import { localUrl } from "./urls";
 
 /** Shows a failed file call in the app's error bar. */
@@ -36,6 +58,12 @@ export function IdeView({ session }: { session: Session }) {
   // A permission card lives in the chat, which this view hides.
   const events = useApp((s) => s.events[id]);
   const waiting = useMemo(() => sessionLine(buildTranscript(events ?? [])), [events]);
+  const [side, setSide] = useState<"files" | "search">("files");
+  const [goto, setGoto] = useState<{ path: string; line: number } | null>(null);
+  const [trashing, setTrashing] = useState<{ path: string; folder: boolean } | null>(null);
+  /** Re-reads git status, which refreshes the tree. */
+  const refresh = () => void useApp.getState().refreshGit(target);
+  const trashWord = { context: isWindows ? "win" : undefined };
 
   // The shell, and the dev server address it prints. Watch first, so no output is missed.
   useEffect(() => {
@@ -107,6 +135,43 @@ export function IdeView({ session }: { session: Session }) {
     }
   }
 
+  const actions: TreeActions = {
+    async create(path, folder) {
+      try {
+        await api.createProjectFile(target, path, folder);
+        refresh();
+        if (!folder) await open(path);
+        return true;
+      } catch (e) {
+        report(e);
+        return false;
+      }
+    },
+    async rename(from, to) {
+      try {
+        await api.renameProjectFile(target, from, to);
+        change((t) => movePath(t, from, to));
+        refresh();
+        return true;
+      } catch (e) {
+        report(e);
+        return false;
+      }
+    },
+    trash: (path, folder) => setTrashing({ path, folder }),
+  };
+
+  /** Moves the file or folder the dialog asked about to the Trash. */
+  async function trash(path: string) {
+    try {
+      await api.trashProjectFile(target, path);
+      change((t) => dropPath(t, path));
+      refresh();
+    } catch (e) {
+      report(e);
+    }
+  }
+
   /** Saves the active tab. */
   async function save() {
     if (!tab) return;
@@ -122,13 +187,62 @@ export function IdeView({ session }: { session: Session }) {
   return (
     <div className="flex min-h-0 flex-1">
       <aside className="flex w-[220px] flex-none flex-col border-r border-line bg-panel pt-2">
-        <FileTree
-          key={targetKey(target)}
-          target={target}
-          active={tabs.active}
-          onPick={(p) => void open(p)}
-        />
+        <div role="tablist" className="mx-2.5 mb-2 flex gap-1 text-[11.5px]">
+          {(["files", "search"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={side === k}
+              onClick={() => setSide(k)}
+              className={cn(
+                "rounded-[5px] px-2.5",
+                side === k ? "bg-panel2 text-text" : "text-dim hover:text-text",
+              )}
+            >
+              {t(`ide.${k}`)}
+            </button>
+          ))}
+        </div>
+        {side === "files" ? (
+          <FileTree
+            key={targetKey(target)}
+            target={target}
+            active={tabs.active}
+            onPick={(p) => void open(p)}
+            actions={actions}
+          />
+        ) : (
+          <SearchPanel
+            key={id}
+            target={target}
+            onPick={(path, line) => void open(path).then(() => setGoto({ path, line }))}
+          />
+        )}
       </aside>
+      <Dialog open={!!trashing} onOpenChange={(o) => !o && setTrashing(null)}>
+        <DialogContent>
+          <DialogTitle>
+            {t("ide.trashTitle", { ...trashWord, name: trashing?.path.split("/").pop() })}
+          </DialogTitle>
+          <DialogDescription>{t("ide.trashText", trashWord)}</DialogDescription>
+          <div className="flex justify-end gap-2">
+            <DialogClose className="rounded-[7px] border border-line2 bg-panel2 px-3 py-1 text-[12px]">
+              {t("ide.cancel")}
+            </DialogClose>
+            <button
+              type="button"
+              onClick={() => {
+                if (trashing) void trash(trashing.path);
+                setTrashing(null);
+              }}
+              className="rounded-[7px] bg-red px-3 py-1 text-[12px] font-semibold text-bg"
+            >
+              {t("ide.trash", trashWord)}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <div className="flex min-w-0 flex-1 flex-col">
         <div
           role="tablist"
@@ -211,6 +325,7 @@ export function IdeView({ session }: { session: Session }) {
             text={tab.text}
             onChange={(text) => change((t) => edit(t, tab.path, text))}
             onSave={() => void save()}
+            goto={goto?.path === tab.path ? goto : undefined}
           />
         ) : (
           <p className="grid flex-1 place-items-center text-[12px] text-faint">{t("ide.empty")}</p>
@@ -221,9 +336,20 @@ export function IdeView({ session }: { session: Session }) {
   );
 }
 
+/** Where the dock's height is kept, per device. */
+const DOCK_KEY = "nexum.ide.dock";
+
 /** The bottom dock: the shell and the preview, side by side when wide, as tabs when narrow. */
 function Dock({ sessionId, termKey }: { sessionId: string; termKey: string }) {
   const { t } = useTranslation();
+  const [height, setHeight] = useState(() => Number(localStorage.getItem(DOCK_KEY)) || 220);
+  /** Sets and remembers the height, kept between 80 px and 70% of the window. */
+  const resize = (h: number) => {
+    const v = Math.round(Math.min(Math.max(h, 80), window.innerHeight * 0.7));
+    setHeight(v);
+    localStorage.setItem(DOCK_KEY, String(v));
+  };
+  const drag = useRef<{ y: number; h: number } | null>(null);
   const [show, setShow] = useState<"terminal" | "preview">("terminal");
   const url = useIde((s) => s.url[sessionId] ?? "");
   const [typed, setTyped] = useState<string | null>(null);
@@ -247,7 +373,27 @@ function Dock({ sessionId, termKey }: { sessionId: string; termKey: string }) {
   );
 
   return (
-    <div className="@container flex h-[220px] flex-none flex-col border-t border-line">
+    <div className="@container flex flex-none flex-col border-t border-line" style={{ height }}>
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label={t("ide.resize")}
+        aria-valuenow={height}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowUp") resize(height + 20);
+          if (e.key === "ArrowDown") resize(height - 20);
+        }}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { y: e.clientY, h: height };
+        }}
+        onPointerMove={(e) => drag.current && resize(drag.current.h + drag.current.y - e.clientY)}
+        onPointerUp={() => (drag.current = null)}
+        className="flex h-[7px] flex-none cursor-row-resize items-center justify-center border-b border-line outline-none focus-visible:bg-panel2"
+      >
+        <span className="h-[3px] w-9 rounded-full bg-line2" />
+      </div>
       <div role="tablist" className="flex gap-1 border-b border-line px-2 py-1 text-[11.5px]">
         {tabButton("terminal")}
         {tabButton("preview")}
