@@ -16,6 +16,15 @@ No habla con ningún proveedor de modelos por su cuenta. Lanza las CLI oficiales
 4. macOS, Windows y Linux.
 5. Interfaz en inglés y español.
 
+## Instalar
+
+Descarga el instalador para tu sistema desde la [página de versiones](https://github.com/lgiucleab/Nexum/releases/latest): `.dmg` para macOS, `.msi` o `.exe` para Windows, `.AppImage` o `.deb` para Linux. Después Nexum se actualiza solo: cuando sale una versión nueva, un aviso ofrece «Reiniciar para actualizar».
+
+Las primeras versiones aún no están firmadas, así que la primera vez hace falta un paso más:
+
+- **macOS:** clic derecho sobre Nexum en Aplicaciones, elige **Abrir** y luego **Abrir** otra vez.
+- **Windows:** si SmartScreen dice «Windows protegió su PC», pulsa **Más información** y luego **Ejecutar de todas formas**.
+
 ## Compilar desde el código
 
 Requisitos: [Rust](https://rustup.rs) (stable), [bun](https://bun.sh) y los [requisitos de Tauri 2](https://tauri.app/start/prerequisites/) de tu sistema.

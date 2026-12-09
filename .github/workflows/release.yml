@@ -1,6 +1,9 @@
-# Release: on a v* tag, build installers for macOS, Windows and Linux and
-# attach them to a draft GitHub release. Unsigned for now; signing
-# certificates will come from GitHub Secrets.
+# Release: on a v* tag, check the tag matches the app version, build
+# installers and signed update files for macOS, Windows and Linux, and attach
+# them to a draft GitHub release. The update files come from
+# src-tauri/tauri.release.conf.json, merged over the base config. Publishing
+# the draft (by hand) is what makes it visible to installed copies' updater. Code signing switches on per OS once
+# its secrets exist (see docs/RELEASING.md); until then installers are unsigned.
 name: Release
 
 on:
@@ -26,6 +29,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+      - name: Tag matches the app version
+        run: bun scripts/check-version.ts "${{ github.ref_name }}"
       - uses: dtolnay/rust-toolchain@stable
         with:
           # A universal macOS build needs both Apple targets.
@@ -34,12 +39,44 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - run: bun install --frozen-lockfile
-      - uses: tauri-apps/tauri-action@v0
+      # Secrets can't be used in `if:` directly; this step turns "is the Apple
+      # certificate set?" into an output. An empty certificate would fail the build.
+      - name: Is macOS signing set up?
+        id: apple
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+        run: echo "signed=$([ -n "$APPLE_CERTIFICATE" ] && [ "$RUNNER_OS" = macOS ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: Build (unsigned)
+        if: steps.apple.outputs.signed != 'true'
+        uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Nexum ${{ github.ref_name }}
           releaseDraft: true
-          prerelease: true
-          args: ${{ matrix.args }}
+          # GitHub's "latest release" link (the updater's feed) skips prereleases.
+          prerelease: false
+          args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
+      - name: Build (signed and notarized macOS)
+        if: steps.apple.outputs.signed == 'true'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Nexum ${{ github.ref_name }}
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json

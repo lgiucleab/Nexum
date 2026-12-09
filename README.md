@@ -16,6 +16,15 @@ It does not talk to any model provider itself. It launches the official CLIs you
 4. macOS, Windows and Linux.
 5. English and Spanish interface.
 
+## Install
+
+Download the installer for your system from the [Releases page](https://github.com/lgiucleab/Nexum/releases/latest): `.dmg` for macOS, `.msi` or `.exe` for Windows, `.AppImage` or `.deb` for Linux. Nexum then updates itself: when a new version is out, a banner offers "Restart to update".
+
+Early builds are not code-signed yet, so the first open needs one extra step:
+
+- **macOS:** right-click Nexum in Applications, choose **Open**, then **Open** again.
+- **Windows:** if SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**.
+
 ## Build from source
 
 Requirements: [Rust](https://rustup.rs) (stable), [bun](https://bun.sh), and the [Tauri 2 prerequisites](https://tauri.app/start/prerequisites/) for your OS.
