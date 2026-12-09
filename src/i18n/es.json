@@ -667,7 +667,8 @@
     "stopBoth": "Detener los dos",
     "close": "Cerrar comparación",
     "hint": "Envía el mismo mensaje a los dos chats",
-    "same": "Elige dos cuentas distintas"
+    "same": "Elige dos cuentas distintas",
+    "needTwo": "Necesita dos cuentas de Claude con sesión iniciada"
   },
   "shared": {
     "menu": "Compartir configuración…",

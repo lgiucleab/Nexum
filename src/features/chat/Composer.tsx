@@ -246,7 +246,7 @@ export function Composer(p: ComposerProps) {
         })}
         className="w-full resize-none bg-transparent px-0.5 pt-1 pb-2 outline-none placeholder:text-faint"
       />
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
         {p.isDraft && (
           <OptionPill
             label={p.account?.name ?? t("chat.pickAccount")}
@@ -373,7 +373,7 @@ function WorktreePill({ on, disabled, onToggle }: NonNullable<ComposerProps["wor
       disabled={disabled}
       onClick={onToggle}
       className={cn(
-        "flex items-center gap-1 rounded-md px-2 py-0.5 text-[11.5px] disabled:opacity-50",
+        "flex items-center gap-1 rounded-md px-2 py-0.5 text-[11.5px] whitespace-nowrap disabled:opacity-50",
         on ? "bg-amber-bg text-amber" : "bg-panel2 text-dim hover:text-text",
       )}
     >

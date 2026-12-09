@@ -24,7 +24,7 @@ import { ChatHeader } from "./ChatHeader";
 import { Composer, type Options } from "./Composer";
 import { ChatTranscript } from "./ChatTranscript";
 import { ContinueHere } from "./ContinueHere";
-import { CompareDialog } from "../compare/CompareDialog";
+import { CompareButton, CompareDialog } from "../compare/CompareDialog";
 import { HandedOffNote, HandOffMenu } from "./HandOff";
 import { buildTranscript, contextUse } from "./transcript";
 
@@ -149,13 +149,7 @@ export function ChatView({ content, compact }: Props) {
             projectId && (
               <>
                 {session && <HandOffMenu session={session} />}
-                <button
-                  type="button"
-                  onClick={() => setComparing(true)}
-                  className="rounded-[7px] border border-line2 bg-panel2 px-2.5 py-0.5 text-[12px]"
-                >
-                  {t("compare.button")}
-                </button>
+                <CompareButton onOpen={() => setComparing(true)} />
               </>
             )
           }

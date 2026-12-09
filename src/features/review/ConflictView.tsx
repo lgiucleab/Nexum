@@ -79,7 +79,7 @@ export function ConflictView({ conflict, ours, theirs, busy, onResolve }: Props)
               ? [...s.lines.slice(0, i === 0 ? 0 : CONTEXT), "…", ...s.lines.slice(-CONTEXT)]
               : s.lines;
           return (
-            <pre key={i} className="px-3 whitespace-pre-wrap break-all text-faint">
+            <pre key={i} className="px-3 wrap-break-word whitespace-pre-wrap text-faint">
               {lines.join("\n")}
             </pre>
           );
@@ -105,7 +105,9 @@ export function ConflictView({ conflict, ours, theirs, busy, onResolve }: Props)
                   <div className="border-b border-line px-3 py-0.5 font-sans text-[11px] text-faint">
                     {label}
                   </div>
-                  <pre className={cn("min-h-6 px-3 py-1 whitespace-pre-wrap break-all", tint)}>
+                  <pre
+                    className={cn("min-h-6 px-3 py-1 wrap-break-word whitespace-pre-wrap", tint)}
+                  >
                     {lines.join("\n")}
                   </pre>
                 </div>

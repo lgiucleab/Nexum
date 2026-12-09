@@ -5,7 +5,8 @@ import "../../i18n";
 import type { Account, Session } from "../../lib/api";
 import { useApp } from "../../stores/app";
 import { CompareBar } from "./CompareBar";
-import { CompareDialog } from "./CompareDialog";
+import { CompareButton, CompareDialog } from "./CompareDialog";
+import { TooltipProvider } from "../../components/ui/tooltip";
 
 const acc = (id: string, name: string): Account => ({
   id,
@@ -66,4 +67,30 @@ test("with one account the dialog says a second one is needed", () => {
   render(<CompareDialog projectId="p1" accountId="a1" onClose={() => {}} />);
   expect(screen.getByText("Pick two different accounts")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+});
+
+test("the Compare button needs two usable accounts, and says so when greyed out", async () => {
+  const opened: number[] = [];
+  const view = render(
+    <TooltipProvider>
+      <CompareButton onOpen={() => opened.push(1)} />
+    </TooltipProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+  expect(opened).toEqual([1]);
+  view.unmount();
+  useApp.setState({ accounts: [acc("a1", "Work")] });
+  render(
+    <TooltipProvider>
+      <CompareButton onOpen={() => opened.push(2)} />
+    </TooltipProvider>,
+  );
+  const button = screen.getByRole("button", { name: "Compare" });
+  expect(button).toHaveAttribute("aria-disabled", "true");
+  fireEvent.focus(button);
+  expect(
+    (await screen.findAllByText("Needs two signed-in Claude accounts")).length,
+  ).toBeGreaterThan(0);
+  fireEvent.click(button);
+  expect(opened).toEqual([1]);
 });

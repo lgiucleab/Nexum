@@ -667,7 +667,8 @@
     "stopBoth": "Stop both",
     "close": "Close compare",
     "hint": "Sends the same message to both chats",
-    "same": "Pick two different accounts"
+    "same": "Pick two different accounts",
+    "needTwo": "Needs two signed-in Claude accounts"
   },
   "shared": {
     "menu": "Share config…",
