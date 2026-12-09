@@ -955,3 +955,30 @@ test("a saved command that exits notifies with its exit code; a closed shell doe
   expect(calls.notify[0][1]).toContain("bun run test");
   expect(calls.notify[0][1]).toContain("1");
 });
+
+test("a turn that fails right after a limit is reached sends one notification, not two", async () => {
+  await liveS1();
+  channels[0].onmessage({
+    type: "usage",
+    five_hour_pct: 100,
+    five_hour_resets_at: "1900000000",
+    seven_day_pct: 10,
+    seven_day_resets_at: null,
+  });
+  channels[0].onmessage({ type: "turn_end", cost_usd: null, is_error: true });
+  expect(calls.notify).toHaveLength(1);
+});
+
+test("a permission request whose turn ended before the delay doesn't notify", async () => {
+  await liveS1();
+  vi.useFakeTimers();
+  try {
+    channels[0].onmessage({ type: "permission_request", id: "r1", tool: "Bash", input: {} });
+    channels[0].onmessage({ type: "turn_end", cost_usd: null, is_error: false });
+    delete calls.notify; // the "Reply ready" one
+    await vi.advanceTimersByTimeAsync(2000);
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(calls.notify).toBeUndefined();
+});

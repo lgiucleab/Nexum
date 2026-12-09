@@ -487,6 +487,8 @@ export const useApp = create<State & Actions>()((set, get) => {
 
   /** Limit windows already reported, so each is reported once. */
   const limitsSeen = new Set<string>();
+  /** Sessions whose turn just hit a limit: their failed turn_end isn't reported again. */
+  const limitedSessions = new Set<string>();
 
   /** Sends the notifications a live event calls for. */
   function notifyFor(sessionId: string, event: AgentEvent) {
@@ -497,10 +499,21 @@ export const useApp = create<State & Actions>()((set, get) => {
       // Nexum answers "Always allow" requests itself right after; only an
       // unanswered one is worth interrupting for.
       setTimeout(() => {
-        const answered = (get().events[sessionId] ?? []).some(
-          (t) => t.event.type === "permission_answered" && t.event.id === event.id,
+        if (!findSession(get(), sessionId)) return; // deleted meanwhile
+        const list = get().events[sessionId] ?? [];
+        const at = list.findIndex(
+          (t) => t.event.type === "permission_request" && t.event.id === event.id,
         );
-        if (!answered)
+        // Answered, or the turn ended (Stop, exit): nothing is waiting any more.
+        const settled = list
+          .slice(at + 1)
+          .some(
+            (t) =>
+              (t.event.type === "permission_answered" && t.event.id === event.id) ||
+              t.event.type === "turn_end" ||
+              t.event.type === "exited",
+          );
+        if (!settled)
           notify(
             "permission",
             i18n.t("notify.permissionTitle", { account }),
@@ -508,11 +521,14 @@ export const useApp = create<State & Actions>()((set, get) => {
           );
       }, 1500);
     } else if (event.type === "turn_end") {
-      if (event.is_error)
+      // A turn cut short by a limit was already announced by "Limit reached".
+      const limited = limitedSessions.delete(sessionId);
+      if (!event.is_error) notify("reply", i18n.t("queue.replyReady"), session.title);
+      else if (!limited)
         notify("failure", i18n.t("notify.failedTitle", { account }), session.title);
-      else notify("reply", i18n.t("queue.replyReady"), session.title);
     } else if (event.type === "usage") {
       for (const r of limitsReached(session.accountId, event, limitsSeen)) {
+        limitedSessions.add(sessionId);
         const limit = i18n.t(`notify.${r.window}`);
         const time = r.resetsAt
           ? new Date(r.resetsAt).toLocaleString(i18n.language, {

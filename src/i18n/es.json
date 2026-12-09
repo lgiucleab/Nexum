@@ -705,7 +705,7 @@
     "queuedHint": "Salió un prompt que esperaba al reinicio de un límite.",
     "onlyUnfocused": "Solo cuando Nexum no está delante",
     "onlyUnfocusedHint": "Silencio mientras miras la app.",
-    "clickNote": "Al pulsar una notificación, Nexum pasa al frente.",
+    "clickNote": "En macOS, al pulsar una notificación, Nexum pasa al frente.",
     "close": "Cerrar"
   }
 }

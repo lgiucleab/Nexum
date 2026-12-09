@@ -62,7 +62,12 @@ export function limitsReached(accountId: string, usage: UsageInfo, seen: Set<str
   const out: Reached[] = [];
   for (const w of windows) {
     const key = `${accountId}:${w.window}:${w.resetsAt}`;
-    if ((w.pct ?? 0) < 100 || seen.has(key)) continue;
+    // Below 100% forgets it, so a window with no reset time can report again.
+    if ((w.pct ?? 0) < 100) {
+      seen.delete(key);
+      continue;
+    }
+    if (seen.has(key)) continue;
     seen.add(key);
     out.push({ window: w.window, resetsAt: w.resetsAt });
   }

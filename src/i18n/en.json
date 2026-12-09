@@ -705,7 +705,7 @@
     "queuedHint": "A prompt waiting for a limit reset went out.",
     "onlyUnfocused": "Only when Nexum isn't in front",
     "onlyUnfocusedHint": "Stay quiet while you're looking at the app.",
-    "clickNote": "Clicking a notification brings Nexum forward.",
+    "clickNote": "On macOS, clicking a notification brings Nexum forward.",
     "close": "Close"
   }
 }

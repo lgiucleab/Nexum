@@ -42,3 +42,17 @@ test("a limit is reported once per window, again after it resets", () => {
     { window: "sevenDay", resetsAt: "w1" },
   ]);
 });
+
+test("a limit with no reset time reports again after it drops below 100%", () => {
+  const seen = new Set<string>();
+  const u = (pct: number) => ({
+    five_hour_pct: pct,
+    five_hour_resets_at: null,
+    seven_day_pct: null,
+    seven_day_resets_at: null,
+  });
+  expect(limitsReached("a1", u(100), seen)).toHaveLength(1);
+  expect(limitsReached("a1", u(100), seen)).toHaveLength(0);
+  expect(limitsReached("a1", u(20), seen)).toHaveLength(0);
+  expect(limitsReached("a1", u(100), seen)).toHaveLength(1);
+});
