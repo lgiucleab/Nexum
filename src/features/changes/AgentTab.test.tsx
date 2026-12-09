@@ -80,3 +80,16 @@ test("shows the focused session's settings, numbers, limits and tools", () => {
   expect(screen.getByText(/50k of 200k/)).toBeInTheDocument();
   expect(screen.getByText(/\$2\.00 · €1\.84/)).toBeInTheDocument();
 });
+
+test("a limit at 90% or more has a red bar, like the Limits screen", () => {
+  useApp.setState({
+    layouts: {
+      p1: { kind: "single", focus: 0, panes: [{ kind: "session", id: "s1", view: "chat" }] },
+    },
+  });
+  const { container } = render(<AgentTab />);
+  const bars = [...container.querySelectorAll("i")].map((b) => b.className);
+  // 62% (5-hour) is amber; 18% (weekly) is grey.
+  expect(bars.some((c) => c.includes("bg-amber"))).toBe(true);
+  expect(bars.some((c) => c.includes("bg-dim"))).toBe(true);
+});

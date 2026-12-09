@@ -31,6 +31,8 @@ export type WindowState = {
   safe: boolean;
   /** At the last pace it would already have run out by now (no newer reading says). */
   likelyOut: boolean;
+  /** The last reading says 100% and the window hasn't reset: used up now. */
+  out: boolean;
 };
 
 /**
@@ -46,10 +48,11 @@ export function windowState(snaps: UsageSnapshot[], key: WindowKey, now: number)
   });
   const last = points[points.length - 1];
   const none = { runsOutAt: null, safe: false, likelyOut: false };
-  if (!last) return { pct: null, used: null, resetsAt: null, stale: false, ...none };
+  if (!last) return { pct: null, used: null, resetsAt: null, stale: false, out: false, ...none };
   const stale = last.resetsAt != null && last.resetsAt <= now;
-  const base = { pct: last.pct, used: stale ? 0 : last.pct, resetsAt: last.resetsAt, stale };
-  if (stale || last.resetsAt == null) return { ...base, ...none };
+  const out = !stale && last.pct >= 100;
+  const base = { pct: last.pct, used: stale ? 0 : last.pct, resetsAt: last.resetsAt, stale, out };
+  if (stale || out || last.resetsAt == null) return { ...base, ...none };
 
   const start = last.resetsAt - LENGTH[key];
   const inWindow = points.filter((p) => p.ts >= start);
@@ -66,6 +69,20 @@ export function windowState(snaps: UsageSnapshot[], key: WindowKey, now: number)
   return runsOut < last.resetsAt
     ? { ...base, ...none, runsOutAt: Math.round(runsOut) }
     : { ...base, ...none, safe: true };
+}
+
+/** The bar colour for a percent: grey, amber from 60, red from 90. */
+export function barColor(used: number): string {
+  if (used >= 90) return "bg-red";
+  if (used >= 60) return "bg-amber";
+  return "bg-dim";
+}
+
+/** An account's percent used for room: its fullest known window (a used-up
+ * weekly limit blocks it even when the 5-hour window is empty). */
+export function accountUsed(used: (number | null)[]): number | null {
+  const known = used.filter((u) => u != null);
+  return known.length ? Math.max(...known) : null;
 }
 
 /** How many accounts' worth of room is left, from each known `used` percent. */

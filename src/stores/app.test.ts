@@ -1001,3 +1001,10 @@ test("deleting a worktree stops the session's IDE shell, which would hold the fo
   await useApp.getState().deleteWorktree("s1");
   expect(term.killed).toContain("ide:s1");
 });
+
+test("opening a session from the sidebar leaves the Limits or Plugins screen", async () => {
+  await useApp.getState().load();
+  useApp.getState().setScreen("limits");
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  expect(useApp.getState().screen).toBe("work");
+});

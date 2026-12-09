@@ -759,7 +759,8 @@ export const useApp = create<State & Actions>()((set, get) => {
       const content = liveView(requested);
       const projectId = projectOf(get(), content);
       if (!projectId) return;
-      set({ activeProject: projectId });
+      // Opening something means showing it, whichever screen is up.
+      set({ activeProject: projectId, screen: "work" });
       const l = get().layouts[projectId] ?? EMPTY_LAYOUT;
       // Already on screen: focus it as it is (a CLI view stays a CLI view).
       const shown = l.panes.findIndex((p) => sameThing(p, content));

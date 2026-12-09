@@ -7,7 +7,9 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { ClientBadge } from "../../components/ClientBadge";
 import { contextUse } from "../chat/transcript";
-import { DEFAULT_RATE, RATE_KEY, parseRate } from "../limits/math";
+import { cn } from "../../lib/cn";
+import { money, percent } from "../../lib/numbers";
+import { DEFAULT_RATE, RATE_KEY, barColor, parseRate } from "../limits/math";
 import { findSession, panelTarget, targetKey, useApp } from "../../stores/app";
 import { sessionStats } from "./stats";
 
@@ -37,7 +39,10 @@ function Row(p: { label: string; value: React.ReactNode }) {
 function Bar({ pct }: { pct: number }) {
   return (
     <div className="my-[3px] h-[5px] overflow-hidden rounded-[3px] bg-line2">
-      <i className="block h-full bg-amber" style={{ width: `${Math.min(100, pct)}%` }} />
+      <i
+        className={cn("block h-full", barColor(pct))}
+        style={{ width: `${Math.min(100, pct)}%` }}
+      />
     </div>
   );
 }
@@ -47,7 +52,7 @@ const kTokens = (n: number) => `${Math.round(n / 1000)}k`;
 
 /** The tab, for the focused session; an empty state otherwise. */
 export function AgentTab() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const sessionId = useApp((s) => {
     const target = panelTarget(s);
     return target && "sessionId" in target ? target.sessionId : null;
@@ -118,7 +123,7 @@ export function AgentTab() {
           value={
             stats.costUsd == null
               ? "—"
-              : `$${stats.costUsd.toFixed(2)} · €${(stats.costUsd * rate).toFixed(2)}`
+              : `${money(stats.costUsd, "USD", i18n.language)} · ${money(stats.costUsd * rate, "EUR", i18n.language)}`
           }
         />
         <Row label={t("agent.files")} value={stats.files} />
@@ -127,7 +132,7 @@ export function AgentTab() {
         {limits.length ? (
           limits.map(([k, pct]) => (
             <div key={k}>
-              <Row label={t(`agent.${k}`)} value={`${Math.round(pct)}%`} />
+              <Row label={t(`agent.${k}`)} value={percent(pct, i18n.language)} />
               <Bar pct={pct} />
             </div>
           ))
