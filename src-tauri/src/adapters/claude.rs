@@ -552,6 +552,12 @@ pub fn parse_line(line: &str) -> Vec<AgentEvent> {
                 events.push(AgentEvent::Error {
                     message: errors.join("\n"),
                 });
+            } else if v["is_error"].as_bool() == Some(true) {
+                // Otherwise a failed turn's `result` is its reason (an API error,
+                // a limit); on success it is the reply, already shown.
+                if let Some(text) = str_of(&v["result"]).filter(|t| !t.trim().is_empty()) {
+                    events.push(AgentEvent::Error { message: text });
+                }
             }
             // Context use: everything the model saw plus what it wrote in the
             // turn's last call, out of the largest window among the models used.
@@ -672,6 +678,23 @@ mod tests {
         ("perm_deny", PERM_DENY),
         ("resume_missing", RESUME_MISSING),
     ];
+
+    #[test]
+    fn a_failed_result_without_errors_explains_itself_with_its_text() {
+        let line = r#"{"type":"result","subtype":"success","is_error":true,"result":"Weekly limit reached","total_cost_usd":0}"#;
+        let events = parse_line(line);
+        assert!(
+            matches!(&events[0], AgentEvent::Error { message } if message == "Weekly limit reached"),
+            "{events:?}"
+        );
+        // A successful result's text is the reply, already shown: no error.
+        let ok = r#"{"type":"result","subtype":"success","is_error":false,"result":"Done"}"#;
+        assert!(
+            !parse_line(ok)
+                .iter()
+                .any(|e| matches!(e, AgentEvent::Error { .. }))
+        );
+    }
 
     #[test]
     fn result_errors_become_an_error_event() {

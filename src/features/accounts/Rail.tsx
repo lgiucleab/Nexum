@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { GaugeIcon, GearIcon, PlusIcon, PuzzleIcon } from "../../components/icons";
+import { CheckIcon, GaugeIcon, GearIcon, PlusIcon, PuzzleIcon } from "../../components/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,7 +30,7 @@ import { SignInDialog } from "./SignInDialog";
 
 /** The rail column. */
 export function Rail() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const accounts = useApp((s) => s.accounts);
   const status = useApp((s) => s.status);
   const usage = useApp((s) => s.usage);
@@ -159,8 +159,19 @@ export function Rail() {
         </Tip>
         <DropdownMenuContent side="right" align="end">
           <DropdownMenuLabel>{t("settings.language")}</DropdownMenuLabel>
-          <DropdownMenuItem onSelect={() => setLanguage("en")}>{t("settings.en")}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setLanguage("es")}>{t("settings.es")}</DropdownMenuItem>
+          {(["en", "es"] as const).map((lng) => (
+            <DropdownMenuItem
+              key={lng}
+              role="menuitemradio"
+              aria-checked={i18n.language === lng}
+              onSelect={() => setLanguage(lng)}
+            >
+              <span className="w-3">
+                {i18n.language === lng && <CheckIcon width={11} height={11} />}
+              </span>
+              {t(`settings.${lng}`)}
+            </DropdownMenuItem>
+          ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setSyncOpen(true)}>{t("sync.menu")}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setSharing(true)}>{t("shared.menu")}</DropdownMenuItem>

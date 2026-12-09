@@ -427,7 +427,8 @@
     "iRemovedIt": "I removed it",
     "disabledPill": "Disabled",
     "setupHintAsk": "Answer the questions in the terminal; keys and secrets stay in the CLI.",
-    "consentInstall": "Nexum will run this official install command in a terminal:"
+    "consentInstall": "Nexum will run this official install command in a terminal:",
+    "loading": "Loading…"
   },
   "sync": {
     "menu": "Sync…",
@@ -747,7 +748,7 @@
     "conflict": "The agent changed {{name}} while you had unsaved edits.",
     "loadTheirs": "Load theirs",
     "keepMine": "Keep mine",
-    "empty": "Pick a file to open it. ⌘S or Ctrl+S saves.",
+    "empty": "Pick a file to open it. {{key}} saves.",
     "terminal": "Terminal",
     "preview": "Preview",
     "url": "Preview address",

@@ -427,7 +427,8 @@
     "iRemovedIt": "Ya lo quité",
     "disabledPill": "Desactivado",
     "setupHintAsk": "Responde a las preguntas en el terminal; las claves y los secretos se quedan en la CLI.",
-    "consentInstall": "Nexum ejecutará este comando de instalación oficial en un terminal:"
+    "consentInstall": "Nexum ejecutará este comando de instalación oficial en un terminal:",
+    "loading": "Cargando…"
   },
   "sync": {
     "menu": "Sincronización…",
@@ -747,7 +748,7 @@
     "conflict": "El agente cambió {{name}} mientras tenías cambios sin guardar.",
     "loadTheirs": "Cargar los suyos",
     "keepMine": "Mantener los míos",
-    "empty": "Elige un archivo para abrirlo. ⌘S o Ctrl+S guarda.",
+    "empty": "Elige un archivo para abrirlo. {{key}} guarda.",
     "terminal": "Terminal",
     "preview": "Vista previa",
     "url": "Dirección de la vista previa",

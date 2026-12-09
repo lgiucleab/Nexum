@@ -217,6 +217,9 @@ export function PluginsScreen() {
                   {t("market.noCatalog", { client: clientName })}
                 </p>
               )}
+              {!m.page && m.busy && (
+                <p className="px-6 py-6 text-[12.5px] text-faint">{t("market.loading")}</p>
+              )}
               {m.page && (
                 <ItemGrid
                   page={m.page}

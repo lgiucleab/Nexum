@@ -266,3 +266,9 @@ test("an empty folder made in the tree goes away when it is trashed", async () =
   expect(calls.trash).toEqual([["lib"]]);
   expect(screen.queryByRole("button", { name: "lib" })).toBeNull();
 });
+
+test("the empty editor names only this computer's save shortcut", () => {
+  render(<IdeView session={session} />);
+  // jsdom isn't a Mac: Ctrl+S, without ⌘S.
+  expect(screen.getByText("Pick a file to open it. Ctrl+S saves.")).toBeInTheDocument();
+});

@@ -9,6 +9,7 @@ const { useApp, initialState } = await import("../../stores/app");
 const { TooltipProvider } = await import("../../components/ui/tooltip");
 const { Rail } = await import("./Rail");
 const { account } = await import("../panes/testing");
+const { default: en } = await import("../../i18n/en.json");
 
 beforeEach(() => useApp.setState({ ...initialState, accounts: [account] }));
 
@@ -25,4 +26,24 @@ test("account_without_login_shows_sign_in_here", async () => {
     ctrlKey: false,
   });
   expect(await screen.findByText("Sign in on this device…")).toBeInTheDocument();
+});
+
+test("the settings menu marks the language in use", async () => {
+  render(
+    <TooltipProvider>
+      <Rail />
+    </TooltipProvider>,
+  );
+  fireEvent.pointerDown(screen.getByRole("button", { name: en.settings.title }), {
+    button: 0,
+    ctrlKey: false,
+  });
+  expect(await screen.findByRole("menuitemradio", { name: en.settings.en })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  expect(screen.getByRole("menuitemradio", { name: en.settings.es })).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
 });
