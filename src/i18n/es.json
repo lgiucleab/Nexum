@@ -243,7 +243,8 @@
       "noCommands": "Los comandos aparecen tras el primer mensaje de esta cuenta.",
       "notRepo": "Los archivos aparecen aquí cuando el proyecto es un repositorio git.",
       "noMatch": "No hay coincidencias.",
-      "skill": "skill"
+      "skill": "skill",
+      "loading": "Cargando archivos…"
     }
   },
   "panes": {

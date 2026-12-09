@@ -150,3 +150,35 @@ test("/ without a command list says when commands appear; Esc closes the menu", 
   await userEvent.type(box, "{Escape}");
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 });
+
+test("while files load the menu says so, and Enter neither sends nor inserts", async () => {
+  let done: (f: string[]) => void = () => {};
+  const p = props({ files: () => new Promise((r) => (done = r)) });
+  render(<Composer {...p} />);
+  const box = screen.getByRole("textbox");
+  await userEvent.type(box, "@ma");
+  expect(screen.getByText(en.chat.mention.loading)).toBeInTheDocument();
+  await userEvent.type(box, "{Enter}");
+  expect(p.onSend).not.toHaveBeenCalled();
+  expect(box).toHaveValue("@ma");
+  done(["src/main.rs"]);
+  expect(await screen.findByRole("option", { name: "src/main.rs" })).toBeInTheDocument();
+});
+
+test("moving the caret into an @ word without typing still loads the files", async () => {
+  const files = vi.fn(async () => ["src/main.rs"]);
+  render(<Composer {...props({ files, initialText: "see @ma later" })} />);
+  const box = screen.getByRole("textbox") as HTMLTextAreaElement;
+  // No menu until the box has focus.
+  expect(screen.queryByText(en.chat.mention.files)).not.toBeInTheDocument();
+  box.focus();
+  box.setSelectionRange(7, 7);
+  fireEvent.select(box);
+  expect(await screen.findByRole("option", { name: "src/main.rs" })).toBeInTheDocument();
+});
+
+test("no / menu for accounts whose CLI doesn't report commands", async () => {
+  render(<Composer {...props({ commands: undefined })} />);
+  await userEvent.type(screen.getByRole("textbox"), "/");
+  expect(screen.queryByText(en.chat.mention.commands)).not.toBeInTheDocument();
+});

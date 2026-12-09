@@ -233,7 +233,10 @@ export function ChatView({ content, compact }: Props) {
                 : { projectId: content.projectId },
             )
           }
-          commands={account ? (state.cliCommands[account.id] ?? null) : null}
+          // Only Claude's CLI reports its commands; for the others there is no `/` menu.
+          commands={
+            account?.client === "claude" ? (state.cliCommands[account.id] ?? null) : undefined
+          }
           onStop={() => session && void stop(session.id)}
           onOptions={(p) => (running ? setPending(p) : void setOptions(session?.id ?? null, p))}
           onAccount={(accountId) => void setOptions(null, { accountId })}

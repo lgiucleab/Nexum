@@ -390,6 +390,18 @@ export const useApp = create<State & Actions>()((set, get) => {
     set((s) => ({
       events: { ...s.events, [id]: [...fromStored(history), ...(s.events[id] ?? [])] },
     }));
+    // So `/` works after a restart, before the account runs again (a live list wins).
+    const started = [...history].reverse().find((m) => m.event.type === "session_started")?.event;
+    if (started) rememberCommands(id, started, true);
+  }
+
+  /** Keeps the account's `/` commands from a start-up event; `ifMissing` keeps a newer list. */
+  function rememberCommands(sessionId: string, event: AgentEvent, ifMissing = false) {
+    if (event.type !== "session_started" || !event.commands) return;
+    const accountId = findSession(get(), sessionId)?.accountId;
+    if (!accountId || (ifMissing && get().cliCommands[accountId])) return;
+    const list = { names: event.commands, skills: event.skills ?? [] };
+    set((s) => ({ cliCommands: { ...s.cliCommands, [accountId]: list } }));
   }
 
   /** Replaces a project's layout and saves it (one small row, so no debounce). */
@@ -458,11 +470,7 @@ export const useApp = create<State & Actions>()((set, get) => {
         [sessionId]: [...(s.events[sessionId] ?? []), { event, at: Date.now() }],
       },
     }));
-    if (event.type === "session_started" && event.commands) {
-      const accountId = findSession(get(), sessionId)?.accountId;
-      const list = { names: event.commands, skills: event.skills ?? [] };
-      if (accountId) set((s) => ({ cliCommands: { ...s.cliCommands, [accountId]: list } }));
-    }
+    rememberCommands(sessionId, event);
     // These change what the backend knows about the session or the account.
     if (event.type === "user_message" || event.type === "turn_end" || event.type === "exited") {
       const session = findSession(get(), sessionId);

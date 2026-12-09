@@ -866,3 +866,26 @@ test("the CLI's command list is kept per account from its start-up event", async
     skills: ["sp:go"],
   });
 });
+
+test("the command list also comes from a session's stored history", async () => {
+  impl.sessionsMessages = () => [
+    {
+      seq: 1,
+      role: "system",
+      event: {
+        type: "session_started",
+        cli_session_id: "c",
+        model: null,
+        commands: ["recap"],
+        skills: [],
+      },
+      createdAt: 1,
+    },
+  ];
+  await useApp.getState().load();
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  const account = Object.values(useApp.getState().sessions)
+    .flat()
+    .find((x) => x.id === "s1")?.accountId;
+  expect(useApp.getState().cliCommands[account!]).toEqual({ names: ["recap"], skills: [] });
+});
