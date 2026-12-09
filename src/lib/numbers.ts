@@ -2,7 +2,10 @@
 
 /** `value` in `currency`, with two decimals. */
 export const money = (value: number, currency: "USD" | "EUR", lang: string) =>
-  new Intl.NumberFormat(lang, { style: "currency", currency }).format(value);
+  new Intl.NumberFormat(lang, { style: "currency", currency }).format(
+    // No "-$0.00": CLIs can report -0, and a tiny negative rounds to zero.
+    Math.abs(value) < 0.005 ? 0 : value,
+  );
 
 /** A 0–100 percent, rounded. */
 export const percent = (pct: number, lang: string) =>
