@@ -1,0 +1,81 @@
+/** The strip under the error bar that offers a new Nexum version. */
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { openLink } from "../../lib/api";
+import { useApp } from "../../stores/app";
+import { RELEASES_URL, useUpdates } from "./store";
+
+const strip =
+  "flex flex-none items-center gap-2 border-b border-line2 bg-panel2 px-3.5 py-1.5 text-[12px]";
+const button = "rounded-md border border-line2 px-2 py-0.5 hover:text-text";
+
+/** The update banner; renders nothing without news. */
+export function UpdateBanner() {
+  const { t, i18n } = useTranslation();
+  const { update, phase, progress, hidden, install, later } = useUpdates();
+  // A restart kills the CLI processes, so a running turn would be cut off.
+  const running = useApp((s) =>
+    Object.values(s.sessions).some((list) => list.some((x) => x.status === "running")),
+  );
+  const [confirming, setConfirming] = useState(false);
+
+  // "Up to date" is an answer to a click: it goes away on its own.
+  useEffect(() => {
+    if (phase !== "upToDate") return;
+    const id = setTimeout(() => useUpdates.setState({ phase: "idle" }), 4000);
+    return () => clearTimeout(id);
+  }, [phase]);
+
+  if (phase === "upToDate")
+    return (
+      <div role="status" className={strip}>
+        {t("updates.upToDate")}
+      </div>
+    );
+  if (!update || hidden || phase === "idle") return null;
+
+  const pct =
+    progress === null
+      ? ""
+      : new Intl.NumberFormat(i18n.language, { style: "percent" }).format(progress);
+  return (
+    <div role="status" className={strip}>
+      <span className="flex-1">
+        {phase === "downloading"
+          ? t("updates.downloading", { pct })
+          : confirming
+            ? t("updates.confirmRunning")
+            : t("updates.ready", { version: update.version })}
+      </span>
+      {phase === "found" && !confirming && (
+        <>
+          <button
+            type="button"
+            className={button}
+            onClick={() => (running ? setConfirming(true) : void install())}
+          >
+            {t("updates.restart")}
+          </button>
+          <button type="button" className={button} onClick={later}>
+            {t("updates.later")}
+          </button>
+        </>
+      )}
+      {phase === "found" && confirming && (
+        <>
+          <button type="button" className={button} onClick={() => void install()}>
+            {t("updates.restartAnyway")}
+          </button>
+          <button type="button" className={button} onClick={() => setConfirming(false)}>
+            {t("updates.cancel")}
+          </button>
+        </>
+      )}
+      {phase === "failed" && (
+        <button type="button" className={button} onClick={() => void openLink(RELEASES_URL)}>
+          {t("updates.download")}
+        </button>
+      )}
+    </div>
+  );
+}
