@@ -178,6 +178,66 @@ pub async fn files(dir: &Path) -> Result<Option<Vec<String>>, GitError> {
     ))
 }
 
+/// The most matches `grep` returns.
+pub const MAX_MATCHES: usize = 500;
+
+/// One line that matched a search, with its 1-based line number.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Match {
+    pub path: String,
+    pub line: u32,
+    pub text: String,
+}
+
+/// Lines containing `query` (any case, as plain text) in tracked files and new
+/// files that aren't ignored, binary files skipped. None when `dir` is not a
+/// repository. `exclude` are pathspecs git must not search at all.
+pub async fn grep(
+    dir: &Path,
+    query: &str,
+    exclude: &[String],
+) -> Result<Option<Vec<Match>>, GitError> {
+    // shortcut: git still prints every match before the cut (20 per file);
+    // stream and stop at MAX_MATCHES if huge repos make searches slow.
+    let args = vec![
+        "grep",
+        "-n",
+        "-I",
+        "-i",
+        "-F",
+        "-z",
+        "--untracked",
+        "--max-count=20",
+        "-e",
+        query,
+        "--",
+    ];
+    let args: Vec<&str> = args
+        .into_iter()
+        .chain(exclude.iter().map(String::as_str))
+        .collect();
+    let out = match run(dir, &args, READ_TIMEOUT).await {
+        Ok(out) => out,
+        Err(GitError::NotRepo) => return Ok(None),
+        // git grep exits 1, silently, when nothing matches.
+        Err(GitError::Failed(msg)) if msg.is_empty() => return Ok(Some(Vec::new())),
+        Err(e) => return Err(e),
+    };
+    Ok(Some(
+        out.lines()
+            .filter_map(|l| {
+                // -z: `path\0line\0text`, so paths with ':' parse right.
+                let mut parts = l.splitn(3, '\0');
+                let path = parts.next()?.to_string();
+                let line = parts.next()?.parse().ok()?;
+                let text = parts.next()?.trim().chars().take(200).collect();
+                Some(Match { path, line, text })
+            })
+            .take(MAX_MATCHES)
+            .collect(),
+    ))
+}
+
 /// Makes `dir` a git repository.
 pub async fn init(dir: &Path) -> Result<(), GitError> {
     run(dir, &["init", "-q"], READ_TIMEOUT).await.map(|_| ())
@@ -396,6 +456,38 @@ mod tests {
         paths.sort();
         assert_eq!(paths, ["a b.txt", "it's.rs", "é.md"]);
         assert_eq!(s.branch.as_deref(), Some("main"));
+    }
+
+    #[tokio::test]
+    async fn grep_finds_text_in_tracked_and_new_files_ignoring_case() {
+        let d = repo_with_commit();
+        std::fs::write(d.path().join(".gitignore"), "build/\n").unwrap();
+        std::fs::create_dir_all(d.path().join("build")).unwrap();
+        std::fs::write(d.path().join("build/out.js"), "Verify\n").unwrap();
+        std::fs::write(d.path().join("new.ts"), "x\nconst ok = verify(a);\n").unwrap();
+        std::fs::create_dir_all(d.path().join("secret")).unwrap();
+        std::fs::write(d.path().join("secret/k.txt"), "verify\n").unwrap();
+        let got = grep(d.path(), "VERIFY", &[":(exclude)secret".into()])
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            got,
+            [Match {
+                path: "new.ts".into(),
+                line: 2,
+                text: "const ok = verify(a);".into()
+            }]
+        );
+        assert!(
+            grep(d.path(), "nothing-like-this", &[])
+                .await
+                .unwrap()
+                .unwrap()
+                .is_empty()
+        );
+        let plain = tempfile::tempdir().unwrap();
+        assert_eq!(grep(plain.path(), "x", &[]).await.unwrap(), None);
     }
 
     #[tokio::test]

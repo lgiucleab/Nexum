@@ -28,3 +28,13 @@ Module 3 of the plan. The owner chose, on 2026-12-09: a third pane view (Chat ·
 - New files, renames and deletes from the tree; search across files.
 - A resizable dock.
 - Restoring tabs after a restart.
+
+## File actions, search and dock (2026-12-09, second part)
+
+The owner approved the mockup (`phase14-ide-files`) as shown.
+
+- Tree: a ＋ menu (New file…, New folder…) and a right-click (or ⋯) menu per row: New file…, New folder…, Rename…, Copy path, Move to Trash. Names are typed in the tree; Enter confirms, Esc or leaving the box cancels. A name may include folders (`src/b.ts`) whose parent exists. New files open in a tab; renames move open tabs (a folder's too). Empty folders made here show until the tree is rebuilt (git lists files only).
+- Move to Trash asks first and uses the system Trash / Recycle Bin (`trash` crate); its open tabs close.
+- Backend: `files::new_path` (parent inside the folder, a plain name, not private, nothing there yet), `create` (never truncates), `rename`, `trash`. The folder itself can't be renamed or trashed.
+- Search: `git grep -n -I -i -F --untracked` (tracked and new files, ignored and binary skipped), 20 matches per file, 500 in all, lines cut to 200 characters; matches in private files are dropped. Typing waits 250 ms. A click opens the file at that line.
+- Dock: drag its top bar (or focus it and use ↑/↓) between 80 px and 70% of the window; the height is kept per device.

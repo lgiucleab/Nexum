@@ -78,7 +78,8 @@
       "private": "Nexum doesn't open files from a CLI's own settings folder.",
       "too_big": "This file is too big to open here (over 2 MB).",
       "not_text": "This file isn't text, so it can't be opened in the editor.",
-      "failed": "The file couldn't be read or saved."
+      "failed": "The file couldn't be read or saved.",
+      "exists": "A file or folder with that name already exists."
     }
   },
   "clients": {
@@ -756,6 +757,30 @@
     "onlyLocal": "Only localhost and 127.0.0.1 addresses can be previewed.",
     "urlExample": "http://localhost:3000",
     "waiting": "The agent is waiting for your OK to use {{tool}}.",
-    "toChat": "Answer in Chat"
+    "toChat": "Answer in Chat",
+    "files": "Files",
+    "search": "Search",
+    "searchPlaceholder": "Search in files…",
+    "noMatches": "No matches.",
+    "matches_one": "{{count}} match",
+    "matches_other": "{{count}} matches",
+    "capped": "Showing the first {{count}} matches.",
+    "new": "New file or folder",
+    "newFile": "New file…",
+    "newFolder": "New folder…",
+    "rename": "Rename…",
+    "copyPath": "Copy path",
+    "trash": "Move to Trash",
+    "trash_win": "Move to Recycle Bin",
+    "more": "More actions for {{name}}",
+    "name": "Name",
+    "trashTitle": "Move “{{name}}” to the Trash?",
+    "trashTitle_win": "Move “{{name}}” to the Recycle Bin?",
+    "trashText": "You can put it back from the Trash. Unsaved edits in its open tabs are lost.",
+    "trashText_win": "You can put it back from the Recycle Bin. Unsaved edits in its open tabs are lost.",
+    "cancel": "Cancel",
+    "resize": "Resize the terminal and preview",
+    "inFiles_one": "in {{count}} file",
+    "inFiles_other": "in {{count}} files"
   }
 }

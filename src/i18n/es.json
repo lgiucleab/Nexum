@@ -78,7 +78,8 @@
       "private": "Nexum no abre archivos de la carpeta de ajustes de una CLI.",
       "too_big": "Este archivo es demasiado grande para abrirlo aquí (más de 2 MB).",
       "not_text": "Este archivo no es texto, así que no se puede abrir en el editor.",
-      "failed": "No se pudo leer ni guardar el archivo."
+      "failed": "No se pudo leer ni guardar el archivo.",
+      "exists": "Ya existe un archivo o carpeta con ese nombre."
     }
   },
   "clients": {
@@ -756,6 +757,30 @@
     "onlyLocal": "Solo se pueden previsualizar direcciones localhost y 127.0.0.1.",
     "urlExample": "http://localhost:3000",
     "waiting": "El agente espera tu permiso para usar {{tool}}.",
-    "toChat": "Responder en el chat"
+    "toChat": "Responder en el chat",
+    "files": "Archivos",
+    "search": "Buscar",
+    "searchPlaceholder": "Buscar en los archivos…",
+    "noMatches": "Sin resultados.",
+    "matches_one": "{{count}} resultado",
+    "matches_other": "{{count}} resultados",
+    "capped": "Se muestran los primeros {{count}} resultados.",
+    "new": "Nuevo archivo o carpeta",
+    "newFile": "Nuevo archivo…",
+    "newFolder": "Nueva carpeta…",
+    "rename": "Renombrar…",
+    "copyPath": "Copiar ruta",
+    "trash": "Mover a la Papelera",
+    "trash_win": "Mover a la Papelera de reciclaje",
+    "more": "Más acciones para {{name}}",
+    "name": "Nombre",
+    "trashTitle": "¿Mover «{{name}}» a la Papelera?",
+    "trashTitle_win": "¿Mover «{{name}}» a la Papelera de reciclaje?",
+    "trashText": "Puedes recuperarlo desde la Papelera. Se pierden los cambios sin guardar de sus pestañas abiertas.",
+    "trashText_win": "Puedes recuperarlo desde la Papelera de reciclaje. Se pierden los cambios sin guardar de sus pestañas abiertas.",
+    "cancel": "Cancelar",
+    "resize": "Cambiar el tamaño de la terminal y la vista previa",
+    "inFiles_one": "en {{count}} archivo",
+    "inFiles_other": "en {{count}} archivos"
   }
 }

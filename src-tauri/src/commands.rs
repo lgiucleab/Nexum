@@ -81,6 +81,7 @@ impl From<files::FileError> for ApiError {
             files::FileError::Private => "file.private",
             files::FileError::TooBig => "file.too_big",
             files::FileError::NotText => "file.not_text",
+            files::FileError::Exists => "file.exists",
             files::FileError::Io(_) => "file.failed",
         };
         Self::new(code, e)
@@ -158,6 +159,7 @@ pub const ERROR_CODES: &[&str] = &[
     "file.too_big",
     "file.not_text",
     "file.failed",
+    "file.exists",
     "shared.not_claude",
     "shared.same_folder",
     "shared.copy_failed",
@@ -1207,6 +1209,17 @@ fn project_file(
     project_id: Option<Uuid>,
     path: &str,
 ) -> Result<PathBuf, ApiError> {
+    let (dir, extra) = project_folder(r, session_id, project_id)?;
+    Ok(files::resolve(&dir, path, &home_dir(), &extra)?)
+}
+
+/// A session's or project's folder, and the private folders `files` must
+/// refuse besides the CLIs' own: Nexum's data folder and every account's.
+fn project_folder(
+    r: &Ready,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+) -> Result<(PathBuf, Vec<PathBuf>), ApiError> {
     let dir = git_dir(r, session_id, project_id)?;
     let mut extra = vec![r.data_dir.clone()];
     extra.extend(
@@ -1214,7 +1227,94 @@ fn project_file(
             .into_iter()
             .filter_map(|a| a.config_dir),
     );
-    Ok(files::resolve(&dir, path, &home_dir(), &extra)?)
+    Ok((dir, extra))
+}
+
+/// Root-level paths can't be renamed or trashed: that would be the folder itself.
+fn not_root(path: &str) -> Result<(), ApiError> {
+    if path.trim_matches(['/', '\\', '.']).is_empty() {
+        return Err(files::FileError::Outside.into());
+    }
+    Ok(())
+}
+
+/// Creates an empty file, or a folder, in a session's or project's folder.
+#[tauri::command]
+pub fn create_project_file(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    path: String,
+    folder: bool,
+) -> Result<(), ApiError> {
+    let (dir, extra) = project_folder(state.ready()?, session_id, project_id)?;
+    let to = files::new_path(&dir, &path, &home_dir(), &extra)?;
+    Ok(files::create(&to, folder)?)
+}
+
+/// Renames (or moves) a file or folder within a session's or project's folder.
+#[tauri::command]
+pub fn rename_project_file(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    from: String,
+    to: String,
+) -> Result<(), ApiError> {
+    not_root(&from)?;
+    let (dir, extra) = project_folder(state.ready()?, session_id, project_id)?;
+    let home = home_dir();
+    let from = files::resolve(&dir, &from, &home, &extra)?;
+    let to = files::rename_target(&dir, &to, &from, &home, &extra)?;
+    Ok(files::rename(&from, &to)?)
+}
+
+/// Moves a project file or folder to the system Trash / Recycle Bin.
+#[tauri::command(async)]
+pub fn trash_project_file(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    path: String,
+) -> Result<(), ApiError> {
+    not_root(&path)?;
+    let file = project_file(state.ready()?, session_id, project_id, &path)?;
+    Ok(files::trash(&file)?)
+}
+
+/// Lines containing `query` in a session's or project's files (not in private
+/// ones); None when the folder isn't a repository.
+#[tauri::command]
+pub async fn search_project(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    query: String,
+) -> Result<Option<Vec<git::Match>>, ApiError> {
+    let (dir, extra) = project_folder(state.ready()?, session_id, project_id)?;
+    if query.trim().is_empty() {
+        return Ok(Some(Vec::new()));
+    }
+    let home = home_dir();
+    if files::is_private(&dir, &home, &extra) {
+        return Ok(Some(Vec::new()));
+    }
+    // git never opens a CLI's folder; the filter below is a second guard (rule 2).
+    let exclude = files::private_within(&dir, &home, &extra);
+    let Some(found) = git::grep(&dir, &query, &exclude).await? else {
+        return Ok(None);
+    };
+    let mut private = std::collections::HashMap::new();
+    Ok(Some(
+        found
+            .into_iter()
+            .filter(|m| {
+                !*private
+                    .entry(m.path.clone())
+                    .or_insert_with(|| files::is_private(&dir.join(&m.path), &home, &extra))
+            })
+            .collect(),
+    ))
 }
 
 /// Opens one of a session's or project's files in the OS default app.
@@ -1399,6 +1499,14 @@ pub fn usage_history(
 mod tests {
     use super::*;
     use crate::storage::test_db;
+
+    #[test]
+    fn the_folder_itself_is_never_renamed_or_trashed() {
+        for p in ["", "/", ".", "./", "\\"] {
+            assert!(not_root(p).is_err(), "{p:?}");
+        }
+        assert!(not_root("src/a.ts").is_ok());
+    }
 
     #[test]
     fn links_open_for_https_and_local_dev_servers_only() {
