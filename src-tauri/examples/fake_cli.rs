@@ -24,7 +24,7 @@
 //!   stderr, to test that readers survive it.
 //!
 //! `FAKE_CLI_FIXTURE` may list several fixtures separated by `;`: with
-//! `FAKE_CLI_COUNTER` set to a file path, spawn N uses entry N (the last one
+//! `FAKE_CLI_COUNTER` set to a folder path, spawn N uses entry N (the last one
 //! repeats), so one test can script several CLI runs. The entry `hang`
 //! switches that run to `hang` mode.
 //!
@@ -164,12 +164,19 @@ fn pick_fixture() -> Option<String> {
     let entries: Vec<&str> = list.split(';').collect();
     let n = match std::env::var_os("FAKE_CLI_COUNTER") {
         Some(counter) => {
-            let n: usize = std::fs::read_to_string(&counter)
-                .ok()
-                .and_then(|c| c.trim().parse().ok())
-                .unwrap_or(0);
-            std::fs::write(&counter, (n + 1).to_string()).unwrap();
-            n
+            // Each run claims the lowest free number by creating its file: atomic,
+            // unlike read-then-rewrite, where a concurrent run could read an empty file.
+            let dir = std::path::PathBuf::from(counter);
+            std::fs::create_dir_all(&dir).unwrap();
+            (0..)
+                .find(|i| {
+                    std::fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(dir.join(i.to_string()))
+                        .is_ok()
+                })
+                .unwrap()
         }
         None => 0,
     };
