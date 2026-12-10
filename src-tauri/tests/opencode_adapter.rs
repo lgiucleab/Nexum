@@ -404,3 +404,20 @@ async fn attachments_become_prompt_blocks() {
         ])
     );
 }
+
+#[tokio::test]
+async fn attachments_alone_send_no_empty_text() {
+    let (mut s, log, dir) = start("acp_turn.jsonl", None).await;
+    let md = dir.path().join("n.md");
+    std::fs::write(&md, "# hi").unwrap();
+    s.session.send_message("", &[md]).await.unwrap();
+    until(&mut s, turn_end).await;
+    let sent = std::fs::read_to_string(&log).unwrap();
+    let prompt = sent.lines().find(|l| l.contains("session/prompt")).unwrap();
+    let v: serde_json::Value = serde_json::from_str(prompt).unwrap();
+    assert_eq!(
+        v["params"]["prompt"].as_array().unwrap().len(),
+        1,
+        "{prompt}"
+    );
+}

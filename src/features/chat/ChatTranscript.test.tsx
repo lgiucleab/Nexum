@@ -1,10 +1,15 @@
 /** Tests for the scrolling transcript. */
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import en from "../../i18n/en.json";
 import { expect, test, vi } from "vitest";
 import type { AgentEvent } from "../../lib/api";
 import { ChatTranscript } from "./ChatTranscript";
 import { buildTranscript } from "./transcript";
+
+vi.mock("../../lib/api", () => ({
+  attachmentsRead: vi.fn(async () => new Uint8Array([1, 2, 3]).buffer),
+}));
 
 /** How many times each reply text went through the Markdown parser. */
 const parsed: string[] = [];
@@ -51,4 +56,24 @@ test("a user message shows its attachments; synced ones say where they are", () 
   expect(screen.getByText("notes.md")).toBeInTheDocument();
   expect(screen.getByText("shot.png")).toBeInTheDocument();
   expect(screen.getByText(en.chat.attach.elsewhere)).toBeInTheDocument();
+});
+
+test("clicking a sent image opens it larger", async () => {
+  URL.createObjectURL = vi.fn(() => "blob:img");
+  URL.revokeObjectURL = vi.fn();
+  const user: AgentEvent = {
+    type: "user_message",
+    text: "look",
+    attachments: [{ name: "shot.png", mime: "image/png", path: "/data/attachments/s1/shot.png" }],
+  };
+  render(
+    <ChatTranscript
+      items={buildTranscript([{ event: user, at: 1 }])}
+      client="claude"
+      onAnswer={() => {}}
+    />,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: en.chat.attach.open }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByRole("img", { name: "shot.png" })).toBeInTheDocument();
 });

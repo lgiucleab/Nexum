@@ -89,7 +89,8 @@
       "too_big": "Un archivo adjunto supera el tamaño máximo (imágenes 5 MB, PDF 32 MB, .md 1 MB).",
       "too_many": "Hasta 10 archivos por mensaje.",
       "outside": "Nexum no adjunta archivos de la carpeta de configuración de una CLI.",
-      "failed": "No se pudo guardar el archivo adjunto."
+      "failed": "No se pudo guardar el archivo adjunto.",
+      "missing": "Un archivo adjunto se movió o se borró. Adjúntalo de nuevo."
     }
   },
   "clients": {
@@ -272,7 +273,8 @@
       "type": "Solo se pueden adjuntar imágenes, .md y PDF",
       "tooBig": "{{name}} pesa más de {{limit}}",
       "tooMany": "Hasta 10 archivos por mensaje",
-      "elsewhere": "adjuntado en otro dispositivo"
+      "elsewhere": "adjuntado en otro dispositivo",
+      "open": "Abrir imagen"
     }
   },
   "panes": {
