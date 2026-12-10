@@ -357,3 +357,20 @@ async fn each_turn_records_only_its_own_cost() {
     s.session.send_message("two", &[]).await.unwrap();
     assert!((cost(until(&mut s, turn_end).await) - 0.15).abs() < 1e-9);
 }
+
+#[tokio::test]
+async fn stop_answers_open_permission_cards_as_cancelled() {
+    let (mut s, log, _dir) = start("acp_edit_allowed.jsonl", None).await;
+    s.session
+        .send_message("create hello.txt", &[])
+        .await
+        .unwrap();
+    until(&mut s, |e| {
+        matches!(e, AgentEvent::PermissionRequest { .. })
+    })
+    .await;
+    // ACP expects every open request answered "cancelled" alongside session/cancel.
+    s.session.interrupt().await.unwrap();
+    assert!(logged(&log, "\"outcome\":\"cancelled\"").await);
+    assert!(logged(&log, "session/cancel").await);
+}

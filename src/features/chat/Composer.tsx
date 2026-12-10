@@ -188,6 +188,10 @@ export function Composer(p: ComposerProps) {
     m ? m.slice(m.indexOf("/") + 1) : t("chat.options.defaultModel");
   // OpenCode starts in `build`; its modes have no separate "ask" state.
   const cliModeLabel = (m: string | null) => t(`chat.options.${m ?? "build"}`, m ?? "build");
+  // A value OpenCode doesn't offer (kept from a Claude account) isn't sent, so show the default.
+  const offered = (v: string | null, list: string[] | undefined) =>
+    // Before the CLI has reported its list, trust the stored value.
+    list === undefined || (v !== null && list.includes(v)) ? v : null;
   /** Menu choices from a list of values. */
   const choices = <V,>(values: readonly V[], label: (v: V) => string): Choice<V>[] =>
     values.map((value) => ({ value, label: label(value) }));
@@ -267,13 +271,15 @@ export function Composer(p: ComposerProps) {
         {opencode ? (
           <>
             <OptionPill
-              label={cliModelLabel(p.options.model)}
+              label={cliModelLabel(offered(p.options.model, p.cliOptions?.models))}
               heading={t("chat.options.model")}
               choices={choices([null, ...(p.cliOptions?.models ?? [])], cliModelLabel)}
               onPick={(model) => p.onOptions({ model })}
             />
             <OptionPill
-              label={cliModeLabel(p.options.permissionMode)}
+              label={cliModeLabel(
+                offered(p.options.permissionMode, p.cliOptions?.modes ?? ["build", "plan"]),
+              )}
               heading={t("chat.options.opencodeMode")}
               choices={choices(p.cliOptions?.modes ?? ["build", "plan"], cliModeLabel)}
               onPick={(permissionMode) => p.onOptions({ permissionMode })}

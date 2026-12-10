@@ -370,6 +370,7 @@ impl AgentSession for OpenCodeSession {
     }
 
     async fn interrupt(&mut self) -> Result<(), AdapterError> {
+        self.client.cancel_permissions().await.map_err(acp_err)?;
         self.client
             .notify("session/cancel", json!({"sessionId": self.session_id}))
             .await

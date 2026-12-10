@@ -129,6 +129,24 @@ impl AcpClient {
             .await
     }
 
+    /// Answers every open permission request "cancelled", as ACP asks of a
+    /// client that cancels a turn.
+    pub async fn cancel_permissions(&self) -> Result<(), AcpError> {
+        let open: Vec<Value> = {
+            let mut s = self.shared.lock().unwrap();
+            s.permissions
+                .drain()
+                .map(|(_, (raw_id, _))| raw_id)
+                .collect()
+        };
+        for id in open {
+            self.write(&json!({"jsonrpc": "2.0", "id": id,
+                "result": {"outcome": {"outcome": "cancelled"}}}))
+                .await?;
+        }
+        Ok(())
+    }
+
     /// While `on`, `session/update`s are dropped (history replayed by `session/load`).
     pub fn set_replaying(&self, on: bool) {
         self.shared.lock().unwrap().replaying = on;
@@ -232,11 +250,15 @@ impl AcpClient {
                 }]
             }
             // Any other request (fs/*, terminal/*): refused, we never act for the agent.
+            // Written from its own task: the reader must never wait on stdin, or a
+            // big prompt being written while the agent writes to us could deadlock.
             (Some(_), Some(id)) => {
-                let _ = self
-                    .write(&json!({"jsonrpc": "2.0", "id": id, "error": {
-                        "code": METHOD_NOT_FOUND, "message": "not supported by Nexum"}}))
-                    .await;
+                let (client, reply) = (
+                    self.clone(),
+                    json!({"jsonrpc": "2.0", "id": id, "error": {
+                    "code": METHOD_NOT_FOUND, "message": "not supported by Nexum"}}),
+                );
+                tokio::spawn(async move { client.write(&reply).await });
                 vec![]
             }
             (Some("session/update"), None) => {
