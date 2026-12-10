@@ -28,7 +28,7 @@ Installed copies only install an update signed with this key. It's free and made
 2. In GitHub, go to **Settings → Secrets and variables → Actions** and add:
    - `TAURI_SIGNING_PRIVATE_KEY`: the contents of `~/.tauri/nexum-updater.key`.
    - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: the password you chose. Leave it out if you didn't set one.
-3. Put the public key (`~/.tauri/nexum-updater.key.pub`) in `src-tauri/tauri.conf.json` under `plugins.updater.pubkey`, and commit it. It is not secret.
+3. The public key (`~/.tauri/nexum-updater.key.pub`) is in `src-tauri/tauri.conf.json` under `plugins.updater.pubkey` (added 2026-12-10). It is not secret. Replace it only if you make a new key.
 4. **Back up the private key.** If it's lost, copies already installed can't verify new updates, and everyone has to download one release by hand.
 
 Without the secret, the release build stops with "A public key has been found, but no private key". Normal CI and local builds don't make update files, so they don't need the key.
