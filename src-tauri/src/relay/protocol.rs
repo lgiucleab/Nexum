@@ -12,8 +12,37 @@ use crate::events::{AgentEvent, PermissionDecision};
 
 /// Most history events sent when the phone opens a session.
 pub const HISTORY_MAX: usize = 200;
-/// Longest tool output string sent to the phone, in characters.
+/// Longest string in a tool call or result sent to the phone, in characters.
 pub const OUTPUT_MAX: usize = 2000;
+/// Longest conversation text sent to the phone, in characters.
+pub const TEXT_MAX: usize = 8000;
+/// Most JSON bytes in one history reply: sealed and base64'd it stays under
+/// the relay's 256 KiB frame limit (base64 adds a third, the seal 28 bytes).
+pub const HISTORY_BYTES: usize = 150 * 1024;
+/// Sessions whose live events go to the phones: the ones opened last.
+const WATCH_MAX: usize = 5;
+
+/// The sessions the phones have open, newest last. Live events of other
+/// sessions are not sent: the phone would drop them, and every frame counts
+/// against the Worker's free quota.
+#[derive(Default)]
+pub struct Watch(Vec<Uuid>);
+
+impl Watch {
+    /// A phone opened session `id`.
+    pub fn open(&mut self, id: Uuid) {
+        self.0.retain(|x| *x != id);
+        self.0.push(id);
+        if self.0.len() > WATCH_MAX {
+            self.0.remove(0);
+        }
+    }
+
+    /// Whether `id`'s live events go to the phones.
+    pub fn wants(&self, id: Uuid) -> bool {
+        self.0.contains(&id)
+    }
+}
 
 /// The desktop as the phone sees it.
 #[async_trait]
@@ -47,7 +76,18 @@ pub async fn handle(desk: &dyn Desk, msg: &Value) -> Vec<Value> {
             let Some(id) = id() else { return vec![] };
             let all = desk.history(id);
             let tail = &all[all.len().saturating_sub(HISTORY_MAX)..];
-            let events: Vec<Value> = tail.iter().map(for_phone).collect();
+            // Newest first until the byte budget is spent, then back in order.
+            let mut events = Vec::new();
+            let mut bytes = 0;
+            for e in tail.iter().rev() {
+                let v = for_phone(e);
+                bytes += serde_json::to_vec(&v).map_or(0, |b| b.len() + 1);
+                if bytes > HISTORY_BYTES - 256 {
+                    break;
+                }
+                events.push(v);
+            }
+            events.reverse();
             vec![json!({"type": "history", "id": id, "events": events})]
         }
         Some("send") => {
@@ -80,21 +120,25 @@ pub async fn handle(desk: &dyn Desk, msg: &Value) -> Vec<Value> {
 pub fn for_phone(event: &AgentEvent) -> Value {
     let mut v = serde_json::to_value(event).unwrap_or(Value::Null);
     match event {
-        AgentEvent::UserMessage { .. } => v["attachments"] = json!([]),
-        AgentEvent::ToolResult { .. } => trim_strings(&mut v["output"]),
-        _ => {}
+        AgentEvent::UserMessage { .. } => {
+            v["attachments"] = json!([]);
+            trim_strings(&mut v["text"], TEXT_MAX);
+        }
+        AgentEvent::TextDelta { .. } => trim_strings(&mut v["text"], TEXT_MAX),
+        // Tool calls and results (and anything else) can carry whole files.
+        _ => trim_strings(&mut v, OUTPUT_MAX),
     }
     v
 }
 
-/// Cuts every string inside `v` to `OUTPUT_MAX` characters, adding `…`.
-fn trim_strings(v: &mut Value) {
+/// Cuts every string inside `v` to `max` characters, adding `…`.
+fn trim_strings(v: &mut Value, max: usize) {
     match v {
-        Value::String(s) if s.chars().count() > OUTPUT_MAX => {
-            *s = s.chars().take(OUTPUT_MAX).collect::<String>() + "…";
+        Value::String(s) if s.chars().count() > max => {
+            *s = s.chars().take(max).collect::<String>() + "…";
         }
-        Value::Array(a) => a.iter_mut().for_each(trim_strings),
-        Value::Object(o) => o.values_mut().for_each(trim_strings),
+        Value::Array(a) => a.iter_mut().for_each(|x| trim_strings(x, max)),
+        Value::Object(o) => o.values_mut().for_each(|x| trim_strings(x, max)),
         _ => {}
     }
 }
@@ -207,6 +251,63 @@ mod tests {
         let s = out["output"]["stdout"].as_str().unwrap();
         assert_eq!(s.chars().count(), OUTPUT_MAX + 1);
         assert!(s.ends_with('…'));
+    }
+
+    #[test]
+    fn phone_events_trim_tool_inputs_and_long_text() {
+        let write = AgentEvent::ToolCall {
+            id: "w".into(),
+            name: "Write".into(),
+            input: json!({"content": "x".repeat(50_000)}),
+        };
+        let s = for_phone(&write)["input"]["content"]
+            .as_str()
+            .unwrap()
+            .chars()
+            .count();
+        assert_eq!(s, OUTPUT_MAX + 1);
+        let long = AgentEvent::TextDelta {
+            text: "y".repeat(50_000),
+        };
+        assert_eq!(
+            for_phone(&long)["text"].as_str().unwrap().chars().count(),
+            TEXT_MAX + 1
+        );
+    }
+
+    #[tokio::test]
+    async fn history_fits_in_one_relay_frame() {
+        let big = |i: usize| AgentEvent::ToolCall {
+            id: i.to_string(),
+            name: "Write".into(),
+            input: json!({"a": "x".repeat(1999), "b": "y".repeat(1999), "c": "z".repeat(1999)}),
+        };
+        let f = Fake {
+            history: (0..200).map(big).collect(),
+            ..Default::default()
+        };
+        let out = handle(&f, &json!({"type": "history", "id": ID})).await;
+        let bytes = serde_json::to_vec(&out[0]).unwrap().len();
+        assert!(bytes <= HISTORY_BYTES, "{bytes}");
+        // The newest events are the ones kept.
+        let events = out[0]["events"].as_array().unwrap();
+        assert_eq!(events.last().unwrap()["id"], "199");
+    }
+
+    #[test]
+    fn watch_follows_the_last_opened_sessions() {
+        let mut w = Watch::default();
+        let ids: Vec<Uuid> = (0..7).map(|_| Uuid::now_v7()).collect();
+        assert!(!w.wants(ids[0]));
+        for id in &ids {
+            w.open(*id);
+        }
+        assert!(!w.wants(ids[0]) && !w.wants(ids[1]));
+        assert!(ids[2..].iter().all(|id| w.wants(*id)));
+        w.open(ids[2]);
+        w.open(Uuid::now_v7());
+        // Opening again keeps it: the oldest other one goes.
+        assert!(w.wants(ids[2]) && !w.wants(ids[3]));
     }
 
     #[tokio::test]

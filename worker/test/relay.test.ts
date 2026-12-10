@@ -86,6 +86,19 @@ describe("relay", () => {
     expect((await open("r5", "phone")).status).toBe(404);
   });
 
+  it("registering claims the channel before any desktop socket", async () => {
+    const reg = (sub: string) =>
+      relay("r7").fetch("http://do/register", { method: "POST", headers: { "x-sub": sub } });
+    expect((await reg("u1")).status).toBe(204);
+    // Registering again is fine; another account can't take it.
+    expect((await reg("u1")).status).toBe(204);
+    expect((await reg("u2")).status).toBe(403);
+    // A phone scanning right away finds the channel, the desktop just isn't there yet.
+    const p = ok(await open("r7", "phone"));
+    await settle();
+    expect(p.got).toEqual(["offline"]);
+  });
+
   it("a sixth phone is refused 429", async () => {
     ok(await open("r6", "desktop"));
     for (let i = 0; i < 5; i++) ok(await open("r6", "phone"));
@@ -98,6 +111,8 @@ describe("relay", () => {
     expect((await SELF.fetch(`${BASE}/v1/relay/phone?channel=nothex`, up)).status).toBe(400);
     const ch = "0123456789abcdef0123456789abcdef";
     expect((await SELF.fetch(`${BASE}/v1/relay/desktop?channel=${ch}`, up)).status).toBe(401);
+    const post = { method: "POST" };
+    expect((await SELF.fetch(`${BASE}/v1/relay/register?channel=${ch}`, post)).status).toBe(401);
     expect((await SELF.fetch(`${BASE}/v1/relay/phone?channel=${ch}`, up)).status).toBe(404);
     // A plain request tells a phone whether its channel still exists (browsers hide handshake errors).
     expect((await SELF.fetch(`${BASE}/v1/relay/phone?channel=${ch}`)).status).toBe(404);

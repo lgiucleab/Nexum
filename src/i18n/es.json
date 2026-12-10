@@ -93,7 +93,8 @@
       "missing": "Un archivo adjunto se movió o se borró. Adjúntalo de nuevo."
     },
     "phone": {
-      "sign_in": "Primero inicia sesión en tu cuenta de Nexum."
+      "sign_in": "Primero inicia sesión en tu cuenta de Nexum.",
+      "unreachable": "Nexum no ha podido conectar con su servidor. Comprueba la conexión y vuelve a intentarlo."
     }
   },
   "clients": {

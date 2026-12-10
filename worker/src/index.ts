@@ -5,7 +5,7 @@
  * - `GET /login`, `GET /consent`: the pages Better Auth sends the browser to.
  * - `POST /v1/<fn>`: a sync call, forwarded to the caller's `UserSync`.
  * - `GET /v1/live`: the caller's "pull now" WebSocket.
- * - `GET /v1/relay/desktop|phone?channel=`, `POST /v1/relay/forget?channel=`:
+ * - `GET /v1/relay/desktop|phone?channel=`, `POST /v1/relay/register|forget?channel=`:
  *   phone control (see `relay.ts`); only `phone` needs no token.
  * Sync routes need a valid access token; the user is its `sub`.
  */
@@ -56,7 +56,7 @@ async function route(req: Request, env: Env): Promise<Response> {
     headers.set("x-token-exp", String(exp));
     return stubFor(env, sub).fetch(new Request(req, { headers }));
   }
-  const relayWho = path.match(/^\/v1\/relay\/(desktop|phone|forget)$/)?.[1];
+  const relayWho = path.match(/^\/v1\/relay\/(desktop|phone|register|forget)$/)?.[1];
   if (relayWho) {
     const channel = url.searchParams.get("channel") ?? "";
     if (!/^[0-9a-f]{32}$/.test(channel)) throw new HttpError(400, "bad channel");

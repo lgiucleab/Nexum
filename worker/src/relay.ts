@@ -38,7 +38,7 @@ export class Relay extends DurableObject<Env> {
 
   /**
    * `GET /desktop` (the Worker passes the verified `x-sub` and `x-token-exp`),
-   * `GET /phone`, and `POST /forget` (with `x-sub`).
+   * `GET /phone`, and `POST /register` and `POST /forget` (with `x-sub`).
    */
   async fetch(req: Request): Promise<Response> {
     const path = new URL(req.url).pathname;
@@ -54,6 +54,14 @@ export class Relay extends DurableObject<Env> {
           // Already closed.
         }
       }
+      return new Response(null, { status: 204 });
+    }
+    // The desktop claims the channel when phone control is turned on, so a
+    // phone that scans before the desktop's socket is up isn't told to pair again.
+    if (path === "/register" && req.method === "POST") {
+      if (!sub) return new Response("unauthorized", { status: 401 });
+      if (owner && owner !== sub) return new Response("forbidden", { status: 403 });
+      if (!owner) await this.ctx.storage.put("owner", sub);
       return new Response(null, { status: 204 });
     }
     // Checked before the upgrade, so a phone's plain request learns its channel is gone.

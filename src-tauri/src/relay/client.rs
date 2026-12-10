@@ -135,6 +135,13 @@ pub fn start_saved(app: &AppHandle) {
     if let Some(key) = saved_key(&ready.db) {
         app.state::<PhoneControl>().start(app.clone(), key);
     }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<AppState>();
+        if let Ok(r) = &state.0 {
+            super::commands::retry_forget(r).await;
+        }
+    });
 }
 
 /// The stored pairing key, if phone control is on.
@@ -151,9 +158,12 @@ fn now_ms() -> i64 {
 /// Reconnects forever (with backoff) until the channel is forgotten or the task is stopped.
 async fn run(app: AppHandle, key: RelayKey, phones: Arc<Phones>) {
     let desk = Arc::new(AppDesk { app: app.clone() });
+    // Kept across reconnects: a fresh one would let the relay replay a frame
+    // it recorded before dropping the connection.
+    let mut replay = Replay::default();
     let mut backoff = MIN_BACKOFF;
     loop {
-        match connection(&app, &key, &phones, desk.clone()).await {
+        match connection(&app, &key, &phones, desk.clone(), &mut replay).await {
             Some(true) => backoff = MIN_BACKOFF,
             Some(false) => {}
             // Forgotten: nothing to reconnect to.
@@ -172,6 +182,7 @@ async fn connection(
     key: &RelayKey,
     phones: &Phones,
     desk: Arc<AppDesk>,
+    replay: &mut Replay,
 ) -> Option<bool> {
     let state = app.state::<AppState>();
     let ready = state.0.as_ref().ok()?;
@@ -196,9 +207,10 @@ async fn connection(
     let (mut tx, mut rx) = ws.split();
     let mut feed = ready.sessions.subscribe();
     let (replies, mut outbox) = mpsc::channel::<Value>(64);
-    let mut replay = Replay::default();
     let reopen_at = refresh_deadline(lifetime(&token));
     let send = |v: &Value| Message::text(key.seal(Dir::ToPhone, v, now_ms()));
+    // Phones ask for history again after a reconnect, which refills this.
+    let mut watch = protocol::Watch::default();
     loop {
         tokio::select! {
             msg = rx.next() => match msg {
@@ -211,7 +223,12 @@ async fn connection(
                             }
                         }
                         // Run off the loop: a send can take a while to start its CLI.
-                        _ => {
+                        kind => {
+                            if kind == Some("history")
+                                && let Some(id) = m.get("id").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok())
+                            {
+                                watch.open(id);
+                            }
                             let (desk, replies) = (desk.clone(), replies.clone());
                             tokio::spawn(async move {
                                 for r in protocol::handle(desk.as_ref(), &m).await {
@@ -231,7 +248,10 @@ async fn connection(
             ev = feed.recv() => {
                 let frames = match ev {
                     Ok((id, e)) => {
-                        let mut f = vec![json!({"type": "event", "id": id, "event": protocol::for_phone(&e)})];
+                        let mut f = Vec::new();
+                        if watch.wants(id) {
+                            f.push(json!({"type": "event", "id": id, "event": protocol::for_phone(&e)}));
+                        }
                         if changes_state(&e) {
                             f.push(json!({"type": "sessions", "sessions": desk.sessions()}));
                         }

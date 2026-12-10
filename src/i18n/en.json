@@ -93,7 +93,8 @@
       "missing": "An attached file was moved or deleted. Attach it again."
     },
     "phone": {
-      "sign_in": "Sign in to your Nexum account first."
+      "sign_in": "Sign in to your Nexum account first.",
+      "unreachable": "Nexum couldn't reach its server. Check your connection and try again."
     }
   },
   "clients": {
