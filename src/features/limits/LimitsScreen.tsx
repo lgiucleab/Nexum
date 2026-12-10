@@ -320,6 +320,8 @@ function AccountRow({
 }) {
   const { t } = useTranslation();
   const reports = account.client === "claude";
+  // OpenCode reports no limits but does report each turn's cost.
+  const costs = account.client === "open_code";
   const sub = [t(`clients.${account.client}`), row.lastTs != null && ago(t, now - row.lastTs)]
     .filter(Boolean)
     .join(" · ");
@@ -327,7 +329,11 @@ function AccountRow({
     <li
       className={cn(
         "grid items-center gap-5 rounded-[10px] border border-line bg-panel px-4 py-3.5",
-        reports && row.lastTs != null ? "grid-cols-[200px_1fr_1fr_110px]" : "grid-cols-[200px_1fr]",
+        reports && row.lastTs != null
+          ? "grid-cols-[200px_1fr_1fr_110px]"
+          : costs
+            ? "grid-cols-[200px_1fr_110px]"
+            : "grid-cols-[200px_1fr]",
       )}
     >
       <div className="flex min-w-0 items-center gap-2.5">
@@ -341,7 +347,14 @@ function AccountRow({
         </div>
       </div>
       {!reports ? (
-        <p className="text-[12px] text-faint">{t("limits.notReported")}</p>
+        <>
+          <p className="text-[12px] text-faint">{t("limits.notReported")}</p>
+          {costs && (
+            <div className="text-right">
+              <b className="text-[14px] tabular-nums">{cost}</b>
+            </div>
+          )}
+        </>
       ) : row.lastTs == null ? (
         <p className="text-[12px] text-faint">{t("limits.noReadings")}</p>
       ) : (
