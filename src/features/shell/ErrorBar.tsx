@@ -23,7 +23,7 @@ export function ErrorBar() {
   return (
     <div
       role="alert"
-      className="flex flex-none items-center gap-2 border-b border-red/30 bg-red/10 px-3.5 py-1.5 text-[12px] text-[#fecaca]"
+      className="flex flex-none items-center gap-2 border-b border-red/30 bg-red/10 px-3.5 py-1.5 text-[12px] text-red-text"
     >
       <span className="flex-1">
         {t(key)}

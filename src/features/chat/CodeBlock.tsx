@@ -48,8 +48,8 @@ export function DiffBlock({ path, unified }: { path: string; unified: string }) 
           key={i}
           className={cn(
             "block",
-            l.startsWith("+") && !l.startsWith("+++") && "bg-green/10 text-[#a7f3c0]",
-            l.startsWith("-") && !l.startsWith("---") && "bg-red/10 text-[#fecaca]",
+            l.startsWith("+") && !l.startsWith("+++") && "bg-green/10 text-green-text",
+            l.startsWith("-") && !l.startsWith("---") && "bg-red/10 text-red-text",
             l.startsWith("@@") && "text-faint",
           )}
         >

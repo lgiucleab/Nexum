@@ -64,3 +64,30 @@ test("the settings menu checks for updates", async () => {
   fireEvent.click(await screen.findByRole("menuitem", { name: en.updates.menu }));
   expect(checkNow).toHaveBeenCalledWith(true);
 });
+
+test("the settings menu marks Dark and switches to Light", async () => {
+  localStorage.removeItem("nexum.theme");
+  render(
+    <TooltipProvider>
+      <Rail />
+    </TooltipProvider>,
+  );
+  const openMenu = () =>
+    fireEvent.pointerDown(screen.getByRole("button", { name: en.settings.title }), {
+      button: 0,
+      ctrlKey: false,
+    });
+  openMenu();
+  expect(await screen.findByRole("menuitemradio", { name: en.settings.dark })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  fireEvent.click(screen.getByRole("menuitemradio", { name: en.settings.light }));
+  expect(document.documentElement.dataset.theme).toBe("light");
+  openMenu();
+  expect(await screen.findByRole("menuitemradio", { name: en.settings.light })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  localStorage.removeItem("nexum.theme");
+});

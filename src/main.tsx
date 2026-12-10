@@ -12,6 +12,10 @@ import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "./index.css";
+import { applyTheme } from "./lib/theme";
+
+// Before the first render, so a light theme doesn't flash dark.
+applyTheme();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

@@ -128,7 +128,11 @@
     "title": "Settings",
     "language": "Language",
     "en": "English",
-    "es": "Español"
+    "es": "Español",
+    "theme": "Theme",
+    "system": "Match system",
+    "dark": "Dark",
+    "light": "Light"
   },
   "sidebar": {
     "search": "Search",
