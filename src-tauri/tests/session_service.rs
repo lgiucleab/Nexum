@@ -787,6 +787,7 @@ async fn continue_here_creates_session_with_summary() {
         &AgentEvent::UserMessage {
             text: "Fix the rail".into(),
             attachments: vec![],
+            from: None,
         },
     )
     .unwrap();
@@ -1008,4 +1009,70 @@ async fn waiting_reflects_pending_permissions() {
         .await
         .unwrap_err();
     assert_eq!(again.code(), "session.already_answered");
+}
+
+#[tokio::test]
+async fn a_team_agents_first_message_carries_its_brief_and_sender() {
+    use nexum_lib::teams::{self, Role, Team, TeamAgent};
+    let e = env(&["multi_turn.jsonl"]);
+    let s = e.session();
+    teams::insert(
+        &e.db,
+        &Team {
+            id: uuid::Uuid::now_v7(),
+            project_id: s.project_id,
+            name: "Voice input".into(),
+            auto: false,
+            max_rounds: 3,
+            reviews: 0,
+            created_at: 0,
+            agents: vec![TeamAgent {
+                role: Role::Builder,
+                session_id: s.id,
+            }],
+            handovers: vec![],
+        },
+    )
+    .unwrap();
+    let (sink, got) = collector();
+    e.svc
+        .send_from(s.id, "Plan: step 1", Some(Role::Planner), sink.clone())
+        .await
+        .unwrap();
+    assert!(
+        wait_for(&got, 10, turn_ended(1)).await,
+        "{:?}",
+        got.lock().unwrap()
+    );
+    e.svc
+        .send_from(s.id, "now step 2", None, sink)
+        .await
+        .unwrap();
+    assert!(
+        wait_for(&got, 10, turn_ended(2)).await,
+        "{:?}",
+        got.lock().unwrap()
+    );
+
+    // The CLI got the brief once, before the first message only.
+    let sent = std::fs::read_to_string(&e.stdin).unwrap();
+    assert_eq!(sent.matches(Role::Builder.brief()).count(), 1, "{sent}");
+    assert!(sent.find(Role::Builder.brief()) < sent.find("Plan: step 1"));
+    // The chat stores what was sent, marked with its sender; no brief.
+    let users: Vec<_> = got
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|e| match e {
+            AgentEvent::UserMessage { text, from, .. } => Some((text.clone(), *from)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        users,
+        vec![
+            ("Plan: step 1".to_string(), Some(Role::Planner)),
+            ("now step 2".to_string(), None)
+        ]
+    );
 }

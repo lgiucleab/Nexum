@@ -628,6 +628,7 @@ fn attachment_paths_stay_on_their_device() {
     let user = AgentEvent::UserMessage {
         text: "look".into(),
         attachments: vec![att],
+        from: None,
     };
     messages::append(&a.db, s.id, "user", &user).unwrap();
     let m = first_message_id(&a, s.id);

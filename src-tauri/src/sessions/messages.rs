@@ -78,6 +78,17 @@ pub fn last_text(db: &Db, session_id: Uuid) -> Result<Option<(String, i64)>, Sto
     })
 }
 
+/// Whether the session has any user message yet.
+pub fn has_user_message(db: &Db, session_id: Uuid) -> Result<bool, StorageError> {
+    db.with(|c| {
+        c.query_row(
+            "SELECT EXISTS(SELECT 1 FROM messages WHERE session_id = ?1 AND kind = 'user_message')",
+            [session_id.to_string()],
+            |r| r.get(0),
+        )
+    })
+}
+
 /// What the CLI wrote in the session's latest turn: every text after the
 /// last user message, joined. Empty when it wrote nothing.
 pub fn turn_reply(db: &Db, session_id: Uuid) -> Result<String, StorageError> {
@@ -239,6 +250,7 @@ mod tests {
         let user = |t: &str| AgentEvent::UserMessage {
             text: t.into(),
             attachments: vec![],
+            from: None,
         };
         append(&db, a.id, "user", &user("Why can't the app find node?")).unwrap();
         append(
@@ -297,6 +309,7 @@ mod tests {
         let user = |t: &str| AgentEvent::UserMessage {
             text: t.into(),
             attachments: vec![],
+            from: None,
         };
         let said = |t: &str| AgentEvent::TextDelta { text: t.into() };
         assert_eq!(turn_reply(&db, s.id).unwrap(), "");

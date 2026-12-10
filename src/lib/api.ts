@@ -155,7 +155,7 @@ export type AgentEvent =
     }
   | { type: "exited"; code: number | null }
   | { type: "error"; message: string }
-  | { type: "user_message"; text: string; attachments?: AttachmentRef[] }
+  | { type: "user_message"; text: string; attachments?: AttachmentRef[]; from?: TeamRole }
   | { type: "permission_answered"; id: string; decision: PermissionDecision; automatic: boolean }
   | { type: "cli_view" }
   | { type: "unknown"; raw: string };
@@ -721,3 +721,6 @@ export const syncWipe = () => call<void>("sync_wipe");
 export const syncStartAgain = () => call<string>("sync_start_again");
 export const syncMergeCandidates = () => call<MergePair[]>("sync_merge_candidates");
 export const syncMerge = (picks: MergePair[]) => call<void>("sync_merge", { picks });
+
+/** A role in a team's built-in template. */
+export type TeamRole = "planner" | "builder" | "reviewer";
