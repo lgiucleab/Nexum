@@ -462,7 +462,10 @@ pub fn encode_user_message_with(text: &str, attachments: &[PathBuf]) -> std::io:
                 "source": {"type": "base64", "media_type": mime, "data": b64(&bytes)}}),
         });
     }
-    content.push(serde_json::json!({"type": "text", "text": text}));
+    // An empty text block is refused, and a message may be attachments alone.
+    if !text.is_empty() {
+        content.push(serde_json::json!({"type": "text", "text": text}));
+    }
     let msg = serde_json::json!({"type": "user", "message": {"role": "user", "content": content}});
     Ok(format!("{msg}\n"))
 }
@@ -1181,6 +1184,10 @@ mod tests {
                 {"type": "text", "text": "look"}
             ])
         );
+        // Attachments alone: no empty text block (the API refuses one).
+        let line = encode_user_message_with("", &[t.path().join("c.md")]).unwrap();
+        let v: serde_json::Value = serde_json::from_str(line.trim_end()).unwrap();
+        assert_eq!(v["message"]["content"].as_array().unwrap().len(), 1);
         // No attachments: the plain string content, as before.
         assert_eq!(
             encode_user_message_with("hi", &[]).unwrap(),

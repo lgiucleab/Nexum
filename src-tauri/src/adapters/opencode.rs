@@ -342,7 +342,10 @@ impl AgentSession for OpenCodeSession {
         attachments: &[PathBuf],
     ) -> Result<(), AdapterError> {
         let mut prompt = prompt_blocks(attachments)?;
-        prompt.push(json!({"type": "text", "text": text}));
+        // A message may be attachments alone: no empty text block then.
+        if !text.is_empty() {
+            prompt.push(json!({"type": "text", "text": text}));
+        }
         let (client, tx) = (self.client.clone(), self.events.clone());
         let params = json!({"sessionId": self.session_id, "prompt": prompt});
         // The prompt's reply only comes when the turn ends; the events stream meanwhile.

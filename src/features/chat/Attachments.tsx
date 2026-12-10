@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FileIcon, XIcon } from "../../components/icons";
+import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import * as api from "../../lib/api";
 
 const MB = 1024 * 1024;
@@ -117,19 +118,44 @@ function Chip(p: {
       </span>
     );
   return (
-    <span className="inline-flex max-w-56 items-center gap-1.5 rounded-md border border-line2 bg-panel2 px-2 py-1 text-[12px]">
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line2 bg-panel2 px-2 py-1 text-[12px]">
       <FileIcon className="shrink-0 text-dim" />
-      <span className="truncate">{p.name}</span>
-      {p.elsewhere && <span className="shrink-0 text-faint">{t("chat.attach.elsewhere")}</span>}
+      <span className="max-w-48 shrink-0 truncate">{p.name}</span>
+      {p.elsewhere && <span className="truncate text-faint">{t("chat.attach.elsewhere")}</span>}
       {remove}
     </span>
   );
 }
 
-/** A sent attachment: its image when there is a local copy. */
+/** A sent attachment: a 96 px thumbnail that opens larger when there is a local copy. */
 function SavedChip({ a }: { a: api.AttachmentRef }) {
+  const { t } = useTranslation();
   const image = useSavedImage(a.path, a.mime);
-  return <Chip name={a.name} mime={a.mime} image={image} elsewhere={!a.path} />;
+  const [open, setOpen] = useState(false);
+  if (!image) return <Chip name={a.name} mime={a.mime} elsewhere={!a.path} />;
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={t("chat.attach.open")}
+        onClick={() => setOpen(true)}
+        className="rounded-md"
+      >
+        <img
+          src={image}
+          alt={a.name}
+          title={a.name}
+          className="h-24 w-24 rounded-md border border-line2 object-cover"
+        />
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="w-auto max-w-[90vw]">
+          <DialogTitle>{a.name}</DialogTitle>
+          <img src={image} alt={a.name} className="max-h-[80vh] max-w-full rounded-md" />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
 }
 
 /** The chips of the composer's pending files. */
@@ -154,7 +180,7 @@ export function PendingChips(p: { items: Pending[]; onRemove: (index: number) =>
 export function SentChips({ items }: { items: api.AttachmentRef[] }) {
   if (items.length === 0) return null;
   return (
-    <div className="mt-1.5 flex flex-wrap justify-end gap-1.5">
+    <div className="mt-1.5 flex flex-wrap items-start justify-end gap-1.5">
       {items.map((a, i) => (
         <SavedChip key={`${i}-${a.name}`} a={a} />
       ))}

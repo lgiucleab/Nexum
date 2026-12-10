@@ -290,3 +290,13 @@ test("files past the limit of 10 are refused with the reason", async () => {
   expect(await screen.findByText(en.chat.attach.tooMany)).toBeInTheDocument();
   expect(screen.getAllByRole("button", { name: /^Remove/ })).toHaveLength(10);
 });
+
+test("attachments can be sent without text", async () => {
+  URL.createObjectURL = vi.fn(() => "blob:x");
+  URL.revokeObjectURL = vi.fn();
+  const p = props();
+  render(<Composer {...p} />);
+  await paste([file("shot.png", "image/png", 10)]);
+  await userEvent.type(screen.getByRole("textbox"), "{Enter}");
+  expect(p.onSend).toHaveBeenCalledWith("", [{ name: "shot.png", bytes: expect.any(Array) }]);
+});

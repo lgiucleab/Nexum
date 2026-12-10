@@ -45,6 +45,8 @@ pub enum AttachmentError {
     TooMany,
     #[error("not an attachment of Nexum")]
     Outside,
+    #[error("{0} was moved or deleted")]
+    Missing(String),
     #[error(transparent)]
     Io(#[from] io::Error),
 }
@@ -57,6 +59,7 @@ impl AttachmentError {
             Self::TooBig(_) => "attachment.too_big",
             Self::TooMany => "attachment.too_many",
             Self::Outside => "attachment.outside",
+            Self::Missing(_) => "attachment.missing",
             Self::Io(_) => "attachment.failed",
         }
     }
@@ -166,6 +169,10 @@ pub fn save(
                     .unwrap_or_default()
                     .to_string();
                 let mime = mime_of(&name).ok_or_else(|| AttachmentError::Type(name.clone()))?;
+                // Checked first: a missing file would otherwise look "blocked".
+                if !path.exists() {
+                    return Err(AttachmentError::Missing(name));
+                }
                 if blocked(path) {
                     return Err(AttachmentError::Outside);
                 }
@@ -280,6 +287,17 @@ mod tests {
             .map(|i| bytes(&format!("{i}.png"), PNG))
             .collect();
         assert_eq!(code(&many), "attachment.too_many");
+    }
+
+    #[test]
+    fn a_moved_file_says_so() {
+        let t = tempfile::tempdir().unwrap();
+        let gone = AttachmentSource::Path {
+            path: t.path().join("gone.png"),
+        };
+        // Not "a CLI's settings folder": the file just isn't there any more.
+        let err = save(t.path(), &[gone], &|_| true).unwrap_err();
+        assert_eq!(err.code(), "attachment.missing");
     }
 
     #[test]

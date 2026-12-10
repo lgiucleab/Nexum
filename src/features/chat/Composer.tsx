@@ -90,7 +90,7 @@ export function Composer(p: ComposerProps) {
     pending: Pending[];
     attachError: string | null;
   }>({ pending: [], attachError: null });
-  const canSend = text.trim() !== "" && !(p.isDraft && !p.account);
+  const canSend = (text.trim() !== "" || pending.length > 0) && !(p.isDraft && !p.account);
   const box = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
   const [caret, setCaret] = useState(text.length);
