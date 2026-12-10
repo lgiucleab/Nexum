@@ -164,7 +164,9 @@
     "untracked_other": "{{count}} archivos sin seguimiento",
     "notHere": "No está en este dispositivo ·",
     "chooseFolder": "Elegir carpeta…",
-    "fromOther": "De otro dispositivo"
+    "fromOther": "De otro dispositivo",
+    "inMessages": "En los mensajes",
+    "showMore": "Ver {{count}} más"
   },
   "shell": {
     "startupFailed": "Nexum no se pudo iniciar",

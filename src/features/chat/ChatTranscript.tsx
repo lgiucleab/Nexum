@@ -21,6 +21,10 @@ type Props = {
   items: Item[];
   client: ClientKind;
   onAnswer: (requestId: string, decision: PermissionDecision) => void;
+  /** An event index to scroll to and mark once it is shown (a search hit). */
+  jumpTo?: number;
+  /** Called once the jump happened. */
+  onJumped?: () => void;
 };
 
 /** One item. */
@@ -72,7 +76,7 @@ function Entry({ item, client, onAnswer }: { item: Item } & Omit<Props, "items">
 }
 
 /** The scrolling chat. */
-export function ChatTranscript({ items, client, onAnswer }: Props) {
+export function ChatTranscript({ items, client, onAnswer, jumpTo, onJumped }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const following = useRef(true);
 
@@ -80,6 +84,23 @@ export function ChatTranscript({ items, client, onAnswer }: Props) {
     const el = box.current;
     if (el && following.current) el.scrollTop = el.scrollHeight;
   }, [items]);
+
+  // A jump (from a search hit): the item holding that event is the last one
+  // starting at or before it, since consecutive replies merge into one item.
+  useLayoutEffect(() => {
+    if (jumpTo === undefined) return;
+    const before = items.filter((i) => Number(i.key) <= jumpTo);
+    const target = before[before.length - 1];
+    // No such item yet: the history is still loading.
+    if (!target) return;
+    following.current = false;
+    const el = box.current?.querySelector<HTMLElement>(`[data-key="${target.key}"]`);
+    el?.scrollIntoView({ block: "center" });
+    // Marked on the element itself (not React state), and unmarked after a moment.
+    el?.setAttribute("data-jumped", "");
+    setTimeout(() => el?.removeAttribute("data-jumped"), 2000);
+    onJumped?.();
+  }, [items, jumpTo, onJumped]);
 
   return (
     <div
@@ -91,7 +112,13 @@ export function ChatTranscript({ items, client, onAnswer }: Props) {
       className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-[22px] py-[18px]"
     >
       {items.map((item) => (
-        <Entry key={item.key} item={item} client={client} onAnswer={onAnswer} />
+        <div
+          key={item.key}
+          data-key={item.key}
+          className="flex flex-col rounded-xl transition-shadow data-jumped:ring-2 data-jumped:ring-amber/60"
+        >
+          <Entry item={item} client={client} onAnswer={onAnswer} />
+        </div>
       ))}
     </div>
   );

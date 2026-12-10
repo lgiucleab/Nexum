@@ -89,6 +89,8 @@ export type State = {
   counts: Record<string, DiffCounts | null>;
   /** Whether the right (Changes) panel is open. */
   rightPanel: boolean;
+  /** A chat to scroll to one of its events (a search hit), until the chat has done it. */
+  jump: { sessionId: string; index: number } | null;
   /** Which screen fills the window: the work grid, the plugin marketplace or the limits. */
   screen: "work" | "plugins" | "limits" | "review";
   /** The last failed action, shown in the error bar until dismissed. */
@@ -133,6 +135,10 @@ export type Actions = {
   load(): Promise<void>;
   /** Shows `content` in the focused pane of its project, which becomes the active one. */
   open(content: PaneContent): Promise<void>;
+  /** Opens a session's chat at stored message `seq` (from a search hit). */
+  openAt(sessionId: string, seq: number): Promise<void>;
+  /** Forgets the jump once the chat has scrolled. */
+  clearJump(): void;
   focusPane(index: number): void;
   setLayoutKind(kind: LayoutKind): void;
   /** Puts `content` in pane `index` of the active project (moving it if shown elsewhere). */
@@ -263,6 +269,7 @@ export const initialState: State = {
   gitOutput: {},
   counts: {},
   rightPanel: localStorage.getItem(RIGHT_PANEL_KEY) !== "false",
+  jump: null,
   screen: "work",
   error: null,
   prefill: {},
@@ -765,6 +772,16 @@ export const useApp = create<State & Actions>()((set, get) => {
       for (const l of Object.values(layouts))
         for (const p of l.panes) if (p?.kind === "session") void loadHistory(p.id);
       await Promise.all(accounts.map((a) => get().refreshAccount(a.id)));
+    },
+
+    async openAt(sessionId, seq) {
+      // Stored messages load one event each, in order: message `seq` is event `seq - 1`.
+      set({ jump: { sessionId, index: seq - 1 } });
+      await get().open({ kind: "session", id: sessionId, view: "chat" });
+    },
+
+    clearJump() {
+      set({ jump: null });
     },
 
     async open(requested) {

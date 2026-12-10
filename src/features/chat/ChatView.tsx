@@ -97,7 +97,7 @@ type Props = {
 export function ChatView({ content, compact }: Props) {
   const { t } = useTranslation();
   const state = useApp();
-  const { accounts, draft, events, send, stop, answer, setOptions } = state;
+  const { accounts, draft, events, send, stop, answer, setOptions, jump, clearJump } = state;
   const session = content.kind === "session" ? findSession(state, content.id) : undefined;
   const sessionEvents = session ? events[session.id] : undefined;
   const items = useMemo(() => buildTranscript(sessionEvents ?? []), [sessionEvents]);
@@ -178,6 +178,8 @@ export function ChatView({ content, compact }: Props) {
       ) : (
         <ChatTranscript
           items={items}
+          jumpTo={jump?.sessionId === content.id ? jump.index : undefined}
+          onJumped={clearJump}
           client={session?.client ?? "claude"}
           onAnswer={(id, d) => session && void answer(session.id, id, d)}
         />
