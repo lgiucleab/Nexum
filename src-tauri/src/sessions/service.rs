@@ -57,9 +57,15 @@ impl ServiceError {
     }
 }
 
+/// Every live event, tagged with its session, for observers (phone control).
+pub type EventFeed = tokio::sync::broadcast::Sender<(Uuid, AgentEvent)>;
+
 /// One session's live state, shared between calls and its event pumps.
-#[derive(Default)]
 struct Live {
+    /// The session these events belong to.
+    id: Uuid,
+    /// Observers of every session's events.
+    feed: EventFeed,
     /// The running CLI, if any. Locked per session, so a slow CLI never
     /// blocks another session.
     process: tokio::sync::Mutex<Option<Box<dyn AgentSession>>>,
@@ -78,11 +84,27 @@ struct Live {
 }
 
 impl Live {
-    /// Sends `e` to the current sink, if any.
+    /// A fresh live state for session `id`.
+    fn new(id: Uuid, feed: EventFeed) -> Self {
+        Self {
+            id,
+            feed,
+            process: Default::default(),
+            sink: Default::default(),
+            pending: Default::default(),
+            generation: Default::default(),
+            turns: Default::default(),
+            pumps: Default::default(),
+        }
+    }
+
+    /// Sends `e` to the current sink, if any, and to the observers.
     fn emit(&self, e: &AgentEvent) {
         if let Some(sink) = self.sink.lock().unwrap().clone() {
             sink(e);
         }
+        // No observer is fine: the send only fails when nobody listens.
+        let _ = self.feed.send((self.id, e.clone()));
     }
 
     /// Starts a new generation and returns it.
@@ -156,6 +178,8 @@ pub struct SessionService {
     in_cli: StdMutex<HashMap<Uuid, u64>>,
     /// The last CLI-view token handed out.
     cli_tokens: AtomicU64,
+    /// Every live event, for observers.
+    feed: EventFeed,
 }
 
 impl SessionService {
@@ -167,12 +191,33 @@ impl SessionService {
             live: StdMutex::new(HashMap::new()),
             in_cli: StdMutex::new(HashMap::new()),
             cli_tokens: AtomicU64::new(0),
+            // A slow observer loses old events (and resyncs), never blocks a session.
+            feed: tokio::sync::broadcast::channel(1024).0,
         }
+    }
+
+    /// Every live event of every session from now on.
+    pub fn subscribe(&self) -> tokio::sync::broadcast::Receiver<(Uuid, AgentEvent)> {
+        self.feed.subscribe()
+    }
+
+    /// Whether session `id` has permission requests waiting for an answer.
+    pub fn waiting(&self, id: Uuid) -> bool {
+        self.live
+            .lock()
+            .unwrap()
+            .get(&id)
+            .is_some_and(|l| !l.pending.lock().unwrap().is_empty())
     }
 
     /// The live state of a session, created on first use.
     fn live(&self, id: Uuid) -> Arc<Live> {
-        self.live.lock().unwrap().entry(id).or_default().clone()
+        self.live
+            .lock()
+            .unwrap()
+            .entry(id)
+            .or_insert_with(|| Arc::new(Live::new(id, self.feed.clone())))
+            .clone()
     }
 
     /// Creates a session. With `use_worktree`, it first gets its own git
