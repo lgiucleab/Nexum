@@ -30,7 +30,7 @@ The why: people who pay for more than one plan or more than one account today ju
 - Phases 2–5 (IDE mode, limits dashboard, review, cross-account, queue). Only their extension points are left ready.
 - Ollama / local models. **Decided:** not implemented now. Noted for later as a "local backend" attached to an OpenCode/Codex/Claude account.
 - Paid features (mobile relay, cloud sync, advanced history).
-- Agent roles (named agents in team groups) and agents messaging each other. **Decided:** later; the sidebar leaves room for groups.
+- Agents messaging each other on their own (a lead agent choosing whom to message). **Decided:** not now; teams with owner-approved hand-overs are built (see §9).
 - Installing skills, plugins and extensions from each CLI's own marketplace. **Decided:** wanted; its own phase after phase 1, through each CLI's own install commands into the account's config folder.
 - Voice input. Later; if built, it uses the OS's own dictation (a cloud speech service would break rule 1).
 
@@ -193,6 +193,8 @@ OpenCode chat (design in `docs/superpowers/specs/2026-12-10-opencode-chat-design
 A light theme is built (mockup `phase15-theme.html`, owner's OK 2026-12-10). The settings menu on the rail has Theme: Match system, Dark, Light. Dark stays the default for a new install (owner's decision). The choice is kept on the device and not synced. CSS switches on `<html data-theme>`; the terminal and the code editor follow the theme too. Account colors and client badges are the same in both themes.
 
 Mobile control is built (owner's OK 2026-12-10; design in `docs/superpowers/specs/2026-12-10-mobile-control-design.md`). Settings → Phone shows a QR code whose link carries a pairing key in its fragment; the phone opens the web app the sync Worker serves at `/m/` and talks to the desktop through a `Relay` Durable Object that only forwards AES-256-GCM frames and stores nothing but the owner. From the phone: the open sessions (waiting ones first), a live chat, permission answers and new messages. It ships ungated (DESIGN lists the mobile relay as paid) and goes live when the Worker is redeployed (`cd worker && bun run deploy`, which builds the phone app first).
+
+Agent teams are built (owner's OK 2026-12-10; design in `docs/superpowers/specs/2026-12-10-agent-teams-design.md`). A project's Teams section (＋ New team) creates a Planner, a Builder and a Reviewer from one built-in template: each is an ordinary session on an account and mode the owner picks, all in one new worktree. Each agent's first message reaches its CLI with a short role brief. When an agent's turn ends, Nexum stores a hand-over to the next role (Planner → Builder → Reviewer → Builder); the Builder's carries the worktree's diff. It shows as a card under the agent's chat (Send, Edit, Another agent, Dismiss) and arrives as a message marked "From <role>". Automatic hand-over is off by default and capped by review rounds. A team opens in a new three-pane layout and ends when its worktree is deleted. Teams are not synced.
 
 Chat history search is built (owner's OK 2026-12-10). From 2 characters, the sidebar search (⌘K) also lists an "In messages" section: sessions across every project and account whose conversation text (what the user and the CLI wrote; not tool output) contains the text, newest match first, one row per session with the text around the match. It runs on the device against the encrypted database; clicking a row opens that chat scrolled to the matching message, which is outlined for a moment.
 
