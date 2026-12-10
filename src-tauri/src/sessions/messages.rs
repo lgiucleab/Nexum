@@ -78,6 +78,21 @@ pub fn last_text(db: &Db, session_id: Uuid) -> Result<Option<(String, i64)>, Sto
     })
 }
 
+/// What the CLI wrote in the session's latest turn: every text after the
+/// last user message, joined. Empty when it wrote nothing.
+pub fn turn_reply(db: &Db, session_id: Uuid) -> Result<String, StorageError> {
+    db.with(|c| {
+        let mut st = c.prepare(
+            "SELECT json_extract(payload_json, '$.text') FROM messages
+             WHERE session_id = ?1 AND kind = 'text_delta'
+               AND seq > COALESCE((SELECT MAX(seq) FROM messages WHERE session_id = ?1 AND kind = 'user_message'), -1)
+             ORDER BY seq",
+        )?;
+        let parts = st.query_map([session_id.to_string()], |r| r.get::<_, String>(0))?;
+        parts.collect::<rusqlite::Result<String>>()
+    })
+}
+
 /// Most sessions one search returns.
 const SEARCH_LIMIT: usize = 50;
 
@@ -273,6 +288,29 @@ mod tests {
         assert_eq!(hits.len(), 1);
         assert!(hits[0].snippet.contains("100% done"));
         assert!(hits[0].snippet.chars().count() <= 90, "{}", hits[0].snippet);
+    }
+
+    #[test]
+    fn turn_reply_is_only_the_latest_turns_text() {
+        let (_d, db) = test_db();
+        let s = fixture::session(&db);
+        let user = |t: &str| AgentEvent::UserMessage {
+            text: t.into(),
+            attachments: vec![],
+        };
+        let said = |t: &str| AgentEvent::TextDelta { text: t.into() };
+        assert_eq!(turn_reply(&db, s.id).unwrap(), "");
+        for (role, e) in [("user", user("plan it")), ("assistant", said("old"))] {
+            append(&db, s.id, role, &e).unwrap();
+        }
+        for (role, e) in [
+            ("user", user("again")),
+            ("assistant", said("Step 1. ")),
+            ("assistant", said("Step 2.")),
+        ] {
+            append(&db, s.id, role, &e).unwrap();
+        }
+        assert_eq!(turn_reply(&db, s.id).unwrap(), "Step 1. Step 2.");
     }
 
     #[test]
