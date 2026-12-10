@@ -534,12 +534,12 @@ test("refreshAccount maps a null status to unknown and does not ask usage for a 
 
 test("new-session account choices list Claude and OpenCode accounts", () => {
   const codex: Account = { ...account, id: "x1", client: "codex" };
-  const opencode: Account = { ...account, id: "o1", client: "opencode" };
+  const opencode: Account = { ...account, id: "o1", client: "open_code" };
   expect(chatAccounts([account, codex, opencode])).toEqual([account, opencode]);
 });
 
 test("Compare and Hand off keep to Claude accounts", () => {
-  const opencode: Account = { ...account, id: "o1", client: "opencode" };
+  const opencode: Account = { ...account, id: "o1", client: "open_code" };
   expect(claudeAccounts([account, opencode])).toEqual([account]);
 });
 

@@ -182,7 +182,7 @@ export function Composer(p: ComposerProps) {
       ? t("chat.options.effortValue", { value: t(`chat.options.${e}`) })
       : t("chat.options.defaultEffort");
   const modeLabel = (m: string | null) => t(`chat.options.${m ?? "ask"}`);
-  const opencode = p.account?.client === "opencode";
+  const opencode = p.account?.client === "open_code";
   // OpenCode names models `provider/model`; the provider adds nothing in a pill.
   const cliModelLabel = (m: string | null) =>
     m ? m.slice(m.indexOf("/") + 1) : t("chat.options.defaultModel");

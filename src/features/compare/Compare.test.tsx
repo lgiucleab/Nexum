@@ -63,7 +63,7 @@ test("the bar sends to both, stops both and closes", () => {
 });
 
 test("an OpenCode account doesn't count toward Compare", () => {
-  useApp.setState({ accounts: [acc("a1", "Work"), { ...acc("o1", "Free"), client: "opencode" }] });
+  useApp.setState({ accounts: [acc("a1", "Work"), { ...acc("o1", "Free"), client: "open_code" }] });
   render(
     <TooltipProvider>
       <CompareButton onOpen={() => {}} />

@@ -195,7 +195,7 @@ test("a file sent from the Files tab is added as @path, only to its own composer
 });
 
 test("an OpenCode account offers its own models and modes, and no effort", async () => {
-  const opencode: Account = { ...account, client: "opencode" };
+  const opencode: Account = { ...account, client: "open_code" };
   const p = props({
     account: opencode,
     accounts: [opencode],

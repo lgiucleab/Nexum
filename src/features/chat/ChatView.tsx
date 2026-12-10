@@ -236,7 +236,7 @@ export function ChatView({ content, compact }: Props) {
           }
           // Claude and OpenCode report their commands; for the others there is no `/` menu.
           commands={
-            account?.client === "claude" || account?.client === "opencode"
+            account?.client === "claude" || account?.client === "open_code"
               ? (state.cliCommands[account.id] ?? null)
               : undefined
           }

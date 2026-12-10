@@ -293,7 +293,7 @@ export function compareOpen(state: State): boolean {
 
 /** The accounts a new chat session may use: Claude and OpenCode have chat adapters. */
 export function chatAccounts(accounts: Account[]): Account[] {
-  return accounts.filter((a) => a.client === "claude" || a.client === "opencode");
+  return accounts.filter((a) => a.client === "claude" || a.client === "open_code");
 }
 
 /** The accounts Compare and Hand off may use: still Claude only. */
