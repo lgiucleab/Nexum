@@ -755,6 +755,22 @@ pub async fn projects_pick_folder(app: tauri::AppHandle) -> Option<PathBuf> {
     rx.await.ok().flatten().and_then(|f| f.into_path().ok())
 }
 
+/// Opens the OS file picker for chat attachments (images, Markdown, PDF).
+/// Rust side, like [`projects_pick_folder`]. Empty = the user cancelled.
+#[tauri::command]
+pub async fn attachments_pick(app: tauri::AppHandle) -> Vec<PathBuf> {
+    use tauri_plugin_dialog::DialogExt;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .add_filter("", &["png", "jpg", "jpeg", "gif", "webp", "md", "pdf"])
+        .pick_files(move |files| {
+            let _ = tx.send(files);
+        });
+    let files = rx.await.ok().flatten().unwrap_or_default();
+    files.into_iter().filter_map(|f| f.into_path().ok()).collect()
+}
+
 /// A project's sessions.
 #[tauri::command]
 pub fn sessions_list(

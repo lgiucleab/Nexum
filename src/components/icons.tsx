@@ -194,3 +194,18 @@ export const OpenIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" />
   </Icon>
 );
+
+/** A paperclip, for attaching files. */
+export const ClipIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M10.5 5.5l-4.6 4.6a1.4 1.4 0 0 0 2 2l5-5a2.8 2.8 0 0 0-4-4l-5 5a4.2 4.2 0 0 0 6 6l4.1-4.1" />
+  </Icon>
+);
+
+/** A page with a folded corner, for an attached file. */
+export const FileIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M4 1.75h5l3 3v9.5H4z" />
+    <path d="M9 1.75v3h3" />
+  </Icon>
+);

@@ -1,5 +1,6 @@
 /** Tests for the scrolling transcript. */
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import en from "../../i18n/en.json";
 import { expect, test, vi } from "vitest";
 import type { AgentEvent } from "../../lib/api";
 import { ChatTranscript } from "./ChatTranscript";
@@ -29,4 +30,25 @@ test("streaming into the last reply does not re-parse earlier replies", () => {
   );
   rerender(<ChatTranscript items={items("first", "second")} client="claude" onAnswer={() => {}} />);
   expect(parsed.filter((t) => t === "first")).toHaveLength(1);
+});
+
+test("a user message shows its attachments; synced ones say where they are", () => {
+  const user: AgentEvent = {
+    type: "user_message",
+    text: "look",
+    attachments: [
+      { name: "notes.md", mime: "text/markdown", path: "/data/attachments/s1/notes.md" },
+      { name: "shot.png", mime: "image/png" },
+    ],
+  };
+  render(
+    <ChatTranscript
+      items={buildTranscript([{ event: user, at: 1 }])}
+      client="claude"
+      onAnswer={() => {}}
+    />,
+  );
+  expect(screen.getByText("notes.md")).toBeInTheDocument();
+  expect(screen.getByText("shot.png")).toBeInTheDocument();
+  expect(screen.getByText(en.chat.attach.elsewhere)).toBeInTheDocument();
 });

@@ -1037,3 +1037,9 @@ test("opening a session from the sidebar leaves the Limits or Plugins screen", a
   await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
   expect(useApp.getState().screen).toBe("work");
 });
+
+test("send passes attachments to the backend", async () => {
+  await useApp.getState().load();
+  await useApp.getState().send({ sessionId: "s1" }, "look", [{ path: "/x/a.png" }]);
+  expect(calls.sessionsSend[0].slice(0, 3)).toEqual(["s1", "look", [{ path: "/x/a.png" }]]);
+});

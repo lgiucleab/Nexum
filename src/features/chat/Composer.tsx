@@ -7,7 +7,7 @@
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUpIcon, BranchIcon, ClockIcon, StopIcon } from "../../components/icons";
+import { ArrowUpIcon, BranchIcon, ClipIcon, ClockIcon, StopIcon } from "../../components/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,7 +17,8 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Tip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
-import type { Account, QueueWindow } from "../../lib/api";
+import type { Account, AttachmentSource, QueueWindow } from "../../lib/api";
+import { fromFile, fromPath, MAX_ATTACHMENTS, PendingChips, type Pending } from "./Attachments";
 import { sendTime } from "./format";
 import {
   MENTION_EVENT,
@@ -50,8 +51,10 @@ export type ComposerProps = {
   initialText?: string;
   /** The session id (or a draft's project id) the Files tab's `@` targets. */
   id?: string;
-  /** Sends the text; resolves false when it failed (the text is kept). */
-  onSend: (text: string) => Promise<boolean>;
+  /** Sends the text and attachments; resolves false when it failed (both are kept). */
+  onSend: (text: string, attachments: AttachmentSource[]) => Promise<boolean>;
+  /** Opens the file picker for attachments; absent = no paperclip. */
+  pickFiles?: () => Promise<string[]>;
   onStop: () => void;
   onOptions: (p: Partial<Options>) => void;
   onAccount: (id: string) => void;
@@ -82,6 +85,8 @@ const MODES = [null, "acceptEdits", "plan"] as const;
 export function Composer(p: ComposerProps) {
   const { t } = useTranslation();
   const [text, setText] = useState(p.initialText ?? "");
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [attachError, setAttachError] = useState<string | null>(null);
   const canSend = text.trim() !== "" && !(p.isDraft && !p.account);
   const box = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
@@ -170,10 +175,50 @@ export function Composer(p: ComposerProps) {
     setFileList(undefined);
   }
 
+  /** Adds checked attachments; the last refusal (if any) is shown under the chips. */
+  async function attach(
+    found: Promise<Pending | { error: string; values?: Record<string, string> }>[],
+  ) {
+    const results = await Promise.all(found);
+    let error: string | null = null;
+    const ok: Pending[] = [];
+    for (const r of results) {
+      if ("error" in r) error = t(r.error, r.values ?? {});
+      else ok.push(r);
+    }
+    setPending((now) => {
+      const room = MAX_ATTACHMENTS - now.length;
+      if (ok.length > room) {
+        error = t("chat.attach.tooMany");
+        ok.slice(room).forEach((a) => a.preview && URL.revokeObjectURL(a.preview));
+      }
+      return [...now, ...ok.slice(0, Math.max(0, room))];
+    });
+    setAttachError(error);
+  }
+
+  /** Removes one pending attachment. */
+  function unattach(index: number) {
+    const gone = pending[index];
+    if (gone?.preview) URL.revokeObjectURL(gone.preview);
+    setPending(pending.filter((_, i) => i !== index));
+    setAttachError(null);
+  }
+
   /** Sends and clears the box, unless sending failed. */
   async function send() {
     if (!canSend) return;
-    if (await p.onSend(text)) setText("");
+    if (
+      await p.onSend(
+        text,
+        pending.map((a) => a.source),
+      )
+    ) {
+      setText("");
+      pending.forEach((a) => a.preview && URL.revokeObjectURL(a.preview));
+      setPending([]);
+      setAttachError(null);
+    }
   }
 
   const modelLabel = (m: string | null) => t(m ? `chat.options.${m}` : "chat.options.defaultModel");
@@ -197,7 +242,19 @@ export function Composer(p: ComposerProps) {
     values.map((value) => ({ value, label: label(value) }));
 
   return (
-    <div className="relative mx-[18px] mb-3.5 rounded-[14px] border border-line2 bg-panel px-3 py-2.5">
+    <div
+      className="relative mx-[18px] mb-3.5 rounded-[14px] border border-line2 bg-panel px-3 py-2.5"
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (e.dataTransfer.files.length === 0) return;
+        // Files are attachments here, not a pane being moved.
+        e.preventDefault();
+        e.stopPropagation();
+        void attach(Array.from(e.dataTransfer.files, fromFile));
+      }}
+    >
       {menu && (
         <MentionMenu
           kind={menu.kind}
@@ -209,8 +266,16 @@ export function Composer(p: ComposerProps) {
           onPick={(v) => pick(menu, v)}
         />
       )}
+      <PendingChips items={pending} onRemove={unattach} />
+      {attachError && <p className="pb-1.5 text-[12px] text-red">{attachError}</p>}
       <textarea
         ref={box}
+        onPaste={(e) => {
+          const files = e.clipboardData?.files;
+          if (!files || files.length === 0) return;
+          e.preventDefault();
+          void attach(Array.from(files, fromFile));
+        }}
         value={text}
         rows={Math.min(8, Math.max(2, text.split("\n").length))}
         aria-controls={menu ? listId : undefined}
@@ -259,6 +324,21 @@ export function Composer(p: ComposerProps) {
         className="w-full resize-none bg-transparent px-0.5 pt-1 pb-2 outline-none placeholder:text-faint"
       />
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        {p.pickFiles && (
+          <button
+            type="button"
+            aria-label={t("chat.attach.button")}
+            title={t("chat.attach.button")}
+            onClick={() =>
+              void p
+                .pickFiles?.()
+                .then((paths) => attach(paths.map((path) => Promise.resolve(fromPath(path)))))
+            }
+            className="rounded-md p-1 text-dim hover:bg-panel2 hover:text-ink"
+          >
+            <ClipIcon />
+          </button>
+        )}
         {p.isDraft && (
           <OptionPill
             label={p.account?.name ?? t("chat.pickAccount")}

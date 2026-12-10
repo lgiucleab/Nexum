@@ -219,14 +219,16 @@ export function ChatView({ content, compact }: Props) {
           running={running}
           options={options}
           context={context}
-          onSend={(text) =>
+          onSend={(text, attachments) =>
             send(
               content.kind === "draft"
                 ? { draftProjectId: content.projectId }
                 : { sessionId: content.id },
               text,
+              attachments,
             )
           }
+          pickFiles={api.attachmentsPick}
           files={() =>
             api.gitFiles(
               content.kind === "session"

@@ -5,6 +5,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ClientKind, PermissionDecision } from "../../lib/api";
+import { SentChips } from "./Attachments";
 import { DiffBlock } from "./CodeBlock";
 import { Markdown } from "./Markdown";
 import { PermissionCard } from "./PermissionCard";
@@ -28,8 +29,11 @@ function Entry({ item, client, onAnswer }: { item: Item } & Omit<Props, "items">
   switch (item.kind) {
     case "user":
       return (
-        <div className="max-w-[70%] self-end rounded-xl border border-line2 bg-panel2 px-3 py-2 whitespace-pre-wrap select-text">
-          {item.text}
+        <div className="flex max-w-[70%] flex-col items-end self-end">
+          <div className="rounded-xl border border-line2 bg-panel2 px-3 py-2 whitespace-pre-wrap select-text">
+            {item.text}
+          </div>
+          <SentChips items={item.attachments} />
         </div>
       );
     case "text":
