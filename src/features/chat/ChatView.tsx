@@ -234,15 +234,18 @@ export function ChatView({ content, compact }: Props) {
                 : { projectId: content.projectId },
             )
           }
-          // Only Claude's CLI reports its commands; for the others there is no `/` menu.
+          // Claude and OpenCode report their commands; for the others there is no `/` menu.
           commands={
-            account?.client === "claude" ? (state.cliCommands[account.id] ?? null) : undefined
+            account?.client === "claude" || account?.client === "open_code"
+              ? (state.cliCommands[account.id] ?? null)
+              : undefined
           }
+          cliOptions={account ? state.cliOptions[account.id] : undefined}
           onStop={() => session && void stop(session.id)}
           onOptions={(p) => (running ? setPending(p) : void setOptions(session?.id ?? null, p))}
           onAccount={(accountId) => void setOptions(null, { accountId })}
           queue={
-            session
+            session && account?.client === "claude"
               ? {
                   windows: [
                     { window: "five_hour", resetsAt: resetOf("five_hour") },

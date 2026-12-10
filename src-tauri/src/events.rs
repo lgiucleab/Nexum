@@ -22,6 +22,12 @@ pub enum AgentEvent {
         /// Which of `commands` are skills.
         #[serde(default)]
         skills: Vec<String>,
+        /// Models the CLI offers for this session (OpenCode); empty = Nexum's own list.
+        #[serde(default)]
+        models: Vec<String>,
+        /// The CLI's own modes, such as OpenCode's `build` and `plan`.
+        #[serde(default)]
+        modes: Vec<String>,
     },
     /// A chunk of assistant text, streamed as it is generated.
     TextDelta { text: String },

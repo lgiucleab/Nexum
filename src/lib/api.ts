@@ -133,6 +133,10 @@ export type AgentEvent =
       commands?: string[];
       /** Which of `commands` are skills. */
       skills?: string[];
+      /** Models the CLI offers (OpenCode); absent for Claude. */
+      models?: string[];
+      /** The CLI's own modes, such as OpenCode's `build` and `plan`. */
+      modes?: string[];
     }
   | { type: "text_delta"; text: string }
   | { type: "tool_call"; id: string; name: string; input: unknown }

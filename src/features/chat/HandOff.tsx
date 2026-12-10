@@ -15,7 +15,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Tip } from "../../components/ui/tooltip";
 import type { Account, ClientKind, Session } from "../../lib/api";
-import { chatAccounts, findSession, useApp } from "../../stores/app";
+import { claudeAccounts, findSession, useApp } from "../../stores/app";
 import { accountMark } from "../accounts/mark";
 
 const CLIENT_ORDER: ClientKind[] = ["claude", "codex", "gemini", "open_code"];
@@ -41,7 +41,7 @@ export function HandOffMenu({ session }: { session: Session }) {
   const working = useApp((s) => s.continuing === session.id);
   const handOff = useApp((s) => s.handOff);
   // An account known to be signed out can't write the summary.
-  const usable = chatAccounts(accounts).filter((a) => {
+  const usable = claudeAccounts(accounts).filter((a) => {
     const st = status[a.id];
     return a.id !== session.accountId && !(st && st !== "unknown" && !st.signedIn);
   });

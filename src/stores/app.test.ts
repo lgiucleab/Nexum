@@ -117,6 +117,7 @@ const {
   panelTarget,
   worktreeDefault,
   chatAccounts,
+  claudeAccounts,
   compareOpen,
 } = await import("./app");
 
@@ -531,9 +532,15 @@ test("refreshAccount maps a null status to unknown and does not ask usage for a 
   expect(calls.usageLatest?.length ?? 0).toBe(before);
 });
 
-test("new-session account choices list only Claude accounts", () => {
+test("new-session account choices list Claude and OpenCode accounts", () => {
   const codex: Account = { ...account, id: "x1", client: "codex" };
-  expect(chatAccounts([account, codex])).toEqual([account]);
+  const opencode: Account = { ...account, id: "o1", client: "open_code" };
+  expect(chatAccounts([account, codex, opencode])).toEqual([account, opencode]);
+});
+
+test("Compare and Hand off keep to Claude accounts", () => {
+  const opencode: Account = { ...account, id: "o1", client: "open_code" };
+  expect(claudeAccounts([account, opencode])).toEqual([account]);
 });
 
 test("addAccount sends the chosen provider", async () => {
@@ -867,6 +874,28 @@ test("the CLI's command list is kept per account from its start-up event", async
   expect(useApp.getState().cliCommands[account!]).toEqual({
     names: ["recap", "sp:go"],
     skills: ["sp:go"],
+  });
+});
+
+test("the models and modes an OpenCode CLI offers are kept per account", async () => {
+  await useApp.getState().load();
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().send({ sessionId: "s1" }, "hi");
+  channels[0].onmessage({
+    type: "session_started",
+    cli_session_id: "c",
+    model: "opencode/big-pickle",
+    commands: [],
+    skills: [],
+    models: ["opencode/big-pickle", "opencode/beam-free"],
+    modes: ["build", "plan"],
+  });
+  const account = Object.values(useApp.getState().sessions)
+    .flat()
+    .find((x) => x.id === "s1")?.accountId;
+  expect(useApp.getState().cliOptions[account!]).toEqual({
+    models: ["opencode/big-pickle", "opencode/beam-free"],
+    modes: ["build", "plan"],
   });
 });
 
