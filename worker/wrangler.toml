@@ -9,9 +9,17 @@ compatibility_flags = ["nodejs_compat"]
 name = "USER"
 class_name = "UserSync"
 
+[[durable_objects.bindings]]
+name = "RELAY"
+class_name = "Relay"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["UserSync"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Relay"]
 
 # Better Auth's users and sessions. database_id is public; set at deploy.
 [[d1_databases]]

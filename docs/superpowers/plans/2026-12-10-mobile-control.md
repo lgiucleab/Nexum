@@ -44,10 +44,12 @@
 ### Task 1: Relay crypto (Rust) and the shared fixture
 
 **Files:**
+
 - Create: `src-tauri/src/relay/mod.rs`, `src-tauri/src/relay/crypto.rs`, `src-tauri/tests/fixtures/relay/vector.json`
 - Modify: `src-tauri/src/lib.rs` (`pub mod relay;`)
 
 **Interfaces:**
+
 - Produces: `pub struct RelayKey([u8; 32])` with `generate() -> Self`, `from_b64(&str) -> Option<Self>`, `to_b64(&self) -> String`, `channel(&self) -> String`, `seal(&self, dir: Dir, msg: &serde_json::Value, now_ms: i64) -> String`; `pub enum Dir { ToPhone, ToDesktop }`; `pub struct Replay` with `open(&mut self, key: &RelayKey, dir: Dir, frame: &str, now_ms: i64) -> Option<Value>` (strips `t`).
 
 - [ ] **Step 1: Tests** in `crypto.rs`: `round_trip_opens_once` (seal then open returns the message; same frame again → None), `wrong_direction_or_key_fails`, `stale_or_future_frames_fail` (t ± 300001 ms → None), `fixture_vector_matches` (reads `vector.json`: `{key, channel, frame, dir:"p", now, message}`; asserts `channel()` and that `open` yields `message`). Generate the fixture once with a throwaway test print; commit it.
@@ -59,10 +61,12 @@
 ### Task 2: Worker relay
 
 **Files:**
+
 - Create: `worker/src/relay.ts`, `worker/test/relay.test.ts`
 - Modify: `worker/src/index.ts`, `worker/src/env.ts`, `worker/wrangler.toml` (binding `RELAY` class `Relay`, migration tag `v2` `new_sqlite_classes = ["Relay"]`)
 
 **Interfaces:**
+
 - Routes: `GET /v1/relay/desktop?channel=` (bearer token; forwards with `x-sub` and `x-token-exp`), `GET /v1/relay/phone?channel=` (no token), `POST /v1/relay/forget?channel=` (bearer). Channel must match `/^[0-9a-f]{32}$/` else 400.
 - `Relay` DO: storage key `owner` = sub. Desktop connect: no owner → store it; other owner → 403. Phone connect: no owner → 404; more than 5 phone sockets → 429. Socket tags `desktop` / `phone`. Desktop frames → every phone; phone frames → every desktop; text only, > 256 KiB → close 1009. On desktop connect/close send `online`/`offline` to phones; a new phone gets the current one. A desktop message after its token's `exp` closes it with 4001. Forget (owner only, else 403): delete storage, close all sockets 4003.
 
@@ -75,9 +79,11 @@
 ### Task 3: Session events for observers
 
 **Files:**
+
 - Modify: `src-tauri/src/sessions/service.rs`, `src-tauri/tests/session_service.rs`, `src/stores/app.ts`, `src/stores/app.test.ts`, `src/lib/api.ts`
 
 **Interfaces:**
+
 - Produces: `SessionService::subscribe(&self) -> tokio::sync::broadcast::Receiver<(Uuid, AgentEvent)>` (capacity 1024; every `Live::emit` also broadcasts; `Live` gains its session id and a sender clone); `SessionService::waiting(&self, id: Uuid) -> bool` (pending permission requests non-empty).
 - Produces (Tauri): phone-originated work uses sink `remote_sink(app)` that emits `session://event` with `{sessionId, event}`; the store listens (in `load`) and calls its existing `onEvent(sessionId, event)`.
 
@@ -90,10 +96,12 @@
 ### Task 4: Desktop relay client and commands
 
 **Files:**
+
 - Create: `src-tauri/src/relay/protocol.rs`, `src-tauri/src/relay/client.rs`
 - Modify: `src-tauri/src/relay/mod.rs`, `src-tauri/src/commands.rs`, `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml` (`qrcode = { version = "0.14", default-features = false, features = ["svg"] }`)
 
 **Interfaces:**
+
 - Consumes: Task 1 `RelayKey`, `Replay`, `Dir`; Task 3 `subscribe`, `waiting`; `sync::secret_get/secret_put/secret_delete` with name `relay_key`; `AppAuth` as `TokenSource`.
 - Produces: `protocol::handle(desk: &dyn Desk, msg: Value) -> Vec<Value>` with `#[async_trait] trait Desk { fn sessions(&self) -> Vec<Value>; fn history(&self, id: Uuid) -> Vec<AgentEvent>; async fn send(&self, id: Uuid, text: String) -> Result<(), String /*code*/>; async fn answer(&self, id: Uuid, request: String, decision: PermissionDecision) -> Result<(), String>; }`; `protocol::for_phone(event: &AgentEvent) -> Value` (attachments emptied, `ToolResult.output` strings cut to 2000 chars with `…`); `history` keeps the last 200 events.
 - Produces (commands): `phone_status() -> PhoneStatus {enabled, link: Option<String>, qrSvg: Option<String>, phones: Vec<{name, connected}>}`, `phone_enable() -> PhoneStatus` (needs sign-in, else `ApiError` `phone.sign_in`), `phone_disable()` (POST forget, delete key). Event `phone://changed` when phones or state change. Phones: in-memory map phone id → name, last seen; connected = seen within 60 s.
@@ -108,6 +116,7 @@
 ### Task 5: Desktop Phone dialog
 
 **Files:**
+
 - Create: `src/features/phone/PhoneDialog.tsx`, `src/features/phone/PhoneDialog.test.tsx`
 - Modify: `src/features/accounts/Rail.tsx` (settings menu item "Phone"), `src/lib/api.ts`, `src/i18n/en.json`, `src/i18n/es.json`
 
@@ -120,10 +129,12 @@
 ### Task 6: The phone app
 
 **Files:**
+
 - Create: `mobile/index.html`, `mobile/main.tsx`, `mobile/relay.ts`, `mobile/relay.test.ts`, `mobile/App.tsx`, `mobile/App.test.tsx`, `mobile/public/manifest.webmanifest`, `mobile/public/icon.png` (copy of `src-tauri/icons/128x128@2x.png`), `vite.mobile.config.ts`
 - Modify: `package.json` (`build:mobile`), `vite.config.ts` (test include `mobile/**`), `worker/wrangler.toml` (`[assets] directory = "./public"`), `worker/package.json` (`deploy` builds mobile first), `.gitignore` (`worker/public/`), `src/i18n/*.json` (`mobile.*`), `eslint.config.*` if it limits paths
 
 **Interfaces:**
+
 - `relay.ts`: `keyFromFragment(hash: string): Promise<Relay | null>`, `class Relay { channel; seal(msg): Promise<string>; open(frame): Promise<object|null> }` (same rules as Task 1, WebCrypto), `connect(relay, onMessage, onState)` with states `connecting|online|offline|unpaired`, reconnect backoff, `ping` every 25 s; key kept in `localStorage["nexum.relay"]`; `history.replaceState` drops the fragment.
 - `App.tsx`: three states: unpaired ("Scan the QR code in Nexum → Settings → Phone"), sessions list (mockup screen 2: by project, waiting first, badge in account color, line, relative time, connection pill), one session (mockup screen 3: reuses `ChatTranscript` + `buildTranscript`, a small composer, `onAnswer` → `answer`). Errors from `{type:"error"}` show as a toast using `errors.*` strings.
 
