@@ -102,6 +102,7 @@ export function Sidebar() {
   const { t } = useTranslation();
   const projects = useApp((s) => s.projects);
   const accounts = useApp((s) => s.accounts);
+  const openAt = useApp((s) => s.openAt);
   const sessions = useApp((s) => s.sessions);
   const commands = useApp((s) => s.commands);
   const terminals = useApp((s) => s.terminalsByProject);
@@ -201,7 +202,7 @@ export function Sidebar() {
           search={messagesSearch}
           projectName={(id) => projects.find((p) => p.id === id)?.name ?? ""}
           colorOf={(id) => accounts.find((a) => a.id === id)?.color ?? "#64646c"}
-          onOpen={(id) => void open({ kind: "session", id, view: "chat" })}
+          onOpen={(id, seq) => void openAt(id, seq)}
         />
       </div>
       {adding && (

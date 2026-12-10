@@ -78,6 +78,8 @@ pub struct SearchHit {
     pub client: String,
     /// The text around the most recent match, on one line.
     pub snippet: String,
+    /// That message's place in the session (to jump to it).
+    pub seq: i64,
 }
 
 /// Sessions whose conversation text (what the user and the CLI wrote, not
@@ -93,7 +95,7 @@ pub fn search(db: &Db, query: &str) -> Result<Vec<SearchHit>, StorageError> {
     let rows = db.with(|c| {
         // json_extract reads only the text, so key names like "type" never match.
         let mut st = c.prepare(
-            "SELECT m.session_id, s.project_id, s.account_id, s.title, s.client, json_extract(m.payload_json, '$.text')
+            "SELECT m.session_id, s.project_id, s.account_id, s.title, s.client, json_extract(m.payload_json, '$.text'), m.seq
              FROM messages m JOIN sessions s ON s.id = m.session_id
              WHERE m.kind IN ('user_message', 'text_delta')
                AND json_extract(m.payload_json, '$.text') LIKE ?1 ESCAPE '\\'
@@ -107,12 +109,13 @@ pub fn search(db: &Db, query: &str) -> Result<Vec<SearchHit>, StorageError> {
                 r.get::<_, String>(3)?,
                 r.get::<_, String>(4)?,
                 r.get::<_, String>(5)?,
+                r.get::<_, i64>(6)?,
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()
     })?;
     let mut hits: Vec<SearchHit> = Vec::new();
-    for (session, project, account, title, client, text) in rows {
+    for (session, project, account, title, client, text, seq) in rows {
         let (Ok(session_id), Ok(project_id), Ok(account_id)) = (
             Uuid::parse_str(&session),
             Uuid::parse_str(&project),
@@ -130,6 +133,7 @@ pub fn search(db: &Db, query: &str) -> Result<Vec<SearchHit>, StorageError> {
             title,
             client,
             snippet: snippet(&text, query),
+            seq,
         });
         if hits.len() == SEARCH_LIMIT {
             break;
@@ -217,7 +221,8 @@ mod tests {
         assert_eq!(ids.len(), 2, "{hits:?}");
         assert!(ids.contains(&a.id) && ids.contains(&b.id));
         let first = hits.iter().find(|h| h.session_id == a.id).unwrap();
-        // The newest matching message gives the snippet.
+        // The newest matching message gives the snippet and the place to jump to.
+        assert_eq!(first.seq, 3);
         assert!(first.snippet.contains("shell's path"), "{}", first.snippet);
         assert_eq!(first.title, a.title);
         // Matching JSON key names ("text") must not find every message.

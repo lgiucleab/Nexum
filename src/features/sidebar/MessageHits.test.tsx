@@ -14,6 +14,7 @@ const hit = (n: number): SearchHit => ({
   title: `Session ${n}`,
   client: "claude",
   snippet: `…the PATH number ${n}…`,
+  seq: n + 10,
 });
 
 /** Renders the results for `query` and lets the debounce run. */
@@ -49,7 +50,7 @@ test("hits show the session, project and snippet, and open the session", async (
   expect(screen.getByText(en.sidebar.inMessages)).toBeInTheDocument();
   expect(screen.getByText("…the PATH number 1…")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: /Session 1/ }));
-  expect(onOpen).toHaveBeenCalledWith("s1");
+  expect(onOpen).toHaveBeenCalledWith("s1", 11);
 });
 
 test("past five hits a button shows the rest", async () => {

@@ -1043,3 +1043,13 @@ test("send passes attachments to the backend", async () => {
   await useApp.getState().send({ sessionId: "s1" }, "look", [{ path: "/x/a.png" }]);
   expect(calls.sessionsSend[0].slice(0, 3)).toEqual(["s1", "look", [{ path: "/x/a.png" }]]);
 });
+
+test("opening a search hit opens the chat and asks it to jump to that message", async () => {
+  await useApp.getState().load();
+  await useApp.getState().openAt("s1", 4);
+  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "chat" });
+  // Message 4 is the fourth stored event: index 3.
+  expect(useApp.getState().jump).toEqual({ sessionId: "s1", index: 3 });
+  useApp.getState().clearJump();
+  expect(useApp.getState().jump).toBeNull();
+});

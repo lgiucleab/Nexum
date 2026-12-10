@@ -19,7 +19,8 @@ export type MessageHitsProps = {
   search: (query: string) => Promise<SearchHit[]>;
   projectName: (projectId: string) => string;
   colorOf: (accountId: string) => string;
-  onOpen: (sessionId: string) => void;
+  /** Opens the session at the matching message. */
+  onOpen: (sessionId: string, seq: number) => void;
 };
 
 /** The "In messages" results for the sidebar's search text. */
@@ -58,7 +59,7 @@ export function MessageHits({ query, search, projectName, colorOf, onOpen }: Mes
         <button
           key={h.sessionId}
           type="button"
-          onClick={() => onOpen(h.sessionId)}
+          onClick={() => onOpen(h.sessionId, h.seq)}
           className="flex w-full gap-2 rounded-md px-1.5 py-1.5 text-left hover:bg-panel2"
         >
           <ClientBadge client={h.client} color={colorOf(h.accountId)} size={16} />

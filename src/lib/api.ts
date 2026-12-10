@@ -343,6 +343,8 @@ export type SearchHit = {
   title: string;
   client: ClientKind;
   snippet: string;
+  /** The matching message's place in the session. */
+  seq: number;
 };
 /** Sessions whose conversation text mentions `query` (newest match first). */
 export const messagesSearch = (query: string) => call<SearchHit[]>("messages_search", { query });

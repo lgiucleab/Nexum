@@ -77,3 +77,46 @@ test("clicking a sent image opens it larger", async () => {
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByRole("img", { name: "shot.png" })).toBeInTheDocument();
 });
+
+test("a jump scrolls to the item holding that event and marks it", () => {
+  const scrolled: string[] = [];
+  Element.prototype.scrollIntoView = function () {
+    scrolled.push(this.textContent ?? "");
+  };
+  const events: AgentEvent[] = [
+    { type: "user_message", text: "first question" },
+    { type: "text_delta", text: "first answer" },
+    { type: "turn_end", cost_usd: null, is_error: false },
+    { type: "user_message", text: "second question" },
+    { type: "text_delta", text: "second answer, part one. " },
+    { type: "text_delta", text: "Part two." },
+  ];
+  const onJumped = vi.fn();
+  render(
+    <ChatTranscript
+      items={buildTranscript(events.map((event, at) => ({ event, at })))}
+      client="claude"
+      onAnswer={() => {}}
+      jumpTo={5}
+      onJumped={onJumped}
+    />,
+  );
+  // Event 5 was merged into the reply that starts at event 4.
+  expect(scrolled[scrolled.length - 1]).toContain("second answer, part one.");
+  expect(onJumped).toHaveBeenCalled();
+  expect(screen.getByText(/second answer, part one/).closest("[data-jumped]")).not.toBeNull();
+});
+
+test("a jump waits until the history holding that event has loaded", () => {
+  const onJumped = vi.fn();
+  render(
+    <ChatTranscript
+      items={[]}
+      client="claude"
+      onAnswer={() => {}}
+      jumpTo={3}
+      onJumped={onJumped}
+    />,
+  );
+  expect(onJumped).not.toHaveBeenCalled();
+});
