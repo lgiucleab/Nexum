@@ -75,7 +75,12 @@ pub enum AgentEvent {
     Error { message: String },
     /// What the user sent. Produced by Nexum (not the CLI) so the stored
     /// history holds both sides of the conversation.
-    UserMessage { text: String },
+    UserMessage {
+        text: String,
+        /// Files sent with it (copies in Nexum's data folder).
+        #[serde(default)]
+        attachments: Vec<crate::attachments::AttachmentRef>,
+    },
     /// How a permission request was answered; `automatic` when an "always
     /// allow" rule answered it. Produced by Nexum, stored in the history.
     PermissionAnswered {

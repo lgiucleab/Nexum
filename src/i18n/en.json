@@ -83,6 +83,13 @@
     },
     "update": {
       "failed": "Couldn't check for or install the update."
+    },
+    "attachment": {
+      "type": "Only images, .md and PDF can be attached.",
+      "too_big": "An attachment is over the size limit (images 5 MB, PDF 32 MB, .md 1 MB).",
+      "too_many": "Up to 10 files per message.",
+      "outside": "Nexum doesn't attach files from a CLI's own settings folder.",
+      "failed": "The attachment couldn't be saved."
     }
   },
   "clients": {
@@ -258,7 +265,15 @@
       "skill": "skill",
       "loading": "Loading files…"
     },
-    "ide": "IDE"
+    "ide": "IDE",
+    "attach": {
+      "button": "Attach files",
+      "remove": "Remove {{name}}",
+      "type": "Only images, .md and PDF can be attached",
+      "tooBig": "{{name}} is larger than {{limit}}",
+      "tooMany": "Up to 10 files per message",
+      "elsewhere": "attached on another device"
+    }
   },
   "panes": {
     "dropHere": "Drop a session, terminal or command here",

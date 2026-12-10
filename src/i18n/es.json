@@ -83,6 +83,13 @@
     },
     "update": {
       "failed": "No se pudo buscar o instalar la actualización."
+    },
+    "attachment": {
+      "type": "Solo se pueden adjuntar imágenes, .md y PDF.",
+      "too_big": "Un archivo adjunto supera el tamaño máximo (imágenes 5 MB, PDF 32 MB, .md 1 MB).",
+      "too_many": "Hasta 10 archivos por mensaje.",
+      "outside": "Nexum no adjunta archivos de la carpeta de configuración de una CLI.",
+      "failed": "No se pudo guardar el archivo adjunto."
     }
   },
   "clients": {
@@ -258,7 +265,15 @@
       "skill": "skill",
       "loading": "Cargando archivos…"
     },
-    "ide": "IDE"
+    "ide": "IDE",
+    "attach": {
+      "button": "Adjuntar archivos",
+      "remove": "Quitar {{name}}",
+      "type": "Solo se pueden adjuntar imágenes, .md y PDF",
+      "tooBig": "{{name}} pesa más de {{limit}}",
+      "tooMany": "Hasta 10 archivos por mensaje",
+      "elsewhere": "adjuntado en otro dispositivo"
+    }
   },
   "panes": {
     "dropHere": "Suelta aquí una sesión, terminal o comando",

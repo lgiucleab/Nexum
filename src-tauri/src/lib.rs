@@ -4,6 +4,7 @@
 
 pub mod accounts;
 pub mod adapters;
+pub mod attachments;
 pub mod commands;
 pub mod events;
 pub mod files;
@@ -35,6 +36,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .manage(adapters::pty::PtyService::default())
         .manage(market::service::MarketState::default())
+        .manage(attachments::Picked::default())
         .setup(|app| {
             use tauri::Manager;
             let data_dir = app.path().app_data_dir()?;
@@ -78,6 +80,8 @@ pub fn run() {
             commands::sessions_create,
             commands::sessions_messages,
             commands::sessions_send,
+            commands::attachments_read,
+            commands::attachments_pick,
             commands::sessions_answer_permission,
             commands::sessions_stop,
             commands::sessions_set_options,

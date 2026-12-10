@@ -88,6 +88,12 @@ impl From<files::FileError> for ApiError {
     }
 }
 
+impl From<crate::attachments::AttachmentError> for ApiError {
+    fn from(e: crate::attachments::AttachmentError) -> Self {
+        Self::new(e.code(), e)
+    }
+}
+
 impl From<crate::git::GitError> for ApiError {
     fn from(e: crate::git::GitError) -> Self {
         Self::new(e.code(), e)
@@ -749,6 +755,30 @@ pub async fn projects_pick_folder(app: tauri::AppHandle) -> Option<PathBuf> {
     rx.await.ok().flatten().and_then(|f| f.into_path().ok())
 }
 
+/// Opens the OS file picker for chat attachments (images, Markdown, PDF).
+/// Rust side, like [`projects_pick_folder`]. Empty = the user cancelled.
+#[tauri::command]
+pub async fn attachments_pick(
+    app: tauri::AppHandle,
+    picked: State<'_, crate::attachments::Picked>,
+) -> Result<Vec<PathBuf>, ApiError> {
+    use tauri_plugin_dialog::DialogExt;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .add_filter("", &["png", "jpg", "jpeg", "gif", "webp", "md", "pdf"])
+        .pick_files(move |files| {
+            let _ = tx.send(files);
+        });
+    let files = rx.await.ok().flatten().unwrap_or_default();
+    let paths: Vec<PathBuf> = files
+        .into_iter()
+        .filter_map(|f| f.into_path().ok())
+        .collect();
+    picked.grant(paths.clone());
+    Ok(paths)
+}
+
 /// A project's sessions.
 #[tauri::command]
 pub fn sessions_list(
@@ -846,12 +876,36 @@ pub async fn sessions_send(
     state: State<'_, AppState>,
     id: Uuid,
     text: String,
+    attachments: Option<Vec<crate::attachments::AttachmentSource>>,
+    picked: State<'_, crate::attachments::Picked>,
     on_event: Channel<AgentEvent>,
 ) -> Result<(), ApiError> {
+    let r = state.ready()?;
+    let attachments = attachments.unwrap_or_default();
+    picked.check(&attachments)?;
     let sink = Arc::new(move |e: &AgentEvent| {
         let _ = on_event.send(e.clone());
     });
-    Ok(state.ready()?.sessions.send(id, &text, sink).await?)
+    // Copied before sending, so the stored message points at files that exist.
+    let (home, extra) = (home_dir(), [r.data_dir.clone()]);
+    let saved = crate::attachments::save(
+        &r.data_dir.join("attachments").join(id.to_string()),
+        &attachments,
+        &|p| files::is_private(p, &home, &extra),
+    )?;
+    // A failed send keeps its copies: the user message is already stored and shows them.
+    Ok(r.sessions.send_with(id, &text, saved, sink).await?)
+}
+
+/// An attachment's bytes, for showing it in the chat. Only files in Nexum's
+/// attachments folder can be read.
+#[tauri::command]
+pub async fn attachments_read(
+    state: State<'_, AppState>,
+    path: PathBuf,
+) -> Result<tauri::ipc::Response, ApiError> {
+    let bytes = crate::attachments::read(&state.ready()?.data_dir, &path)?;
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 /// Answers a pending permission request.

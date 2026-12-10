@@ -155,7 +155,7 @@ export type AgentEvent =
     }
   | { type: "exited"; code: number | null }
   | { type: "error"; message: string }
-  | { type: "user_message"; text: string }
+  | { type: "user_message"; text: string; attachments?: AttachmentRef[] }
   | { type: "permission_answered"; id: string; decision: PermissionDecision; automatic: boolean }
   | { type: "cli_view" }
   | { type: "unknown"; raw: string };
@@ -335,8 +335,20 @@ export const sessionsCreate = (session: NewSession) =>
   call<Session>("sessions_create", { new: session });
 export const sessionsMessages = (id: string) => call<StoredMessage[]>("sessions_messages", { id });
 /** Sends a message; the session's live events arrive on `onEvent`. */
-export const sessionsSend = (id: string, text: string, onEvent: Channel<AgentEvent>) =>
-  call<void>("sessions_send", { id, text, onEvent });
+/** A file sent with a message; `path` is its copy here (none when it was sent on another device). */
+export type AttachmentRef = { name: string; mime: string; path?: string };
+/** A file to attach: one picked from disk, or bytes that were pasted or dropped. */
+export type AttachmentSource = { path: string } | { name: string; bytes: number[] };
+export const sessionsSend = (
+  id: string,
+  text: string,
+  attachments: AttachmentSource[],
+  onEvent: Channel<AgentEvent>,
+) => call<void>("sessions_send", { id, text, attachments, onEvent });
+/** Opens the OS file picker for attachments; empty when cancelled. */
+export const attachmentsPick = () => call<string[]>("attachments_pick");
+/** A saved attachment's bytes (only files in Nexum's attachments folder). */
+export const attachmentsRead = (path: string) => call<ArrayBuffer>("attachments_read", { path });
 export const sessionsAnswerPermission = (
   id: string,
   requestId: string,

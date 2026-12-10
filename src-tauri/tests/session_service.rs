@@ -786,6 +786,7 @@ async fn continue_here_creates_session_with_summary() {
         "user",
         &AgentEvent::UserMessage {
             text: "Fix the rail".into(),
+            attachments: vec![],
         },
     )
     .unwrap();
@@ -914,4 +915,31 @@ async fn hand_off_is_refused_mid_turn() {
         e.svc.hand_off(old.id, other.id).await.unwrap_err().code(),
         "session.busy"
     );
+}
+
+#[tokio::test]
+async fn send_with_attachments_stores_and_forwards_them() {
+    let e = env(&["multi_turn.jsonl"]);
+    let s = e.session();
+    let png = e._dir.path().join("shot.png");
+    std::fs::write(&png, b"\x89PNG\r\n\x1a\nrest").unwrap();
+    let att = nexum_lib::attachments::AttachmentRef {
+        name: "shot.png".into(),
+        mime: "image/png".into(),
+        path: Some(png),
+    };
+    let (sink, got) = collector();
+    e.svc
+        .send_with(s.id, "look", vec![att.clone()], sink)
+        .await
+        .unwrap();
+    assert!(wait_for(&got, 10, turn_ended(1)).await, "no TurnEnd");
+    let first = messages::list(&e.db, s.id).unwrap().remove(0).event;
+    assert!(
+        matches!(&first, AgentEvent::UserMessage { attachments, .. } if attachments == &[att]),
+        "{first:?}"
+    );
+    // The CLI got the image as a content block, before the text.
+    let sent = std::fs::read_to_string(&e.stdin).unwrap();
+    assert!(sent.contains("\"type\":\"image\""), "{sent}");
 }

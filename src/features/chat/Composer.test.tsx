@@ -37,7 +37,7 @@ test("composer sends on Enter and keeps Shift+Enter as newline", async () => {
   await userEvent.type(box, "line one{Shift>}{Enter}{/Shift}line two");
   expect(p.onSend).not.toHaveBeenCalled();
   await userEvent.type(box, "{Enter}");
-  expect(p.onSend).toHaveBeenCalledWith("line one\nline two");
+  expect(p.onSend).toHaveBeenCalledWith("line one\nline two", []);
   expect(box).toHaveValue("");
 });
 
@@ -228,4 +228,65 @@ test("an OpenCode pill shows the default for a value OpenCode doesn't offer", ()
   );
   expect(screen.getByRole("button", { name: en.chat.options.defaultModel })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: en.chat.options.build })).toBeInTheDocument();
+});
+
+/** A file of `size` bytes whose contents start with `head`. */
+const file = (name: string, type: string, size: number, head = "\x89PNG") =>
+  new File([head, new Uint8Array(Math.max(0, size - head.length))], name, { type });
+
+/** Pastes files into the composer's text box. */
+const paste = (files: File[]) =>
+  act(async () => {
+    fireEvent.paste(screen.getByRole("textbox"), { clipboardData: { files, getData: () => "" } });
+  });
+
+test("a pasted image becomes a chip that can be removed", async () => {
+  URL.createObjectURL = vi.fn(() => "blob:x");
+  URL.revokeObjectURL = vi.fn();
+  render(<Composer {...props()} />);
+  await paste([file("shot.png", "image/png", 10)]);
+  const remove = await screen.findByRole("button", { name: "Remove shot.png" });
+  await userEvent.click(remove);
+  expect(screen.queryByRole("button", { name: "Remove shot.png" })).toBeNull();
+});
+
+test("too big and unsupported files are refused with the reason", async () => {
+  URL.createObjectURL = vi.fn(() => "blob:x");
+  render(<Composer {...props()} />);
+  await paste([file("big.png", "image/png", 6 * 1024 * 1024)]);
+  expect(await screen.findByText("big.png is larger than 5 MB")).toBeInTheDocument();
+  await paste([file("a.docx", "application/msword", 10, "PK")]);
+  expect(await screen.findByText(en.chat.attach.type)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+});
+
+test("sending passes the attachments and clears them; a failed send keeps them", async () => {
+  URL.createObjectURL = vi.fn(() => "blob:x");
+  URL.revokeObjectURL = vi.fn();
+  const onSend = vi.fn(async () => false);
+  const pickFiles = vi.fn(async () => ["/home/u/notes.md"]);
+  render(<Composer {...props({ onSend, pickFiles })} />);
+  await userEvent.click(screen.getByRole("button", { name: en.chat.attach.button }));
+  await paste([file("shot.png", "image/png", 10)]);
+  await userEvent.type(screen.getByRole("textbox"), "look{Enter}");
+  const sent = onSend.mock.calls[0] as unknown as [string, unknown[]];
+  expect(sent[0]).toBe("look");
+  expect(sent[1]).toEqual([
+    { path: "/home/u/notes.md" },
+    { name: "shot.png", bytes: expect.any(Array) },
+  ]);
+  expect(screen.getByRole("button", { name: "Remove notes.md" })).toBeInTheDocument();
+  onSend.mockResolvedValue(true);
+  await userEvent.type(screen.getByRole("textbox"), "{Enter}");
+  expect(screen.queryByRole("button", { name: "Remove notes.md" })).toBeNull();
+});
+
+test("files past the limit of 10 are refused with the reason", async () => {
+  URL.createObjectURL = vi.fn(() => "blob:x");
+  URL.revokeObjectURL = vi.fn();
+  render(<Composer {...props()} />);
+  await paste(Array.from({ length: 8 }, (_, i) => file(`${i}.png`, "image/png", 10)));
+  await paste(Array.from({ length: 4 }, (_, i) => file(`x${i}.png`, "image/png", 10)));
+  expect(await screen.findByText(en.chat.attach.tooMany)).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: /^Remove/ })).toHaveLength(10);
 });

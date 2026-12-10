@@ -152,7 +152,7 @@ export type Actions = {
   /** Shows a session as its chat or its IDE view, closing its CLI view first if it has one. */
   showView(sessionId: string, view: "chat" | "ide"): Promise<void>;
   /** Sends a message (creating the session from the draft first). False when it failed. */
-  send(target: SendTarget, text: string): Promise<boolean>;
+  send(target: SendTarget, text: string, attachments?: api.AttachmentSource[]): Promise<boolean>;
   answer(sessionId: string, requestId: string, decision: PermissionDecision): Promise<void>;
   stop(sessionId: string): Promise<void>;
   /** Changes a session's options, or the draft's when `sessionId` is null. */
@@ -917,7 +917,7 @@ export const useApp = create<State & Actions>()((set, get) => {
       setView(sessionId, view);
     },
 
-    async send(target, text) {
+    async send(target, text, attachments = []) {
       const id =
         "sessionId" in target
           ? target.sessionId
@@ -927,7 +927,9 @@ export const useApp = create<State & Actions>()((set, get) => {
       const channel = new Channel<AgentEvent>();
       channel.onmessage = (event) => onEvent(sessionId, event);
       const sent =
-        (await attempt(() => api.sessionsSend(sessionId, text, channel).then(() => true))) ?? false;
+        (await attempt(() =>
+          api.sessionsSend(sessionId, text, attachments, channel).then(() => true),
+        )) ?? false;
       if (!sent) {
         // The backend may have marked the session running before the start failed.
         const session = findSession(get(), sessionId);
