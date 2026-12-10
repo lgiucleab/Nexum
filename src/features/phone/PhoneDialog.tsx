@@ -32,8 +32,11 @@ export function PhoneDialog({ onClose }: { onClose: () => void }) {
     refresh();
     // Phones connecting or dropping off update the list.
     const unlisten = listen("phone://changed", refresh);
+    // Nothing announces a phone going quiet, so look again now and then.
+    const timer = setInterval(refresh, 15_000);
     return () => {
       live = false;
+      clearInterval(timer);
       void unlisten.then((u) => u());
     };
   }, []);

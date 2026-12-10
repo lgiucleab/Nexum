@@ -13,7 +13,7 @@ export const KEY_STORE = "nexum.relay";
 /** How far a frame's clock may be from ours. */
 const MAX_SKEW_MS = 5 * 60 * 1000;
 /** How long a seen nonce is remembered. */
-const REMEMBER_MS = 2 * MAX_SKEW_MS;
+const REMEMBER_MS = 2 * MAX_SKEW_MS + 60_000;
 
 /** Frame direction: `p` = phone→desktop, `d` = desktop→phone. */
 export type Dir = "p" | "d";

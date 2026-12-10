@@ -346,6 +346,12 @@ impl Desk for AppDesk {
         .unwrap_or_default()
     }
 
+    fn controllable(&self, id: Uuid) -> bool {
+        self.with(|r| sessions::get(&r.db, id).ok().flatten())
+            .flatten()
+            .is_some_and(|s| s.handed_to.is_none() && s.origin_device.is_none())
+    }
+
     fn history(&self, id: Uuid) -> Vec<AgentEvent> {
         self.with(|r| messages::list(&r.db, id).unwrap_or_default())
             .unwrap_or_default()

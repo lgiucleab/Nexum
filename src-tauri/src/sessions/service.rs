@@ -40,6 +40,9 @@ pub enum ServiceError {
     Git(#[from] crate::git::GitError),
     #[error("session {0} is running")]
     Busy(Uuid),
+    /// Already answered (from another window or the phone) or never asked.
+    #[error("no pending request {0}")]
+    NotPending(String),
 }
 
 impl ServiceError {
@@ -53,6 +56,7 @@ impl ServiceError {
             Self::Storage(e) => e.code(),
             Self::Git(e) => e.code(),
             Self::Busy(_) => "session.busy",
+            Self::NotPending(_) => "session.already_answered",
         }
     }
 }
@@ -573,11 +577,7 @@ impl SessionService {
             .lock()
             .unwrap()
             .remove(request_id)
-            .ok_or_else(|| {
-                ServiceError::Adapter(AdapterError::Protocol(format!(
-                    "no pending request {request_id}"
-                )))
-            })?;
+            .ok_or_else(|| ServiceError::NotPending(request_id.to_string()))?;
         if decision == PermissionDecision::AlwaysAllow {
             rules::add(
                 &self.db,

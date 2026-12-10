@@ -15,7 +15,8 @@
     "session": {
       "not_found": "That item no longer exists.",
       "in_cli_view": "That session is open in the CLI view. Close it to chat again.",
-      "busy": "That session is running. Stop it first."
+      "busy": "That session is running. Stop it first.",
+      "already_answered": "Already answered."
     },
     "cli": {
       "missing": "The CLI isn't installed, or Nexum can't find it.",

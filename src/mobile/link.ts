@@ -98,10 +98,14 @@ export function relayConnector(relay: Relay, origin = location.origin): Connecto
 
     const open = () => {
       if (closed) return;
+      clearTimeout(retry);
+      clearInterval(ping);
       h.onState("connecting");
-      ws = new WebSocket(url.replace(/^http/, "ws"));
+      const sock = new WebSocket(url.replace(/^http/, "ws"));
+      ws = sock;
       ws.onopen = () => {
         backoff = 1000;
+        clearInterval(ping);
         void sendRaw({ type: "hello", ...me });
         ping = setInterval(() => void sendRaw({ type: "ping", phone: me.phone }), PING_MS);
       };
@@ -117,11 +121,13 @@ export function relayConnector(relay: Relay, origin = location.origin): Connecto
         if (msg) h.onMessage(msg as DeskMsg);
       };
       ws.onclose = async (e) => {
+        if (closed || ws !== sock) return;
         clearInterval(ping);
-        if (closed) return;
         if (e.code === FORGOTTEN) return unpaired();
         // Browsers hide handshake errors; a plain request tells a forgotten channel apart.
         const probe = await fetch(url).catch(() => null);
+        // A newer socket (the tab woke meanwhile) owns reconnecting now.
+        if (closed || ws !== sock) return;
         if (probe?.status === 404) return unpaired();
         h.onState("connecting");
         retry = setTimeout(open, backoff);
