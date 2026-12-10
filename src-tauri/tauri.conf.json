@@ -41,7 +41,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlDMEUyOUE2NDE5RkU0NUEKUldSYTVKOUJwaWtPbk9sNXJVRWs0b1RBeHROem44TTZMSC9LUVpmTGZSVDBwNXA3ejQrd1J1V2oK",
       "endpoints": ["https://github.com/lgiucleab/Nexum/releases/latest/download/latest.json"]
     }
   }
