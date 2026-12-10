@@ -283,6 +283,8 @@ async fn exit_mid_turn_reports_exited() {
         matches!(events.last(), Some(AgentEvent::Exited { code: Some(3) })),
         "{events:?}"
     );
+    // Exited alone ends the turn: a TurnEnd first would mark the crash as a stop.
+    assert!(!events.iter().any(turn_end), "{events:?}");
 }
 
 #[tokio::test]

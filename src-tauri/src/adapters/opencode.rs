@@ -326,6 +326,9 @@ impl AgentSession for OpenCodeSession {
             let usage = client.usage();
             let is_error = match result {
                 Ok(_) => false,
+                // The process is gone (crash or Stop): Exited ends the turn, so the
+                // service records a crash as an error and a Stop as a stop.
+                Err(AcpError::Closed) => return,
                 Err(e) => {
                     let _ = tx
                         .send(AgentEvent::Error {

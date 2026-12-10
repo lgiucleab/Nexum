@@ -212,11 +212,14 @@ impl AcpClient {
                 vec![]
             }
             (Some("session/request_permission"), Some(id)) => {
-                let key = match id {
-                    Value::String(s) => s.clone(),
-                    other => other.to_string(),
-                };
                 let call = &msg["params"]["toolCall"];
+                // JSON-RPC ids start over in every process; the tool call's id
+                // doesn't, so cards from before a restart never match new ones.
+                let key = match (call["toolCallId"].as_str(), id) {
+                    (Some(tool), _) => tool.to_string(),
+                    (None, Value::String(s)) => s.clone(),
+                    (None, other) => other.to_string(),
+                };
                 self.shared
                     .lock()
                     .unwrap()
@@ -477,7 +480,7 @@ mod tests {
     async fn permission_requests_become_cards_and_answers_echo_the_option() {
         let (client, mut agent_reads, mut agent_writes, mut rx) = wired();
         let req = json!({"jsonrpc": "2.0", "id": 0, "method": "session/request_permission", "params": {
-            "toolCall": {"title": "ls -la", "rawInput": {"command": "ls -la"}}, "options": spike_options()}});
+            "toolCall": {"toolCallId": "c9", "title": "ls -la", "rawInput": {"command": "ls -la"}}, "options": spike_options()}});
         agent_writes
             .write_all(format!("{req}\n").as_bytes())
             .await
@@ -487,6 +490,8 @@ mod tests {
             panic!("{card:?}")
         };
         assert_eq!(tool, "ls -la");
+        // The tool call's id, unique across restarts (JSON-RPC ids start over at 0).
+        assert_eq!(id, "c9");
         client
             .answer_permission(&id, PermissionDecision::Deny)
             .await
