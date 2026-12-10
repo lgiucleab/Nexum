@@ -23,6 +23,7 @@ import { useApp } from "../../stores/app";
 import { useSync } from "../../stores/sync";
 import { ApproveDevice } from "../sync/ApproveDevice";
 import { NotificationsDialog } from "../notifications/NotificationsDialog";
+import { PhoneDialog } from "../phone/PhoneDialog";
 import { SyncDialog } from "../sync/SyncSettings";
 import { AccountDialog } from "./AccountDialog";
 import { AccountRing } from "./AccountRing";
@@ -44,6 +45,7 @@ export function Rail() {
   const [dialog, setDialog] = useState<{ editing: Account | null } | null>(null);
   const [signIn, setSignIn] = useState<Account | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [phoning, setPhoning] = useState(false);
   const [notifying, setNotifying] = useState(false);
   /** Signs in, or opens "Set up this device" when the CLI is missing here. */
   const startSignIn = (a: Account) =>
@@ -190,6 +192,7 @@ export function Rail() {
           ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setSyncOpen(true)}>{t("sync.menu")}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setPhoning(true)}>{t("phone.menu")}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setSharing(true)}>{t("shared.menu")}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setNotifying(true)}>
             {t("notify.menu")}
@@ -214,6 +217,7 @@ export function Rail() {
       {signIn && <SignInDialog account={signIn} onClose={() => setSignIn(null)} />}
       {sharing && <SharedConfigDialog onClose={() => setSharing(false)} />}
       {notifying && <NotificationsDialog onClose={() => setNotifying(false)} />}
+      {phoning && <PhoneDialog onClose={() => setPhoning(false)} />}
       <SyncDialog />
       <ApproveDevice />
     </nav>

@@ -5,6 +5,8 @@
  * - `GET /login`, `GET /consent`: the pages Better Auth sends the browser to.
  * - `POST /v1/<fn>`: a sync call, forwarded to the caller's `UserSync`.
  * - `GET /v1/live`: the caller's "pull now" WebSocket.
+ * - `GET /v1/relay/desktop|phone?channel=`, `POST /v1/relay/register|forget?channel=`:
+ *   phone control (see `relay.ts`); only `phone` needs no token.
  * Sync routes need a valid access token; the user is its `sub`.
  */
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
@@ -14,6 +16,7 @@ import { HttpError } from "./errors";
 import { consentPage, loginPage, pickLang } from "./pages";
 import { verifyAccess, type Claims } from "./verify";
 
+export { Relay } from "./relay";
 export { UserSync } from "./user";
 
 let auth: Auth | null = null;
@@ -52,6 +55,22 @@ async function route(req: Request, env: Env): Promise<Response> {
     const headers = new Headers(req.headers);
     headers.set("x-token-exp", String(exp));
     return stubFor(env, sub).fetch(new Request(req, { headers }));
+  }
+  const relayWho = path.match(/^\/v1\/relay\/(desktop|phone|register|forget)$/)?.[1];
+  if (relayWho) {
+    const channel = url.searchParams.get("channel") ?? "";
+    if (!/^[0-9a-f]{32}$/.test(channel)) throw new HttpError(400, "bad channel");
+    const headers = new Headers(req.headers);
+    // Only the Worker sets these: a phone can't claim to be the owner.
+    headers.delete("x-sub");
+    headers.delete("x-token-exp");
+    if (relayWho !== "phone") {
+      const { sub, exp } = await caller(req, env);
+      headers.set("x-sub", sub);
+      headers.set("x-token-exp", String(exp));
+    }
+    const stub = env.RELAY.get(env.RELAY.idFromName(channel));
+    return stub.fetch(new Request(`http://relay/${relayWho}`, { method: req.method, headers }));
   }
   const fn = path.match(/^\/v1\/([a-z_]+)$/)?.[1];
   if (req.method === "POST" && fn) {

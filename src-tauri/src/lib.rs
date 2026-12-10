@@ -15,6 +15,7 @@ pub mod market_commands;
 pub mod process;
 pub mod projects;
 pub mod queue;
+pub mod relay;
 pub mod sessions;
 pub mod storage;
 pub mod sync;
@@ -37,11 +38,13 @@ pub fn run() {
         .manage(adapters::pty::PtyService::default())
         .manage(market::service::MarketState::default())
         .manage(attachments::Picked::default())
+        .manage(relay::client::PhoneControl::default())
         .setup(|app| {
             use tauri::Manager;
             let data_dir = app.path().app_data_dir()?;
             app.manage(commands::AppState::open(data_dir));
             sync::commands::start(app.handle());
+            relay::client::start_saved(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -81,6 +84,9 @@ pub fn run() {
             commands::sessions_messages,
             commands::sessions_send,
             commands::messages_search,
+            relay::commands::phone_status,
+            relay::commands::phone_enable,
+            relay::commands::phone_disable,
             commands::attachments_read,
             commands::attachments_pick,
             commands::attachments_stage,

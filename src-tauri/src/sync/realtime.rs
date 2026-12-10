@@ -29,9 +29,9 @@ use super::transport::{SyncConfig, TokenSource};
 /// Heartbeat interval (keeps proxies from dropping an idle socket).
 const HEARTBEAT: Duration = Duration::from_secs(30);
 /// First reconnect delay.
-const MIN_BACKOFF: Duration = Duration::from_secs(1);
+pub(crate) const MIN_BACKOFF: Duration = Duration::from_secs(1);
 /// Longest reconnect delay.
-const MAX_BACKOFF: Duration = Duration::from_secs(60);
+pub(crate) const MAX_BACKOFF: Duration = Duration::from_secs(60);
 /// How long before the token's expiry the socket is reopened with a new one.
 const REFRESH_EARLY_SECS: i64 = 60;
 
@@ -104,12 +104,17 @@ async fn session(url: &str, tokens: &dyn TokenSource, tx: &mpsc::Sender<()>) -> 
 
 /// `wss://<host>/v1/live` (`ws://` for an `http://` URL, as in local tests).
 fn socket_url(cfg: &SyncConfig) -> String {
+    ws_url(cfg, "/v1/live")
+}
+
+/// `wss://<host><path>` (`ws://` for an `http://` URL); also used by phone control.
+pub(crate) fn ws_url(cfg: &SyncConfig, path: &str) -> String {
     let base = cfg.base();
     let base = match base.strip_prefix("http://") {
         Some(rest) => format!("ws://{rest}"),
         None => format!("wss://{}", base.strip_prefix("https://").unwrap_or(base)),
     };
-    format!("{base}/v1/live")
+    format!("{base}{path}")
 }
 
 /// When to reopen with a fresh token: a minute before the token's lifetime
@@ -117,14 +122,14 @@ fn socket_url(cfg: &SyncConfig) -> String {
 /// unknown. The lifetime (`exp - iat`) is used instead of `exp` against the
 /// local clock, so a client clock ahead of the server's does not make every
 /// session end after 5 s.
-fn refresh_deadline(lifetime: Option<i64>) -> Instant {
+pub(crate) fn refresh_deadline(lifetime: Option<i64>) -> Instant {
     let secs = lifetime.map_or(240, |l| (l - REFRESH_EARLY_SECS).max(5));
     Instant::now() + Duration::from_secs(secs as u64)
 }
 
 /// `exp - iat` of a JWT, in seconds. Decoded, not verified: it is our own
 /// access token, and the server verifies it.
-fn lifetime(token: &str) -> Option<i64> {
+pub(crate) fn lifetime(token: &str) -> Option<i64> {
     let payload = token.split('.').nth(1)?;
     let bytes = URL_SAFE_NO_PAD.decode(payload.trim_end_matches('=')).ok()?;
     let v: Value = serde_json::from_slice(&bytes).ok()?;

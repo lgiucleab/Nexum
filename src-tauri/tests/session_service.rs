@@ -5,7 +5,7 @@ mod common;
 
 use nexum_lib::adapters::claude::ClaudeAdapter;
 use nexum_lib::adapters::{AgentAdapter, ClientKind};
-use nexum_lib::events::AgentEvent;
+use nexum_lib::events::{AgentEvent, PermissionDecision};
 use nexum_lib::sessions::service::{EventSink, SessionService};
 use nexum_lib::sessions::{self, NewSession, Session, messages, rules};
 use nexum_lib::storage::Db;
@@ -942,4 +942,63 @@ async fn send_with_attachments_stores_and_forwards_them() {
     // The CLI got the image as a content block, before the text.
     let sent = std::fs::read_to_string(&e.stdin).unwrap();
     assert!(sent.contains("\"type\":\"image\""), "{sent}");
+}
+
+#[tokio::test]
+async fn subscribers_see_every_event_with_its_session() {
+    let e = env(&["multi_turn.jsonl"]);
+    let s = e.session();
+    let mut rx = e.svc.subscribe();
+    let (sink, got) = collector();
+    e.svc.send(s.id, "hi", sink).await.unwrap();
+    assert!(wait_for(&got, 10, turn_ended(1)).await, "no TurnEnd");
+    let mut seen = Vec::new();
+    while let Ok((id, ev)) = rx.try_recv() {
+        assert_eq!(id, s.id);
+        seen.push(ev);
+    }
+    assert!(
+        matches!(seen.first(), Some(AgentEvent::UserMessage { .. })),
+        "{seen:?}"
+    );
+    assert!(
+        seen.iter().any(|e| matches!(e, AgentEvent::TurnEnd { .. })),
+        "{seen:?}"
+    );
+}
+
+#[tokio::test]
+async fn waiting_reflects_pending_permissions() {
+    let e = env(&["@perm.jsonl"]);
+    let s = e.session();
+    let folder = projects::get(&e.db, s.project_id)
+        .unwrap()
+        .unwrap()
+        .path
+        .unwrap();
+    let inside = serde_json::to_string(&folder.join("perm.txt")).unwrap();
+    let fixture = std::fs::read_to_string(common::claude_fixture("perm_allow.jsonl")).unwrap();
+    std::fs::write(
+        e._dir.path().join("perm.jsonl"),
+        fixture.replace("\"/PROJECT/perm.txt\"", &inside),
+    )
+    .unwrap();
+    assert!(!e.svc.waiting(s.id));
+    let (sink, got) = collector();
+    e.svc.send(s.id, "write perm.txt", sink).await.unwrap();
+    let asked = |es: &[AgentEvent]| {
+        es.iter()
+            .any(|e| matches!(e, AgentEvent::PermissionRequest { .. }))
+    };
+    assert!(wait_for(&got, 10, asked).await);
+    assert!(e.svc.waiting(s.id));
+    let id = got.lock().unwrap().iter().find_map(|e| match e {
+        AgentEvent::PermissionRequest { id, .. } => Some(id.clone()),
+        _ => None,
+    });
+    e.svc
+        .answer_permission(s.id, &id.unwrap(), PermissionDecision::Allow)
+        .await
+        .unwrap();
+    assert!(!e.svc.waiting(s.id));
 }

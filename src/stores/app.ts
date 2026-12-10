@@ -4,6 +4,7 @@
  * the window calls. Components read this store and call its
  * actions; only this file talks to the backend API.
  */
+import { listen } from "@tauri-apps/api/event";
 import { Channel } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import * as api from "../lib/api";
@@ -567,6 +568,9 @@ export const useApp = create<State & Actions>()((set, get) => {
     }
   }
 
+  /** Whether `load` already listens for session events from the phone. */
+  let remoteListening = false;
+
   /** Stores one live event for its own session, whichever session is on screen. */
   function onEvent(sessionId: string, event: AgentEvent) {
     // `openCli` adds its divider itself; the live copy would duplicate it.
@@ -739,6 +743,13 @@ export const useApp = create<State & Actions>()((set, get) => {
       }
       const loaded = await attempt(() => Promise.all([api.accountsList(), api.projectsList()]));
       if (!loaded) return;
+      // Turns the phone starts stream here, so an open chat shows them live.
+      if (!remoteListening) {
+        remoteListening = true;
+        void listen<{ sessionId: string; event: AgentEvent }>("session://event", (e) =>
+          onEvent(e.payload.sessionId, e.payload.event),
+        );
+      }
       const [accounts, projects] = loaded;
       const perProject = await Promise.all(
         projects.map((p) =>

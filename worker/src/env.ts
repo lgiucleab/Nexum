@@ -2,11 +2,13 @@
  * The Worker's bindings, shared by the routes and the Durable Object.
  * Secrets come from `wrangler secret put` (never the repo).
  */
+import type { Relay } from "./relay";
 import type { UserSync } from "./user";
 
 /** Bindings, vars and secrets from wrangler.toml and the secret store. */
 export interface Env {
   USER: DurableObjectNamespace<UserSync>;
+  RELAY: DurableObjectNamespace<Relay>;
   AUTH_DB: D1Database;
   /** Public URL of this Worker, without a trailing slash. */
   BASE_URL: string;

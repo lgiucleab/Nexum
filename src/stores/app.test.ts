@@ -83,6 +83,15 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 
+/** Tauri event listeners the store registered, by event name. */
+const listeners = new Map<string, (e: { payload: unknown }) => void>();
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: async (name: string, fn: (e: { payload: unknown }) => void) => {
+    listeners.set(name, fn);
+    return () => {};
+  },
+}));
+
 /** The fake terminal registry: what started, what is live, and its subscriber. */
 const term = {
   started: [] as string[],
@@ -1052,4 +1061,16 @@ test("opening a search hit opens the chat and asks it to jump to that message", 
   expect(useApp.getState().jump).toEqual({ sessionId: "s1", index: 3 });
   useApp.getState().clearJump();
   expect(useApp.getState().jump).toBeNull();
+});
+
+test("session events from the phone land in that session's chat", async () => {
+  await useApp.getState().load();
+  listeners.get("session://event")?.({
+    payload: { sessionId: "s1", event: { type: "user_message", text: "from the phone" } },
+  });
+  const events = useApp.getState().events["s1"] ?? [];
+  expect(events.map((e) => e.event)).toContainEqual({
+    type: "user_message",
+    text: "from the phone",
+  });
 });

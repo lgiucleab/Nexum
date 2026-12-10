@@ -84,7 +84,7 @@ impl hkdf::KeyType for Len {
 }
 
 /// Fills `out` with HKDF-SHA-256(salt = empty, `ikm`, `info`).
-fn hkdf_fill(ikm: &[u8], info: &[u8], out: &mut [u8]) {
+pub(crate) fn hkdf_fill(ikm: &[u8], info: &[u8], out: &mut [u8]) {
     hkdf::Salt::new(hkdf::HKDF_SHA256, &[])
         .extract(ikm)
         .expand(&[info], Len(out.len()))

@@ -64,6 +64,20 @@ pub fn list(db: &Db, session_id: Uuid) -> Result<Vec<StoredMessage>, StorageErro
     })
 }
 
+/// The newest conversation text of a session (what the user or the CLI
+/// wrote) and when it was stored, for the phone's session list.
+pub fn last_text(db: &Db, session_id: Uuid) -> Result<Option<(String, i64)>, StorageError> {
+    db.with(|c| {
+        let mut st = c.prepare(
+            "SELECT json_extract(payload_json, '$.text'), created_at FROM messages
+             WHERE session_id = ?1 AND kind IN ('user_message', 'text_delta')
+             ORDER BY seq DESC LIMIT 1",
+        )?;
+        let mut rows = st.query_map([session_id.to_string()], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.next().transpose()
+    })
+}
+
 /// Most sessions one search returns.
 const SEARCH_LIMIT: usize = 50;
 
@@ -179,6 +193,24 @@ mod tests {
 
     fn seqs(db: &Db, id: Uuid) -> Vec<i64> {
         list(db, id).unwrap().iter().map(|m| m.seq).collect()
+    }
+
+    #[test]
+    fn last_text_is_the_newest_conversation_text() {
+        let (_d, db) = test_db();
+        let s = fixture::session(&db);
+        assert_eq!(last_text(&db, s.id).unwrap(), None);
+        append(&db, s.id, "assistant", &text("first")).unwrap();
+        append(&db, s.id, "assistant", &text("second")).unwrap();
+        let tool = AgentEvent::ToolResult {
+            id: "t".into(),
+            output: "out".into(),
+            is_error: false,
+        };
+        append(&db, s.id, "assistant", &tool).unwrap();
+        let (t, at) = last_text(&db, s.id).unwrap().unwrap();
+        assert_eq!(t, "second");
+        assert!(at > 0);
     }
 
     #[test]
