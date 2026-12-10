@@ -374,3 +374,33 @@ async fn stop_answers_open_permission_cards_as_cancelled() {
     assert!(logged(&log, "\"outcome\":\"cancelled\"").await);
     assert!(logged(&log, "session/cancel").await);
 }
+
+#[tokio::test]
+async fn attachments_become_prompt_blocks() {
+    let (mut s, log, dir) = start("acp_turn.jsonl", None).await;
+    let (png, md, pdf) = (
+        dir.path().join("a.png"),
+        dir.path().join("n.md"),
+        dir.path().join("d.pdf"),
+    );
+    std::fs::write(&png, [1u8, 2, 3]).unwrap();
+    std::fs::write(&md, "# MANGO").unwrap();
+    std::fs::write(&pdf, b"%PDF").unwrap();
+    s.session
+        .send_message("look", &[png, md, pdf])
+        .await
+        .unwrap();
+    until(&mut s, turn_end).await;
+    let sent = std::fs::read_to_string(&log).unwrap();
+    let prompt = sent.lines().find(|l| l.contains("session/prompt")).unwrap();
+    let v: serde_json::Value = serde_json::from_str(prompt).unwrap();
+    assert_eq!(
+        v["params"]["prompt"],
+        serde_json::json!([
+            {"type": "image", "mimeType": "image/png", "data": "AQID"},
+            {"type": "resource", "resource": {"uri": "file:///n.md", "mimeType": "text/markdown", "text": "# MANGO"}},
+            {"type": "resource", "resource": {"uri": "file:///d.pdf", "mimeType": "application/pdf", "blob": "JVBERg=="}},
+            {"type": "text", "text": "look"}
+        ])
+    );
+}

@@ -269,6 +269,34 @@ impl AgentAdapter for OpenCodeAdapter {
     }
 }
 
+/// ACP prompt blocks for attachments: images as `image`, Markdown as an
+/// embedded text `resource`, PDFs as a `resource` blob. Whether the model can
+/// read an image or PDF is up to the model; it says so when it can't.
+fn prompt_blocks(attachments: &[PathBuf]) -> std::io::Result<Vec<Value>> {
+    use base64::Engine;
+    let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+    attachments
+        .iter()
+        .map(|path| {
+            let name = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or_default();
+            let mime = crate::attachments::mime_of(name).unwrap_or("application/octet-stream");
+            let bytes = std::fs::read(path)?;
+            // Only the name goes in the uri: the copy's local path means nothing to the model.
+            let uri = format!("file:///{name}");
+            Ok(match mime {
+                "text/markdown" => json!({"type": "resource", "resource": {"uri": uri,
+                    "mimeType": mime, "text": String::from_utf8_lossy(&bytes)}}),
+                "application/pdf" => json!({"type": "resource", "resource": {"uri": uri,
+                    "mimeType": mime, "blob": b64(&bytes)}}),
+                _ => json!({"type": "image", "mimeType": mime, "data": b64(&bytes)}),
+            })
+        })
+        .collect()
+}
+
 /// Joins the `text` parts of `opencode run --format json` output.
 pub fn join_text_parts(stdout: &str) -> String {
     stdout
@@ -313,12 +341,10 @@ impl AgentSession for OpenCodeSession {
         text: &str,
         attachments: &[PathBuf],
     ) -> Result<(), AdapterError> {
-        if !attachments.is_empty() {
-            return Err(AdapterError::Unsupported("attachments"));
-        }
+        let mut prompt = prompt_blocks(attachments)?;
+        prompt.push(json!({"type": "text", "text": text}));
         let (client, tx) = (self.client.clone(), self.events.clone());
-        let params =
-            json!({"sessionId": self.session_id, "prompt": [{"type": "text", "text": text}]});
+        let params = json!({"sessionId": self.session_id, "prompt": prompt});
         // The prompt's reply only comes when the turn ends; the events stream meanwhile.
         tokio::spawn(async move {
             let started = Instant::now();

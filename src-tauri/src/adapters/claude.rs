@@ -274,10 +274,8 @@ impl AgentSession for ClaudeSession {
         text: &str,
         attachments: &[PathBuf],
     ) -> Result<(), AdapterError> {
-        if !attachments.is_empty() {
-            return Err(AdapterError::Unsupported("attachments (phase 1)"));
-        }
-        self.write_line(&encode_user_message(text)).await
+        self.write_line(&encode_user_message_with(text, attachments)?)
+            .await
     }
 
     async fn answer_permission(
@@ -435,6 +433,38 @@ pub fn encode_user_message(text: &str) -> String {
     });
     // serde_json escapes newlines inside strings, so this is always one line.
     format!("{msg}\n")
+}
+
+/// Encodes a user message with attachments as content blocks (images and
+/// PDFs as base64, Markdown as a text document), the text last. Without
+/// attachments it is [`encode_user_message`].
+pub fn encode_user_message_with(text: &str, attachments: &[PathBuf]) -> std::io::Result<String> {
+    use base64::Engine;
+    if attachments.is_empty() {
+        return Ok(encode_user_message(text));
+    }
+    let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+    let mut content = Vec::with_capacity(attachments.len() + 1);
+    for path in attachments {
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
+        let mime = crate::attachments::mime_of(name).unwrap_or("application/octet-stream");
+        let bytes = std::fs::read(path)?;
+        content.push(match mime {
+            "application/pdf" => serde_json::json!({"type": "document",
+                "source": {"type": "base64", "media_type": mime, "data": b64(&bytes)}}),
+            "text/markdown" => serde_json::json!({"type": "document",
+                "source": {"type": "text", "media_type": "text/plain",
+                    "data": String::from_utf8_lossy(&bytes)}, "title": name}),
+            _ => serde_json::json!({"type": "image",
+                "source": {"type": "base64", "media_type": mime, "data": b64(&bytes)}}),
+        });
+    }
+    content.push(serde_json::json!({"type": "text", "text": text}));
+    let msg = serde_json::json!({"type": "user", "message": {"role": "user", "content": content}});
+    Ok(format!("{msg}\n"))
 }
 
 /// Encodes the answer to a `can_use_tool` control request as a stdin line.
@@ -1127,6 +1157,35 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(line.trim_end()).unwrap();
         assert_eq!(v["type"], "user");
         assert_eq!(v["message"]["content"], "hola \"mundo\"\nsegunda");
+    }
+
+    #[test]
+    fn user_message_with_image_pdf_and_md_blocks() {
+        let t = tempfile::tempdir().unwrap();
+        let (png, pdf, md) = (
+            t.path().join("a.png"),
+            t.path().join("b.pdf"),
+            t.path().join("c.md"),
+        );
+        std::fs::write(&png, [1u8, 2, 3]).unwrap();
+        std::fs::write(&pdf, b"%PDF").unwrap();
+        std::fs::write(&md, "# hi").unwrap();
+        let line = encode_user_message_with("look", &[png, pdf, md]).unwrap();
+        let v: serde_json::Value = serde_json::from_str(line.trim_end()).unwrap();
+        assert_eq!(
+            v["message"]["content"],
+            serde_json::json!([
+                {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AQID"}},
+                {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": "JVBERg=="}},
+                {"type": "document", "source": {"type": "text", "media_type": "text/plain", "data": "# hi"}, "title": "c.md"},
+                {"type": "text", "text": "look"}
+            ])
+        );
+        // No attachments: the plain string content, as before.
+        assert_eq!(
+            encode_user_message_with("hi", &[]).unwrap(),
+            encode_user_message("hi")
+        );
     }
 
     #[test]
