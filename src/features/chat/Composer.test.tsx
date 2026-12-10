@@ -212,3 +212,20 @@ test("an OpenCode account offers its own models and modes, and no effort", async
   expect(p.onOptions).toHaveBeenCalledWith({ permissionMode: "plan" });
   expect(screen.queryByRole("menuitem", { name: en.chat.options.acceptEdits })).toBeNull();
 });
+
+test("an OpenCode pill shows the default for a value OpenCode doesn't offer", () => {
+  // A draft switched over from a Claude account keeps Claude's choices; OpenCode ignores them.
+  const opencode: Account = { ...account, client: "open_code" };
+  render(
+    <Composer
+      {...props({
+        account: opencode,
+        accounts: [opencode],
+        options: { model: "opus", effort: null, permissionMode: "acceptEdits" },
+        cliOptions: { models: ["opencode/big-pickle"], modes: ["build", "plan"] },
+      })}
+    />,
+  );
+  expect(screen.getByRole("button", { name: en.chat.options.defaultModel })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: en.chat.options.build })).toBeInTheDocument();
+});

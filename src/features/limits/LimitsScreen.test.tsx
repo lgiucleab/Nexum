@@ -1,5 +1,5 @@
 /** Tests for the Limits screen: account rows, forecasts, € totals, the period switch and the rate. */
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Account, AccountUsage, UsageSnapshot } from "../../lib/api";
 
@@ -107,4 +107,17 @@ test("the period switch asks for costs since the new start", async () => {
   fireEvent.click(screen.getByRole("radio", { name: "30 days" }));
   await vi.waitFor(() => expect(calls).toHaveLength(2));
   expect(Math.abs(calls[1] - (Date.now() - 30 * 24 * H))).toBeLessThan(5_000);
+});
+
+test("an OpenCode row shows its cost; a Codex row shows none", async () => {
+  answer = [
+    { accountId: "Oc", snapshots: [], costUsd: 10 },
+    { accountId: "Cx", snapshots: [], costUsd: 0 },
+  ];
+  useApp.setState({ accounts: [acct("Oc", "open_code"), acct("Cx", "codex")] });
+  render(<LimitsScreen />);
+  const rows = await screen.findAllByRole("listitem");
+  const row = (name: string) => rows.find((r) => within(r).queryByText(name))!;
+  expect(within(row("Oc")).getByText("€9.20")).toBeInTheDocument();
+  expect(within(row("Cx")).queryByText(/€/)).toBeNull();
 });

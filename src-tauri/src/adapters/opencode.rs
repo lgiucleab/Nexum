@@ -322,6 +322,9 @@ impl AgentSession for OpenCodeSession {
         // The prompt's reply only comes when the turn ends; the events stream meanwhile.
         tokio::spawn(async move {
             let started = Instant::now();
+            // usage_update carries the conversation's running cost: a turn's own
+            // cost is the difference (Limits sums turns, so totals would double).
+            let before = client.usage().cost.unwrap_or(0.0);
             let result = client.request("session/prompt", params).await;
             let usage = client.usage();
             let is_error = match result {
@@ -340,7 +343,7 @@ impl AgentSession for OpenCodeSession {
             };
             let _ = tx
                 .send(AgentEvent::TurnEnd {
-                    cost_usd: usage.cost,
+                    cost_usd: usage.cost.map(|after| (after - before).max(0.0)),
                     is_error,
                     duration_ms: Some(started.elapsed().as_millis() as u64),
                     context_tokens: usage.used,
@@ -367,6 +370,7 @@ impl AgentSession for OpenCodeSession {
     }
 
     async fn interrupt(&mut self) -> Result<(), AdapterError> {
+        self.client.cancel_permissions().await.map_err(acp_err)?;
         self.client
             .notify("session/cancel", json!({"sessionId": self.session_id}))
             .await

@@ -342,3 +342,35 @@ async fn values_opencode_does_not_offer_are_not_sent() {
             .contains("set_config_option")
     );
 }
+
+#[tokio::test]
+async fn each_turn_records_only_its_own_cost() {
+    // `acp_turn.jsonl` twice, with the running cost edited to $0.10 then $0.25:
+    // ACP's usage_update carries the conversation's running total.
+    let (mut s, _log, _dir) = start("acp_cost_two_turns.jsonl", None).await;
+    let cost = |events: Vec<AgentEvent>| match events.last() {
+        Some(AgentEvent::TurnEnd { cost_usd, .. }) => cost_usd.unwrap(),
+        other => panic!("{other:?}"),
+    };
+    s.session.send_message("one", &[]).await.unwrap();
+    assert!((cost(until(&mut s, turn_end).await) - 0.10).abs() < 1e-9);
+    s.session.send_message("two", &[]).await.unwrap();
+    assert!((cost(until(&mut s, turn_end).await) - 0.15).abs() < 1e-9);
+}
+
+#[tokio::test]
+async fn stop_answers_open_permission_cards_as_cancelled() {
+    let (mut s, log, _dir) = start("acp_edit_allowed.jsonl", None).await;
+    s.session
+        .send_message("create hello.txt", &[])
+        .await
+        .unwrap();
+    until(&mut s, |e| {
+        matches!(e, AgentEvent::PermissionRequest { .. })
+    })
+    .await;
+    // ACP expects every open request answered "cancelled" alongside session/cancel.
+    s.session.interrupt().await.unwrap();
+    assert!(logged(&log, "\"outcome\":\"cancelled\"").await);
+    assert!(logged(&log, "session/cancel").await);
+}
