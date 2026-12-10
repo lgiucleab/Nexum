@@ -23,6 +23,12 @@
 //! - `garbage`: like `replay`, but first prints invalid UTF-8 on stdout and
 //!   stderr, to test that readers survive it.
 //!
+//! - `acp`: an ACP agent (JSON-RPC over stdio). For every stdin request (a
+//!   line with both `method` and `id`), prints the fixture's next block: the
+//!   lines up to and including the next reply (a line with `id` and `result`
+//!   or `error` but no `method`), with the reply's id set to the request's.
+//!   Replies and notifications from the client print nothing.
+//!
 //! `FAKE_CLI_FIXTURE` may list several fixtures separated by `;`: with
 //! `FAKE_CLI_COUNTER` set to a folder path, spawn N uses entry N (the last one
 //! repeats), so one test can script several CLI runs. The entry `hang`
@@ -97,6 +103,10 @@ fn main() {
     }
     let fixture =
         std::fs::read_to_string(fixture_path.expect("fixture")).expect("readable fixture");
+    if mode == "acp" {
+        acp_replay(&fixture, &mut out);
+        return;
+    }
     if mode == "print" {
         out.write_all(fixture.as_bytes()).unwrap();
         out.flush().unwrap();
@@ -181,4 +191,49 @@ fn pick_fixture() -> Option<String> {
         None => 0,
     };
     Some(entries[n.min(entries.len() - 1)].to_string())
+}
+
+/// The `acp` mode: answers each JSON-RPC request with the fixture's next block.
+fn acp_replay(fixture: &str, out: &mut std::io::Stdout) {
+    let is_reply = |v: &serde_json::Value| {
+        v.get("method").is_none()
+            && v.get("id").is_some()
+            && (v.get("result").is_some() || v.get("error").is_some())
+    };
+    let mut blocks: Vec<Vec<serde_json::Value>> = vec![vec![]];
+    for line in fixture.lines().filter(|l| !l.trim().is_empty()) {
+        let v: serde_json::Value = serde_json::from_str(line).expect("fixture line is JSON");
+        let reply = is_reply(&v);
+        blocks.last_mut().unwrap().push(v);
+        if reply {
+            blocks.push(vec![]);
+        }
+    }
+    let mut blocks = blocks.into_iter();
+    let log = std::env::var_os("FAKE_CLI_STDIN_LOG");
+    for line in std::io::stdin().lock().lines() {
+        let Ok(line) = line else { break };
+        if let Some(p) = &log {
+            let mut f = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(p)
+                .unwrap();
+            writeln!(f, "{line}").unwrap();
+        }
+        let Ok(msg) = serde_json::from_str::<serde_json::Value>(&line) else {
+            continue;
+        };
+        let (Some(_), Some(id)) = (msg.get("method"), msg.get("id")) else {
+            continue;
+        };
+        let Some(block) = blocks.next() else { continue };
+        for mut v in block {
+            if is_reply(&v) {
+                v["id"] = id.clone();
+            }
+            writeln!(out, "{v}").unwrap();
+        }
+        out.flush().unwrap();
+    }
 }
