@@ -214,7 +214,9 @@
       "max": "max",
       "ask": "Ask before edits",
       "acceptEdits": "Accept edits",
-      "plan": "Plan only"
+      "plan": "Plan only",
+      "opencodeMode": "Mode",
+      "build": "Build"
     },
     "confirmStop": {
       "title": "Change it now?",

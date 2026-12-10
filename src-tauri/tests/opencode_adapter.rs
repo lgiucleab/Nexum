@@ -313,3 +313,30 @@ async fn missing_cli_is_reported() {
         "{err}"
     );
 }
+
+#[tokio::test]
+async fn values_opencode_does_not_offer_are_not_sent() {
+    // A draft switched from a Claude account keeps Claude's model and mode.
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("stdin.log");
+    let options = SpawnOptions {
+        model: Some("opus".into()),
+        permission_mode: Some("acceptEdits".into()),
+        ..Default::default()
+    };
+    let mut s = adapter("acp", "acp_turn.jsonl", &log)
+        .spawn(&account(), dir.path(), options)
+        .await
+        .expect("spawn");
+    s.session
+        .send_message("Reply with exactly: one", &[])
+        .await
+        .unwrap();
+    let events = until(&mut s, turn_end).await;
+    assert!(text(&events).contains("one"), "{events:?}");
+    assert!(
+        !std::fs::read_to_string(&log)
+            .unwrap()
+            .contains("set_config_option")
+    );
+}

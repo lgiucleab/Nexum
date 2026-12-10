@@ -59,6 +59,8 @@ export type ComposerProps = {
   worktree?: { on: boolean; disabled: boolean; onToggle: () => void };
   /** Lists the project's files for `@` (null: not a git repository). */
   files?: () => Promise<string[] | null>;
+  /** Models and modes the account's CLI offers (OpenCode); undefined = Claude's own lists. */
+  cliOptions?: { models: string[]; modes: string[] };
   /** The account's `/` commands, as its CLI last reported them; null before it has run. */
   commands?: { names: string[]; skills: string[] } | null;
   /** Existing sessions: the limit windows to queue for (`resetsAt` null = no reading). */
@@ -180,6 +182,12 @@ export function Composer(p: ComposerProps) {
       ? t("chat.options.effortValue", { value: t(`chat.options.${e}`) })
       : t("chat.options.defaultEffort");
   const modeLabel = (m: string | null) => t(`chat.options.${m ?? "ask"}`);
+  const opencode = p.account?.client === "opencode";
+  // OpenCode names models `provider/model`; the provider adds nothing in a pill.
+  const cliModelLabel = (m: string | null) =>
+    m ? m.slice(m.indexOf("/") + 1) : t("chat.options.defaultModel");
+  // OpenCode starts in `build`; its modes have no separate "ask" state.
+  const cliModeLabel = (m: string | null) => t(`chat.options.${m ?? "build"}`, m ?? "build");
   /** Menu choices from a list of values. */
   const choices = <V,>(values: readonly V[], label: (v: V) => string): Choice<V>[] =>
     values.map((value) => ({ value, label: label(value) }));
@@ -256,24 +264,43 @@ export function Composer(p: ComposerProps) {
             onPick={p.onAccount}
           />
         )}
-        <OptionPill
-          label={modelLabel(p.options.model)}
-          heading={t("chat.options.model")}
-          choices={choices(MODELS, modelLabel)}
-          onPick={(model) => p.onOptions({ model })}
-        />
-        <OptionPill
-          label={effortLabel(p.options.effort)}
-          heading={t("chat.options.effort")}
-          choices={choices(EFFORTS, effortLabel)}
-          onPick={(effort) => p.onOptions({ effort })}
-        />
-        <OptionPill
-          label={modeLabel(p.options.permissionMode)}
-          heading={t("chat.options.mode")}
-          choices={choices(MODES, modeLabel)}
-          onPick={(permissionMode) => p.onOptions({ permissionMode })}
-        />
+        {opencode ? (
+          <>
+            <OptionPill
+              label={cliModelLabel(p.options.model)}
+              heading={t("chat.options.model")}
+              choices={choices([null, ...(p.cliOptions?.models ?? [])], cliModelLabel)}
+              onPick={(model) => p.onOptions({ model })}
+            />
+            <OptionPill
+              label={cliModeLabel(p.options.permissionMode)}
+              heading={t("chat.options.opencodeMode")}
+              choices={choices(p.cliOptions?.modes ?? ["build", "plan"], cliModeLabel)}
+              onPick={(permissionMode) => p.onOptions({ permissionMode })}
+            />
+          </>
+        ) : (
+          <>
+            <OptionPill
+              label={modelLabel(p.options.model)}
+              heading={t("chat.options.model")}
+              choices={choices(MODELS, modelLabel)}
+              onPick={(model) => p.onOptions({ model })}
+            />
+            <OptionPill
+              label={effortLabel(p.options.effort)}
+              heading={t("chat.options.effort")}
+              choices={choices(EFFORTS, effortLabel)}
+              onPick={(effort) => p.onOptions({ effort })}
+            />
+            <OptionPill
+              label={modeLabel(p.options.permissionMode)}
+              heading={t("chat.options.mode")}
+              choices={choices(MODES, modeLabel)}
+              onPick={(permissionMode) => p.onOptions({ permissionMode })}
+            />
+          </>
+        )}
         {p.worktree && <WorktreePill {...p.worktree} />}
         <span className="ml-auto flex items-center gap-2">
           {p.context !== null && (

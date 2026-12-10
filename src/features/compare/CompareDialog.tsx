@@ -7,13 +7,13 @@ import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { Tip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
-import { chatAccounts, useApp } from "../../stores/app";
+import { claudeAccounts, useApp } from "../../stores/app";
 
 /** Chat accounts that aren't known to be signed out. */
 function useUsable() {
   const accounts = useApp((s) => s.accounts);
   const status = useApp((s) => s.status);
-  return chatAccounts(accounts).filter((a) => {
+  return claudeAccounts(accounts).filter((a) => {
     const st = status[a.id];
     return !(st && st !== "unknown" && !st.signedIn);
   });

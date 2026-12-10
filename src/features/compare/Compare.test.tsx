@@ -62,6 +62,16 @@ test("the bar sends to both, stops both and closes", () => {
   expect(log).toEqual([["send", "again"], ["stop"], ["close"]]);
 });
 
+test("an OpenCode account doesn't count toward Compare", () => {
+  useApp.setState({ accounts: [acc("a1", "Work"), { ...acc("o1", "Free"), client: "opencode" }] });
+  render(
+    <TooltipProvider>
+      <CompareButton onOpen={() => {}} />
+    </TooltipProvider>,
+  );
+  expect(screen.getByRole("button", { name: "Compare" })).toHaveAttribute("aria-disabled", "true");
+});
+
 test("with one account the dialog says a second one is needed", () => {
   useApp.setState({ accounts: [acc("a1", "Work")] });
   render(<CompareDialog projectId="p1" accountId="a1" onClose={() => {}} />);

@@ -97,6 +97,8 @@ export type State = {
   prefill: Record<string, string>;
   /** Each account's `/` commands as its CLI last reported them (memory only). */
   cliCommands: Record<string, { names: string[]; skills: string[] }>;
+  /** Models and modes a CLI offers (OpenCode), by account; Claude uses Nexum's own lists. */
+  cliOptions: Record<string, { models: string[]; modes: string[] }>;
   /** Session whose "Continue here" or "Hand off" summary is being made. */
   continuing: string | null;
   /** The two chats a compare sends to, while its bar is open. In memory only. */
@@ -265,6 +267,7 @@ export const initialState: State = {
   error: null,
   prefill: {},
   cliCommands: {},
+  cliOptions: {},
   continuing: null,
   compare: null,
   queue: [],
@@ -288,8 +291,13 @@ export function compareOpen(state: State): boolean {
   return c.ids.every((id) => panes.some((p) => p?.kind === "session" && p.id === id));
 }
 
-/** The accounts a new chat session may use: only Claude has a chat adapter so far. */
+/** The accounts a new chat session may use: Claude and OpenCode have chat adapters. */
 export function chatAccounts(accounts: Account[]): Account[] {
+  return accounts.filter((a) => a.client === "claude" || a.client === "opencode");
+}
+
+/** The accounts Compare and Hand off may use: still Claude only. */
+export function claudeAccounts(accounts: Account[]): Account[] {
   return accounts.filter((a) => a.client === "claude");
 }
 
@@ -405,6 +413,10 @@ export const useApp = create<State & Actions>()((set, get) => {
     if (!accountId || (ifMissing && get().cliCommands[accountId])) return;
     const list = { names: event.commands, skills: event.skills ?? [] };
     set((s) => ({ cliCommands: { ...s.cliCommands, [accountId]: list } }));
+    if (event.models?.length) {
+      const offered = { models: event.models, modes: event.modes ?? [] };
+      set((s) => ({ cliOptions: { ...s.cliOptions, [accountId]: offered } }));
+    }
   }
 
   /** Replaces a project's layout and saves it (one small row, so no debounce). */

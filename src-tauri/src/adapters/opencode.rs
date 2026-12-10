@@ -219,11 +219,16 @@ impl AgentAdapter for OpenCodeAdapter {
         };
         let (mut model, models) = option_values(&result, "model");
         let (_, modes) = option_values(&result, "mode");
-        for (config, value) in [
-            ("model", &options.model),
-            ("mode", &options.permission_mode),
-        ] {
-            let Some(value) = value else { continue };
+        let offered = [
+            ("model", &options.model, &models),
+            ("mode", &options.permission_mode, &modes),
+        ];
+        for (config, value, values) in offered {
+            // Values OpenCode doesn't offer (Claude's, kept by a draft that
+            // switched accounts) would only fail: OpenCode's default stays.
+            let Some(value) = value.as_ref().filter(|v| values.contains(v)) else {
+                continue;
+            };
             let set = client
                 .request(
                     "session/set_config_option",
