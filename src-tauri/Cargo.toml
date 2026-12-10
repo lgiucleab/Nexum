@@ -52,6 +52,14 @@ tauri-plugin-process = "2"
 
 
 # Smaller, faster release binaries (https://tauri.app/concept/size/).
+# Dev builds: file:line in backtraces is enough, and dependencies need no debug
+# info. Cuts each build's size several times over (cargo never deletes old ones).
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 codegen-units = 1
 lto = true
