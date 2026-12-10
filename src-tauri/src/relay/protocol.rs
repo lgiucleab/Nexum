@@ -268,11 +268,11 @@ mod tests {
         let user = AgentEvent::UserMessage {
             text: "see".into(),
             attachments: vec![AttachmentRef {
-                from: None,
                 name: "a.png".into(),
                 mime: "image/png".into(),
                 path: Some("/home/x/a.png".into()),
             }],
+            from: None,
         };
         assert_eq!(for_phone(&user)["attachments"], json!([]));
         let tool = AgentEvent::ToolResult {
