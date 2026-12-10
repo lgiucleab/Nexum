@@ -335,6 +335,23 @@ export const sessionsCreate = (session: NewSession) =>
   call<Session>("sessions_create", { new: session });
 export const sessionsMessages = (id: string) => call<StoredMessage[]>("sessions_messages", { id });
 /** Sends a message; the session's live events arrive on `onEvent`. */
+/** A phone that paired with this computer. */
+export type PhoneInfo = { name: string; connected: boolean };
+/** Settings → Phone state; `link` and `qrSvg` hold the pairing key while on. */
+export type PhoneStatus = {
+  enabled: boolean;
+  signedIn: boolean;
+  link: string | null;
+  qrSvg: string | null;
+  phones: PhoneInfo[];
+};
+/** Phone control's state. */
+export const phoneStatus = () => call<PhoneStatus>("phone_status");
+/** Turns phone control on with a fresh pairing key (needs the Nexum account). */
+export const phoneEnable = () => call<PhoneStatus>("phone_enable");
+/** Turns phone control off; paired phones must pair again. */
+export const phoneDisable = () => call<PhoneStatus>("phone_disable");
+
 /** A session whose conversation mentions the searched text. */
 export type SearchHit = {
   sessionId: string;

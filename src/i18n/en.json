@@ -91,6 +91,9 @@
       "outside": "Nexum doesn't attach files from a CLI's own settings folder.",
       "failed": "The attachment couldn't be saved.",
       "missing": "An attached file was moved or deleted. Attach it again."
+    },
+    "phone": {
+      "sign_in": "Sign in to your Nexum account first."
     }
   },
   "clients": {
@@ -825,5 +828,23 @@
     "cancel": "Cancel",
     "menu": "Check for updates",
     "failed": "Couldn't install the update"
+  },
+  "phone": {
+    "menu": "Phone",
+    "title": "Phone",
+    "body": "See your sessions, answer permission requests and send messages from your phone. Nexum must stay open on this computer.",
+    "allow": "Allow phone control",
+    "qr": "Pairing QR code",
+    "scan": "Scan with your phone's camera.",
+    "how": "It opens Nexum in the browser. Add it to your home screen to keep it one tap away.",
+    "private": "Messages are encrypted on this computer and the phone; the server only relays ciphertext.",
+    "phones": "Paired phones",
+    "none": "No phone has connected yet.",
+    "connected": "Connected now",
+    "notConnected": "Not connected",
+    "forget": "Forget phones",
+    "forgetHint": "Cuts every paired phone off and shows a new QR code.",
+    "signInBody": "Phone control uses your Nexum account, the same one sync uses.",
+    "signIn": "Sign in"
   }
 }

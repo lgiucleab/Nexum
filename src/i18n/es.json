@@ -91,6 +91,9 @@
       "outside": "Nexum no adjunta archivos de la carpeta de configuración de una CLI.",
       "failed": "No se pudo guardar el archivo adjunto.",
       "missing": "Un archivo adjunto se movió o se borró. Adjúntalo de nuevo."
+    },
+    "phone": {
+      "sign_in": "Primero inicia sesión en tu cuenta de Nexum."
     }
   },
   "clients": {
@@ -825,5 +828,23 @@
     "cancel": "Cancelar",
     "menu": "Buscar actualizaciones",
     "failed": "No se pudo instalar la actualización"
+  },
+  "phone": {
+    "menu": "Teléfono",
+    "title": "Teléfono",
+    "body": "Mira tus sesiones, responde a las solicitudes de permiso y envía mensajes desde tu teléfono. Nexum tiene que seguir abierto en este ordenador.",
+    "allow": "Permitir el control desde el teléfono",
+    "qr": "Código QR para emparejar",
+    "scan": "Escanéalo con la cámara del teléfono.",
+    "how": "Abre Nexum en el navegador. Añádelo a la pantalla de inicio para tenerlo a un toque.",
+    "private": "Los mensajes se cifran en este ordenador y en el teléfono; el servidor solo reenvía texto cifrado.",
+    "phones": "Teléfonos emparejados",
+    "none": "Todavía no se ha conectado ningún teléfono.",
+    "connected": "Conectado ahora",
+    "notConnected": "Sin conexión",
+    "forget": "Olvidar teléfonos",
+    "forgetHint": "Desconecta todos los teléfonos emparejados y muestra un código QR nuevo.",
+    "signInBody": "El control desde el teléfono usa tu cuenta de Nexum, la misma que la sincronización.",
+    "signIn": "Iniciar sesión"
   }
 }
