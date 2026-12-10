@@ -229,6 +229,7 @@ export function ChatView({ content, compact }: Props) {
             )
           }
           pickFiles={api.attachmentsPick}
+          stageFile={api.attachmentsStage}
           files={() =>
             api.gitFiles(
               content.kind === "session"

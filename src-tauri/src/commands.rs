@@ -194,6 +194,8 @@ impl AppState {
 
     fn try_open(data_dir: PathBuf) -> Result<Ready, ApiError> {
         std::fs::create_dir_all(&data_dir)?;
+        // Pasted files staged by a past run and never sent.
+        let _ = std::fs::remove_dir_all(data_dir.join("attachments").join("staging"));
         let db = Arc::new(open_or_create(&data_dir.join("nexum.db"), &OsKeyStore)?);
         let sessions = SessionService::new(db.clone(), Arc::new(adapter_for));
         let sync = SyncParts::new(db.clone());
@@ -895,6 +897,34 @@ pub async fn sessions_send(
     )?;
     // A failed send keeps its copies: the user message is already stored and shows them.
     Ok(r.sessions.send_with(id, &text, saved, sink).await?)
+}
+
+/// Saves a pasted or dropped file for sending. The bytes come as the raw
+/// request body (a JSON number array would stall on a large PDF) and the file
+/// name as the `x-name` header, percent-encoded. Returns the staged path,
+/// which can then be sent like a picked file.
+#[tauri::command]
+pub async fn attachments_stage(
+    request: tauri::ipc::Request<'_>,
+    state: State<'_, AppState>,
+    picked: State<'_, crate::attachments::Picked>,
+) -> Result<PathBuf, ApiError> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(ApiError::new(
+            "command.bad_path",
+            "expected the file's bytes",
+        ));
+    };
+    let name = request
+        .headers()
+        .get("x-name")
+        .and_then(|v| v.to_str().ok())
+        .map(crate::attachments::percent_decode)
+        .unwrap_or_default();
+    let dir = state.ready()?.data_dir.join("attachments").join("staging");
+    let path = crate::attachments::stage(&dir, &name, bytes)?;
+    picked.grant(vec![path.clone()]);
+    Ok(path)
 }
 
 /// An attachment's bytes, for showing it in the chat. Only files in Nexum's

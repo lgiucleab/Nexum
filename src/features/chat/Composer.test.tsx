@@ -27,6 +27,7 @@ const props = (extra: Partial<ComposerProps> = {}): ComposerProps => ({
   onStop: vi.fn(),
   onOptions: vi.fn(),
   onAccount: vi.fn(),
+  stageFile: vi.fn(async (name: string) => `/staged/${name}`),
   ...extra,
 });
 
@@ -271,10 +272,7 @@ test("sending passes the attachments and clears them; a failed send keeps them",
   await userEvent.type(screen.getByRole("textbox"), "look{Enter}");
   const sent = onSend.mock.calls[0] as unknown as [string, unknown[]];
   expect(sent[0]).toBe("look");
-  expect(sent[1]).toEqual([
-    { path: "/home/u/notes.md" },
-    { name: "shot.png", bytes: expect.any(Array) },
-  ]);
+  expect(sent[1]).toEqual([{ path: "/home/u/notes.md" }, { path: "/staged/shot.png" }]);
   expect(screen.getByRole("button", { name: "Remove notes.md" })).toBeInTheDocument();
   onSend.mockResolvedValue(true);
   await userEvent.type(screen.getByRole("textbox"), "{Enter}");
@@ -298,5 +296,5 @@ test("attachments can be sent without text", async () => {
   render(<Composer {...p} />);
   await paste([file("shot.png", "image/png", 10)]);
   await userEvent.type(screen.getByRole("textbox"), "{Enter}");
-  expect(p.onSend).toHaveBeenCalledWith("", [{ name: "shot.png", bytes: expect.any(Array) }]);
+  expect(p.onSend).toHaveBeenCalledWith("", [{ path: "/staged/shot.png" }]);
 });

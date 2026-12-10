@@ -132,19 +132,57 @@ fn contents_match(mime: &str, b: &[u8]) -> bool {
     }
 }
 
-/// A name in `dir` not taken yet: `name`, then `stem-2.ext`, `stem-3.ext`...
-fn free_name(dir: &Path, name: &str) -> PathBuf {
-    let first = dir.join(name);
-    if !first.exists() {
-        return first;
+/// Checks a file's name, size and contents; returns its bare file name (a
+/// pasted name can't point elsewhere) and its type.
+fn check(name: &str, bytes: &[u8]) -> Result<(String, &'static str), AttachmentError> {
+    let name = Path::new(name)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default()
+        .to_string();
+    let mime = mime_of(&name).ok_or_else(|| AttachmentError::Type(name.clone()))?;
+    if bytes.len() as u64 > limit(mime) {
+        return Err(AttachmentError::TooBig(name));
     }
-    let p = Path::new(name);
-    let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("file");
-    let ext = p.extension().and_then(|s| s.to_str()).unwrap_or("");
-    (2..)
-        .map(|i| dir.join(format!("{stem}-{i}.{ext}")))
-        .find(|c| !c.exists())
-        .expect("some free name")
+    if !contents_match(mime, bytes) {
+        return Err(AttachmentError::Type(name));
+    }
+    Ok((name, mime))
+}
+
+/// Decodes `%XX` escapes (the frontend's `encodeURIComponent`); a broken
+/// escape is kept as it is.
+pub fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let hex = b
+            .get(i + 1..i + 3)
+            .and_then(|h| std::str::from_utf8(h).ok());
+        match (b[i], hex.and_then(|h| u8::from_str_radix(h, 16).ok())) {
+            (b'%', Some(v)) => {
+                out.push(v);
+                i += 3;
+            }
+            (c, _) => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Writes pasted or dropped bytes into `dir` (the staging folder) after the
+/// same checks as [`save`], so they can then be sent like a picked file.
+pub fn stage(dir: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, AttachmentError> {
+    let (name, _) = check(name, bytes)?;
+    let folder = dir.join(uuid::Uuid::now_v7().to_string());
+    fs::create_dir_all(&folder)?;
+    let path = folder.join(name);
+    fs::write(&path, bytes)?;
+    Ok(path)
 }
 
 /// Checks every source, then copies them into `dir` (created if needed).
@@ -184,26 +222,17 @@ pub fn save(
             }
             AttachmentSource::Bytes { name, bytes } => (name.clone(), bytes.clone()),
         };
-        // Only the file name is kept: a pasted name can't point elsewhere.
-        let name = Path::new(&name)
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or_default()
-            .to_string();
-        let mime = mime_of(&name).ok_or_else(|| AttachmentError::Type(name.clone()))?;
-        if bytes.len() as u64 > limit(mime) {
-            return Err(AttachmentError::TooBig(name));
-        }
-        if !contents_match(mime, &bytes) {
-            return Err(AttachmentError::Type(name));
-        }
+        let (name, mime) = check(&name, &bytes)?;
         checked.push((name, mime, bytes));
     }
     fs::create_dir_all(dir)?;
     let mut saved = Vec::with_capacity(checked.len());
     for (name, mime, bytes) in checked {
-        let path = free_name(dir, &name);
-        if let Err(e) = fs::write(&path, bytes) {
+        // Each copy in its own folder, so it keeps the user's exact file name.
+        let path = dir.join(uuid::Uuid::now_v7().to_string()).join(&name);
+        let written = fs::create_dir(path.parent().expect("has a folder"))
+            .and_then(|()| fs::write(&path, bytes));
+        if let Err(e) = written {
             remove(&saved);
             return Err(e.into());
         }
@@ -220,6 +249,9 @@ pub fn save(
 pub fn remove(saved: &[AttachmentRef]) {
     for p in saved.iter().filter_map(|a| a.path.as_ref()) {
         let _ = fs::remove_file(p);
+        if let Some(folder) = p.parent() {
+            let _ = fs::remove_dir(folder);
+        }
     }
 }
 
@@ -290,6 +322,28 @@ mod tests {
     }
 
     #[test]
+    fn staged_bytes_become_a_checked_file() {
+        let t = tempfile::tempdir().unwrap();
+        let path = stage(t.path(), "../shot.png", PNG).unwrap();
+        // Only the file name is kept, inside the staging folder.
+        assert!(path.starts_with(t.path()));
+        assert_eq!(path.file_name().unwrap(), "shot.png");
+        assert_eq!(fs::read(&path).unwrap(), PNG);
+        let code = |name: &str, b: &[u8]| stage(t.path(), name, b).unwrap_err().code();
+        assert_eq!(code("a.docx", b"PK"), "attachment.type");
+        assert_eq!(code("a.png", b"not png"), "attachment.type");
+        let big = [PNG, &vec![0; MAX_IMAGE as usize][..]].concat();
+        assert_eq!(code("big.png", &big), "attachment.too_big");
+    }
+
+    #[test]
+    fn percent_decode_reads_encoded_names() {
+        assert_eq!(percent_decode("my%20notes%20%231.md"), "my notes #1.md");
+        assert_eq!(percent_decode("caf%C3%A9.png"), "café.png");
+        assert_eq!(percent_decode("100%.png"), "100%.png");
+    }
+
+    #[test]
     fn a_moved_file_says_so() {
         let t = tempfile::tempdir().unwrap();
         let gone = AttachmentSource::Path {
@@ -310,7 +364,7 @@ mod tests {
     }
 
     #[test]
-    fn same_name_twice_keeps_both() {
+    fn same_name_twice_keeps_both_with_their_own_name() {
         let t = tempfile::tempdir().unwrap();
         let saved = save(
             t.path(),
@@ -319,8 +373,10 @@ mod tests {
         )
         .unwrap();
         assert_ne!(saved[0].path, saved[1].path);
-        assert_eq!(saved[1].name, "shot.png");
-        assert!(saved[1].path.as_ref().unwrap().ends_with("shot-2.png"));
+        // The CLI sees the user's file name, not a renamed copy.
+        for a in &saved {
+            assert_eq!(a.path.as_ref().unwrap().file_name().unwrap(), "shot.png");
+        }
     }
 
     #[test]

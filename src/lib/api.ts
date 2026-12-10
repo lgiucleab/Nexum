@@ -345,6 +345,19 @@ export const sessionsSend = (
   attachments: AttachmentSource[],
   onEvent: Channel<AgentEvent>,
 ) => call<void>("sessions_send", { id, text, attachments, onEvent });
+/**
+ * Saves pasted or dropped bytes for sending; returns the staged path. The bytes
+ * go as the raw request body: a JSON number array stalls on a large PDF.
+ */
+export const attachmentsStage = async (name: string, bytes: Uint8Array): Promise<string> => {
+  try {
+    return await invoke<string>("attachments_stage", bytes, {
+      headers: { "x-name": encodeURIComponent(name) },
+    });
+  } catch (e) {
+    throw toApiError(e);
+  }
+};
 /** Opens the OS file picker for attachments; empty when cancelled. */
 export const attachmentsPick = () => call<string[]>("attachments_pick");
 /** A saved attachment's bytes (only files in Nexum's attachments folder). */

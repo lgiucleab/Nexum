@@ -269,6 +269,19 @@ impl AgentAdapter for OpenCodeAdapter {
     }
 }
 
+/// Percent-encodes a file name for a URI: unreserved characters stay, every
+/// other byte (spaces, `#`, `?`, non-ASCII) becomes `%XX`.
+fn percent_encode(name: &str) -> String {
+    name.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
 /// ACP prompt blocks for attachments: images as `image`, Markdown as an
 /// embedded text `resource`, PDFs as a `resource` blob. Whether the model can
 /// read an image or PDF is up to the model; it says so when it can't.
@@ -285,7 +298,7 @@ fn prompt_blocks(attachments: &[PathBuf]) -> std::io::Result<Vec<Value>> {
             let mime = crate::attachments::mime_of(name).unwrap_or("application/octet-stream");
             let bytes = std::fs::read(path)?;
             // Only the name goes in the uri: the copy's local path means nothing to the model.
-            let uri = format!("file:///{name}");
+            let uri = format!("file:///{}", percent_encode(name));
             Ok(match mime {
                 "text/markdown" => json!({"type": "resource", "resource": {"uri": uri,
                     "mimeType": mime, "text": String::from_utf8_lossy(&bytes)}}),
