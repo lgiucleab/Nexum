@@ -27,7 +27,8 @@
 //!   line with both `method` and `id`), prints the fixture's next block: the
 //!   lines up to and including the next reply (a line with `id` and `result`
 //!   or `error` but no `method`), with the reply's id set to the request's.
-//!   Replies and notifications from the client print nothing.
+//!   Replies and notifications from the client print nothing. A request
+//!   after the last block makes it exit with code 3 (a crash mid-turn).
 //!
 //! `FAKE_CLI_FIXTURE` may list several fixtures separated by `;`: with
 //! `FAKE_CLI_COUNTER` set to a folder path, spawn N uses entry N (the last one
@@ -209,6 +210,7 @@ fn acp_replay(fixture: &str, out: &mut std::io::Stdout) {
             blocks.push(vec![]);
         }
     }
+    blocks.retain(|b| !b.is_empty());
     let mut blocks = blocks.into_iter();
     let log = std::env::var_os("FAKE_CLI_STDIN_LOG");
     for line in std::io::stdin().lock().lines() {
@@ -227,7 +229,10 @@ fn acp_replay(fixture: &str, out: &mut std::io::Stdout) {
         let (Some(_), Some(id)) = (msg.get("method"), msg.get("id")) else {
             continue;
         };
-        let Some(block) = blocks.next() else { continue };
+        // Out of recording: die like a CLI crashing mid-turn.
+        let Some(block) = blocks.next() else {
+            std::process::exit(3)
+        };
         for mut v in block {
             if is_reply(&v) {
                 v["id"] = id.clone();

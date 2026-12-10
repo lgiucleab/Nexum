@@ -205,11 +205,16 @@ impl AppState {
     }
 }
 
-/// The adapter for a client. Phase 1 drives Claude Code only.
+/// The adapter for a client: Claude Code and OpenCode have chat adapters.
 fn adapter_for(client: ClientKind) -> Result<Box<dyn AgentAdapter>, AdapterError> {
     match client {
         ClientKind::Claude => Ok(Box::new(ClaudeAdapter::default())),
-        _ => Err(AdapterError::Unsupported("only Claude Code in phase 1")),
+        ClientKind::OpenCode => Ok(Box::new(
+            crate::adapters::opencode::OpenCodeAdapter::default(),
+        )),
+        _ => Err(AdapterError::Unsupported(
+            "chat needs Claude Code or OpenCode",
+        )),
     }
 }
 

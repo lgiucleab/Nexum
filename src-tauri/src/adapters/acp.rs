@@ -51,6 +51,8 @@ struct Shared {
     commands: Vec<String>,
     /// While a session loads, its replayed history isn't re-emitted.
     replaying: bool,
+    /// The session's start event, re-sent with the commands when they change.
+    started: Option<AgentEvent>,
     next_id: u64,
     closed: bool,
 }
@@ -130,6 +132,11 @@ impl AcpClient {
     /// While `on`, `session/update`s are dropped (history replayed by `session/load`).
     pub fn set_replaying(&self, on: bool) {
         self.shared.lock().unwrap().replaying = on;
+    }
+
+    /// Remembers the session's start event; a later command list re-sends it.
+    pub fn set_started(&self, event: AgentEvent) {
+        self.shared.lock().unwrap().started = Some(event);
     }
 
     /// The latest usage the agent reported.
@@ -247,6 +254,14 @@ impl AcpClient {
                             .flatten()
                             .filter_map(|c| c["name"].as_str().map(String::from))
                             .collect();
+                        let commands = s.commands.clone();
+                        if let Some(AgentEvent::SessionStarted { commands: c, .. }) = &mut s.started
+                        {
+                            *c = commands;
+                            if !s.replaying {
+                                return vec![s.started.clone().unwrap()];
+                            }
+                        }
                     }
                     _ => {}
                 }

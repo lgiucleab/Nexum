@@ -10,6 +10,7 @@ pub mod acp;
 pub mod claude;
 pub mod discovery;
 pub mod install;
+pub mod opencode;
 pub mod pty;
 
 use crate::events::{AgentEvent, PermissionDecision, UsageInfo};

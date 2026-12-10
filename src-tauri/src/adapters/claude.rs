@@ -491,6 +491,8 @@ pub fn parse_line(line: &str) -> Vec<AgentEvent> {
                     // `slash_commands` already leaves out `terminal_slash_commands`.
                     commands: names("slash_commands"),
                     skills: names("skills"),
+                    models: vec![],
+                    modes: vec![],
                 }]
             }
             // status, hooks, commands_changed, post_turn_summary: nothing for the UI yet.
@@ -919,6 +921,8 @@ mod tests {
                 model: Some("m".into()),
                 commands: vec!["recap".into(), "review:go".into(), "compact".into()],
                 skills: vec!["review:go".into()],
+                models: vec![],
+                modes: vec![],
             }]
         );
     }
