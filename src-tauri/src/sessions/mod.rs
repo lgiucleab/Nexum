@@ -163,6 +163,15 @@ pub fn create(db: &Db, new: NewSession) -> Result<Session, StorageError> {
     Ok(s)
 }
 
+/// Deletes a session and its history (and tells sync it is gone). Only for
+/// undoing a creation that failed half-way; sessions are otherwise kept.
+pub fn delete(db: &Db, id: Uuid) -> Result<(), StorageError> {
+    db.tx(|c| {
+        c.execute("DELETE FROM sessions WHERE id = ?1", [id.to_string()])?;
+        outbox::enqueue(c, id, RecordKind::Session, true)
+    })
+}
+
 /// A project's sessions, oldest first.
 pub fn list(db: &Db, project_id: Uuid) -> Result<Vec<Session>, StorageError> {
     db.with(|c| {

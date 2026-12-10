@@ -413,6 +413,10 @@ impl SessionService {
         worktree::remove(&repo, &root, branch).await?;
         for id in &sharers {
             sessions::clear_worktree(&self.db, *id)?;
+            // A team lives as long as its worktree; its sessions stay as plain ones.
+            if let Some((team, _)) = crate::teams::of_session(&self.db, *id)? {
+                crate::teams::delete(&self.db, team.id)?;
+            }
         }
         Ok(())
     }

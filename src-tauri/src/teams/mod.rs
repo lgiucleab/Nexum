@@ -4,6 +4,9 @@
 //! edits, redirects or dismisses (or which goes out at once in automatic
 //! mode, up to a number of review rounds). Teams are not synced.
 
+pub mod commands;
+pub mod service;
+
 use crate::storage::{Db, StorageError, uuid_from};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};

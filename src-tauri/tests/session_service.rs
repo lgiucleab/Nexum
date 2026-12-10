@@ -1076,3 +1076,133 @@ async fn a_team_agents_first_message_carries_its_brief_and_sender() {
         ]
     );
 }
+
+/// A New team request on `new`'s project and account, every agent on that account.
+fn team_request(new: &NewSession) -> nexum_lib::teams::service::NewTeam {
+    use nexum_lib::teams::{
+        Role,
+        service::{NewAgent, NewTeam},
+    };
+    NewTeam {
+        project_id: new.project_id,
+        name: "Voice input".into(),
+        agents: Role::ALL
+            .iter()
+            .map(|r| NewAgent {
+                role: *r,
+                account_id: new.account_id,
+                client: ClientKind::Claude,
+                permission_mode: Some("plan".into()),
+            })
+            .collect(),
+        auto: false,
+        max_rounds: 3,
+    }
+}
+
+#[tokio::test]
+async fn a_team_shares_one_worktree_and_bad_requests_leave_nothing() {
+    use nexum_lib::teams::{self, Role, service};
+    let e = env(&[]);
+    let req = e.worktree_request(false);
+    let team = service::create(&e.svc, &e.db, e._dir.path(), team_request(&req))
+        .await
+        .unwrap();
+    let sessions: Vec<_> = Role::ALL
+        .iter()
+        .map(|r| {
+            sessions::get(&e.db, team.agent(*r).unwrap())
+                .unwrap()
+                .unwrap()
+        })
+        .collect();
+    assert!(sessions[0].worktree_path.is_some());
+    assert!(sessions.iter().all(|s| s.worktree_path == sessions[0].worktree_path && s.branch == sessions[0].branch));
+    assert_eq!(sessions[1].title, "Voice input · Builder");
+    assert_eq!(
+        teams::list(&e.db, req.project_id).unwrap(),
+        vec![team.clone()]
+    );
+    assert_eq!(e.worktree_entries(), 1);
+
+    // An unknown account for the Builder: refused before anything is made.
+    let mut bad = team_request(&req);
+    bad.agents[1].account_id = uuid::Uuid::now_v7();
+    assert!(
+        service::create(&e.svc, &e.db, e._dir.path(), bad)
+            .await
+            .is_err()
+    );
+    assert_eq!(sessions::list(&e.db, req.project_id).unwrap().len(), 3);
+    assert_eq!(e.worktree_entries(), 1);
+
+    // Deleting the worktree ends the team; its sessions stay.
+    e.svc
+        .delete_worktree(team.agent(Role::Builder).unwrap())
+        .await
+        .unwrap();
+    assert!(teams::list(&e.db, req.project_id).unwrap().is_empty());
+    assert_eq!(sessions::list(&e.db, req.project_id).unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn a_builders_handover_carries_the_diff_only_when_there_is_one() {
+    use nexum_lib::teams::{self, HandOver, Role, service};
+    let e = env(&["multi_turn.jsonl"]);
+    let req = e.worktree_request(false);
+    let team = service::create(&e.svc, &e.db, e._dir.path(), team_request(&req))
+        .await
+        .unwrap();
+    let (sink, got) = collector();
+    let sinks = move |_id: uuid::Uuid| sink.clone();
+    let hand = |text: &str| HandOver {
+        id: uuid::Uuid::now_v7(),
+        from: Role::Builder,
+        to: Role::Reviewer,
+        text: text.into(),
+        with_diff: true,
+        created_at: 0,
+    };
+    let first = hand("Nothing changed.");
+    teams::put_handover(&e.db, team.id, &first).unwrap();
+    service::send(&e.svc, &e.db, &sinks, first.id, None, None)
+        .await
+        .unwrap();
+    assert!(
+        wait_for(&got, 10, turn_ended(1)).await,
+        "{:?}",
+        got.lock().unwrap()
+    );
+
+    let builder = sessions::get(&e.db, team.agent(Role::Builder).unwrap())
+        .unwrap()
+        .unwrap();
+    std::fs::write(builder.worktree_path.unwrap().join("a.txt"), "b\n").unwrap();
+    let second = hand("Changed a.txt.");
+    teams::put_handover(&e.db, team.id, &second).unwrap();
+    service::send(
+        &e.svc,
+        &e.db,
+        &sinks,
+        second.id,
+        None,
+        Some("Edited: changed a.txt.".into()),
+    )
+    .await
+    .unwrap();
+    assert!(
+        wait_for(&got, 10, turn_ended(2)).await,
+        "{:?}",
+        got.lock().unwrap()
+    );
+
+    let sent = std::fs::read_to_string(&e.stdin).unwrap();
+    assert_eq!(sent.matches("```diff").count(), 1, "{sent}");
+    assert!(
+        sent.contains("Edited: changed a.txt.") && sent.contains("+b"),
+        "{sent}"
+    );
+    // Both went to the Reviewer, counted as two rounds, and the cards are gone.
+    let now = teams::list(&e.db, req.project_id).unwrap().remove(0);
+    assert_eq!((now.reviews, now.handovers.len()), (2, 0));
+}
