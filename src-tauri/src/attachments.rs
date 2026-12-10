@@ -62,6 +62,36 @@ impl AttachmentError {
     }
 }
 
+/// Paths the file picker returned. Only these can be sent from disk, so the
+/// webview can't name a file the user didn't pick. They stay allowed, so a
+/// failed send can be retried.
+#[derive(Default)]
+pub struct Picked(std::sync::Mutex<std::collections::HashSet<PathBuf>>);
+
+impl Picked {
+    /// Records paths the user picked.
+    pub fn grant(&self, paths: Vec<PathBuf>) {
+        self.0.lock().unwrap().extend(paths);
+    }
+
+    /// Checks that every path source was picked.
+    pub fn check(&self, sources: &[AttachmentSource]) -> Result<(), AttachmentError> {
+        let set = self.0.lock().unwrap();
+        let paths: Vec<&PathBuf> = sources
+            .iter()
+            .filter_map(|s| match s {
+                AttachmentSource::Path { path } => Some(path),
+                AttachmentSource::Bytes { .. } => None,
+            })
+            .collect();
+        if paths.iter().all(|p| set.contains(*p)) {
+            Ok(())
+        } else {
+            Err(AttachmentError::Outside)
+        }
+    }
+}
+
 /// The MIME type for a supported file name, by extension.
 pub fn mime_of(name: &str) -> Option<&'static str> {
     let ext = Path::new(name).extension()?.to_str()?.to_ascii_lowercase();
@@ -286,6 +316,22 @@ mod tests {
         let saved = save(&dir, &[bytes("ok.png", PNG)], OPEN).unwrap();
         remove(&saved);
         assert!(!saved[0].path.as_ref().unwrap().exists());
+    }
+
+    #[test]
+    fn only_picked_paths_can_be_sent() {
+        let picked = Picked::default();
+        let path = |p: &str| AttachmentSource::Path { path: p.into() };
+        picked.grant(vec!["/u/a.png".into()]);
+        let err = picked
+            .check(&[path("/u/a.png"), path("/u/s.pdf")])
+            .unwrap_err();
+        assert_eq!(err.code(), "attachment.outside");
+        picked
+            .check(&[path("/u/a.png"), bytes("p.png", PNG)])
+            .unwrap();
+        // Still allowed: a failed send can be retried.
+        picked.check(&[path("/u/a.png")]).unwrap();
     }
 
     #[test]

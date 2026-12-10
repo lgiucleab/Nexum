@@ -85,8 +85,11 @@ const MODES = [null, "acceptEdits", "plan"] as const;
 export function Composer(p: ComposerProps) {
   const { t } = useTranslation();
   const [text, setText] = useState(p.initialText ?? "");
-  const [pending, setPending] = useState<Pending[]>([]);
-  const [attachError, setAttachError] = useState<string | null>(null);
+  // One state for both, so a refusal decided while adding can't be lost.
+  const [{ pending, attachError }, setAttached] = useState<{
+    pending: Pending[];
+    attachError: string | null;
+  }>({ pending: [], attachError: null });
   const canSend = text.trim() !== "" && !(p.isDraft && !p.account);
   const box = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
@@ -186,23 +189,20 @@ export function Composer(p: ComposerProps) {
       if ("error" in r) error = t(r.error, r.values ?? {});
       else ok.push(r);
     }
-    setPending((now) => {
-      const room = MAX_ATTACHMENTS - now.length;
-      if (ok.length > room) {
-        error = t("chat.attach.tooMany");
-        ok.slice(room).forEach((a) => a.preview && URL.revokeObjectURL(a.preview));
-      }
-      return [...now, ...ok.slice(0, Math.max(0, room))];
+    setAttached(({ pending: now }) => {
+      const room = Math.max(0, MAX_ATTACHMENTS - now.length);
+      return {
+        pending: [...now, ...ok.slice(0, room)],
+        attachError: ok.length > room ? t("chat.attach.tooMany") : error,
+      };
     });
-    setAttachError(error);
   }
 
   /** Removes one pending attachment. */
   function unattach(index: number) {
     const gone = pending[index];
     if (gone?.preview) URL.revokeObjectURL(gone.preview);
-    setPending(pending.filter((_, i) => i !== index));
-    setAttachError(null);
+    setAttached({ pending: pending.filter((_, i) => i !== index), attachError: null });
   }
 
   /** Sends and clears the box, unless sending failed. */
@@ -216,8 +216,7 @@ export function Composer(p: ComposerProps) {
     ) {
       setText("");
       pending.forEach((a) => a.preview && URL.revokeObjectURL(a.preview));
-      setPending([]);
-      setAttachError(null);
+      setAttached({ pending: [], attachError: null });
     }
   }
 

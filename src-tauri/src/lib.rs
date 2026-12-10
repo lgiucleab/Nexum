@@ -36,6 +36,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .manage(adapters::pty::PtyService::default())
         .manage(market::service::MarketState::default())
+        .manage(attachments::Picked::default())
         .setup(|app| {
             use tauri::Manager;
             let data_dir = app.path().app_data_dir()?;

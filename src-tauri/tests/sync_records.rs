@@ -642,3 +642,25 @@ fn attachment_paths_stay_on_their_device() {
     assert_eq!(attachments[0].name, "shot.png");
     assert_eq!(attachments[0].path, None, "a local path must not sync");
 }
+
+#[test]
+fn messages_without_attachments_sync_unchanged() {
+    let (a, b) = (Device::new(), Device::new());
+    let s = a.session();
+    // A user message stored before attachments existed has no such key.
+    a.db.with(|c| {
+        c.execute(
+            "INSERT INTO messages (id, session_id, seq, role, kind, payload_json, created_at)
+             VALUES (?1, ?2, 1, 'user', 'user_message', '{\"type\":\"user_message\",\"text\":\"hi\"}', 5)",
+            [Uuid::now_v7().to_string(), s.id.to_string()],
+        )
+    })
+    .unwrap();
+    let m = first_message_id(&a, s.id);
+    a.ship(&b, s.project_id, RecordKind::Project);
+    a.ship(&b, s.account_id, RecordKind::Account);
+    a.ship(&b, s.id, RecordKind::Session);
+    a.ship(&b, m, RecordKind::Message);
+    let got = messages::list(&b.db, s.id).expect("history still loads");
+    assert!(matches!(&got[0].event, AgentEvent::UserMessage { text, .. } if text == "hi"));
+}

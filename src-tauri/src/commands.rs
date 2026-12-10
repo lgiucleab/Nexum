@@ -758,7 +758,10 @@ pub async fn projects_pick_folder(app: tauri::AppHandle) -> Option<PathBuf> {
 /// Opens the OS file picker for chat attachments (images, Markdown, PDF).
 /// Rust side, like [`projects_pick_folder`]. Empty = the user cancelled.
 #[tauri::command]
-pub async fn attachments_pick(app: tauri::AppHandle) -> Vec<PathBuf> {
+pub async fn attachments_pick(
+    app: tauri::AppHandle,
+    picked: State<'_, crate::attachments::Picked>,
+) -> Result<Vec<PathBuf>, ApiError> {
     use tauri_plugin_dialog::DialogExt;
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.dialog()
@@ -768,7 +771,12 @@ pub async fn attachments_pick(app: tauri::AppHandle) -> Vec<PathBuf> {
             let _ = tx.send(files);
         });
     let files = rx.await.ok().flatten().unwrap_or_default();
-    files.into_iter().filter_map(|f| f.into_path().ok()).collect()
+    let paths: Vec<PathBuf> = files
+        .into_iter()
+        .filter_map(|f| f.into_path().ok())
+        .collect();
+    picked.grant(paths.clone());
+    Ok(paths)
 }
 
 /// A project's sessions.
@@ -869,9 +877,12 @@ pub async fn sessions_send(
     id: Uuid,
     text: String,
     attachments: Option<Vec<crate::attachments::AttachmentSource>>,
+    picked: State<'_, crate::attachments::Picked>,
     on_event: Channel<AgentEvent>,
 ) -> Result<(), ApiError> {
     let r = state.ready()?;
+    let attachments = attachments.unwrap_or_default();
+    picked.check(&attachments)?;
     let sink = Arc::new(move |e: &AgentEvent| {
         let _ = on_event.send(e.clone());
     });
@@ -879,14 +890,11 @@ pub async fn sessions_send(
     let (home, extra) = (home_dir(), [r.data_dir.clone()]);
     let saved = crate::attachments::save(
         &r.data_dir.join("attachments").join(id.to_string()),
-        &attachments.unwrap_or_default(),
+        &attachments,
         &|p| files::is_private(p, &home, &extra),
     )?;
-    let sent = r.sessions.send_with(id, &text, saved.clone(), sink).await;
-    if sent.is_err() {
-        crate::attachments::remove(&saved);
-    }
-    Ok(sent?)
+    // A failed send keeps its copies: the user message is already stored and shows them.
+    Ok(r.sessions.send_with(id, &text, saved, sink).await?)
 }
 
 /// An attachment's bytes, for showing it in the chat. Only files in Nexum's

@@ -265,7 +265,11 @@ pub fn encode(
                     })?;
                 // An attachment's copy lives on this device only: sync its name
                 // and type, never its local path (or its bytes).
-                if let Some(list) = payload["attachments"].as_array_mut() {
+                // `get_mut`, not indexing: indexing would insert `"attachments": null`.
+                if let Some(list) = payload
+                    .get_mut("attachments")
+                    .and_then(serde_json::Value::as_array_mut)
+                {
                     for a in list {
                         if let Some(o) = a.as_object_mut() {
                             o.remove("path");

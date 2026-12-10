@@ -280,3 +280,13 @@ test("sending passes the attachments and clears them; a failed send keeps them",
   await userEvent.type(screen.getByRole("textbox"), "{Enter}");
   expect(screen.queryByRole("button", { name: "Remove notes.md" })).toBeNull();
 });
+
+test("files past the limit of 10 are refused with the reason", async () => {
+  URL.createObjectURL = vi.fn(() => "blob:x");
+  URL.revokeObjectURL = vi.fn();
+  render(<Composer {...props()} />);
+  await paste(Array.from({ length: 8 }, (_, i) => file(`${i}.png`, "image/png", 10)));
+  await paste(Array.from({ length: 4 }, (_, i) => file(`x${i}.png`, "image/png", 10)));
+  expect(await screen.findByText(en.chat.attach.tooMany)).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: /^Remove/ })).toHaveLength(10);
+});
