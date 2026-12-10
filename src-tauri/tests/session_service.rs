@@ -997,8 +997,15 @@ async fn waiting_reflects_pending_permissions() {
         _ => None,
     });
     e.svc
-        .answer_permission(s.id, &id.unwrap(), PermissionDecision::Allow)
+        .answer_permission(s.id, id.as_deref().unwrap(), PermissionDecision::Allow)
         .await
         .unwrap();
     assert!(!e.svc.waiting(s.id));
+    // The phone and the desktop can both answer: the second one is told so.
+    let again = e
+        .svc
+        .answer_permission(s.id, id.as_deref().unwrap(), PermissionDecision::Deny)
+        .await
+        .unwrap_err();
+    assert_eq!(again.code(), "session.already_answered");
 }

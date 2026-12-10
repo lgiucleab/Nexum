@@ -49,6 +49,8 @@ impl Watch {
 pub trait Desk: Send + Sync {
     /// Every session the phone may control, as `sessions` list entries.
     fn sessions(&self) -> Vec<Value>;
+    /// Whether session `id` is one of those (not handed off, not synced from elsewhere).
+    fn controllable(&self, id: Uuid) -> bool;
     /// A session's stored events, oldest first.
     fn history(&self, id: Uuid) -> Vec<AgentEvent>;
     /// Sends `text` in session `id`; errors are `ApiError` codes.
@@ -70,6 +72,12 @@ pub async fn handle(desk: &dyn Desk, msg: &Value) -> Vec<Value> {
             .and_then(|s| Uuid::parse_str(s).ok())
     };
     let error = |code: String| vec![json!({"type": "error", "code": code})];
+    // Sessions the list hides stay out of reach, whatever id the phone sends.
+    if let Some(id) = id()
+        && !desk.controllable(id)
+    {
+        return error("session.not_found".into());
+    }
     match msg.get("type").and_then(Value::as_str) {
         Some("sessions") => vec![json!({"type": "sessions", "sessions": desk.sessions()})],
         Some("history") => {
@@ -163,6 +171,9 @@ mod tests {
         fn sessions(&self) -> Vec<Value> {
             vec![json!({"id": "x", "title": "T"})]
         }
+        fn controllable(&self, id: Uuid) -> bool {
+            id.to_string() != HIDDEN
+        }
         fn history(&self, _: Uuid) -> Vec<AgentEvent> {
             self.history.clone()
         }
@@ -177,6 +188,27 @@ mod tests {
     }
 
     const ID: &str = "00000000-0000-0000-0000-0000000000aa";
+    /// A session the list hides (handed off, or synced from another device).
+    const HIDDEN: &str = "00000000-0000-0000-0000-0000000000bb";
+
+    #[tokio::test]
+    async fn hidden_sessions_cannot_be_read_or_driven() {
+        let f = Fake {
+            history: vec![AgentEvent::TextDelta {
+                text: "secret".into(),
+            }],
+            ..Default::default()
+        };
+        let no = vec![json!({"type": "error", "code": "session.not_found"})];
+        for m in [
+            json!({"type": "history", "id": HIDDEN}),
+            json!({"type": "send", "id": HIDDEN, "text": "x"}),
+            json!({"type": "answer", "id": HIDDEN, "requestId": "r", "decision": "allow"}),
+        ] {
+            assert_eq!(handle(&f, &m).await, no, "{m}");
+        }
+        assert!(f.sent.lock().unwrap().is_empty() && f.answered.lock().unwrap().is_empty());
+    }
 
     #[tokio::test]
     async fn sessions_request_lists_sessions() {

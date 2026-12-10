@@ -45,6 +45,21 @@ test("turning on shows the QR and the phones", async () => {
   expect(screen.getByText(en.phone.connected)).toBeInTheDocument();
 });
 
+test("a phone that goes quiet stops showing as connected", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  api.phoneStatus.mockResolvedValueOnce(on);
+  render(<PhoneDialog onClose={() => {}} />);
+  expect(await screen.findByText(en.phone.connected)).toBeInTheDocument();
+  // No event says a phone left: the open dialog looks again by itself.
+  api.phoneStatus.mockResolvedValueOnce({
+    ...on,
+    phones: [{ name: "iPhone · Safari", connected: false }],
+  });
+  await vi.advanceTimersByTimeAsync(16_000);
+  expect(await screen.findByText(en.phone.notConnected)).toBeInTheDocument();
+  vi.useRealTimers();
+});
+
 test("forget asks the backend to pair again", async () => {
   api.phoneStatus.mockResolvedValueOnce(on);
   render(<PhoneDialog onClose={() => {}} />);

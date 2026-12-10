@@ -15,8 +15,8 @@ use crate::sync::crypto::{SymKey, hkdf_fill, open, seal};
 
 /// How far a frame's clock may be from ours.
 const MAX_SKEW_MS: i64 = 5 * 60 * 1000;
-/// How long a seen nonce is remembered (twice the skew window).
-const REMEMBER_MS: i64 = 2 * MAX_SKEW_MS;
+/// How long a seen nonce is remembered (the whole skew window, plus a margin so the edge stays covered).
+const REMEMBER_MS: i64 = 2 * MAX_SKEW_MS + 60_000;
 /// AES-GCM nonce length.
 const NONCE_LEN: usize = 12;
 
@@ -159,6 +159,16 @@ mod tests {
         let new = k.seal(Dir::ToDesktop, &json!({"type": "x"}), NOW + MAX_SKEW_MS + 1);
         assert_eq!(Replay::default().open(&k, Dir::ToDesktop, &old, NOW), None);
         assert_eq!(Replay::default().open(&k, Dir::ToDesktop, &new, NOW), None);
+    }
+
+    #[test]
+    fn a_frame_never_opens_twice_even_at_the_window_edges() {
+        let k = RelayKey::generate();
+        let f = k.seal(Dir::ToDesktop, &json!({"type": "x"}), NOW);
+        let mut r = Replay::default();
+        // First seen as early as allowed, replayed as late as allowed.
+        assert!(r.open(&k, Dir::ToDesktop, &f, NOW - MAX_SKEW_MS).is_some());
+        assert_eq!(r.open(&k, Dir::ToDesktop, &f, NOW + MAX_SKEW_MS), None);
     }
 
     /// The same vector `mobile/relay.test.ts` opens, so both ends agree.

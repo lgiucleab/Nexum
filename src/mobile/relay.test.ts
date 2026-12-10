@@ -21,6 +21,13 @@ test("sealed frames open once, only in their direction", async () => {
   expect(await r.open("garbage", "p", 1000)).toBeNull();
 });
 
+test("a frame never opens twice, even at the window edges", async () => {
+  const r = (await Relay.fromKey(vector.key))!;
+  const f = await r.seal({ type: "x" }, "p", 1_000_000);
+  expect(await r.open(f, "p", 1_000_000 - 300_000)).not.toBeNull();
+  expect(await r.open(f, "p", 1_000_000 + 300_000)).toBeNull();
+});
+
 test("the fragment key is stored and then read back", async () => {
   const store = new Map<string, string>();
   const storage = {
