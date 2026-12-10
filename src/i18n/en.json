@@ -164,7 +164,9 @@
     "untracked_other": "{{count}} untracked files",
     "notHere": "Not on this device ·",
     "chooseFolder": "Choose folder…",
-    "fromOther": "From another device"
+    "fromOther": "From another device",
+    "inMessages": "In messages",
+    "showMore": "Show {{count}} more"
   },
   "shell": {
     "startupFailed": "Nexum could not start",

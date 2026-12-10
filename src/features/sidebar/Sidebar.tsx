@@ -7,11 +7,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Kbd } from "../../components/Kbd";
 import { PlusIcon, SearchIcon } from "../../components/icons";
-import type { SavedCommand, Session } from "../../lib/api";
+import { messagesSearch, type SavedCommand, type Session } from "../../lib/api";
 import { modHeld, searchShortcut } from "../../lib/platform";
 import { focusedContent, useApp } from "../../stores/app";
 import { dragContent } from "../panes/drag";
 import { buildTranscript, sessionLine, type TimedEvent } from "../chat/transcript";
+import { MessageHits } from "./MessageHits";
 import { ProjectGroup } from "./ProjectGroup";
 import { AddCommandDialog } from "./AddCommandDialog";
 import { SessionRow } from "./SessionRow";
@@ -100,6 +101,7 @@ function TermsSection(props: {
 export function Sidebar() {
   const { t } = useTranslation();
   const projects = useApp((s) => s.projects);
+  const accounts = useApp((s) => s.accounts);
   const sessions = useApp((s) => s.sessions);
   const commands = useApp((s) => s.commands);
   const terminals = useApp((s) => s.terminalsByProject);
@@ -194,6 +196,13 @@ export function Sidebar() {
             />
           </ProjectGroup>
         ))}
+        <MessageHits
+          query={query}
+          search={messagesSearch}
+          projectName={(id) => projects.find((p) => p.id === id)?.name ?? ""}
+          colorOf={(id) => accounts.find((a) => a.id === id)?.color ?? "#64646c"}
+          onOpen={(id) => void open({ kind: "session", id, view: "chat" })}
+        />
       </div>
       {adding && (
         <AddCommandDialog projectId={adding} open onOpenChange={(o) => !o && setAdding(null)} />

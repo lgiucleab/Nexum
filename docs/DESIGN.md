@@ -192,6 +192,8 @@ OpenCode chat (design in `docs/superpowers/specs/2026-12-10-opencode-chat-design
 
 A light theme is built (mockup `phase15-theme.html`, owner's OK 2026-12-10). The settings menu on the rail has Theme: Match system, Dark, Light. Dark stays the default for a new install (owner's decision). The choice is kept on the device and not synced. CSS switches on `<html data-theme>`; the terminal and the code editor follow the theme too. Account colors and client badges are the same in both themes.
 
+Chat history search is built (owner's OK 2026-12-10). From 2 characters, the sidebar search (⌘K) also lists an "In messages" section: sessions across every project and account whose conversation text (what the user and the CLI wrote; not tool output) contains the text, newest match first, one row per session with the text around the match. It runs on the device against the encrypted database; clicking a row opens that chat. Jumping to the exact message is left for later.
+
 Every screen gets a mockup and the owner's OK before it is built; every visible feature gets a dev-mode run and screenshot.
 
 ## 10. Working rules

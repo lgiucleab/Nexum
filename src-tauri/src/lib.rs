@@ -80,6 +80,7 @@ pub fn run() {
             commands::sessions_create,
             commands::sessions_messages,
             commands::sessions_send,
+            commands::messages_search,
             commands::attachments_read,
             commands::attachments_pick,
             commands::sessions_answer_permission,

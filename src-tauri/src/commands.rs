@@ -779,6 +779,15 @@ pub async fn attachments_pick(
     Ok(paths)
 }
 
+/// Sessions whose conversation text mentions `query` (sidebar search).
+#[tauri::command]
+pub fn messages_search(
+    state: State<'_, AppState>,
+    query: String,
+) -> Result<Vec<sessions::messages::SearchHit>, ApiError> {
+    Ok(sessions::messages::search(&state.ready()?.db, &query)?)
+}
+
 /// A project's sessions.
 #[tauri::command]
 pub fn sessions_list(

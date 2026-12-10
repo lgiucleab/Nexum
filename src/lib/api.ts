@@ -335,6 +335,17 @@ export const sessionsCreate = (session: NewSession) =>
   call<Session>("sessions_create", { new: session });
 export const sessionsMessages = (id: string) => call<StoredMessage[]>("sessions_messages", { id });
 /** Sends a message; the session's live events arrive on `onEvent`. */
+/** A session whose conversation mentions the searched text. */
+export type SearchHit = {
+  sessionId: string;
+  projectId: string;
+  accountId: string;
+  title: string;
+  client: ClientKind;
+  snippet: string;
+};
+/** Sessions whose conversation text mentions `query` (newest match first). */
+export const messagesSearch = (query: string) => call<SearchHit[]>("messages_search", { query });
 /** A file sent with a message; `path` is its copy here (none when it was sent on another device). */
 export type AttachmentRef = { name: string; mime: string; path?: string };
 /** A file to attach: one picked from disk, or bytes that were pasted or dropped. */
