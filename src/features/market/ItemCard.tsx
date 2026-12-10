@@ -82,7 +82,7 @@ export function ItemCard({
           <Tip label={t("market.hooksTip")}>
             <span
               data-testid="hooks-flag"
-              className="rounded-[5px] bg-[#fbbf24]/10 px-1.5 text-[10.5px] text-[#fbbf24]"
+              className="rounded-[5px] bg-caution/10 px-1.5 text-[10.5px] text-caution"
             >
               {t("market.hooks")}
             </span>

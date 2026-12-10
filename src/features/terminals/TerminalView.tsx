@@ -12,5 +12,5 @@ export function TerminalView({ termKey }: { termKey: string }) {
     terminals.attach(termKey, box.current!);
     return () => terminals.detach(termKey);
   }, [termKey]);
-  return <div ref={box} className="h-full w-full overflow-hidden bg-[#0b0b0c]" />;
+  return <div ref={box} className="h-full w-full overflow-hidden bg-bg" />;
 }

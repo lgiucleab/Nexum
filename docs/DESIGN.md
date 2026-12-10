@@ -190,6 +190,8 @@ Phase 4 (limits screen, design in `docs/superpowers/specs/2026-12-08-limits-scre
 
 OpenCode chat (design in `docs/superpowers/specs/2026-12-10-opencode-chat-design.md`) is built. OpenCode accounts use the chat view over ACP (`opencode acp`, JSON-RPC on stdio) through a client-agnostic ACP client (`adapters/acp.rs`) that Gemini can reuse. It streams replies, tool calls and permission cards, stops with `session/cancel`, resumes with `session/load`, and records each turn's own cost (ACP reports a running total). Nexum declares no file-system or terminal capability and refuses any agent request but permissions. The composer offers the models and modes OpenCode reports (Build, Plan only); Compare and Hand off stay Claude-only; the Limits screen shows OpenCode accounts' cost but no limits. Gemini chat waits for a signed-in Gemini CLI to record its spike.
 
+A light theme is built (mockup `phase15-theme.html`, owner's OK 2026-12-10). The settings menu on the rail has Theme: Match system, Dark, Light. Dark stays the default for a new install (owner's decision). The choice is kept on the device and not synced. CSS switches on `<html data-theme>`; the terminal and the code editor follow the theme too. Account colors and client badges are the same in both themes.
+
 Every screen gets a mockup and the owner's OK before it is built; every visible feature gets a dev-mode run and screenshot.
 
 ## 10. Working rules

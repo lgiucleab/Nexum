@@ -21,12 +21,47 @@
   --color-red: #f87171;
   --color-bubble: #14201f;
   --color-code: #0c0c0e;
+  /* Text on tinted backgrounds: added lines, removed lines and errors. */
+  --color-green-text: #a7f3c0;
+  --color-red-text: #fecaca;
+  /* Warning bars (IDE) and search highlights. */
+  --color-warn-bg: #2a1f0c;
+  --color-warn-line: #5a4016;
+  --color-warn-text: #f5d39b;
+  /* Cautions (plugins that add hooks). */
+  --color-caution: #fbbf24;
   --font-sans: "Inter", -apple-system, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root {
   color-scheme: dark;
+}
+
+/* The light theme (picked in Settings; dark stays the default). */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #fafafa;
+  --color-panel: #ffffff;
+  --color-panel2: #f4f4f5;
+  --color-line: #e7e7ea;
+  --color-line2: #d9d9de;
+  --color-text: #18181b;
+  --color-dim: #5f5f68;
+  --color-faint: #92929b;
+  --color-amber: #d98a10;
+  --color-amber-bg: rgba(217, 138, 16, 0.12);
+  --color-on-amber: #1a1205;
+  --color-green: #16a34a;
+  --color-red: #dc2626;
+  --color-bubble: #eef6f4;
+  --color-code: #f6f6f7;
+  --color-green-text: #15803d;
+  --color-red-text: #b91c1c;
+  --color-warn-bg: #fdf3e1;
+  --color-warn-line: #f0d29a;
+  --color-warn-text: #8a5a0a;
+  --color-caution: #b45309;
 }
 
 html,

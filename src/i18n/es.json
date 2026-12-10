@@ -129,7 +129,11 @@
     "title": "Ajustes",
     "language": "Idioma",
     "en": "English",
-    "es": "Español"
+    "es": "Español",
+    "theme": "Tema",
+    "system": "Como el sistema",
+    "dark": "Oscuro",
+    "light": "Claro"
   },
   "sidebar": {
     "search": "Buscar",
