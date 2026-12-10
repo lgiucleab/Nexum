@@ -127,7 +127,7 @@ export function DetailPanel({ onTerminal }: { onTerminal: (action: TerminalActio
       {item.author && <div className="text-[12px] text-dim">{item.author}</div>}
       {item.description && <p className="text-[12.5px] text-dim">{item.description}</p>}
       {item.url && <div className="font-mono text-[11px] break-all text-faint">{item.url}</div>}
-      {item.hooks && <p className="text-[11.5px] text-[#fbbf24]">{t("market.hooksTip")}</p>}
+      {item.hooks && <p className="text-[11.5px] text-caution">{t("market.hooksTip")}</p>}
       {targets.length > 0 && (
         <div className="text-[12px] text-dim">{t("market.into", { target })}</div>
       )}

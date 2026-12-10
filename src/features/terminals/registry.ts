@@ -8,7 +8,7 @@ import { Channel } from "@tauri-apps/api/core";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal as XTerm } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { XTERM_OPTIONS } from "../../components/Terminal";
+import { newXTerm } from "../../components/Terminal";
 import i18n from "../../i18n";
 import { ptyKill, ptyResize, ptyWrite, type PtyMessage } from "../../lib/api";
 import { base64ToBytes } from "../../lib/base64";
@@ -83,7 +83,7 @@ export const terminals = {
     if (old?.running) return;
     if (old) dispose(key, old);
 
-    const term = new XTerm(XTERM_OPTIONS);
+    const term = newXTerm();
     const fit = new FitAddon();
     term.loadAddon(fit);
     const host = document.createElement("div");

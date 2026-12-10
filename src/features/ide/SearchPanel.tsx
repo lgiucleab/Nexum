@@ -108,7 +108,7 @@ function Marked({ text, query }: { text: string; query: string }) {
   for (let i = lower.indexOf(needle); needle && i >= 0; i = lower.indexOf(needle, at)) {
     parts.push(
       text.slice(at, i),
-      <mark key={i} className="bg-[#5a4016] text-[#f5d39b]">
+      <mark key={i} className="bg-warn-line text-warn-text">
         {text.slice(i, i + needle.length)}
       </mark>,
     );

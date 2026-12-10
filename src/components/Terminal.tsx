@@ -11,6 +11,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ptyKill, ptyOpenShell, ptyResize, ptyWrite, type PtyMessage } from "../lib/api";
 import { base64ToBytes } from "../lib/base64";
+import { currentTheme, onThemeChange, xtermTheme } from "../lib/theme";
 
 /** Starts a program in a PTY sized `cols`×`rows`; returns its id. */
 export type OpenPty = (
@@ -24,8 +25,22 @@ export const XTERM_OPTIONS: ConstructorParameters<typeof XTerm>[0] = {
   fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
   fontSize: 12,
   cursorBlink: true,
-  theme: { background: "#0b0b0c", foreground: "#d4d4d8", cursor: "#9a9aa2" },
 };
+
+/** A new xterm.js terminal in Nexum's style that follows theme changes until disposed. */
+export function newXTerm(): XTerm {
+  const term = new XTerm({ ...XTERM_OPTIONS, theme: xtermTheme(currentTheme()) });
+  const stop = onThemeChange((theme) => {
+    term.options.theme = xtermTheme(theme);
+  });
+  // xterm.js has no dispose event, so the listener goes with `dispose` itself.
+  const dispose = term.dispose.bind(term);
+  term.dispose = () => {
+    stop();
+    dispose();
+  };
+  return term;
+}
 
 /** The user's shell in the home folder. */
 const openHomeShell: OpenPty = (cols, rows, onOutput) => ptyOpenShell(null, cols, rows, onOutput);
@@ -51,7 +66,7 @@ export function Terminal({
   });
 
   useEffect(() => {
-    const term = new XTerm(XTERM_OPTIONS);
+    const term = newXTerm();
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(host.current!);

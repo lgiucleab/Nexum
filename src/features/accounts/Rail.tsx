@@ -17,6 +17,7 @@ import {
 import { Tip } from "../../components/ui/tooltip";
 import type { Account } from "../../lib/api";
 import { setLanguage } from "../../i18n";
+import { setTheme, useThemePref } from "../../lib/theme";
 import { useUpdates } from "../updates/store";
 import { useApp } from "../../stores/app";
 import { useSync } from "../../stores/sync";
@@ -32,6 +33,7 @@ import { SignInDialog } from "./SignInDialog";
 /** The rail column. */
 export function Rail() {
   const { t, i18n } = useTranslation();
+  const theme = useThemePref();
   const accounts = useApp((s) => s.accounts);
   const status = useApp((s) => s.status);
   const usage = useApp((s) => s.usage);
@@ -159,6 +161,19 @@ export function Rail() {
           </DropdownMenuTrigger>
         </Tip>
         <DropdownMenuContent side="right" align="end">
+          <DropdownMenuLabel>{t("settings.theme")}</DropdownMenuLabel>
+          {(["system", "dark", "light"] as const).map((pref) => (
+            <DropdownMenuItem
+              key={pref}
+              role="menuitemradio"
+              aria-checked={theme === pref}
+              onSelect={() => setTheme(pref)}
+            >
+              <span className="w-3">{theme === pref && <CheckIcon width={11} height={11} />}</span>
+              {t(`settings.${pref}`)}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
           <DropdownMenuLabel>{t("settings.language")}</DropdownMenuLabel>
           {(["en", "es"] as const).map((lng) => (
             <DropdownMenuItem

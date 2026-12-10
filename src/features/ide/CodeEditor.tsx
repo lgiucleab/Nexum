@@ -33,10 +33,10 @@ export function CodeEditor({ scope, path, text, onChange, onSave, goto }: Props)
   useEffect(() => {
     let gone = false;
     let editor: Monaco.editor.IStandaloneCodeEditor | null = null;
-    void import("./monaco").then(({ monaco: m }) => {
+    void import("./monaco").then(({ monaco: m, monacoTheme, currentTheme }) => {
       if (gone || !host.current) return;
       editor = m.editor.create(host.current, {
-        theme: "nexum",
+        theme: monacoTheme(currentTheme()),
         automaticLayout: true,
         minimap: { enabled: false },
         fontSize: 12.5,

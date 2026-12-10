@@ -301,31 +301,31 @@ export function IdeView({ session }: { session: Session }) {
           })}
         </div>
         {waiting?.kind === "needs" && (
-          <div className="flex flex-none items-center gap-2.5 border-b border-[#5a4016] bg-[#2a1f0c] px-3 py-1 text-[12px] text-[#f5d39b]">
+          <div className="flex flex-none items-center gap-2.5 border-b border-warn-line bg-warn-bg px-3 py-1 text-[12px] text-warn-text">
             {t("ide.waiting", { tool: waiting.tool })}
             <button
               type="button"
               onClick={() => void useApp.getState().showView(id, "chat")}
-              className="rounded-[5px] border border-[#5a4016] px-2 text-text"
+              className="rounded-[5px] border border-warn-line px-2 text-text"
             >
               {t("ide.toChat")}
             </button>
           </div>
         )}
         {tab?.conflict != null && (
-          <div className="flex flex-none items-center gap-2.5 border-b border-[#5a4016] bg-[#2a1f0c] px-3 py-1 text-[12px] text-[#f5d39b]">
+          <div className="flex flex-none items-center gap-2.5 border-b border-warn-line bg-warn-bg px-3 py-1 text-[12px] text-warn-text">
             {t("ide.conflict", { name: tab.path.split("/").pop() })}
             <button
               type="button"
               onClick={() => change((t) => loadTheirs(t, tab.path))}
-              className="rounded-[5px] border border-[#5a4016] px-2 text-text"
+              className="rounded-[5px] border border-warn-line px-2 text-text"
             >
               {t("ide.loadTheirs")}
             </button>
             <button
               type="button"
               onClick={() => change((t) => keepMine(t, tab.path))}
-              className="rounded-[5px] border border-[#5a4016] px-2 text-text"
+              className="rounded-[5px] border border-warn-line px-2 text-text"
             >
               {t("ide.keepMine")}
             </button>
