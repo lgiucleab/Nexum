@@ -12,6 +12,7 @@ export default tseslint.config(
   {
     ignores: [
       "dist",
+      "worker/public",
       "worker/.wrangler",
       "src-tauri/target",
       "src-tauri/gen",

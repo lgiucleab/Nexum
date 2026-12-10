@@ -846,5 +846,26 @@
     "forgetHint": "Cuts every paired phone off and shows a new QR code.",
     "signInBody": "Phone control uses your Nexum account, the same one sync uses.",
     "signIn": "Sign in"
+  },
+  "mobile": {
+    "title": "Nexum",
+    "computer": "Your computer",
+    "online": "Connected",
+    "offline": "Computer offline",
+    "connecting": "Connecting…",
+    "pairTitle": "Pair this phone",
+    "pairBody": "On your computer, open Nexum → Settings → Phone, turn on phone control and scan the QR code with this phone's camera.",
+    "noSessions": "No sessions open on your computer.",
+    "waiting": "Waiting for you",
+    "working": "Working…",
+    "now": "now",
+    "minutes": "{{n}}m",
+    "hours": "{{n}}h",
+    "days": "{{n}}d",
+    "back": "Back",
+    "loading": "Loading…",
+    "message": "Message {{client}}…",
+    "send": "Send",
+    "failed": "That didn't work. Try again."
   }
 }

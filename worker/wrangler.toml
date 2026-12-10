@@ -5,6 +5,10 @@ main = "src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+# The phone app (built by `bun run build:mobile` into public/m), served at /m/.
+[assets]
+directory = "./public"
+
 [[durable_objects.bindings]]
 name = "USER"
 class_name = "UserSync"

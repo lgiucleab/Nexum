@@ -99,5 +99,9 @@ describe("relay", () => {
     const ch = "0123456789abcdef0123456789abcdef";
     expect((await SELF.fetch(`${BASE}/v1/relay/desktop?channel=${ch}`, up)).status).toBe(401);
     expect((await SELF.fetch(`${BASE}/v1/relay/phone?channel=${ch}`, up)).status).toBe(404);
+    // A plain request tells a phone whether its channel still exists (browsers hide handshake errors).
+    expect((await SELF.fetch(`${BASE}/v1/relay/phone?channel=${ch}`)).status).toBe(404);
+    ok(await open(ch, "desktop"));
+    expect((await SELF.fetch(`${BASE}/v1/relay/phone?channel=${ch}`)).status).toBe(426);
   });
 });

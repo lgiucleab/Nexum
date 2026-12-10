@@ -56,6 +56,8 @@ export class Relay extends DurableObject<Env> {
       }
       return new Response(null, { status: 204 });
     }
+    // Checked before the upgrade, so a phone's plain request learns its channel is gone.
+    if (path === "/phone" && !owner) return new Response("unknown channel", { status: 404 });
     if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket")
       return new Response("expected a WebSocket upgrade", { status: 426 });
     let tag: Tag;
@@ -65,7 +67,6 @@ export class Relay extends DurableObject<Env> {
       if (!owner) await this.ctx.storage.put("owner", sub);
       tag = { who: "desktop", exp: Number(req.headers.get("x-token-exp")) };
     } else if (path === "/phone") {
-      if (!owner) return new Response("unknown channel", { status: 404 });
       if (this.sockets("phone").length >= PHONES_MAX)
         return new Response("too many phones", { status: 429 });
       tag = { who: "phone" };

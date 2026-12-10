@@ -10,7 +10,8 @@
     "tauri": "tauri",
     "test": "vitest run",
     "lint": "eslint . && prettier --check .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "build:mobile": "vite build --config vite.mobile.config.ts"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",

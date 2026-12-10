@@ -1,0 +1,8 @@
+/* The phone app's styles: the desktop theme, with classes found anywhere in src/. */
+@import "../index.css";
+@source "..";
+
+html,
+body {
+  overscroll-behavior: none;
+}

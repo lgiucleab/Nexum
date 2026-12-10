@@ -30,3 +30,6 @@ dist-ssr
 
 worker/.wrangler
 worker/.dev.vars
+
+# The phone app build, served by the Worker
+worker/public/

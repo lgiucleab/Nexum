@@ -846,5 +846,26 @@
     "forgetHint": "Desconecta todos los teléfonos emparejados y muestra un código QR nuevo.",
     "signInBody": "El control desde el teléfono usa tu cuenta de Nexum, la misma que la sincronización.",
     "signIn": "Iniciar sesión"
+  },
+  "mobile": {
+    "title": "Nexum",
+    "computer": "Tu ordenador",
+    "online": "Conectado",
+    "offline": "Ordenador sin conexión",
+    "connecting": "Conectando…",
+    "pairTitle": "Empareja este teléfono",
+    "pairBody": "En tu ordenador, abre Nexum → Ajustes → Teléfono, activa el control desde el teléfono y escanea el código QR con la cámara de este teléfono.",
+    "noSessions": "No hay sesiones abiertas en tu ordenador.",
+    "waiting": "Esperando tu respuesta",
+    "working": "Trabajando…",
+    "now": "ahora",
+    "minutes": "{{n}} min",
+    "hours": "{{n}} h",
+    "days": "{{n}} d",
+    "back": "Atrás",
+    "loading": "Cargando…",
+    "message": "Mensaje para {{client}}…",
+    "send": "Enviar",
+    "failed": "No ha funcionado. Inténtalo de nuevo."
   }
 }
