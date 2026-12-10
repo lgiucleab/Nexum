@@ -22,7 +22,7 @@ const components: Components = {
     );
   },
   code({ children }) {
-    return <code className="rounded bg-black/30 px-1 font-mono text-[12px]">{children}</code>;
+    return <code className="rounded border border-line bg-code px-1 font-mono text-[12px]">{children}</code>;
   },
   a({ href, children }) {
     return (
