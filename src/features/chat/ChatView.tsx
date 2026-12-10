@@ -19,6 +19,7 @@ import { IdeView } from "../ide/IdeView";
 import { ViewSwitch } from "../panes/ViewSwitch";
 import { dueItems } from "../queue/due";
 import { QueuedCard } from "../queue/QueuedCard";
+import { HandOverCard } from "../teams/HandOverCard";
 import { TerminalView } from "../terminals/TerminalView";
 import { ChatHeader } from "./ChatHeader";
 import { Composer, type Options } from "./Composer";
@@ -123,6 +124,14 @@ export function ChatView({ content, compact }: Props) {
   // Made on another device: read-only here, no CLI view.
   const remote = session?.originDevice ? session : null;
   const queued = session ? state.queue.filter((q) => q.sessionId === session.id) : [];
+  // A team agent's pending hand-over shows as a card under its chat.
+  const team = session
+    ? (state.teams[session.projectId] ?? []).find((x) =>
+        x.agents.some((a) => a.sessionId === session.id),
+      )
+    : undefined;
+  const role = team?.agents.find((a) => a.sessionId === session?.id)?.role;
+  const handOver = role ? team?.handovers.find((h) => h.from === role) : undefined;
   const usage = account ? state.usage[account.id]?.usage : undefined;
   /** A window's reset time from the latest reading (Unix ms), or null without one. */
   const resetOf = (key: "five_hour" | "seven_day") => {
@@ -185,6 +194,15 @@ export function ChatView({ content, compact }: Props) {
         />
       )}
       {draftProject && <WorktreeNotice projectId={draftProject} />}
+      {!cli && team && handOver && (
+        <HandOverCard
+          key={handOver.id}
+          handOver={handOver}
+          team={team}
+          onSend={(to, text) => void state.sendHandOver(handOver.id, to, text)}
+          onDismiss={() => void state.dismissHandOver(handOver.id)}
+        />
+      )}
       {!cli &&
         queued.map((q) => (
           <QueuedCard

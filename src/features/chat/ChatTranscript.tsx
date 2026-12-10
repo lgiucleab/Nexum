@@ -34,6 +34,11 @@ function Entry({ item, client, onAnswer }: { item: Item } & Omit<Props, "items">
     case "user":
       return (
         <div className="flex max-w-[70%] flex-col items-end self-end">
+          {item.from && (
+            <span className="mb-0.5 text-[11px] text-amber">
+              {t("teams.from", { role: t(`teams.roles.${item.from}`) })}
+            </span>
+          )}
           <div className="rounded-xl border border-line2 bg-panel2 px-3 py-2 whitespace-pre-wrap select-text">
             {item.text}
           </div>

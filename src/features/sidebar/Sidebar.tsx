@@ -1,15 +1,18 @@
 /**
- * The sidebar: search (⌘K), projects with their sessions, terminals and
+ * The sidebar: search (⌘K), projects with their teams, sessions, terminals and
  * saved commands (⌘1–9 jumps to the first nine: sessions first, then
  * terminals and commands), and "Add project". Diff counts come in plan 1d.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useShallow } from "zustand/react/shallow";
 import { Kbd } from "../../components/Kbd";
 import { PlusIcon, SearchIcon } from "../../components/icons";
-import { messagesSearch, type SavedCommand, type Session } from "../../lib/api";
+import { messagesSearch, type SavedCommand, type Session, type Team } from "../../lib/api";
 import { modHeld, searchShortcut } from "../../lib/platform";
-import { focusedContent, useApp } from "../../stores/app";
+import { chatAccounts, focusedContent, useApp } from "../../stores/app";
+import { NewTeamDialog } from "../teams/NewTeamDialog";
+import { TeamsSection, teamSessionIds } from "../teams/TeamsSection";
 import { dragContent } from "../panes/drag";
 import { buildTranscript, sessionLine, type TimedEvent } from "../chat/transcript";
 import { MessageHits } from "./MessageHits";
@@ -52,6 +55,42 @@ function Row(props: { session: Session; shortcut: number | null }) {
       active={active}
       onSelect={() => void open({ kind: "session", id: props.session.id, view: "chat" })}
       onDragStart={(e) => dragContent(e, { kind: "session", id: props.session.id, view: "chat" })}
+    />
+  );
+}
+
+const NO_TEAMS: Team[] = [];
+const NO_SESSIONS: Session[] = [];
+
+/** A project's teams, wired to the store; agents with an open permission question count as waiting. */
+function ProjectTeams({ projectId, onNew }: { projectId: string; onNew: () => void }) {
+  const teams = useApp((s) => s.teams[projectId] ?? NO_TEAMS);
+  const sessions = useApp((s) => s.sessions[projectId] ?? NO_SESSIONS);
+  const accounts = useApp((s) => s.accounts);
+  const open = useApp((s) => s.open);
+  const openTeam = useApp((s) => s.openTeam);
+  // Only the team agents' events, so other sessions streaming don't re-render this.
+  const agentEvents = useApp(
+    useShallow((s) => teams.flatMap((t) => t.agents.map((a) => s.events[a.sessionId]))),
+  );
+  const needs = useMemo(() => {
+    const ids = teams.flatMap((t) => t.agents.map((a) => a.sessionId));
+    return new Set(
+      ids.filter((_, i) => {
+        const ev = agentEvents[i];
+        return !!ev && sessionLine(buildTranscript(ev))?.kind === "needs";
+      }),
+    );
+  }, [teams, agentEvents]);
+  return (
+    <TeamsSection
+      teams={teams}
+      sessions={sessions}
+      accounts={accounts}
+      needs={needs}
+      onNew={onNew}
+      onOpenTeam={openTeam}
+      onOpenAgent={(id) => void open({ kind: "session", id, view: "chat" })}
     />
   );
 }
@@ -109,6 +148,9 @@ export function Sidebar() {
   const runCommand = useApp((s) => s.runCommand);
   const openTerminal = useApp((s) => s.openTerminal);
   const [adding, setAdding] = useState<string | null>(null);
+  const [teaming, setTeaming] = useState<string | null>(null);
+  const teams = useApp((s) => s.teams);
+  const createTeam = useApp((s) => s.createTeam);
   const selected = useApp(focusedContent);
   const open = useApp((s) => s.open);
   const addProject = useApp((s) => s.addProject);
@@ -118,13 +160,19 @@ export function Sidebar() {
   // Rows in the order shown, filtered by the search text (terminals have no text to match).
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return projects.map((p) => ({
-      project: p,
-      rows: (sessions[p.id] ?? []).filter((s) => !q || s.title.toLowerCase().includes(q)),
-      commands: (commands[p.id] ?? []).filter((c) => !q || c.command.toLowerCase().includes(q)),
-      terminals: q ? [] : (terminals[p.id] ?? []),
-    }));
-  }, [projects, sessions, commands, terminals, query]);
+    return projects.map((p) => {
+      // Team agents show under their team, not again as plain sessions.
+      const inTeams = teamSessionIds(teams[p.id] ?? []);
+      return {
+        project: p,
+        rows: (sessions[p.id] ?? []).filter(
+          (s) => !inTeams.has(s.id) && (!q || s.title.toLowerCase().includes(q)),
+        ),
+        commands: (commands[p.id] ?? []).filter((c) => !q || c.command.toLowerCase().includes(q)),
+        terminals: q ? [] : (terminals[p.id] ?? []),
+      };
+    });
+  }, [projects, sessions, commands, terminals, teams, query]);
   // ⌘1–9: every session shown first, then terminals and commands.
   const firstNine = useMemo<Target[]>(
     () =>
@@ -184,6 +232,9 @@ export function Sidebar() {
             drafting={selected?.kind === "draft" && selected.projectId === project.id}
             onNewSession={() => void open({ kind: "draft", projectId: project.id })}
           >
+            {project.path && !query.trim() && (
+              <ProjectTeams projectId={project.id} onNew={() => setTeaming(project.id)} />
+            )}
             {rows.map((s) => (
               <Row key={s.id} session={s} shortcut={shortcut("session", s.id)} />
             ))}
@@ -205,6 +256,14 @@ export function Sidebar() {
           onOpen={(id, seq) => void openAt(id, seq)}
         />
       </div>
+      {teaming && (
+        <NewTeamDialog
+          projectId={teaming}
+          accounts={chatAccounts(accounts)}
+          onCreate={createTeam}
+          onClose={() => setTeaming(null)}
+        />
+      )}
       {adding && (
         <AddCommandDialog projectId={adding} open onOpenChange={(o) => !o && setAdding(null)} />
       )}

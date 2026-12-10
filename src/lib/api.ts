@@ -10,6 +10,10 @@ export type ApiError = { code: string; message: string };
 
 /** Every code the backend sends (mirrors `ERROR_CODES` in commands.rs). */
 export const ERROR_CODES = [
+  "session.already_answered",
+  "phone.sign_in",
+  "phone.unreachable",
+  "teams.invalid",
   "storage.key_unavailable",
   "storage.wrong_key",
   "storage.sql",
