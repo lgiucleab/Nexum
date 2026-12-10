@@ -208,9 +208,24 @@ pub fn of_session(db: &Db, session_id: Uuid) -> Result<Option<(Team, Role)>, Sto
 
 /// Stores a pending hand-over, replacing the sender's earlier one.
 pub fn put_handover(db: &Db, team_id: Uuid, h: &HandOver) -> Result<(), StorageError> {
+    insert_handover(db, team_id, h, "REPLACE")
+}
+
+/// Puts back a hand-over whose send failed, unless its sender has a newer one by now.
+pub fn restore_handover(db: &Db, team_id: Uuid, h: &HandOver) -> Result<(), StorageError> {
+    insert_handover(db, team_id, h, "IGNORE")
+}
+
+/// Inserts a hand-over; `conflict` says what happens when its sender already has one.
+fn insert_handover(
+    db: &Db,
+    team_id: Uuid,
+    h: &HandOver,
+    conflict: &str,
+) -> Result<(), StorageError> {
     db.with(|c| {
         c.execute(
-            "INSERT OR REPLACE INTO team_handovers (id, team_id, from_role, to_role, text, with_diff, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            &format!("INSERT OR {conflict} INTO team_handovers (id, team_id, from_role, to_role, text, with_diff, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)"),
             params![h.id.to_string(), team_id.to_string(), h.from.as_str(), h.to.as_str(), h.text, h.with_diff, h.created_at],
         )
         .map(|_| ())
@@ -231,11 +246,11 @@ pub fn handover(db: &Db, id: Uuid) -> Result<Option<(Team, HandOver)>, StorageEr
     }))
 }
 
-/// Drops a pending hand-over (sent or dismissed).
-pub fn delete_handover(db: &Db, id: Uuid) -> Result<(), StorageError> {
+/// Drops a pending hand-over (sent or dismissed); false when it was already gone.
+pub fn delete_handover(db: &Db, id: Uuid) -> Result<bool, StorageError> {
     db.with(|c| {
         c.execute("DELETE FROM team_handovers WHERE id = ?1", [id.to_string()])
-            .map(|_| ())
+            .map(|n| n > 0)
     })
 }
 

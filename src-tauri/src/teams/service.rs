@@ -6,7 +6,7 @@
 use super::{HandOver, Role, Team, TeamAgent};
 use crate::adapters::ClientKind;
 use crate::sessions::service::{EventSink, ServiceError, SessionService};
-use crate::sessions::{self, NewSession, messages};
+use crate::sessions::{self, NewSession, Session, SessionStatus, messages};
 use crate::storage::{Db, now_ms};
 use crate::{accounts, git, projects};
 use serde::Deserialize;
@@ -200,8 +200,14 @@ pub async fn on_turn_end(
     let Some((team, from)) = super::of_session(db, session_id)? else {
         return Ok(false);
     };
+    // Queued messages each end a turn; hand over once they are all answered.
+    let session = sessions::get(db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+    if session.status != SessionStatus::Idle {
+        return Ok(false);
+    }
     let text = messages::turn_reply(db, session_id)?.trim().to_string();
-    if text.is_empty() && from != Role::Builder {
+    // The Builder's changes are worth handing over even without a reply.
+    if text.is_empty() && (from != Role::Builder || changes(svc, &session).await?.is_empty()) {
         return Ok(false);
     }
     let h = HandOver {
@@ -238,22 +244,39 @@ pub async fn send(
         .agent(to)
         .filter(|_| to != h.from)
         .ok_or(ServiceError::NotFound(id))?;
-    let mut body = text.unwrap_or(h.text);
-    if h.with_diff {
-        let sender = team.agent(h.from).ok_or(ServiceError::NotFound(id))?;
-        let session = sessions::get(db, sender)?.ok_or(ServiceError::NotFound(sender))?;
-        let diff = git::diff_for_message(&svc.work_dir(&session)?).await?;
-        if !diff.trim().is_empty() {
-            body = format!("{body}\n\nThe changes:\n```diff\n{}\n```", diff.trim_end());
-        }
+    // Claimed before any await, so a double click or an automatic send can't send it twice.
+    if !super::delete_handover(db, id)? {
+        return Err(ServiceError::NotFound(id));
     }
-    svc.send_from(target, body.trim(), Some(h.from), sink(target))
-        .await?;
+    let sent = async {
+        let mut body = text.clone().unwrap_or_else(|| h.text.clone());
+        if h.with_diff {
+            let sender = team.agent(h.from).ok_or(ServiceError::NotFound(id))?;
+            let session = sessions::get(db, sender)?.ok_or(ServiceError::NotFound(sender))?;
+            let diff = changes(svc, &session).await?;
+            if !diff.is_empty() {
+                body = format!("{body}\n\nThe changes:\n```diff\n{diff}\n```");
+            }
+        }
+        svc.send_from(target, body.trim(), Some(h.from), sink(target))
+            .await
+    }
+    .await;
+    if let Err(e) = sent {
+        // A refused send keeps the card.
+        super::restore_handover(db, team.id, &h)?;
+        return Err(e);
+    }
     if to == Role::Reviewer {
         super::count_review(db, team.id)?;
     }
-    super::delete_handover(db, id)?;
     Ok(())
+}
+
+/// The uncommitted changes in a session's folder, trimmed; empty when there are none.
+async fn changes(svc: &SessionService, session: &Session) -> Result<String, ServiceError> {
+    let diff = git::diff_for_message(&svc.work_dir(session)?).await?;
+    Ok(diff.trim().to_string())
 }
 
 #[cfg(test)]

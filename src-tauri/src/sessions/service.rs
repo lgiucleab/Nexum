@@ -482,7 +482,9 @@ impl SessionService {
         if self.in_cli.lock().unwrap().contains_key(&session_id) {
             return Err(ServiceError::InCliView(session_id));
         }
-        let first = !messages::has_user_message(&self.db, session_id)?;
+        // A new CLI conversation starts here: the brief goes first. Decided from the
+        // CLI's state, not stored messages, so a first start that failed still gets it.
+        let first = process.is_none() && session.cli_session_id.is_none();
         let brief = match crate::teams::of_session(&self.db, session_id)? {
             Some((_, role)) if first => Some(role.brief()),
             _ => None,

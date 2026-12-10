@@ -1206,3 +1206,126 @@ async fn a_builders_handover_carries_the_diff_only_when_there_is_one() {
     let now = teams::list(&e.db, req.project_id).unwrap().remove(0);
     assert_eq!((now.reviews, now.handovers.len()), (2, 0));
 }
+
+#[tokio::test]
+async fn a_team_agent_hands_over_only_once_its_queued_turns_are_done() {
+    use nexum_lib::sessions::{SessionStatus, messages};
+    use nexum_lib::teams::{self, Role, service};
+    let e = env(&["multi_turn.jsonl"]);
+    let req = e.worktree_request(false);
+    let team = service::create(&e.svc, &e.db, e._dir.path(), team_request(&req))
+        .await
+        .unwrap();
+    let planner = team.agent(Role::Planner).unwrap();
+    let say = |text: &str| AgentEvent::TextDelta { text: text.into() };
+    messages::append(&e.db, planner, "assistant", &say("Plan: step 1")).unwrap();
+    let (sink, _) = collector();
+    let sinks = move |_id: uuid::Uuid| sink.clone();
+
+    // A turn ended, but the owner's queued message is still being answered.
+    sessions::set_status(&e.db, planner, SessionStatus::Running).unwrap();
+    assert!(
+        !service::on_turn_end(&e.svc, &e.db, &sinks, planner, false)
+            .await
+            .unwrap()
+    );
+    assert!(
+        teams::list(&e.db, req.project_id).unwrap()[0]
+            .handovers
+            .is_empty()
+    );
+
+    sessions::set_status(&e.db, planner, SessionStatus::Idle).unwrap();
+    assert!(
+        service::on_turn_end(&e.svc, &e.db, &sinks, planner, false)
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        teams::list(&e.db, req.project_id).unwrap()[0]
+            .handovers
+            .len(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn a_builder_turn_with_no_reply_and_no_changes_makes_no_card() {
+    use nexum_lib::teams::{self, Role, service};
+    let e = env(&["multi_turn.jsonl"]);
+    let req = e.worktree_request(false);
+    let team = service::create(&e.svc, &e.db, e._dir.path(), team_request(&req))
+        .await
+        .unwrap();
+    let (sink, _) = collector();
+    let sinks = move |_id: uuid::Uuid| sink.clone();
+    let builder = team.agent(Role::Builder).unwrap();
+    assert!(
+        !service::on_turn_end(&e.svc, &e.db, &sinks, builder, false)
+            .await
+            .unwrap()
+    );
+    assert!(
+        teams::list(&e.db, req.project_id).unwrap()[0]
+            .handovers
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn the_brief_still_goes_first_when_the_first_start_had_failed() {
+    use nexum_lib::sessions::messages;
+    use nexum_lib::teams::Role;
+    let e = env(&["multi_turn.jsonl"]);
+    let req = e.worktree_request(false);
+    let team = nexum_lib::teams::service::create(&e.svc, &e.db, e._dir.path(), team_request(&req))
+        .await
+        .unwrap();
+    let reviewer = team.agent(Role::Reviewer).unwrap();
+    // What a failed first start leaves: the message stored, no CLI conversation.
+    let lost = AgentEvent::UserMessage {
+        text: "Review this".into(),
+        attachments: vec![],
+        from: None,
+    };
+    messages::append(&e.db, reviewer, "user", &lost).unwrap();
+    let (sink, got) = collector();
+    e.svc
+        .send_from(reviewer, "Review this", None, sink)
+        .await
+        .unwrap();
+    assert!(
+        wait_for(&got, 10, turn_ended(1)).await,
+        "{:?}",
+        got.lock().unwrap()
+    );
+    let sent = std::fs::read_to_string(&e.stdin).unwrap();
+    assert!(sent.contains(Role::Reviewer.brief()), "{sent}");
+}
+
+#[tokio::test]
+async fn a_handover_sent_twice_at_once_goes_out_once() {
+    use nexum_lib::teams::{self, HandOver, Role, service};
+    let e = env(&["multi_turn.jsonl", "multi_turn.jsonl"]);
+    let req = e.worktree_request(false);
+    let team = service::create(&e.svc, &e.db, e._dir.path(), team_request(&req))
+        .await
+        .unwrap();
+    let (sink, _) = collector();
+    let sinks = move |_id: uuid::Uuid| sink.clone();
+    let h = HandOver {
+        id: uuid::Uuid::now_v7(),
+        from: Role::Builder,
+        to: Role::Reviewer,
+        text: "Done.".into(),
+        with_diff: true,
+        created_at: 0,
+    };
+    teams::put_handover(&e.db, team.id, &h).unwrap();
+    let (a, b) = tokio::join!(
+        service::send(&e.svc, &e.db, &sinks, h.id, None, None),
+        service::send(&e.svc, &e.db, &sinks, h.id, None, None)
+    );
+    assert_eq!([a.is_ok(), b.is_ok()].iter().filter(|ok| **ok).count(), 1);
+    assert_eq!(teams::list(&e.db, req.project_id).unwrap()[0].reviews, 1);
+}
