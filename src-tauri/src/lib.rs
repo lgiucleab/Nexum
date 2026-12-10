@@ -4,6 +4,7 @@
 
 pub mod accounts;
 pub mod adapters;
+pub mod attachments;
 pub mod commands;
 pub mod events;
 pub mod files;
@@ -78,6 +79,7 @@ pub fn run() {
             commands::sessions_create,
             commands::sessions_messages,
             commands::sessions_send,
+            commands::attachments_read,
             commands::sessions_answer_permission,
             commands::sessions_stop,
             commands::sessions_set_options,

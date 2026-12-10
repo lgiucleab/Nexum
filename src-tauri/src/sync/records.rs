@@ -255,18 +255,29 @@ pub fn encode(
             id,
             |r| {
                 let payload: String = r.get(4)?;
-                Ok(MessageFields {
-                    session_id: uuid_at(r, 0)?,
-                    seq: r.get(1)?,
-                    role: r.get(2)?,
-                    kind: r.get(3)?,
-                    payload: serde_json::from_str(&payload).map_err(|e| {
+                let mut payload: serde_json::Value =
+                    serde_json::from_str(&payload).map_err(|e| {
                         rusqlite::Error::FromSqlConversionFailure(
                             4,
                             rusqlite::types::Type::Text,
                             Box::new(e),
                         )
-                    })?,
+                    })?;
+                // An attachment's copy lives on this device only: sync its name
+                // and type, never its local path (or its bytes).
+                if let Some(list) = payload["attachments"].as_array_mut() {
+                    for a in list {
+                        if let Some(o) = a.as_object_mut() {
+                            o.remove("path");
+                        }
+                    }
+                }
+                Ok(MessageFields {
+                    session_id: uuid_at(r, 0)?,
+                    seq: r.get(1)?,
+                    role: r.get(2)?,
+                    kind: r.get(3)?,
+                    payload,
                     created_at: r.get(5)?,
                 })
             },

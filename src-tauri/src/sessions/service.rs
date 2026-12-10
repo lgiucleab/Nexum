@@ -126,7 +126,7 @@ fn history_text(msgs: &[messages::StoredMessage]) -> String {
     let mut last = "";
     for m in msgs {
         let (who, text) = match &m.event {
-            AgentEvent::UserMessage { text } => ("User", text.clone()),
+            AgentEvent::UserMessage { text, .. } => ("User", text.clone()),
             AgentEvent::TextDelta { text } => ("Assistant", text.clone()),
             AgentEvent::ToolCall { name, .. } => ("Assistant", format!("\n[used {name}]\n")),
             _ => continue,
@@ -375,6 +375,19 @@ impl SessionService {
         text: &str,
         on_event: EventSink,
     ) -> Result<(), ServiceError> {
+        self.send_with(session_id, text, Vec::new(), on_event).await
+    }
+
+    /// Like [`Self::send`], with attachments already saved in Nexum's data
+    /// folder: they are stored on the user message and handed to the CLI.
+    pub async fn send_with(
+        &self,
+        session_id: Uuid,
+        text: &str,
+        attachments: Vec<crate::attachments::AttachmentRef>,
+        on_event: EventSink,
+    ) -> Result<(), ServiceError> {
+        let paths: Vec<PathBuf> = attachments.iter().filter_map(|a| a.path.clone()).collect();
         let session =
             sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
         // The CLI view owns the conversation: two CLIs on one id would fork it.
@@ -388,20 +401,23 @@ impl SessionService {
         if self.in_cli.lock().unwrap().contains_key(&session_id) {
             return Err(ServiceError::InCliView(session_id));
         }
-        let user = AgentEvent::UserMessage { text: text.into() };
+        let user = AgentEvent::UserMessage {
+            text: text.into(),
+            attachments,
+        };
         messages::append(&self.db, session_id, "user", &user)?;
         live.emit(&user);
         sessions::set_status(&self.db, session_id, SessionStatus::Running)?;
         if let Some(p) = process.as_mut() {
             live.turns.fetch_add(1, Ordering::SeqCst);
-            p.send_message(text, &[]).await?;
+            p.send_message(text, &paths).await?;
             return Ok(());
         }
         // A new process: any pump still draining an old one is now stale.
         let generation = live.next_generation();
         live.turns.store(1, Ordering::SeqCst);
         let root = self.work_dir(&session)?;
-        let (proc_, rx, early) = match self.start(&session, &live, text).await {
+        let (proc_, rx, early) = match self.start(&session, &live, text, &paths).await {
             Ok(v) => v,
             Err(e) => {
                 live.turns.store(0, Ordering::SeqCst);
@@ -434,9 +450,10 @@ impl SessionService {
         session: &Session,
         live: &Live,
         text: &str,
+        paths: &[PathBuf],
     ) -> Result<Started, ServiceError> {
         let mut spawned = self.spawn(session, session.cli_session_id.clone()).await?;
-        spawned.session.send_message(text, &[]).await?;
+        spawned.session.send_message(text, paths).await?;
         let mut early = Vec::new();
         if session.cli_session_id.is_none() {
             return Ok((spawned.session, spawned.events, early));
@@ -452,7 +469,7 @@ impl SessionService {
                 live.emit(&e);
                 sessions::set_cli_session_id(&self.db, session.id, None)?;
                 let mut fresh = self.spawn(session, None).await?;
-                fresh.session.send_message(text, &[]).await?;
+                fresh.session.send_message(text, paths).await?;
                 return Ok((fresh.session, fresh.events, Vec::new()));
             }
             let started = matches!(e, AgentEvent::SessionStarted { .. });

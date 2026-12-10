@@ -615,3 +615,30 @@ fn account_icon_and_hand_off_link_travel() {
         Some(next.id)
     );
 }
+
+#[test]
+fn attachment_paths_stay_on_their_device() {
+    let (a, b) = (Device::new(), Device::new());
+    let s = a.session();
+    let att = nexum_lib::attachments::AttachmentRef {
+        name: "shot.png".into(),
+        mime: "image/png".into(),
+        path: Some(a.dir.path().join("attachments/shot.png")),
+    };
+    let user = AgentEvent::UserMessage {
+        text: "look".into(),
+        attachments: vec![att],
+    };
+    messages::append(&a.db, s.id, "user", &user).unwrap();
+    let m = first_message_id(&a, s.id);
+    a.ship(&b, s.project_id, RecordKind::Project);
+    a.ship(&b, s.account_id, RecordKind::Account);
+    a.ship(&b, s.id, RecordKind::Session);
+    a.ship(&b, m, RecordKind::Message);
+    let got = messages::list(&b.db, s.id).unwrap().remove(0).event;
+    let AgentEvent::UserMessage { attachments, .. } = got else {
+        panic!("{got:?}")
+    };
+    assert_eq!(attachments[0].name, "shot.png");
+    assert_eq!(attachments[0].path, None, "a local path must not sync");
+}
