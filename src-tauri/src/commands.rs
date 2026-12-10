@@ -43,7 +43,7 @@ pub struct ApiError {
 
 impl ApiError {
     /// An error with `code` and an English log message.
-    fn new(code: &str, message: impl std::fmt::Display) -> Self {
+    pub(crate) fn new(code: &str, message: impl std::fmt::Display) -> Self {
         Self {
             code: code.into(),
             message: message.to_string(),
