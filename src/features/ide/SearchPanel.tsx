@@ -15,6 +15,9 @@ const CAP = 500;
 /** Props: the folder to search, and what a click on a line does. */
 type Props = { target: GitTarget; onPick: (path: string, line: number) => void };
 
+/** No results; one shared array, so the grouping below isn't redone on every render. */
+const NONE: SearchMatch[] = [];
+
 /** The search box and its results. */
 export function SearchPanel({ target, onPick }: Props) {
   const { t } = useTranslation();
@@ -22,7 +25,7 @@ export function SearchPanel({ target, onPick }: Props) {
   const [answer, setAnswer] = useState<SearchMatch[] | null>([]);
   const q = query.trim();
   // An empty box shows nothing, whatever the last search found.
-  const found = q ? answer : [];
+  const found = q ? answer : NONE;
 
   // Waits for a pause in typing, and drops answers to older queries.
   useEffect(() => {
