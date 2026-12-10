@@ -53,6 +53,8 @@ export type ComposerProps = {
   id?: string;
   /** Sends the text and attachments; resolves false when it failed (both are kept). */
   onSend: (text: string, attachments: AttachmentSource[]) => Promise<boolean>;
+  /** Saves pasted or dropped bytes for sending; returns their path. */
+  stageFile?: (name: string, bytes: Uint8Array) => Promise<string>;
   /** Opens the file picker for attachments; absent = no paperclip. */
   pickFiles?: () => Promise<string[]>;
   onStop: () => void;
@@ -198,6 +200,10 @@ export function Composer(p: ComposerProps) {
     });
   }
 
+  /** A pasted or dropped file, staged in the backend. */
+  const stagedFrom = (file: File) =>
+    fromFile(file, p.stageFile ?? (() => Promise.reject(new Error("no staging"))));
+
   /** Removes one pending attachment. */
   function unattach(index: number) {
     const gone = pending[index];
@@ -251,7 +257,7 @@ export function Composer(p: ComposerProps) {
         // Files are attachments here, not a pane being moved.
         e.preventDefault();
         e.stopPropagation();
-        void attach(Array.from(e.dataTransfer.files, fromFile));
+        void attach(Array.from(e.dataTransfer.files, stagedFrom));
       }}
     >
       {menu && (
@@ -273,7 +279,7 @@ export function Composer(p: ComposerProps) {
           const files = e.clipboardData?.files;
           if (!files || files.length === 0) return;
           e.preventDefault();
-          void attach(Array.from(files, fromFile));
+          void attach(Array.from(files, stagedFrom));
         }}
         value={text}
         rows={Math.min(8, Math.max(2, text.split("\n").length))}

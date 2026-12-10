@@ -421,3 +421,19 @@ async fn attachments_alone_send_no_empty_text() {
         "{prompt}"
     );
 }
+
+#[tokio::test]
+async fn attachment_uris_are_encoded() {
+    let (mut s, log, dir) = start("acp_turn.jsonl", None).await;
+    let md = dir.path().join("my notes #1.md");
+    std::fs::write(&md, "# hi").unwrap();
+    s.session.send_message("read", &[md]).await.unwrap();
+    until(&mut s, turn_end).await;
+    let sent = std::fs::read_to_string(&log).unwrap();
+    let prompt = sent.lines().find(|l| l.contains("session/prompt")).unwrap();
+    let v: serde_json::Value = serde_json::from_str(prompt).unwrap();
+    assert_eq!(
+        v["params"]["prompt"][0]["resource"]["uri"],
+        "file:///my%20notes%20%231.md"
+    );
+}

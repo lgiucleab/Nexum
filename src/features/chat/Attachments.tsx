@@ -43,15 +43,22 @@ const kindOf = (name: string) => KINDS[name.split(".").pop()?.toLowerCase() ?? "
  */
 export async function fromFile(
   file: File,
+  stage: (name: string, bytes: Uint8Array) => Promise<string>,
 ): Promise<Pending | { error: string; values?: Record<string, string> }> {
   const kind = kindOf(file.name);
   if (!kind) return { error: "chat.attach.type" };
   if (file.size > kind.limit)
     return { error: "chat.attach.tooBig", values: { name: file.name, limit: kind.label } };
-  // shortcut: bytes cross IPC as a JSON number array (slow near 5 MB), use a raw body if it lags.
-  const bytes = Array.from(new Uint8Array(await file.arrayBuffer()));
+  let path: string;
+  try {
+    path = await stage(file.name, new Uint8Array(await file.arrayBuffer()));
+  } catch (e) {
+    // The backend's reason (e.g. the contents don't match the name).
+    const code = (e as { code?: string }).code;
+    return { error: code ? `errors.${code}` : "chat.attach.type" };
+  }
   const preview = kind.mime.startsWith("image/") ? URL.createObjectURL(file) : undefined;
-  return { name: file.name, mime: kind.mime, source: { name: file.name, bytes }, preview };
+  return { name: file.name, mime: kind.mime, source: { path }, preview };
 }
 
 /** A picked file from disk (the backend checks its size on send). */
