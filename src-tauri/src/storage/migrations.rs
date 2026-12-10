@@ -160,6 +160,34 @@ pub const MIGRATIONS: &[&str] = &[
     ALTER TABLE accounts ADD COLUMN icon TEXT;        -- NULL = the name's initial
     ALTER TABLE sessions ADD COLUMN handed_to TEXT;   -- the session this one was handed off to
     "#,
+    // 8: agent teams. Device-only, not synced.
+    r#"
+    CREATE TABLE teams (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        auto INTEGER NOT NULL,
+        max_rounds INTEGER NOT NULL,
+        reviews INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL
+    );
+    CREATE TABLE team_agents (
+        team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+        session_id TEXT NOT NULL UNIQUE REFERENCES sessions(id) ON DELETE CASCADE,
+        role TEXT NOT NULL,
+        PRIMARY KEY (team_id, role)
+    );
+    CREATE TABLE team_handovers (
+        id TEXT PRIMARY KEY,
+        team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+        from_role TEXT NOT NULL,
+        to_role TEXT NOT NULL,
+        text TEXT NOT NULL,
+        with_diff INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        UNIQUE (team_id, from_role)
+    );
+    "#,
 ];
 
 /// The schema version a fully migrated database has.

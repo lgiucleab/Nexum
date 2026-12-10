@@ -272,6 +272,7 @@ mod tests {
                 mime: "image/png".into(),
                 path: Some("/home/x/a.png".into()),
             }],
+            from: None,
         };
         assert_eq!(for_phone(&user)["attachments"], json!([]));
         let tool = AgentEvent::ToolResult {

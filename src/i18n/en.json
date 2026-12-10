@@ -96,6 +96,9 @@
     "phone": {
       "sign_in": "Sign in to your Nexum account first.",
       "unreachable": "Nexum couldn't reach its server. Check your connection and try again."
+    },
+    "teams": {
+      "invalid": "A team needs a name, one account per role and 1 to 10 rounds."
     }
   },
   "clients": {
@@ -303,6 +306,7 @@
       "label": "Layout",
       "single": "1",
       "two": "2",
+      "three": "3",
       "grid": "2×2"
     }
   },
@@ -869,5 +873,54 @@
     "message": "Message {{client}}…",
     "send": "Send",
     "failed": "That didn't work. Try again."
+  },
+  "teams": {
+    "title": "Teams",
+    "add": "New team",
+    "from": "From {{role}}",
+    "roles": {
+      "planner": "Planner",
+      "builder": "Builder",
+      "reviewer": "Reviewer"
+    },
+    "briefs": {
+      "planner": "Reads the code and writes a plan. Doesn't edit files.",
+      "builder": "Carries out the plan, with tests.",
+      "reviewer": "Reviews the changes and reports problems. Doesn't edit files."
+    },
+    "state": {
+      "waitingForYou": "waiting for you",
+      "handOver": "hand-over",
+      "waiting": "waiting",
+      "working": "working",
+      "idle": "idle"
+    },
+    "new": {
+      "title": "New team",
+      "body": "Three agents plan, build and review in one worktree. You approve each hand-over.",
+      "task": "Task",
+      "taskPlaceholder": "What the team works on",
+      "account": "Account for {{role}}",
+      "mode": "Mode for {{role}}",
+      "auto": "Hand over automatically, up to",
+      "rounds": "rounds",
+      "roundsLabel": "Rounds",
+      "worktree": "The team works in a new worktree.",
+      "noAccounts": "Add a Claude Code or OpenCode account first.",
+      "start": "Start team",
+      "cancel": "Cancel",
+      "accountOption": "{{client}} · {{name}}"
+    },
+    "card": {
+      "sendTo": "Send to {{role}}",
+      "round": "round {{n}} of {{max}}",
+      "withDiff": "+ the changes in the worktree",
+      "send": "Send",
+      "edit": "Edit",
+      "done": "Done",
+      "other": "Another agent",
+      "dismiss": "Dismiss",
+      "text": "Hand-over text"
+    }
   }
 }

@@ -1,5 +1,5 @@
 /**
- * The `1 · 2 · 2×2` layout switch for the active project. It sits in the
+ * The `1 · 2 · 3 · 2×2` layout switch for the active project. It sits in the
  * macOS title strip, or in the bar above the grid on Windows and Linux.
  */
 import { useTranslation } from "react-i18next";
@@ -7,9 +7,9 @@ import { cn } from "../../lib/cn";
 import { activeLayout, useApp } from "../../stores/app";
 import type { LayoutKind } from "../../stores/layout";
 
-const KINDS: LayoutKind[] = ["single", "two", "grid"];
+const KINDS: LayoutKind[] = ["single", "two", "three", "grid"];
 
-/** Three segmented buttons; nothing when no project is open. */
+/** Four segmented buttons; nothing when no project is open. */
 export function LayoutSwitch() {
   const { t } = useTranslation();
   const hasProject = useApp((s) => s.activeProject !== null);

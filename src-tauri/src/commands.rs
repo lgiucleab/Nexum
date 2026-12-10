@@ -127,6 +127,10 @@ impl From<std::io::Error> for ApiError {
 
 /// Every error code the backend can send (each needs `errors.<code>` text).
 pub const ERROR_CODES: &[&str] = &[
+    "session.already_answered",
+    "phone.sign_in",
+    "phone.unreachable",
+    "teams.invalid",
     "storage.key_unavailable",
     "storage.wrong_key",
     "storage.sql",

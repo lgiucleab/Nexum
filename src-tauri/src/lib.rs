@@ -19,6 +19,7 @@ pub mod relay;
 pub mod sessions;
 pub mod storage;
 pub mod sync;
+pub mod teams;
 pub mod usage;
 
 /// Builds and runs the Tauri application. Called from `main.rs`, and as the
@@ -45,6 +46,7 @@ pub fn run() {
             app.manage(commands::AppState::open(data_dir));
             sync::commands::start(app.handle());
             relay::client::start_saved(app.handle());
+            teams::commands::start_watcher(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -85,6 +87,10 @@ pub fn run() {
             commands::sessions_send,
             commands::messages_search,
             relay::commands::phone_status,
+            teams::commands::teams_list,
+            teams::commands::team_create,
+            teams::commands::team_send_handover,
+            teams::commands::team_dismiss_handover,
             relay::commands::phone_enable,
             relay::commands::phone_disable,
             commands::attachments_read,

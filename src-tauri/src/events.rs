@@ -80,6 +80,9 @@ pub enum AgentEvent {
         /// Files sent with it (copies in Nexum's data folder).
         #[serde(default)]
         attachments: Vec<crate::attachments::AttachmentRef>,
+        /// The team agent it was handed over from; `None` = the owner wrote it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<crate::teams::Role>,
     },
     /// How a permission request was answered; `automatic` when an "always
     /// allow" rule answered it. Produced by Nexum, stored in the history.

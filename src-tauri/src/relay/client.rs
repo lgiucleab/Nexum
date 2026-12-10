@@ -387,7 +387,7 @@ impl Desk for AppDesk {
 
 /// A sink for turns the phone starts: the desktop window gets them as
 /// `session://event`, so a chat open on screen keeps streaming.
-fn remote_sink(app: AppHandle, id: Uuid) -> crate::sessions::service::EventSink {
+pub(crate) fn remote_sink(app: AppHandle, id: Uuid) -> crate::sessions::service::EventSink {
     Arc::new(move |e: &AgentEvent| {
         let _ = app.emit("session://event", json!({"sessionId": id, "event": e}));
     })

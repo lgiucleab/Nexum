@@ -96,6 +96,9 @@
     "phone": {
       "sign_in": "Primero inicia sesión en tu cuenta de Nexum.",
       "unreachable": "Nexum no ha podido conectar con su servidor. Comprueba la conexión y vuelve a intentarlo."
+    },
+    "teams": {
+      "invalid": "Un equipo necesita un nombre, una cuenta por rol y de 1 a 10 rondas."
     }
   },
   "clients": {
@@ -303,6 +306,7 @@
       "label": "Distribución",
       "single": "1",
       "two": "2",
+      "three": "3",
       "grid": "2×2"
     }
   },
@@ -869,5 +873,54 @@
     "message": "Mensaje para {{client}}…",
     "send": "Enviar",
     "failed": "No ha funcionado. Inténtalo de nuevo."
+  },
+  "teams": {
+    "title": "Equipos",
+    "add": "Nuevo equipo",
+    "from": "De {{role}}",
+    "roles": {
+      "planner": "Planificador",
+      "builder": "Constructor",
+      "reviewer": "Revisor"
+    },
+    "briefs": {
+      "planner": "Lee el código y escribe un plan. No edita archivos.",
+      "builder": "Lleva a cabo el plan, con pruebas.",
+      "reviewer": "Revisa los cambios e informa de los problemas. No edita archivos."
+    },
+    "state": {
+      "waitingForYou": "te espera",
+      "handOver": "traspaso",
+      "waiting": "esperando",
+      "working": "trabajando",
+      "idle": "inactivo"
+    },
+    "new": {
+      "title": "Nuevo equipo",
+      "body": "Tres agentes planifican, construyen y revisan en un mismo worktree. Tú apruebas cada traspaso.",
+      "task": "Tarea",
+      "taskPlaceholder": "En qué trabaja el equipo",
+      "account": "Cuenta para {{role}}",
+      "mode": "Modo para {{role}}",
+      "auto": "Traspasar automáticamente, hasta",
+      "rounds": "rondas",
+      "roundsLabel": "Rondas",
+      "worktree": "El equipo trabaja en un worktree nuevo.",
+      "noAccounts": "Añade antes una cuenta de Claude Code u OpenCode.",
+      "start": "Crear equipo",
+      "cancel": "Cancelar",
+      "accountOption": "{{client}} · {{name}}"
+    },
+    "card": {
+      "sendTo": "Enviar a {{role}}",
+      "round": "ronda {{n}} de {{max}}",
+      "withDiff": "+ los cambios del worktree",
+      "send": "Enviar",
+      "edit": "Editar",
+      "done": "Listo",
+      "other": "Otro agente",
+      "dismiss": "Descartar",
+      "text": "Texto del traspaso"
+    }
   }
 }

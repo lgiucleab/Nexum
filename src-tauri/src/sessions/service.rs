@@ -413,6 +413,10 @@ impl SessionService {
         worktree::remove(&repo, &root, branch).await?;
         for id in &sharers {
             sessions::clear_worktree(&self.db, *id)?;
+            // A team lives as long as its worktree; its sessions stay as plain ones.
+            if let Some((team, _)) = crate::teams::of_session(&self.db, *id)? {
+                crate::teams::delete(&self.db, team.id)?;
+            }
         }
         Ok(())
     }
@@ -436,6 +440,34 @@ impl SessionService {
         attachments: Vec<crate::attachments::AttachmentRef>,
         on_event: EventSink,
     ) -> Result<(), ServiceError> {
+        self.deliver(session_id, text, attachments, None, on_event)
+            .await
+    }
+
+    /// Like [`Self::send`], for a team hand-over: the stored message is
+    /// marked with the role it came from (`None` = the owner).
+    pub async fn send_from(
+        &self,
+        session_id: Uuid,
+        text: &str,
+        from: Option<crate::teams::Role>,
+        on_event: EventSink,
+    ) -> Result<(), ServiceError> {
+        self.deliver(session_id, text, Vec::new(), from, on_event)
+            .await
+    }
+
+    /// Stores and sends a user message. A team agent's very first message
+    /// goes to its CLI with the role's brief before it; the chat shows only
+    /// the message.
+    async fn deliver(
+        &self,
+        session_id: Uuid,
+        text: &str,
+        attachments: Vec<crate::attachments::AttachmentRef>,
+        from: Option<crate::teams::Role>,
+        on_event: EventSink,
+    ) -> Result<(), ServiceError> {
         let paths: Vec<PathBuf> = attachments.iter().filter_map(|a| a.path.clone()).collect();
         let session =
             sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
@@ -450,23 +482,32 @@ impl SessionService {
         if self.in_cli.lock().unwrap().contains_key(&session_id) {
             return Err(ServiceError::InCliView(session_id));
         }
+        // A new CLI conversation starts here: the brief goes first. Decided from the
+        // CLI's state, not stored messages, so a first start that failed still gets it.
+        let first = process.is_none() && session.cli_session_id.is_none();
+        let brief = match crate::teams::of_session(&self.db, session_id)? {
+            Some((_, role)) if first => Some(role.brief()),
+            _ => None,
+        };
+        let cli_text = brief.map_or_else(|| text.to_string(), |b| format!("{b}\n\n{text}"));
         let user = AgentEvent::UserMessage {
             text: text.into(),
             attachments,
+            from,
         };
         messages::append(&self.db, session_id, "user", &user)?;
         live.emit(&user);
         sessions::set_status(&self.db, session_id, SessionStatus::Running)?;
         if let Some(p) = process.as_mut() {
             live.turns.fetch_add(1, Ordering::SeqCst);
-            p.send_message(text, &paths).await?;
+            p.send_message(&cli_text, &paths).await?;
             return Ok(());
         }
         // A new process: any pump still draining an old one is now stale.
         let generation = live.next_generation();
         live.turns.store(1, Ordering::SeqCst);
         let root = self.work_dir(&session)?;
-        let (proc_, rx, early) = match self.start(&session, &live, text, &paths).await {
+        let (proc_, rx, early) = match self.start(&session, &live, &cli_text, &paths).await {
             Ok(v) => v,
             Err(e) => {
                 live.turns.store(0, Ordering::SeqCst);

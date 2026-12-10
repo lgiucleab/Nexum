@@ -3,7 +3,7 @@
  * stored history both go through `buildTranscript`, so a reopened chat looks
  * exactly like the live one did.
  */
-import type { AgentEvent, AttachmentRef, StoredMessage } from "../../lib/api";
+import type { AgentEvent, AttachmentRef, StoredMessage, TeamRole } from "../../lib/api";
 
 /** An event with the time Nexum got it (stored createdAt, or Date.now() when live). */
 export type TimedEvent = { event: AgentEvent; at: number };
@@ -24,7 +24,14 @@ export type PermissionState = "open" | "allowed" | "always" | "denied" | "expire
 
 /** One entry in the chat. `key` is the index of its first event, stable while streaming. */
 export type Item =
-  | { kind: "user"; key: string; text: string; attachments: AttachmentRef[] }
+  | {
+      kind: "user";
+      key: string;
+      text: string;
+      attachments: AttachmentRef[];
+      /** The team agent it was handed over from. */
+      from?: TeamRole;
+    }
   | { kind: "text"; key: string; text: string }
   | { kind: "tools"; key: string; tools: ToolEntry[]; at: number }
   | { kind: "diff"; key: string; path: string; unified: string }
@@ -85,7 +92,13 @@ export function buildTranscript(events: TimedEvent[]): Item[] {
     const key = String(index);
     switch (e.type) {
       case "user_message":
-        items.push({ kind: "user", key, text: e.text, attachments: e.attachments ?? [] });
+        items.push({
+          kind: "user",
+          key,
+          text: e.text,
+          attachments: e.attachments ?? [],
+          ...(e.from ? { from: e.from } : {}),
+        });
         break;
       case "text_delta": {
         if (!e.text) break;

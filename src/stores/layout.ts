@@ -12,12 +12,12 @@ export type PaneContent =
   | { kind: "command"; id: string }
   | null;
 
-export type LayoutKind = "single" | "two" | "grid";
+export type LayoutKind = "single" | "two" | "three" | "grid";
 
 /** A project's grid and which pane has the focus. */
 export type ProjectLayout = { kind: LayoutKind; panes: PaneContent[]; focus: number };
 
-export const PANE_COUNT: Record<LayoutKind, number> = { single: 1, two: 2, grid: 4 };
+export const PANE_COUNT: Record<LayoutKind, number> = { single: 1, two: 2, three: 3, grid: 4 };
 
 /** One pane, the single layout every project starts with. */
 export const EMPTY_LAYOUT: ProjectLayout = { kind: "single", panes: [null], focus: 0 };

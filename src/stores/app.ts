@@ -28,6 +28,9 @@ import type {
   QueueWindow,
   SavedCommand,
   Session,
+  NewTeam,
+  Team,
+  TeamRole,
   UsageSnapshot,
 } from "../lib/api";
 import { fromStored, type TimedEvent } from "../features/chat/transcript";
@@ -69,6 +72,8 @@ export type State = {
   projects: Project[];
   /** Sessions by project id. */
   sessions: Record<string, Session[]>;
+  /** Active teams by project id. */
+  teams: Record<string, Team[]>;
   /** Events by session id; a key exists once the session's history is loaded. */
   events: Record<string, TimedEvent[]>;
   /** The project whose panes are on screen. */
@@ -136,6 +141,16 @@ export type Actions = {
   load(): Promise<void>;
   /** Shows `content` in the focused pane of its project, which becomes the active one. */
   open(content: PaneContent): Promise<void>;
+  /** Re-reads every project's teams. */
+  refreshTeams(): Promise<void>;
+  /** Creates a team and opens it; false when the backend refused. */
+  createTeam(newTeam: NewTeam): Promise<boolean>;
+  /** Shows a team's three agents side by side, the Planner focused. */
+  openTeam(team: Team): void;
+  /** Sends a pending hand-over (to another agent / with edited text when given). */
+  sendHandOver(id: string, to?: TeamRole, text?: string): Promise<void>;
+  /** Drops a pending hand-over. */
+  dismissHandOver(id: string): Promise<void>;
   /** Opens a session's chat at stored message `seq` (from a search hit). */
   openAt(sessionId: string, seq: number): Promise<void>;
   /** Forgets the jump once the chat has scrolled. */
@@ -259,6 +274,7 @@ export const initialState: State = {
   usage: {},
   projects: [],
   sessions: {},
+  teams: {},
   events: {},
   activeProject: null,
   layouts: {},
@@ -570,6 +586,8 @@ export const useApp = create<State & Actions>()((set, get) => {
 
   /** Whether `load` already listens for session events from the phone. */
   let remoteListening = false;
+  /** Whether `load` already listens for team changes. */
+  let teamsListening = false;
 
   /** Stores one live event for its own session, whichever session is on screen. */
   function onEvent(sessionId: string, event: AgentEvent) {
@@ -743,6 +761,11 @@ export const useApp = create<State & Actions>()((set, get) => {
       }
       const loaded = await attempt(() => Promise.all([api.accountsList(), api.projectsList()]));
       if (!loaded) return;
+      // Hand-overs and team ends come from the backend's watcher.
+      if (!teamsListening) {
+        teamsListening = true;
+        void listen("team://changed", () => void get().refreshTeams());
+      }
       // Turns the phone starts stream here, so an open chat shows them live.
       if (!remoteListening) {
         remoteListening = true;
@@ -757,6 +780,7 @@ export const useApp = create<State & Actions>()((set, get) => {
             attempt(() => api.sessionsList(p.id)),
             attempt(() => api.commandsList(p.id)),
             attempt(() => api.layoutsGet(p.id)),
+            attempt(() => api.teamsList(p.id)),
           ]),
         ),
       );
@@ -774,6 +798,7 @@ export const useApp = create<State & Actions>()((set, get) => {
         projects,
         sessions: Object.fromEntries(projects.map((p, i) => [p.id, perProject[i][0] ?? []])),
         commands: Object.fromEntries(projects.map((p, i) => [p.id, perProject[i][1] ?? []])),
+        teams: Object.fromEntries(projects.map((p, i) => [p.id, perProject[i][3] ?? []])),
         layouts,
         activeProject: projects[0]?.id ?? null,
         status: Object.fromEntries(accounts.map((a) => [a.id, "unknown" as const])),
@@ -783,6 +808,47 @@ export const useApp = create<State & Actions>()((set, get) => {
       for (const l of Object.values(layouts))
         for (const p of l.panes) if (p?.kind === "session") void loadHistory(p.id);
       await Promise.all(accounts.map((a) => get().refreshAccount(a.id)));
+    },
+
+    async refreshTeams() {
+      const projects = get().projects;
+      const lists = await Promise.all(projects.map((p) => attempt(() => api.teamsList(p.id))));
+      set((s) => ({
+        teams: {
+          ...s.teams,
+          ...Object.fromEntries(
+            projects.flatMap((p, i) => (lists[i] ? [[p.id, lists[i]] as const] : [])),
+          ),
+        },
+      }));
+    },
+
+    async createTeam(newTeam) {
+      const team = await attempt(() => api.teamCreate(newTeam));
+      if (!team) return false;
+      await Promise.all([refreshSessions(team.projectId), get().refreshTeams()]);
+      get().openTeam(team);
+      return true;
+    },
+
+    openTeam(team) {
+      const panes: PaneContent[] = ["planner", "builder", "reviewer"].map((role) => {
+        const id = team.agents.find((a) => a.role === role)?.sessionId;
+        return id ? { kind: "session", id, view: "chat" } : null;
+      });
+      set({ activeProject: team.projectId });
+      setLayout(team.projectId, () => ({ kind: "three", panes, focus: 0 }));
+      for (const p of panes) if (p?.kind === "session") void loadHistory(p.id);
+    },
+
+    async sendHandOver(id, to, text) {
+      await attempt(() => api.teamSendHandover(id, to ?? null, text ?? null));
+      await get().refreshTeams();
+    },
+
+    async dismissHandOver(id) {
+      await attempt(() => api.teamDismissHandover(id));
+      await get().refreshTeams();
     },
 
     async openAt(sessionId, seq) {
@@ -1232,7 +1298,8 @@ export const useApp = create<State & Actions>()((set, get) => {
       await Promise.all(sharers.map((x) => terminals.kill(`ide:${x.id}`)));
       const done = await attempt(() => api.sessionsDeleteWorktree(sessionId).then(() => true));
       if (!done || !session) return;
-      await refreshSessions(session.projectId);
+      // A team ends with its worktree.
+      await Promise.all([refreshSessions(session.projectId), get().refreshTeams()]);
       await Promise.all(sharers.map((x) => get().refreshGit({ sessionId: x.id })));
     },
 
