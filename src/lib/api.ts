@@ -724,3 +724,52 @@ export const syncMerge = (picks: MergePair[]) => call<void>("sync_merge", { pick
 
 /** A role in a team's built-in template. */
 export type TeamRole = "planner" | "builder" | "reviewer";
+
+/** Work waiting to go from one team agent to the next. */
+export type HandOver = {
+  id: string;
+  from: TeamRole;
+  to: TeamRole;
+  text: string;
+  /** The Builder's: the worktree's diff is added when it is sent. */
+  withDiff: boolean;
+  createdAt: number;
+};
+
+/** A team of three agents working in one worktree. */
+export type Team = {
+  id: string;
+  projectId: string;
+  name: string;
+  auto: boolean;
+  maxRounds: number;
+  /** Builder → Reviewer hand-overs sent so far. */
+  reviews: number;
+  createdAt: number;
+  agents: { role: TeamRole; sessionId: string }[];
+  handovers: HandOver[];
+};
+
+/** What New team submits. */
+export type NewTeam = {
+  projectId: string;
+  name: string;
+  agents: {
+    role: TeamRole;
+    accountId: string;
+    client: ClientKind;
+    permissionMode: string | null;
+  }[];
+  auto: boolean;
+  maxRounds: number;
+};
+
+/** A project's active teams. */
+export const teamsList = (projectId: string) => call<Team[]>("teams_list", { projectId });
+/** Creates a team: its worktree and three sessions. */
+export const teamCreate = (newTeam: NewTeam) => call<Team>("team_create", { new: newTeam });
+/** Sends a pending hand-over, optionally to another agent or with edited text. */
+export const teamSendHandover = (id: string, to: TeamRole | null, text: string | null) =>
+  call<void>("team_send_handover", { id, to, text });
+/** Drops a pending hand-over. */
+export const teamDismissHandover = (id: string) => call<void>("team_dismiss_handover", { id });

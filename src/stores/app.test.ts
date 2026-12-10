@@ -60,6 +60,10 @@ const NAMES = [
   "conflictResolve",
   "conflictRestart",
   "conflictMarkResolved",
+  "teamsList",
+  "teamCreate",
+  "teamSendHandover",
+  "teamDismissHandover",
 ];
 vi.mock("../lib/api", () =>
   Object.fromEntries(
@@ -1073,4 +1077,47 @@ test("session events from the phone land in that session's chat", async () => {
     type: "user_message",
     text: "from the phone",
   });
+});
+
+/** A team of sessions t1–t3 in project p1. */
+const team = {
+  id: "team1",
+  projectId: "p1",
+  name: "Voice input",
+  auto: false,
+  maxRounds: 3,
+  reviews: 0,
+  createdAt: 1,
+  agents: [
+    { role: "planner" as const, sessionId: "t1" },
+    { role: "builder" as const, sessionId: "t2" },
+    { role: "reviewer" as const, sessionId: "t3" },
+  ],
+  handovers: [],
+};
+
+test("a new team opens its three agents side by side, the Planner focused", async () => {
+  await useApp.getState().load();
+  impl.teamCreate = () => team;
+  impl.teamsList = () => [team];
+  const made = await useApp.getState().createTeam({
+    projectId: "p1",
+    name: "Voice input",
+    agents: [],
+    auto: false,
+    maxRounds: 3,
+  });
+  expect(made).toBe(true);
+  const l = useApp.getState().layouts["p1"];
+  expect(l.kind).toBe("three");
+  expect(l.panes).toEqual(["t1", "t2", "t3"].map((id) => ({ kind: "session", id, view: "chat" })));
+  expect(l.focus).toBe(0);
+  expect(useApp.getState().teams["p1"]).toEqual([team]);
+});
+
+test("a team change from the backend reloads the teams", async () => {
+  await useApp.getState().load();
+  impl.teamsList = () => [{ ...team, reviews: 1 }];
+  listeners.get("team://changed")?.({ payload: null });
+  await vi.waitFor(() => expect(useApp.getState().teams["p1"]?.[0]?.reviews).toBe(1));
 });

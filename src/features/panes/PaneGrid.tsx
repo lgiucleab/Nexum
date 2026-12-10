@@ -13,7 +13,12 @@ import { PanelToggle } from "../changes/RightPanel";
 import { LayoutSwitch } from "./LayoutSwitch";
 import { Pane } from "./Pane";
 
-const COLUMNS = { single: "grid-cols-1", two: "grid-cols-2", grid: "grid-cols-2 grid-rows-2" };
+const COLUMNS = {
+  single: "grid-cols-1",
+  two: "grid-cols-2",
+  three: "grid-cols-3",
+  grid: "grid-cols-2 grid-rows-2",
+};
 
 /** The pane grid. */
 export function PaneGrid() {
