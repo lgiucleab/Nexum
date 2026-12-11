@@ -228,6 +228,19 @@ pub async fn delete_account(p: &SyncParts) -> Result<(), SyncError> {
     }
 }
 
+/// Ties this device's sync keys to the account signing in (`sub`; `None`
+/// from older servers skips the check). Keys of another or an unknown account
+/// are dropped first, so they never encrypt into this one. Runs before the
+/// new tokens are stored (`AppAuth::exchange`).
+pub fn bind_signed_in(p: &SyncParts, sub: Option<&str>) -> Result<(), SyncError> {
+    let Some(sub) = sub else { return Ok(()) };
+    if bind_account(&p.db, sub)? {
+        p.devices.forget()?;
+        bind_account(&p.db, sub)?;
+    }
+    Ok(())
+}
+
 /// Passes `r` on; when the server says the account was deleted, forgets it
 /// here first, so the frontend's next status read shows signed out.
 async fn checked<T>(p: &SyncParts, r: Result<T, SyncError>) -> Result<T, ApiError> {
@@ -288,23 +301,20 @@ pub async fn sync_sign_in(
     );
     let (cb, answer) = waited?;
     // The browser's page waits for this verdict; a failure anywhere says "refused".
+    let p = parts(&state)?;
     let exchanged = match cb.code_for(&st) {
-        Ok(code) => auth.exchange(&code, &verifier, addr.port()).await,
+        Ok(code) => {
+            auth.exchange(&code, &verifier, addr.port(), |sub| bind_signed_in(p, sub))
+                .await
+        }
         Err(e) => Err(e),
     };
     let _ = answer.send(exchanged.is_ok());
     exchanged?;
-    let p = parts(&state)?;
-    let id = auth.identity().await?;
-    // Keys set up under another account must never encrypt into this one.
-    // Tokens without an account id (older servers) skip the check.
-    if let Some(sub) = id.as_ref().and_then(|i| i.sub.as_deref())
-        && bind_account(&p.db, sub)?
-    {
-        p.devices.forget()?;
-    }
     // Best effort: a picture that can't be fetched never fails sign-in.
-    if let Some(url) = id.and_then(|i| i.picture) {
+    if let Ok(Some(id)) = auth.identity().await
+        && let Some(url) = id.picture
+    {
         match crate::profile::fetch_picture(&url).await {
             Ok(bytes) => {
                 let _ = crate::profile::store_synced(&state.ready()?.data_dir, &bytes);

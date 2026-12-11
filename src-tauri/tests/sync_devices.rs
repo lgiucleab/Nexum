@@ -12,7 +12,9 @@ use async_trait::async_trait;
 use nexum_lib::projects;
 use nexum_lib::storage::Db;
 use nexum_lib::sync::auth::AppAuth;
-use nexum_lib::sync::commands::{SyncParts, delete_account, forget_account_locally};
+use nexum_lib::sync::commands::{
+    SyncParts, bind_signed_in, delete_account, forget_account_locally,
+};
 use nexum_lib::sync::crypto::{
     DevicePublic, KemKeyPair, PairingNonce, SignKeyPair, SignPublic, commitment,
 };
@@ -63,7 +65,21 @@ fn node(server: &Arc<FakeServer>) -> Node {
 
 /// The first device, set up and confirmed. Returns it and the recovery key text.
 async fn first(server: &Arc<FakeServer>) -> (Node, String) {
+    set_up(node(server)).await
+}
+
+/// The first device, signed in to account `sub` (bound) before its setup.
+async fn first_bound(server: &Arc<FakeServer>, sub: &str) -> Node {
     let a = node(server);
+    assert!(
+        !bind_account(&a.db, sub).unwrap(),
+        "no keys yet: just binds"
+    );
+    set_up(a).await.0
+}
+
+/// Sets up `a` as the first device and confirms the recovery key.
+async fn set_up(a: Node) -> (Node, String) {
     let text = a.devices.setup().await.unwrap();
     let last = text.rsplit('-').next().unwrap().to_lowercase();
     a.devices.setup_confirm(&last).unwrap();
@@ -510,11 +526,7 @@ fn bound_account(db: &Db) -> Option<String> {
 #[tokio::test]
 async fn new_account_drops_old_keys() {
     let server = FakeServer::new();
-    let (a, _) = first(&server).await;
-    assert!(
-        !bind_account(&a.db, "a").unwrap(),
-        "first bind just stores it"
-    );
+    let a = first_bound(&server, "a").await;
     assert!(!bind_account(&a.db, "a").unwrap());
     add_project(&a.db, "queued");
 
@@ -532,9 +544,8 @@ async fn new_account_drops_old_keys() {
 #[tokio::test]
 async fn account_deleted_forgets_locally() {
     let server = FakeServer::new();
-    let (a, _) = first(&server).await;
+    let a = first_bound(&server, "u").await;
     store_sign_in(&a.db, "u");
-    bind_account(&a.db, "u").unwrap();
     let name = add_project(&a.db, "kept");
     let parts = parts_for(&a, Arc::new(server.user("u")));
 
@@ -554,9 +565,8 @@ async fn account_deleted_forgets_locally() {
 #[tokio::test]
 async fn delete_account_failure_changes_nothing() {
     let server = FakeServer::new();
-    let (a, _) = first(&server).await;
+    let a = first_bound(&server, "u").await;
     store_sign_in(&a.db, "u");
-    bind_account(&a.db, "u").unwrap();
     let flaky = Arc::new(Flaky {
         inner: server.user("u"),
         mode: AtomicU8::new(SERVER_ERROR),
@@ -582,4 +592,39 @@ async fn delete_account_failure_changes_nothing() {
         server.user("u").trust_get().await,
         Err(SyncError::AccountDeleted)
     ));
+}
+
+#[tokio::test]
+async fn no_keys_no_binding_just_binds() {
+    let a = node(&FakeServer::new());
+    assert!(!bind_account(&a.db, "a").unwrap());
+    assert_eq!(bound_account(&a.db).as_deref(), Some("a"));
+    // Without keys there is nothing to protect: another account just rebinds.
+    assert!(!bind_account(&a.db, "b").unwrap());
+    assert_eq!(bound_account(&a.db).as_deref(), Some("b"));
+}
+
+/// Keys from before account binding existed belong to an unknown account:
+/// sign-in must drop them, even for the same account.
+#[tokio::test]
+async fn unbound_keys_are_dropped_on_sign_in() {
+    let server = FakeServer::new();
+    let (a, _) = first(&server).await;
+    add_project(&a.db, "queued");
+    assert!(
+        bind_account(&a.db, "u").unwrap(),
+        "unbound keys: must forget"
+    );
+    assert_eq!(
+        bound_account(&a.db),
+        None,
+        "nothing stored until the keys are gone"
+    );
+    let parts = parts_for(&a, Arc::new(server.user("u")));
+    bind_signed_in(&parts, Some("u")).unwrap();
+    assert!(!has_keys(&a.db, &server));
+    assert_eq!(bound_account(&a.db).as_deref(), Some("u"));
+    // Old stores without an account id skip the check entirely.
+    bind_signed_in(&parts, None).unwrap();
+    assert_eq!(bound_account(&a.db).as_deref(), Some("u"));
 }

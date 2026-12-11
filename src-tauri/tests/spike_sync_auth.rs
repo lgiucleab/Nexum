@@ -92,7 +92,9 @@ async fn spike_sync_auth() {
     );
     let (cb, answer) = rx.await.expect("callback");
     let code = cb.code_for(&state).unwrap();
-    auth.exchange(&code, &verifier, addr.port()).await.unwrap();
+    auth.exchange(&code, &verifier, addr.port(), |_| Ok(()))
+        .await
+        .unwrap();
     let _ = answer.send(true);
     println!("signed in: {}", auth.status().await.unwrap().signed_in);
 

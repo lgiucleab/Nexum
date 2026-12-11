@@ -163,7 +163,9 @@ async fn signed_in(
     let base = fake_provider(state.clone()).await;
     let (d, db) = db();
     let auth = AppAuth::new(config(&base), db.clone()).unwrap();
-    auth.exchange("good", "verifier", 1234).await.unwrap();
+    auth.exchange("good", "verifier", 1234, |_| Ok(()))
+        .await
+        .unwrap();
     (d, db, auth, state)
 }
 
@@ -495,4 +497,39 @@ async fn status_without_server_is_local() {
     assert!(s.auth.signed_in);
     assert!(!s.device_ready);
     assert_eq!(s.account_has_data, None);
+}
+
+/// The account check runs with the new account id before the new tokens are
+/// stored or readable, so no sync cycle can pair them with the old keys; a
+/// failed check leaves the user signed out.
+#[tokio::test]
+async fn bind_runs_before_tokens_are_visible() {
+    let state = Arc::new(Mutex::new(Provider {
+        first_expires_in: 3600,
+        ..Default::default()
+    }));
+    let base = fake_provider(state).await;
+    let (_d, db) = db();
+    let auth = AppAuth::new(config(&base), db.clone()).unwrap();
+
+    let failed = auth
+        .exchange("good", "verifier", 1234, |sub| {
+            assert_eq!(sub, Some("user-1"));
+            assert!(secret_get(&db, "session_tokens").unwrap().is_none());
+            Err(SyncError::Invalid("check failed".into()))
+        })
+        .await;
+    assert!(failed.is_err());
+    assert!(!auth.status().await.unwrap().signed_in);
+    assert!(secret_get(&db, "session_tokens").unwrap().is_none());
+
+    let mut ran = false;
+    auth.exchange("good", "verifier", 1234, |_| {
+        ran = true;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    assert!(ran);
+    assert!(auth.status().await.unwrap().signed_in);
 }

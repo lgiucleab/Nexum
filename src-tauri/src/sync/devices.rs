@@ -808,9 +808,10 @@ impl Devices {
 }
 
 /// Ties this device's sync keys to Nexum account `sub` (`sync_state` key
-/// `account`). Returns `true` when another account was stored: the caller
-/// must then `forget` the keys, so they never encrypt into the new account.
-/// The first bind only stores `sub`.
+/// `account`). Returns `true`, storing nothing, when this device holds keys
+/// of another or an unknown account (keys from before binding existed): the
+/// caller must `forget` them, so they never encrypt into this account, then
+/// bind again. Without keys it just stores `sub`.
 pub fn bind_account(db: &Db, sub: &str) -> Result<bool, SyncError> {
     Ok(db.tx(|c| {
         use rusqlite::OptionalExtension;
@@ -821,10 +822,25 @@ pub fn bind_account(db: &Db, sub: &str) -> Result<bool, SyncError> {
                 |r| r.get(0),
             )
             .optional()?;
+        if old.as_deref() == Some(sub) {
+            return Ok(false);
+        }
+        let mut has_keys = false;
+        for name in KEY_ROWS {
+            has_keys |= c
+                .query_row("SELECT 1 FROM sync_secrets WHERE name = ?1", [name], |_| {
+                    Ok(())
+                })
+                .optional()?
+                .is_some();
+        }
+        if has_keys {
+            return Ok(true);
+        }
         c.execute(
             "INSERT OR REPLACE INTO sync_state (key, value) VALUES ('account', ?1)",
             [sub],
         )?;
-        Ok(old.is_some_and(|o| o != sub))
+        Ok(false)
     })?)
 }

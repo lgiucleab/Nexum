@@ -442,8 +442,18 @@ impl AppAuth {
     }
 
     /// Trades the callback's `code` for tokens (redirect on `port`), reads the
-    /// user's email, and stores them: the user is signed in.
-    pub async fn exchange(&self, code: &str, verifier: &str, port: u16) -> Result<(), SyncError> {
+    /// user's email, and stores them: the user is signed in. `before_save`
+    /// gets the account id (`None` from older servers) under the token lock,
+    /// before the tokens are stored or readable: a sync cycle can't pair the
+    /// new account's token with keys the check is about to drop. If it fails,
+    /// nothing is stored.
+    pub async fn exchange(
+        &self,
+        code: &str,
+        verifier: &str,
+        port: u16,
+        before_save: impl FnOnce(Option<&str>) -> Result<(), SyncError>,
+    ) -> Result<(), SyncError> {
         let redirect = redirect_uri(port);
         let tokens = self
             .token_call(
@@ -460,6 +470,7 @@ impl AppAuth {
             .await?
             .ok_or_else(|| SyncError::SignInFailed("code refused".into()))?;
         let mut cache = self.cache.lock().await;
+        before_save(tokens.sub.as_deref())?;
         self.save(&tokens)?;
         *cache = Some(tokens);
         Ok(())
