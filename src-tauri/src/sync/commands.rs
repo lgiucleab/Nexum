@@ -7,12 +7,13 @@ use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use uuid::Uuid;
 
 use super::SyncError;
 use super::auth::{
-    AppAuth, AuthStatus, REDIRECT_PORTS, ResultTexts, listen_once, pkce, random_state, sign_in_url,
+    AppAuth, AuthStatus, Provider, REDIRECT_PORTS, ResultTexts, await_callback, listen_once, pkce,
+    random_state, sign_in_url,
 };
 use super::devices::{DeviceInfo, Devices, JoinState, Pending};
 use super::engine::{Engine, KeyHandle, Signal, SyncSink, Warning};
@@ -32,6 +33,8 @@ pub struct SyncParts {
     signals: mpsc::Sender<Signal>,
     /// Taken by `start`.
     receiver: Mutex<Option<mpsc::Receiver<Signal>>>,
+    /// Cancels the sign-in that is waiting for the browser, if any.
+    sign_in_cancel: Mutex<Option<oneshot::Sender<()>>>,
 }
 
 impl SyncParts {
@@ -53,6 +56,7 @@ impl SyncParts {
             keys,
             signals,
             receiver: Mutex::new(Some(receiver)),
+            sign_in_cancel: Mutex::new(None),
         })
     }
 
@@ -171,11 +175,12 @@ fn devices(state: &State<'_, AppState>) -> Result<Arc<Devices>, ApiError> {
 /// Signs in through the system browser and waits for the redirect (up to
 /// 10 minutes). The four texts are the translated result pages the browser
 /// lands on; the page waits for the token exchange, then shows approved or
-/// refused.
+/// refused. `provider` skips the login page's chooser.
 #[tauri::command]
 pub async fn sync_sign_in(
     app: AppHandle,
     state: State<'_, AppState>,
+    provider: Option<Provider>,
     approved_text: String,
     close_text: String,
     refused_text: String,
@@ -194,14 +199,25 @@ pub async fn sync_sign_in(
         },
     )
     .await?;
-    let url = sign_in_url(auth.config(), &challenge, &st, addr.port());
-    app.opener()
-        .open_url(url.as_str(), None::<&str>)
-        .map_err(|e| SyncError::SignInFailed(e.to_string()))?;
-    // The listener drops the sender when it times out.
-    let (cb, answer) = rx
-        .await
-        .map_err(|_| SyncError::SignInFailed("timed out".into()))?;
+    let url = sign_in_url(auth.config(), &challenge, &st, addr.port(), provider);
+    // A newer sign-in replaces the stored sender; the old one is dropped,
+    // which `await_callback` does not treat as a cancel.
+    let (cancel_tx, cancel_rx) = oneshot::channel();
+    *parts(&state)?
+        .sign_in_cancel
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = Some(cancel_tx);
+    let waited = match app.opener().open_url(url.as_str(), None::<&str>) {
+        Ok(()) => await_callback(rx, cancel_rx).await,
+        Err(e) => Err(SyncError::SignInFailed(e.to_string())),
+    };
+    // Finished either way: nothing left to cancel.
+    parts(&state)?
+        .sign_in_cancel
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
+    let (cb, answer) = waited?;
     // The browser's page waits for this verdict; a failure anywhere says "refused".
     let exchanged = match cb.code_for(&st) {
         Ok(code) => auth.exchange(&code, &verifier, addr.port()).await,
@@ -222,6 +238,21 @@ pub async fn sync_sign_in(
     }
     parts(&state)?.signal(Signal::Start);
     sync_status(state).await
+}
+
+/// Cancels the sign-in that is waiting for the browser. Does nothing when
+/// none is.
+#[tauri::command]
+pub fn sync_sign_in_cancel(state: State<'_, AppState>) -> Result<(), ApiError> {
+    let tx = parts(&state)?
+        .sign_in_cancel
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
+    if let Some(tx) = tx {
+        let _ = tx.send(());
+    }
+    Ok(())
 }
 
 /// Signs out of the Nexum account. Local data and device keys stay.

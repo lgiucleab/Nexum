@@ -74,6 +74,9 @@ pub enum SyncError {
     /// the code was refused.
     #[error("sign-in failed: {0}")]
     SignInFailed(String),
+    /// The user cancelled the sign-in from the app.
+    #[error("sign-in was cancelled")]
+    Cancelled,
     /// The typed recovery key (or its last group) is not this account's.
     #[error("wrong recovery key")]
     WrongRecoveryKey,
@@ -94,6 +97,7 @@ impl SyncError {
             Self::Untrusted => "sync.untrusted",
             Self::NotConfigured => "sync.disabled",
             Self::SignInFailed(_) => "sync.sign_in_failed",
+            Self::Cancelled => "sync.cancelled",
             Self::WrongRecoveryKey => "sync.wrong_recovery_key",
             Self::CodeMismatch => "sync.code_mismatch",
             Self::Invalid(_) | Self::Missing(_) | Self::Server(_) | Self::Conflict(_) => {

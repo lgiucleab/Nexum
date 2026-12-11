@@ -10,7 +10,10 @@ use std::time::Duration;
 use nexum_lib::projects;
 use nexum_lib::storage::Db;
 use nexum_lib::sync::SyncError;
-use nexum_lib::sync::auth::{AppAuth, ResultTexts, listen_once, pkce, sign_in_url};
+use nexum_lib::sync::auth::{
+    AppAuth, Provider as SignInProvider, ResultTexts, await_callback, listen_once, pkce,
+    sign_in_url,
+};
 use nexum_lib::sync::transport::{SyncConfig, TokenSource};
 use nexum_lib::sync::{secret_get, secret_put};
 use serde_json::{Value, json};
@@ -248,7 +251,13 @@ fn sign_in_url_carries_pkce_resource_and_loopback_redirect() {
     let (verifier, challenge) = pkce();
     assert!(verifier.len() >= 43, "RFC 7636 minimum");
     assert_ne!(verifier, challenge);
-    let url = sign_in_url(&config("https://sync.example.com/"), &challenge, "st", 4321);
+    let url = sign_in_url(
+        &config("https://sync.example.com/"),
+        &challenge,
+        "st",
+        4321,
+        None,
+    );
     let q: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
     assert_eq!(url.host_str(), Some("sync.example.com"));
     assert_eq!(url.path(), "/api/auth/oauth2/authorize");
@@ -382,4 +391,58 @@ async fn sign_out_clears_tokens_and_keeps_local_data() {
         secret_get(&db, "device_keys").unwrap().as_deref(),
         Some(&b"k"[..])
     );
+}
+
+#[test]
+fn sign_in_url_with_provider_adds_hint_and_prompt_login() {
+    let url = sign_in_url(
+        &config("https://sync.example.com/"),
+        "c",
+        "st",
+        4321,
+        Some(SignInProvider::Github),
+    );
+    let q: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+    assert_eq!(q["provider"], "github");
+    assert_eq!(q["prompt"], "login");
+}
+
+#[test]
+fn sign_in_url_without_provider_has_neither() {
+    let url = sign_in_url(&config("https://sync.example.com/"), "c", "st", 4321, None);
+    let q: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+    assert!(!q.contains_key("provider") && !q.contains_key("prompt"));
+}
+
+#[tokio::test]
+async fn cancelled_sign_in_ignores_late_code() {
+    let (addr, rx) = listen_once(0..=0, texts("ok")).await.unwrap();
+    let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel();
+    cancel_tx.send(()).unwrap();
+    let r = await_callback(rx, cancel_rx).await;
+    assert!(matches!(r, Err(SyncError::Cancelled)));
+    // The receiver is gone: a late callback is never approved. Give the
+    // listener task a moment to notice, then the connect fails or the socket
+    // closes without the approved page.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    if let Ok(mut sock) = tokio::net::TcpStream::connect(addr).await {
+        let _ = sock
+            .write_all(b"GET /callback?code=late&state=s1 HTTP/1.1\r\nhost: x\r\n\r\n")
+            .await;
+        let mut out = String::new();
+        let _ = tokio::time::timeout(Duration::from_secs(2), sock.read_to_string(&mut out)).await;
+        assert!(!out.contains("Signed in"), "{out}");
+    }
+}
+
+#[tokio::test]
+async fn dropped_cancel_sender_is_not_a_cancel() {
+    let (addr, rx) = listen_once(0..=0, texts("ok")).await.unwrap();
+    let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel::<()>();
+    drop(cancel_tx);
+    let page = tokio::spawn(hit(addr, "/callback?code=good&state=s1"));
+    let (cb, answer) = await_callback(rx, cancel_rx).await.unwrap();
+    assert_eq!(cb.code_for("s1").unwrap(), "good");
+    answer.send(true).unwrap();
+    page.await.unwrap();
 }

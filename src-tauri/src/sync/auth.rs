@@ -76,8 +76,34 @@ fn endpoint(cfg: &SyncConfig, name: &str) -> String {
     format!("{}/api/auth/oauth2/{name}", cfg.base())
 }
 
-/// The browser URL that starts sign-in.
-pub fn sign_in_url(cfg: &SyncConfig, challenge: &str, state: &str, port: u16) -> Url {
+/// The identity provider the user picked in the app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Provider {
+    Github,
+    Google,
+}
+
+impl Provider {
+    /// The value the login page's `provider` query takes.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Github => "github",
+            Self::Google => "google",
+        }
+    }
+}
+
+/// The browser URL that starts sign-in. With a `provider` the login page
+/// skips its chooser, and `prompt=login` makes the provider ask for the
+/// account again instead of reusing the browser's session.
+pub fn sign_in_url(
+    cfg: &SyncConfig,
+    challenge: &str,
+    state: &str,
+    port: u16,
+    provider: Option<Provider>,
+) -> Url {
     let mut url = Url::parse(&endpoint(cfg, "authorize")).expect("sync URL is a URL");
     url.query_pairs_mut()
         .append_pair("response_type", "code")
@@ -89,7 +115,31 @@ pub fn sign_in_url(cfg: &SyncConfig, challenge: &str, state: &str, port: u16) ->
         .append_pair("state", state)
         .append_pair("code_challenge", challenge)
         .append_pair("code_challenge_method", "S256");
+    if let Some(p) = provider {
+        url.query_pairs_mut()
+            .append_pair("provider", p.as_str())
+            .append_pair("prompt", "login");
+    }
     url
+}
+
+/// Waits for the browser callback, or for an explicit cancel. A dropped
+/// cancel sender is not a cancel (a newer sign-in replaced it). On cancel
+/// `rx` is dropped, which stops the loopback listener.
+pub async fn await_callback(
+    rx: oneshot::Receiver<(Callback, oneshot::Sender<bool>)>,
+    cancel: oneshot::Receiver<()>,
+) -> Result<(Callback, oneshot::Sender<bool>), SyncError> {
+    let cancelled = async {
+        if cancel.await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    };
+    tokio::select! {
+        // The listener drops the sender when it times out.
+        r = rx => r.map_err(|_| SyncError::SignInFailed("timed out".into())),
+        () = cancelled => Err(SyncError::Cancelled),
+    }
 }
 
 /// The query of the redirect the browser sent back.
@@ -171,17 +221,24 @@ pub async fn listen_once(
     }
     let listener = listener.ok_or_else(|| SyncError::SignInFailed("no free port".into()))?;
     let addr = listener.local_addr()?;
-    let (tx, rx) = oneshot::channel();
+    let (mut tx, rx) = oneshot::channel();
     tokio::spawn(async move {
         let first = tokio::time::timeout(SIGN_IN_TIMEOUT, async {
             loop {
-                if let Some(hit) = accept_callback(&listener).await {
+                // Stop (freeing the port) as soon as the app stops waiting.
+                let hit = tokio::select! {
+                    h = accept_callback(&listener) => h,
+                    () = tx.closed() => return None,
+                };
+                if hit.is_some() {
                     return hit;
                 }
             }
         })
         .await;
-        let Ok((mut sock, cb)) = first else { return };
+        let Ok(Some((mut sock, cb))) = first else {
+            return;
+        };
         let (answer_tx, answer_rx) = oneshot::channel();
         if tx.send((cb, answer_tx)).is_err() {
             return;

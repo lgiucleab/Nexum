@@ -161,6 +161,7 @@ pub const ERROR_CODES: &[&str] = &[
     "sync.removed",
     "sync.server",
     "sync.sign_in_failed",
+    "sync.cancelled",
     "sync.wrong_recovery_key",
     "sync.code_mismatch",
     "command.bad_icon",
