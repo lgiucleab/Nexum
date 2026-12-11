@@ -2,7 +2,7 @@
  * Tooltip primitive in Nexum's colors, following shadcn/ui's tooltip (Radix
  * underneath). `Tip` is the one-line form used across the app.
  */
-import * as T from "@radix-ui/react-tooltip";
+import { Tooltip as T } from "radix-ui";
 import type { ReactNode } from "react";
 
 /** Wraps the app once so tooltips share their open delay. */

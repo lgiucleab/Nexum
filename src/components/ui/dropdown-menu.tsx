@@ -2,7 +2,7 @@
  * Dropdown menu primitive in Nexum's colors, following shadcn/ui's dropdown
  * menu (Radix underneath, for keyboard navigation and positioning).
  */
-import * as M from "@radix-ui/react-dropdown-menu";
+import { DropdownMenu as M } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn";
 

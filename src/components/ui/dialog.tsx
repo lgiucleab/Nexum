@@ -2,7 +2,7 @@
  * Dialog primitive in Nexum's colors, following shadcn/ui's dialog (Radix
  * underneath, for focus trapping, Escape and screen-reader roles).
  */
-import * as D from "@radix-ui/react-dialog";
+import { Dialog as D } from "radix-ui";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
