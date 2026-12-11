@@ -681,6 +681,7 @@ mod tests {
             let page = result_page(approved, &texts());
             assert!(!page.contains("http://") && !page.contains("https://"));
             assert!(!page.contains("<script"));
+            assert!(!page.contains("{{"), "every placeholder is filled");
         }
     }
 }
