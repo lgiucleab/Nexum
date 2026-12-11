@@ -123,6 +123,15 @@ pub fn sign_in_url(
     url
 }
 
+/// Empties `slot` only if its sender's receiver is gone, i.e. it belongs to the
+/// sign-in that just finished. A newer sign-in's sender (still listened to)
+/// stays, so Cancel keeps working for it.
+pub fn clear_if_closed(slot: &mut Option<oneshot::Sender<()>>) {
+    if slot.as_ref().is_some_and(|tx| tx.is_closed()) {
+        *slot = None;
+    }
+}
+
 /// Waits for the browser callback, or for an explicit cancel. A dropped
 /// cancel sender is not a cancel (a newer sign-in replaced it). On cancel
 /// `rx` is dropped, which stops the loopback listener.

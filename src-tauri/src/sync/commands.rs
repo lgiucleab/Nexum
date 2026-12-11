@@ -12,8 +12,8 @@ use uuid::Uuid;
 
 use super::SyncError;
 use super::auth::{
-    AppAuth, AuthStatus, Provider, REDIRECT_PORTS, ResultTexts, await_callback, listen_once, pkce,
-    random_state, sign_in_url,
+    AppAuth, AuthStatus, Provider, REDIRECT_PORTS, ResultTexts, await_callback, clear_if_closed,
+    listen_once, pkce, random_state, sign_in_url,
 };
 use super::devices::{DeviceInfo, Devices, JoinState, Pending};
 use super::engine::{Engine, KeyHandle, Signal, SyncSink, Warning};
@@ -211,12 +211,14 @@ pub async fn sync_sign_in(
         Ok(()) => await_callback(rx, cancel_rx).await,
         Err(e) => Err(SyncError::SignInFailed(e.to_string())),
     };
-    // Finished either way: nothing left to cancel.
-    parts(&state)?
-        .sign_in_cancel
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .take();
+    // Finished either way: clear our own sender only (our receiver is gone by
+    // now); a newer sign-in may have replaced it and must stay cancellable.
+    clear_if_closed(
+        &mut parts(&state)?
+            .sign_in_cancel
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()),
+    );
     let (cb, answer) = waited?;
     // The browser's page waits for this verdict; a failure anywhere says "refused".
     let exchanged = match cb.code_for(&st) {

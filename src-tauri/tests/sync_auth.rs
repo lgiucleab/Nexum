@@ -11,8 +11,8 @@ use nexum_lib::projects;
 use nexum_lib::storage::Db;
 use nexum_lib::sync::SyncError;
 use nexum_lib::sync::auth::{
-    AppAuth, Provider as SignInProvider, ResultTexts, await_callback, listen_once, pkce,
-    sign_in_url,
+    AppAuth, Provider as SignInProvider, ResultTexts, await_callback, clear_if_closed, listen_once,
+    pkce, sign_in_url,
 };
 use nexum_lib::sync::transport::{SyncConfig, TokenSource};
 use nexum_lib::sync::{secret_get, secret_put};
@@ -445,4 +445,22 @@ async fn dropped_cancel_sender_is_not_a_cancel() {
     assert_eq!(cb.code_for("s1").unwrap(), "good");
     answer.send(true).unwrap();
     page.await.unwrap();
+}
+
+#[test]
+fn finished_sign_in_clears_only_its_own_cancel() {
+    // A's receiver is gone (A finished); B replaced A's sender in the slot.
+    let (a_tx, a_rx) = tokio::sync::oneshot::channel::<()>();
+    let (b_tx, _b_rx) = tokio::sync::oneshot::channel::<()>();
+    drop(a_tx);
+    drop(a_rx);
+    let mut slot = Some(b_tx);
+    clear_if_closed(&mut slot);
+    assert!(slot.is_some(), "B's sender must survive A finishing");
+    // B finishes too: its receiver is dropped, so the slot is cleared.
+    let (c_tx, c_rx) = tokio::sync::oneshot::channel::<()>();
+    drop(c_rx);
+    let mut slot = Some(c_tx);
+    clear_if_closed(&mut slot);
+    assert!(slot.is_none());
 }
