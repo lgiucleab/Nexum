@@ -220,7 +220,7 @@ test("a file sent from the Files tab is added as @path, only to its own composer
   expect(box.value).toBe('look at @"src/my file.ts" ');
 });
 
-test("an OpenCode account offers its own models and modes, and no effort", async () => {
+test("an OpenCode account offers its own models and modes, and only Standard effort", async () => {
   const opencode: Account = { ...account, client: "open_code" };
   const p = props({
     account: opencode,
@@ -229,7 +229,9 @@ test("an OpenCode account offers its own models and modes, and no effort", async
   });
   render(<Composer {...p} />);
   await userEvent.click(screen.getByRole("button", { name: en.chat.options.defaultModel }));
-  expect(screen.queryByRole("menuitem", { name: /Effort/ })).toBeNull();
+  expect(screen.getByRole("menuitem", { name: /Effort/ })).toHaveTextContent(
+    en.effort.levels.standard,
+  );
   expect(screen.getByRole("menuitem", { name: "big-pickle" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("menuitem", { name: "beam-free" }));
   expect(p.onOptions).toHaveBeenCalledWith({ model: "opencode/beam-free" });

@@ -10,7 +10,7 @@ import { Kbd } from "../../components/Kbd";
 import { PlusIcon, SearchIcon } from "../../components/icons";
 import { messagesSearch, type SavedCommand, type Session, type Team } from "../../lib/api";
 import { modHeld, searchShortcut } from "../../lib/platform";
-import { chatAccounts, focusedContent, useApp } from "../../stores/app";
+import { chatAccounts, focusedContent, noRepo, useApp } from "../../stores/app";
 import { NewTeamDialog } from "../teams/NewTeamDialog";
 import { TeamsSection, teamSessionIds } from "../teams/TeamsSection";
 import { dragContent } from "../panes/drag";
@@ -149,6 +149,7 @@ export function Sidebar() {
   const openTerminal = useApp((s) => s.openTerminal);
   const [adding, setAdding] = useState<string | null>(null);
   const [teaming, setTeaming] = useState<string | null>(null);
+  const teamingNoRepo = useApp((s) => !!teaming && noRepo(s, teaming));
   const teams = useApp((s) => s.teams);
   const createTeam = useApp((s) => s.createTeam);
   const selected = useApp(focusedContent);
@@ -258,6 +259,7 @@ export function Sidebar() {
       {teaming && (
         <NewTeamDialog
           projectId={teaming}
+          noRepo={teamingNoRepo}
           accounts={chatAccounts(accounts)}
           onCreate={createTeam}
           onClose={() => setTeaming(null)}

@@ -1,8 +1,9 @@
 /**
  * One session's chat (or its CLI view), or a new-session draft. Wires the
- * store to the header, transcript and composer.
+ * store to the header, transcript and composer, and Ultracode to the team
+ * the chat belongs to or to the dialog that turns it into one.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as api from "../../lib/api";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -12,6 +13,7 @@ import {
   chatAccounts,
   compareOpen,
   findSession,
+  noRepo,
   useApp,
   worktreeDefault,
 } from "../../stores/app";
@@ -20,11 +22,13 @@ import { ViewSwitch } from "../panes/ViewSwitch";
 import { dueItems } from "../queue/due";
 import { QueuedCard } from "../queue/QueuedCard";
 import { HandOverCard } from "../teams/HandOverCard";
+import { NewTeamDialog } from "../teams/NewTeamDialog";
 import { TerminalView } from "../terminals/TerminalView";
 import { ChatHeader } from "./ChatHeader";
 import { Composer, type Options } from "./Composer";
 import { ChatTranscript } from "./ChatTranscript";
 import { ContinueHere } from "./ContinueHere";
+import { effortStops, effortToCli, stopBefore } from "./effort";
 import { CompareButton, CompareDialog } from "../compare/CompareDialog";
 import { HandedOffNote } from "./HandOff";
 import { switchTargets } from "./switchTargets";
@@ -114,6 +118,9 @@ export function ChatView({ content, compact }: Props) {
   // Option changes on a running session wait here for the user's OK (they stop the reply).
   const [pending, setPending] = useState<Partial<Options> | null>(null);
   const [comparing, setComparing] = useState(false);
+  // Ultracode picked outside a team: the dialog that turns this chat into one.
+  const [teaming, setTeaming] = useState(false);
+  const teamMade = useRef(false);
   const draftProject = content.kind === "draft" ? content.projectId : null;
   const refreshGit = state.refreshGit;
   // The worktree choice depends on the project's git state; read it now.
@@ -153,6 +160,9 @@ export function ChatView({ content, compact }: Props) {
   const options: Options = session
     ? { model: session.model, effort: session.effort, permissionMode: session.permissionMode }
     : { model: draft.model, effort: draft.effort, permissionMode: draft.permissionMode };
+  const onOptions = (p: Partial<Options>) =>
+    running ? setPending(p) : void setOptions(session?.id ?? null, p);
+  const client = account?.client ?? "claude";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -278,7 +288,18 @@ export function ChatView({ content, compact }: Props) {
           }
           handingOff={handingOff}
           onStop={() => session && void stop(session.id)}
-          onOptions={(p) => (running ? setPending(p) : void setOptions(session?.id ?? null, p))}
+          onOptions={onOptions}
+          team={team && { auto: team.auto, setAuto: (on) => void state.setTeamAuto(team.id, on) }}
+          // A draft has no conversation to brief a team with, so Ultracode there is just top effort.
+          onUltracode={
+            session && !team
+              ? () => {
+                  teamMade.current = false;
+                  void refreshGit({ projectId: session.projectId });
+                  setTeaming(true);
+                }
+              : undefined
+          }
           onAccount={(accountId) => void setOptions(null, { accountId })}
           queue={
             session && account?.client === "claude"
@@ -301,6 +322,22 @@ export function ChatView({ content, compact }: Props) {
                 }
               : undefined
           }
+        />
+      )}
+      {teaming && session && account && (
+        <NewTeamDialog
+          projectId={session.projectId}
+          accounts={chatAccounts(accounts)}
+          preset={{ accountId: account.id, client, briefFrom: session.id }}
+          noRepo={noRepo(state, session.projectId)}
+          onCreate={async (newTeam) => (teamMade.current = await state.createTeam(newTeam))}
+          onClose={() => {
+            setTeaming(false);
+            if (teamMade.current) return;
+            // Not made: the slider settles on the stop before Ultracode.
+            const effort = effortToCli(client, stopBefore(effortStops(client)));
+            if (effort !== null) onOptions({ effort });
+          }}
         />
       )}
       {comparing && projectId && (

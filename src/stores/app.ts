@@ -147,6 +147,8 @@ export type Actions = {
   createTeam(newTeam: NewTeam): Promise<boolean>;
   /** Shows a team's three agents side by side, the Planner focused. */
   openTeam(team: Team): void;
+  /** Turns a team's automatic hand-over on or off. */
+  setTeamAuto(teamId: string, auto: boolean): Promise<void>;
   /** Sends a pending hand-over (to another agent / with edited text when given). */
   sendHandOver(id: string, to?: TeamRole, text?: string): Promise<void>;
   /** Drops a pending hand-over. */
@@ -356,6 +358,12 @@ export function anotherActive(state: State, projectId: string, except?: string):
 export function canWorktree(state: State, projectId: string): boolean {
   const st = state.git[`p:${projectId}`];
   return typeof st === "object" && !!st?.hasCommits;
+}
+
+/** Whether the project is known to have no worktree to give (no repository, or no commit yet). */
+export function noRepo(state: State, projectId: string): boolean {
+  const st = state.git[`p:${projectId}`];
+  return st === null || (typeof st === "object" && !st.hasCommits);
 }
 
 /** A new session gets a worktree by default when another one is active and
@@ -839,6 +847,11 @@ export const useApp = create<State & Actions>()((set, get) => {
       set({ activeProject: team.projectId });
       setLayout(team.projectId, () => ({ kind: "three", panes, focus: 0 }));
       for (const p of panes) if (p?.kind === "session") void loadHistory(p.id);
+    },
+
+    async setTeamAuto(teamId, auto) {
+      await attempt(() => api.teamSetAuto(teamId, auto));
+      await get().refreshTeams();
     },
 
     async sendHandOver(id, to, text) {

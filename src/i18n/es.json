@@ -909,7 +909,9 @@
       "noAccounts": "Añade antes una cuenta de Claude Code u OpenCode.",
       "start": "Crear equipo",
       "cancel": "Cancelar",
-      "accountOption": "{{client}} · {{name}}"
+      "accountOption": "{{client}} · {{name}}",
+      "fromChat": "Convertir este chat en un equipo",
+      "needsGit": "Los equipos necesitan un repositorio git"
     },
     "card": {
       "sendTo": "Enviar a {{role}}",

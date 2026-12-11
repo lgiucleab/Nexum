@@ -909,7 +909,9 @@
       "noAccounts": "Add a Claude Code or OpenCode account first.",
       "start": "Start team",
       "cancel": "Cancel",
-      "accountOption": "{{client}} · {{name}}"
+      "accountOption": "{{client}} · {{name}}",
+      "fromChat": "Turn this chat into a team",
+      "needsGit": "Teams need a git repository"
     },
     "card": {
       "sendTo": "Send to {{role}}",

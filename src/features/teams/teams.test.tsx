@@ -129,6 +129,37 @@ test("New team defaults each role's mode, keeps automatic mode off, and submits"
   expect(onClose).toHaveBeenCalled();
 });
 
+test("New team from a chat presets the account, automatic mode and top effort", async () => {
+  const onCreate = vi.fn(async () => true);
+  render(
+    <NewTeamDialog
+      projectId="p1"
+      accounts={[claude, opencode]}
+      preset={{ accountId: "a2", client: "open_code", briefFrom: "s9" }}
+      onCreate={onCreate}
+      onClose={() => {}}
+    />,
+  );
+  expect(screen.getByText(en.teams.new.fromChat)).toBeInTheDocument();
+  expect(screen.getByRole("switch")).toBeChecked();
+  await userEvent.type(screen.getByLabelText(en.teams.new.task), "Voice input");
+  await userEvent.click(screen.getByRole("button", { name: en.teams.new.start }));
+  expect(onCreate).toHaveBeenCalledWith({
+    projectId: "p1",
+    name: "Voice input",
+    agents: [
+      { role: "planner", accountId: "a2", client: "open_code", permissionMode: "plan" },
+      { role: "builder", accountId: "a2", client: "open_code", permissionMode: "build" },
+      { role: "reviewer", accountId: "a2", client: "open_code", permissionMode: "plan" },
+    ],
+    auto: true,
+    maxRounds: 3,
+    // OpenCode takes no effort.
+    effort: null,
+    briefFrom: "s9",
+  });
+});
+
 test("the hand-over card sends, edits, redirects and dismisses", async () => {
   const onSend = vi.fn();
   const onDismiss = vi.fn();

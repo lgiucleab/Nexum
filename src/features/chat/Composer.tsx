@@ -4,7 +4,9 @@
  * and worktree pills (new sessions only) and the clock (send later, when a
  * limit resets) sit left; the model button (model, effort, switching account),
  * the permission mode and the context ring sit right. `@` picks a project file
- * and `/` a command; picking only inserts text.
+ * and `/` a command; picking only inserts text. The effort slider's last stop,
+ * Ultracode, asks to turn the chat into a team, or in a team agent's chat
+ * turns the team's automatic hand-over on.
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -87,6 +89,10 @@ export type ComposerProps = {
   onSwitch?: (accountId: string) => void;
   /** This chat is being handed off: the model button says so. */
   handingOff?: boolean;
+  /** This chat is a team agent: the team's automatic hand-over, which Ultracode stands for. */
+  team?: { auto: boolean; setAuto: (auto: boolean) => void };
+  /** Ultracode picked outside a team: asks to turn the chat into one (nothing changes yet). */
+  onUltracode?: () => void;
 };
 
 /** Model aliases the Claude CLI accepts; null = its default. */
@@ -252,9 +258,9 @@ export function Composer(p: ComposerProps) {
   const choices = <V,>(values: readonly V[], label: (v: V) => string): Choice<V>[] =>
     values.map((value) => ({ value, label: label(value) }));
   const model = opencode ? offered(p.options.model, p.cliOptions?.models) : p.options.model;
-  // OpenCode takes no effort.
-  const stops = opencode ? null : effortStops(client);
-  const level = liveEffort ?? levelFromStored(client, p.options.effort, false);
+  // OpenCode takes no effort, but its slider still has Ultracode.
+  const stops = effortStops(client);
+  const level = liveEffort ?? levelFromStored(client, p.options.effort, p.team?.auto ?? false);
 
   return (
     <div
@@ -404,7 +410,7 @@ export function Composer(p: ComposerProps) {
               ) : (
                 <>
                   {displayModel(model, p.reportedModel)}
-                  {stops && (
+                  {!opencode && (
                     <span className="text-muted-foreground">{t(`effort.levels.${level}`)}</span>
                   )}
                 </>
@@ -419,6 +425,9 @@ export function Composer(p: ComposerProps) {
             onEffortInput={setLiveEffort}
             onEffortCommit={(id) => {
               setLiveEffort(null);
+              const ultracode = id === "ultracode";
+              if (ultracode && p.onUltracode) return p.onUltracode();
+              if (p.team && p.team.auto !== ultracode) p.team.setAuto(ultracode);
               const effort = effortToCli(client, id);
               if (effort !== null) p.onOptions({ effort });
             }}
