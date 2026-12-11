@@ -1,7 +1,7 @@
 /**
  * BlurFade: content fades in from a small blur and offset as it appears.
  * Copied from Magic UI (https://magicui.design/docs/components/blur-fade),
- * MIT licence, Copyright (c) 2023 Dillion Verma. Changed for Nexum: under
+ * MIT licence, Copyright (c) Magic UI. Changed for Nexum: under
  * `prefers-reduced-motion` nothing moves and the content is shown at once.
  */
 import { useRef, type ReactNode } from "react";

@@ -177,7 +177,8 @@
       "lumesec": "lumesec: licencia MIT, Copyright (c) 2026 LumeSec Technologies GmbH. Texto completo en LICENSES/lumesec.txt.",
       "lobe": "Lobe Icons: licencia MIT, para los logotipos de los clientes de IA.",
       "simpleIcons": "Simple Icons: CC0, para las marcas de GitHub y Google.",
-      "magicUi": "Magic UI: licencia MIT, para la animación BlurFade."
+      "magicUi": "Magic UI: licencia MIT, para la animación BlurFade.",
+      "version": "Nexum {{version}}"
     }
   },
   "sidebar": {

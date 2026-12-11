@@ -27,14 +27,14 @@ export function SyncDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="w-[600px]" aria-describedby={undefined}>
         <DialogTitle className="sr-only">{t("sync.title")}</DialogTitle>
-        <SyncSettings />
+        <SyncSettings onClose={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-/** The dialog body for the current state. */
-export function SyncSettings() {
+/** The dialog body for the current state; without `onClose` (on the Settings page) there is no Done. */
+export function SyncSettings({ onClose }: { onClose?: () => void }) {
   const { t } = useTranslation();
   const s = useSync();
   const status = s.status;
@@ -58,7 +58,7 @@ export function SyncSettings() {
   if (s.mergePairs?.length)
     return <MergeScreen pairs={s.mergePairs} busy={s.busy} onMerge={(p) => void s.merge(p)} />;
   if (!status.deviceReady) return status.accountHasData ? <JoinOrRecover /> : <SetupFirst />;
-  return <Synced />;
+  return <Synced onClose={onClose} />;
 }
 
 /** Signed out: what sync is, and Sign in. */
@@ -113,7 +113,7 @@ function SetupFirst() {
 }
 
 /** Synced: account, progress, devices, sign out and delete. */
-function Synced() {
+function Synced({ onClose }: { onClose?: () => void }) {
   const { t } = useTranslation();
   const s = useSync();
   const [wiping, setWiping] = useState(false);
@@ -195,7 +195,7 @@ function Synced() {
         variant="ghost"
         className="self-start"
         onClick={() => {
-          s.setDialogOpen(false);
+          onClose?.();
           useSetup.getState().show();
         }}
       >
@@ -205,9 +205,11 @@ function Synced() {
         <Button type="button" variant="destructive" onClick={() => setWiping(true)}>
           {t("sync.deleteData")}
         </Button>
-        <Button type="button" variant="outline" onClick={() => s.setDialogOpen(false)}>
-          {t("sync.done")}
-        </Button>
+        {onClose && (
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t("sync.done")}
+          </Button>
+        )}
       </div>
     </div>
   );

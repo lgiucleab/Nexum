@@ -13,7 +13,9 @@ vi.mock("../../lib/api", async (orig) => ({
   ...(await orig<object>()),
   profileGet: async () => profile,
   sharedConfigStatus: async () => ({ items: [], targets: [], hooks: [] }),
+  syncMergeCandidates: async () => [{ kind: "project", local: "l", remote: "r", name: "nexum" }],
 }));
+vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "9.8.7" }));
 vi.mock("../terminals/registry", () => ({
   terminals: { subscribe: () => () => {}, isRunning: () => false, attach() {}, detach() {} },
 }));
@@ -26,6 +28,17 @@ const { TooltipProvider } = await import("../../components/ui/tooltip");
 const { Rail } = await import("../accounts/Rail");
 const { SettingsPage } = await import("./SettingsPage");
 const { initials } = await import("./sections/Profile");
+const { useSync, initialSync } = await import("../../stores/sync");
+const { account } = await import("../panes/testing");
+
+const synced = {
+  configured: true,
+  signedIn: true,
+  email: "user@example.com",
+  enabled: true,
+  deviceReady: true,
+  accountHasData: null,
+};
 
 const base: Profile = {
   name: null,
@@ -138,4 +151,50 @@ test("no sign in again link otherwise", async () => {
   page("profile");
   expect(await screen.findByText("Ada")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: en.settings.profile.signInAgain })).toBeNull();
+});
+
+test("sync section refreshes on mount and is seen as open until it unmounts", async () => {
+  const refresh = vi.fn(async () => {});
+  useSync.setState({ ...initialSync, status: synced, refresh });
+  const { unmount } = page("sync");
+  expect(refresh).toHaveBeenCalled();
+  expect(useSync.getState().pageOpen).toBe(true);
+  unmount();
+  expect(useSync.getState().pageOpen).toBe(false);
+});
+
+test("a merge while the sync section is open shows it there, not in a dialog", async () => {
+  useSync.setState({ ...initialSync, status: synced, refresh: async () => {} });
+  page("sync");
+  await act(() => useSync.getState().loadMerge());
+  expect(useSync.getState().mergePairs).toHaveLength(1);
+  expect(useSync.getState().dialogOpen).toBe(false);
+});
+
+test("the sync section has no Done button", () => {
+  useSync.setState({ ...initialSync, status: synced, refresh: async () => {} });
+  page("sync");
+  expect(screen.getByRole("button", { name: en.sync.deleteData })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: en.sync.done })).toBeNull();
+});
+
+test("accounts section lists each account and offers edit and remove", async () => {
+  const removeAccount = vi.fn(async () => {});
+  const other = { ...account, id: "a2", name: "Personal", color: "#22c55e" };
+  useApp.setState({ accounts: [account, other], removeAccount });
+  page("accounts");
+  const list = screen.getByRole("list", { name: en.settings.sections.accounts });
+  const rows = within(list).getAllByRole("listitem");
+  expect(rows).toHaveLength(2);
+  expect(within(rows[0]).getByText(account.name)).toBeInTheDocument();
+  expect(within(rows[1]).getByText("Personal")).toBeInTheDocument();
+  fireEvent.click(within(rows[1]).getByRole("button", { name: en.accounts.remove }));
+  expect(removeAccount).toHaveBeenCalledWith("a2");
+  fireEvent.click(within(rows[0]).getByRole("button", { name: en.accounts.edit }));
+  expect(await screen.findByRole("dialog", { name: en.accounts.editTitle })).toBeInTheDocument();
+});
+
+test("about shows the app version", async () => {
+  page("about");
+  expect(await screen.findByText(/9\.8\.7/)).toBeInTheDocument();
 });

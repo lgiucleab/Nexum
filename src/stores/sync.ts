@@ -26,6 +26,8 @@ const POLL_MS = 5000;
 /** The sync store's data. */
 export type SyncState = {
   dialogOpen: boolean;
+  /** Settings → Sync and devices is on screen: it shows what the dialog would. */
+  pageOpen: boolean;
   status: SyncStatus | null;
   /** Shown once right after setup, until the last group is typed back. */
   recoveryKey: string | null;
@@ -50,6 +52,8 @@ export type SyncState = {
 /** The sync store's actions. */
 export type SyncActions = {
   setDialogOpen(open: boolean): void;
+  /** Settings → Sync and devices shown or hidden; showing it refreshes, like the dialog. */
+  setPageOpen(open: boolean): void;
   /** Re-reads the status (and the device list when set up). */
   refresh(): Promise<void>;
   signIn(): Promise<void>;
@@ -79,6 +83,7 @@ export type SyncActions = {
 /** The state on start and in tests. */
 export const initialSync: SyncState = {
   dialogOpen: false,
+  pageOpen: false,
   status: null,
   recoveryKey: null,
   joinState: null,
@@ -134,6 +139,11 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
       if (dialogOpen) void get().refresh();
     },
 
+    setPageOpen(pageOpen) {
+      set({ pageOpen });
+      if (pageOpen) void get().refresh();
+    },
+
     async refresh() {
       try {
         const status = await api.syncStatus();
@@ -167,7 +177,7 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
 
     async signOut() {
       await busy(api.syncSignOut);
-      set({ ...initialSync, dialogOpen: get().dialogOpen });
+      set({ ...initialSync, dialogOpen: get().dialogOpen, pageOpen: get().pageOpen });
       await get().refresh();
     },
 
@@ -271,7 +281,8 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
         set({ mergeDue: false });
         // Nothing to pair: finish the merge so this device's data uploads.
         if (pairs.length === 0) await api.syncMerge([]);
-        else set({ mergePairs: pairs, dialogOpen: true });
+        // The open Settings section shows the merge itself; a dialog on top would repeat it.
+        else set({ mergePairs: pairs, dialogOpen: get().dialogOpen || !get().pageOpen });
       } catch (e) {
         fail(e);
       }
@@ -311,7 +322,7 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
         const js = get().joinState;
         if (js && js.step !== "rejected" && js.step !== "approved") void get().pollJoin();
         // Fast while someone is pairing, else every sixth tick (30 s).
-        const active = get().dialogOpen || get().pending.length > 0;
+        const active = get().dialogOpen || get().pageOpen || get().pending.length > 0;
         if (active || ++tick % 6 === 0) void get().loadPending();
       }, POLL_MS);
       // On start, a signed-in device checks its CLIs once.
