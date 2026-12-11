@@ -922,5 +922,23 @@
       "dismiss": "Dismiss",
       "text": "Hand-over text"
     }
+  },
+  "effort": {
+    "title": "Effort",
+    "faster": "Faster",
+    "smarter": "Smarter",
+    "recommended": "Recommended",
+    "help": "About effort",
+    "note": "Higher effort thinks longer before answering and uses your limits faster. Ultracode turns the chat into an agent team that hands work over on its own.",
+    "levels": {
+      "minimal": "Minimal",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "xhigh": "Extra",
+      "max": "Max",
+      "standard": "Standard",
+      "ultracode": "Ultracode"
+    }
   }
 }

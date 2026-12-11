@@ -922,5 +922,23 @@
       "dismiss": "Descartar",
       "text": "Texto del traspaso"
     }
+  },
+  "effort": {
+    "title": "Esfuerzo",
+    "faster": "Más rápido",
+    "smarter": "Más inteligente",
+    "recommended": "Recomendado",
+    "help": "Sobre el esfuerzo",
+    "note": "Más esfuerzo piensa más antes de responder y gasta tus límites más rápido. Ultracode convierte el chat en un equipo de agentes que se pasa el trabajo solo.",
+    "levels": {
+      "minimal": "Mínimo",
+      "low": "Bajo",
+      "medium": "Medio",
+      "high": "Alto",
+      "xhigh": "Extra",
+      "max": "Máx",
+      "standard": "Estándar",
+      "ultracode": "Ultracode"
+    }
   }
 }
