@@ -195,7 +195,7 @@ pub async fn sync_sign_in(
     if let Ok(Some(id)) = auth.identity().await
         && let Some(url) = id.picture
     {
-        match crate::profile::fetch_picture(auth.http(), &url).await {
+        match crate::profile::fetch_picture(&url).await {
             Ok(bytes) => {
                 let _ = crate::profile::store_synced(&state.ready()?.data_dir, &bytes);
             }

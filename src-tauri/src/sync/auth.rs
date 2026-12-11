@@ -249,6 +249,7 @@ impl Tokens {
         json!({
             "access": self.access, "refresh": self.refresh, "expires_at": self.expires_at,
             "email": self.email, "name": self.name, "picture": self.picture,
+            "profile": self.profile_known,
         })
         .to_string()
         .into_bytes()
@@ -264,8 +265,8 @@ impl Tokens {
             email: v["email"].as_str().map(String::from),
             name: v["name"].as_str().map(String::from),
             picture: v["picture"].as_str().map(String::from),
-            // Written as null when absent, so a missing key means an old store.
-            profile_known: v.get("picture").is_some(),
+            // Absent in stores written before the profile scope existed.
+            profile_known: v["profile"].as_bool().unwrap_or(false),
         })
     }
 }
@@ -357,11 +358,6 @@ impl AppAuth {
             picture: t.picture,
             profile_known: t.profile_known,
         }))
-    }
-
-    /// A client for downloading the profile picture.
-    pub fn http(&self) -> &reqwest::Client {
-        &self.http
     }
 
     /// Revokes the refresh token at the server (best effort: offline or a
@@ -549,7 +545,11 @@ mod tests {
             Tokens::from_bytes(br#"{"access":"a","refresh":null,"expires_at":5,"email":"e@x"}"#)
                 .unwrap();
         assert!(t.name.is_none() && t.picture.is_none() && !t.profile_known);
+        // A re-save (the hourly refresh) must not make an old store look current.
         let again = Tokens::from_bytes(&t.to_bytes()).unwrap();
-        assert!(again.profile_known, "new stores carry the picture key");
+        assert!(!again.profile_known);
+        let mut fresh = again;
+        fresh.profile_known = true;
+        assert!(Tokens::from_bytes(&fresh.to_bytes()).unwrap().profile_known);
     }
 }

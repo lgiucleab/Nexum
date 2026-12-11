@@ -41,13 +41,35 @@ impl ProfileError {
     }
 }
 
-/// Downloads the sign-in picture at `url`: https only, an `image/*` content
-/// type, at most 1 MiB (counted while streaming, so an endless body is cut).
-pub async fn fetch_picture(client: &reqwest::Client, url: &str) -> Result<Vec<u8>, ProfileError> {
-    fetch(client, url, true).await
+/// Downloads the sign-in picture at `url`: https only (also across
+/// redirects), an `image/*` content type, at most 1 MiB (counted while
+/// streaming, so an endless body is cut).
+pub async fn fetch_picture(url: &str) -> Result<Vec<u8>, ProfileError> {
+    fetch(&picture_client(true), url, true).await
 }
 
-/// `fetch_picture`; `https_only = false` lets tests use a loopback server.
+/// A client for the picture download. Its redirect policy follows at most 3
+/// hops and refuses any hop that is not https, so a redirect can't downgrade
+/// the download; `https_only` also makes the client itself refuse http (off
+/// only in tests, whose loopback server is http).
+fn picture_client(https_only: bool) -> reqwest::Client {
+    reqwest::Client::builder()
+        .https_only(https_only)
+        .redirect(reqwest::redirect::Policy::custom(|a| {
+            if a.url().scheme() != "https" {
+                a.error("redirect to a non-https URL")
+            } else if a.previous().len() >= 3 {
+                a.error("too many redirects")
+            } else {
+                a.follow()
+            }
+        }))
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .expect("static client settings")
+}
+
+/// `fetch_picture` with the client and the https check of the start and final URL injected.
 async fn fetch(
     client: &reqwest::Client,
     url: &str,
@@ -62,6 +84,9 @@ async fn fetch(
         .await
         .and_then(|r| r.error_for_status())
         .map_err(|_| ProfileError::Network)?;
+    if https_only && resp.url().scheme() != "https" {
+        return Err(ProfileError::NotHttps);
+    }
     let is_image = resp
         .headers()
         .get(reqwest::header::CONTENT_TYPE)
@@ -175,25 +200,44 @@ mod tests {
     #[tokio::test]
     async fn fetch_picture_rejects_http() {
         let url = serve("image/png", 10).await;
-        let r = fetch_picture(&reqwest::Client::new(), &url).await;
+        let r = fetch_picture(&url).await;
         assert!(matches!(r, Err(ProfileError::NotHttps)));
+    }
+
+    #[tokio::test]
+    async fn fetch_picture_refuses_a_redirect_to_http() {
+        let target = serve("image/png", 10).await;
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/p", l.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = l.accept().await {
+                let mut buf = [0u8; 2048];
+                let _ = s.read(&mut buf).await;
+                let r = format!(
+                    "HTTP/1.1 302 Found\r\nlocation: {target}\r\ncontent-length: 0\r\n\r\n"
+                );
+                let _ = s.write_all(r.as_bytes()).await;
+            }
+        });
+        let r = fetch(&picture_client(false), &url, false).await;
+        assert!(matches!(r, Err(ProfileError::Network)));
     }
 
     #[tokio::test]
     async fn fetch_picture_rejects_non_image() {
         let url = serve("text/html", 10).await;
-        let r = fetch(&reqwest::Client::new(), &url, false).await;
+        let r = fetch(&picture_client(false), &url, false).await;
         assert!(matches!(r, Err(ProfileError::NotImage)));
     }
 
     #[tokio::test]
     async fn fetch_picture_rejects_large() {
         let url = serve("image/png", MAX_BYTES + 1).await;
-        let r = fetch(&reqwest::Client::new(), &url, false).await;
+        let r = fetch(&picture_client(false), &url, false).await;
         assert!(matches!(r, Err(ProfileError::TooBig)));
         let ok = serve("image/png", MAX_BYTES).await;
         assert_eq!(
-            fetch(&reqwest::Client::new(), &ok, false)
+            fetch(&picture_client(false), &ok, false)
                 .await
                 .unwrap()
                 .len(),
