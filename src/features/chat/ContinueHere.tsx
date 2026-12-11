@@ -28,18 +28,18 @@ export function ContinueHere({ session }: { session: Session }) {
   const client = t(`clients.${session.client}`);
 
   return (
-    <div className="mx-3.5 mb-3.5 flex flex-col gap-2.5 rounded-xl border border-line2 bg-bg px-3.5 py-3">
-      <p className="text-dim">{t("chat.remote.body")}</p>
+    <div className="mx-3.5 mb-3.5 flex flex-col gap-2.5 rounded-xl border border-input bg-background px-3.5 py-3">
+      <p className="text-muted-foreground">{t("chat.remote.body")}</p>
       {usable.length === 0 ? (
-        <p className="text-[12px] text-amber">{t("chat.remote.noAccount", { client })}</p>
+        <p className="text-[12px] text-primary">{t("chat.remote.noAccount", { client })}</p>
       ) : (
         <>
           <div className="flex items-center gap-2.5">
             <label className="flex items-center gap-2">
               <span className="text-[12px] text-faint">{t("chat.remote.account")}</span>
-              {account && <ClientBadge client={account.client} color={account.color} />}
+              {account && <ClientBadge client={account.client} />}
               <select
-                className="rounded-lg border border-line2 bg-panel2 px-2 py-1"
+                className="rounded-lg border border-input bg-muted px-2 py-1"
                 value={account?.id}
                 onChange={(e) => setPicked(e.target.value)}
               >
@@ -53,7 +53,7 @@ export function ContinueHere({ session }: { session: Session }) {
             {project?.path ? (
               <button
                 type="button"
-                className="ml-auto rounded-lg bg-amber px-3.5 py-1.5 font-medium text-on-amber disabled:opacity-50"
+                className="ml-auto rounded-lg bg-primary px-3.5 py-1.5 font-medium text-primary-foreground disabled:opacity-50"
                 disabled={continuing || !account}
                 onClick={() => account && void continueHere(session.id, account.id)}
               >
@@ -62,7 +62,7 @@ export function ContinueHere({ session }: { session: Session }) {
             ) : (
               <button
                 type="button"
-                className="ml-auto rounded-lg border border-line2 bg-panel2 px-3.5 py-1.5"
+                className="ml-auto rounded-lg border border-input bg-muted px-3.5 py-1.5"
                 onClick={() => void chooseFolder(session.projectId)}
               >
                 {t("chat.remote.chooseFolderFirst")}

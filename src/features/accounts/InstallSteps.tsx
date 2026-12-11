@@ -3,26 +3,26 @@
  * works without admin rights (no curl, no Node 20, or a global npm folder
  * that needs admin). Commands come from the backend's compiled-in table.
  */
+import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import type { ClientCheck } from "../../lib/api";
 import { isWindows } from "../../lib/platform";
-import { btnGhost } from "../sync/ui";
 
 /** A command with a copy button. */
 function Command({ text }: { text: string }) {
   const { t } = useTranslation();
   return (
     <div className="mt-1 flex items-center gap-2">
-      <code className="flex-1 rounded-[7px] border border-line2 bg-code px-2.5 py-1.5 font-mono text-[11.5px] break-all text-text">
+      <code className="flex-1 rounded-[7px] border border-input bg-code px-2.5 py-1.5 font-mono text-[11.5px] break-all text-foreground">
         {text}
       </code>
-      <button
+      <Button
         type="button"
-        className={btnGhost}
+        variant="ghost"
         onClick={() => void navigator.clipboard.writeText(text)}
       >
         {t("setup.copy")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -73,9 +73,9 @@ export function InstallSteps({
         <li key={i}>{s}</li>
       ))}
       <li>
-        <button type="button" className={btnGhost} onClick={onCheckAgain}>
+        <Button type="button" variant="ghost" onClick={onCheckAgain}>
           {t("setup.checkAgain")}
-        </button>
+        </Button>
       </li>
     </ol>
   );

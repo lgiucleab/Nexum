@@ -31,27 +31,27 @@ export function ConsentDialog({
     <div
       role="alertdialog"
       aria-label={t(command ? "market.consentTitle" : "market.warnTitle")}
-      className="flex flex-col gap-2 rounded-[10px] border border-amber/45 bg-amber-bg px-3 py-3 text-[12px]"
+      className="flex flex-col gap-2 rounded-[10px] border border-primary/45 bg-primary-soft px-3 py-3 text-[12px]"
     >
       <b>{t(command ? "market.consentTitle" : "market.warnTitle")}</b>
       {consent.kind === "command" && consent.changed && (
-        <span className="text-amber">{t("errors.market.command_changed")}</span>
+        <span className="text-primary">{t("errors.market.command_changed")}</span>
       )}
       {consent.kind === "install" ? (
         <>
           <span>{t("market.consentInstall")}</span>
-          <code className="rounded-[7px] border border-line2 bg-code px-2.5 py-2 font-mono text-[11.5px] break-all text-text">
+          <code className="rounded-[7px] border border-input bg-code px-2.5 py-2 font-mono text-[11.5px] break-all text-foreground">
             {consent.command}
           </code>
         </>
       ) : consent.kind === "command" ? (
         <>
           <span>{t("market.consentBody", { client: clientName })}</span>
-          <code className="rounded-[7px] border border-line2 bg-code px-2.5 py-2 font-mono text-[11.5px] break-all text-text">
+          <code className="rounded-[7px] border border-input bg-code px-2.5 py-2 font-mono text-[11.5px] break-all text-foreground">
             {consent.shown.command}
           </code>
           {consent.shown.mode && (
-            <span className="text-dim">
+            <span className="text-muted-foreground">
               {t("market.consentMode", { mode: consent.shown.mode })}
             </span>
           )}
@@ -63,14 +63,14 @@ export function ConsentDialog({
         <button
           type="button"
           onClick={onConfirm}
-          className="rounded-[7px] bg-amber px-3 py-1.5 font-semibold text-on-amber"
+          className="rounded-[7px] bg-primary px-3 py-1.5 font-semibold text-primary-foreground"
         >
           {t(command ? "market.runAndInstall" : "market.installAnyway")}
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-[7px] border border-line2 bg-panel2 px-3 py-1.5"
+          className="rounded-[7px] border border-input bg-muted px-3 py-1.5"
         >
           {t("market.cancel")}
         </button>

@@ -35,6 +35,12 @@ pub struct NewTeam {
     pub agents: Vec<NewAgent>,
     pub auto: bool,
     pub max_rounds: u32,
+    /// CLI effort value for all three agents (`None`: the CLI's default).
+    #[serde(default)]
+    pub effort: Option<String>,
+    /// A chat whose conversation briefs the Planner as its first message.
+    #[serde(default)]
+    pub brief_from: Option<Uuid>,
 }
 
 /// Why a team can't be created as asked.
@@ -77,11 +83,14 @@ pub fn decide(team: &Team, from: Role, turn_error: bool) -> Decision {
 
 /// Creates a team: the Planner's session gets a new worktree, the Builder's
 /// and the Reviewer's share it. Everything is checked first; if a later
-/// step fails, what was made is removed again.
+/// step fails, what was made is removed again. With `brief_from`, the
+/// Planner is sent that chat's conversation (its events go to `sink`); a
+/// brief that fails once the team exists is logged, not returned.
 pub async fn create(
     svc: &SessionService,
     db: &Db,
     data_dir: &Path,
+    sink: impl Fn(Uuid) -> EventSink,
     new: NewTeam,
 ) -> Result<Team, TeamError> {
     let name = new.name.trim().to_string();
@@ -120,7 +129,7 @@ pub async fn create(
             model: None,
             worktree_path: None,
             branch: None,
-            effort: None,
+            effort: new.effort.clone(),
             permission_mode: a.permission_mode.clone(),
             use_worktree: false,
         }
@@ -174,7 +183,26 @@ pub async fn create(
             let _ = sessions::delete(db, s.id);
         }
     }
-    result
+    let team = result?;
+    // The team exists from here on: a brief that can't be read or sent is
+    // logged, never returned, or a retry would make a second team. The
+    // Planner then waits idle for the owner. (ServiceError names session
+    // ids, so the send failure is logged without it.)
+    if let Some(chat) = new.brief_from {
+        match super::transcript_brief(db, chat, super::MAX_BRIEF_CHARS) {
+            Ok(brief) => {
+                if svc
+                    .send(planner.id, &brief, sink(planner.id))
+                    .await
+                    .is_err()
+                {
+                    eprintln!("team created, but its Planner could not be sent the chat brief");
+                }
+            }
+            Err(e) => eprintln!("team created, but the chat brief could not be read: {e}"),
+        }
+    }
+    Ok(team)
 }
 
 /// The English role name used in session titles.

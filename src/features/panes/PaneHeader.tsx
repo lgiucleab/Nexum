@@ -19,7 +19,6 @@ type Props = { index: number; content: NonNullable<PaneContent>; session?: Sessi
 export function PaneHeader({ index, content, session }: Props) {
   const { t } = useTranslation();
   const clearPane = useApp((s) => s.clearPane);
-  const color = useApp((s) => s.accounts.find((a) => a.id === session?.accountId)?.color);
   const command = useApp((s) =>
     content.kind === "command"
       ? Object.values(s.commands)
@@ -44,7 +43,7 @@ export function PaneHeader({ index, content, session }: Props) {
   return (
     <header
       data-testid="pane-header"
-      className="flex h-[30px] flex-none items-center gap-2 border-b border-line px-2.5 text-[12px] whitespace-nowrap text-dim"
+      className="flex h-[30px] flex-none items-center gap-2 border-b border-border px-2.5 text-[12px] whitespace-nowrap text-muted-foreground"
     >
       <span
         draggable
@@ -56,16 +55,16 @@ export function PaneHeader({ index, content, session }: Props) {
         <GripIcon width="12" height="12" />
       </span>
       {session ? (
-        <ClientBadge client={session.client} color={color ?? "#64646c"} size={16} />
+        <ClientBadge client={session.client} size={16} />
       ) : content.kind !== "draft" ? (
-        <span className={cn("h-[7px] w-[7px] rounded-full", running ? "bg-green" : "bg-line2")} />
+        <span className={cn("h-[7px] w-[7px] rounded-full", running ? "bg-green" : "bg-input")} />
       ) : null}
       <span className="truncate">{title}</span>
       <button
         type="button"
         aria-label={t("panes.close")}
         onClick={() => clearPane(index)}
-        className="ml-auto text-faint hover:text-text"
+        className="ml-auto text-faint hover:text-foreground"
       >
         <XIcon width="12" height="12" />
       </button>

@@ -192,7 +192,7 @@ export function IdeView({ session }: { session: Session }) {
 
   return (
     <div className="flex min-h-0 flex-1">
-      <aside className="flex w-[220px] flex-none flex-col border-r border-line bg-panel pt-2">
+      <aside className="flex w-[220px] flex-none flex-col border-r border-border bg-card pt-2">
         <div role="tablist" className="mx-2.5 mb-2 flex gap-1 text-[11.5px]">
           {(["files", "search"] as const).map((k) => (
             <button
@@ -203,7 +203,9 @@ export function IdeView({ session }: { session: Session }) {
               onClick={() => setSide(k)}
               className={cn(
                 "rounded-[5px] px-2.5",
-                side === k ? "bg-panel2 text-text" : "text-dim hover:text-text",
+                side === k
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               {t(`ide.${k}`)}
@@ -240,7 +242,7 @@ export function IdeView({ session }: { session: Session }) {
           </DialogTitle>
           <DialogDescription>{t("ide.trashText", trashWord)}</DialogDescription>
           <div className="flex justify-end gap-2">
-            <DialogClose className="rounded-[7px] border border-line2 bg-panel2 px-3 py-1 text-[12px]">
+            <DialogClose className="rounded-[7px] border border-input bg-muted px-3 py-1 text-[12px]">
               {t("ide.cancel")}
             </DialogClose>
             <button
@@ -249,7 +251,7 @@ export function IdeView({ session }: { session: Session }) {
                 if (trashing) void trash(trashing.path).then(trashing.done);
                 setTrashing(null);
               }}
-              className="rounded-[7px] bg-red px-3 py-1 text-[12px] font-semibold text-bg"
+              className="rounded-[7px] bg-red px-3 py-1 text-[12px] font-semibold text-background"
             >
               {t("ide.trash", trashWord)}
             </button>
@@ -259,7 +261,7 @@ export function IdeView({ session }: { session: Session }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <div
           role="tablist"
-          className="flex h-8 flex-none overflow-x-auto border-b border-line bg-panel"
+          className="flex h-8 flex-none overflow-x-auto border-b border-border bg-card"
         >
           {tabs.list.map((x) => {
             const name = x.path.split("/").pop()!;
@@ -268,13 +270,16 @@ export function IdeView({ session }: { session: Session }) {
                 key={x.path}
                 title={x.path}
                 className={cn(
-                  "flex items-center gap-1.5 border-r border-line px-3 text-[12px]",
-                  x.path === tabs.active ? "bg-bg text-text" : "text-dim",
+                  "flex items-center gap-1.5 border-r border-border px-3 text-[12px]",
+                  x.path === tabs.active
+                    ? "bg-background text-foreground"
+                    : "text-muted-foreground",
                 )}
               >
                 <button
                   type="button"
                   role="tab"
+                  className="font-mono"
                   aria-selected={x.path === tabs.active}
                   onClick={() => change((t) => openTab(t, x.path, ""))}
                 >
@@ -284,14 +289,14 @@ export function IdeView({ session }: { session: Session }) {
                   <span
                     role="img"
                     aria-label={t("ide.unsaved")}
-                    className="h-[7px] w-[7px] rounded-full bg-amber"
+                    className="h-[7px] w-[7px] rounded-full bg-primary"
                   />
                 ) : (
                   <button
                     type="button"
                     aria-label={t("ide.close", { name })}
                     onClick={() => change((t) => closeTab(t, x.path))}
-                    className="text-faint hover:text-text"
+                    className="text-faint hover:text-foreground"
                   >
                     <XIcon width={10} height={10} />
                   </button>
@@ -306,7 +311,7 @@ export function IdeView({ session }: { session: Session }) {
             <button
               type="button"
               onClick={() => void useApp.getState().showView(id, "chat")}
-              className="rounded-[5px] border border-warn-line px-2 text-text"
+              className="rounded-[5px] border border-warn-line px-2 text-foreground"
             >
               {t("ide.toChat")}
             </button>
@@ -318,14 +323,14 @@ export function IdeView({ session }: { session: Session }) {
             <button
               type="button"
               onClick={() => change((t) => loadTheirs(t, tab.path))}
-              className="rounded-[5px] border border-warn-line px-2 text-text"
+              className="rounded-[5px] border border-warn-line px-2 text-foreground"
             >
               {t("ide.loadTheirs")}
             </button>
             <button
               type="button"
               onClick={() => change((t) => keepMine(t, tab.path))}
-              className="rounded-[5px] border border-warn-line px-2 text-text"
+              className="rounded-[5px] border border-warn-line px-2 text-foreground"
             >
               {t("ide.keepMine")}
             </button>
@@ -380,7 +385,7 @@ function Dock({ sessionId, termKey }: { sessionId: string; termKey: string }) {
       onClick={() => setShow(k)}
       className={cn(
         "rounded-[5px] px-2.5",
-        show === k ? "bg-panel2 text-text" : "text-dim hover:text-text",
+        show === k ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
       )}
     >
       {t(`ide.${k}`)}
@@ -389,7 +394,7 @@ function Dock({ sessionId, termKey }: { sessionId: string; termKey: string }) {
 
   return (
     <div
-      className="@container flex flex-none flex-col border-t border-line"
+      className="@container flex flex-none flex-col border-t border-border"
       style={{ height: Math.min(height, Math.max(80, window.innerHeight * 0.7)) }}
     >
       <div
@@ -409,18 +414,18 @@ function Dock({ sessionId, termKey }: { sessionId: string; termKey: string }) {
         onPointerMove={(e) => drag.current && resize(drag.current.h + drag.current.y - e.clientY)}
         onPointerUp={() => (drag.current = null)}
         onLostPointerCapture={() => (drag.current = null)}
-        className="flex h-[7px] flex-none cursor-row-resize items-center justify-center border-b border-line outline-none focus-visible:bg-panel2"
+        className="flex h-[7px] flex-none cursor-row-resize items-center justify-center border-b border-border outline-none focus-visible:bg-muted"
       >
-        <span className="h-[3px] w-9 rounded-full bg-line2" />
+        <span className="h-[3px] w-9 rounded-full bg-input" />
       </div>
-      <div role="tablist" className="flex gap-1 border-b border-line px-2 py-1 text-[11.5px]">
+      <div role="tablist" className="flex gap-1 border-b border-border px-2 py-1 text-[11.5px]">
         {tabButton("terminal")}
         {tabButton("preview")}
       </div>
       <div className="flex min-h-0 flex-1">
         <div
           className={cn(
-            "min-w-0 flex-1 @3xl:flex @3xl:border-r @3xl:border-line",
+            "min-w-0 flex-1 @3xl:flex @3xl:border-r @3xl:border-border",
             show === "terminal" ? "flex" : "hidden",
           )}
         >
@@ -433,7 +438,7 @@ function Dock({ sessionId, termKey }: { sessionId: string; termKey: string }) {
           )}
         >
           <form
-            className="flex items-center gap-1.5 border-b border-line px-2 py-1"
+            className="flex items-center gap-1.5 border-b border-border px-2 py-1"
             onSubmit={(e) => {
               e.preventDefault();
               if (typed !== null) useIde.getState().setUrl(sessionId, typed.trim(), true);
@@ -444,7 +449,7 @@ function Dock({ sessionId, termKey }: { sessionId: string; termKey: string }) {
               type="button"
               aria-label={t("ide.reload")}
               onClick={() => setReloads((n) => n + 1)}
-              className="text-faint hover:text-text"
+              className="text-faint hover:text-foreground"
             >
               <RefreshIcon width={12} height={12} />
             </button>
@@ -454,14 +459,14 @@ function Dock({ sessionId, termKey }: { sessionId: string; termKey: string }) {
               placeholder={t("ide.urlExample")}
               onChange={(e) => setTyped(e.target.value)}
               onBlur={(e) => e.currentTarget.form?.requestSubmit()}
-              className="flex-1 rounded-[6px] border border-line2 bg-panel px-2 py-px text-[11.5px] outline-none"
+              className="flex-1 rounded-[6px] border border-input bg-card px-2 py-px text-[11.5px] outline-none"
             />
             <button
               type="button"
               aria-label={t("ide.openBrowser")}
               disabled={!valid}
               onClick={() => void api.openLink(url).catch(report)}
-              className="text-faint enabled:hover:text-text"
+              className="text-faint enabled:hover:text-foreground"
             >
               <OpenIcon width={12} height={12} />
             </button>

@@ -50,10 +50,10 @@ export function SessionRow({
       onDragStart={onDragStart}
       className={cn(
         "mx-2 my-px flex w-[calc(100%-16px)] items-start gap-2.5 rounded-[7px] border border-transparent px-2 py-1.5 text-left",
-        active ? "border-line2 bg-panel2" : "hover:bg-panel2/60",
+        active ? "border-input bg-muted" : "hover:bg-muted/60",
       )}
     >
-      <ClientBadge client={session.client} color={color} />
+      <ClientBadge client={session.client} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center justify-between gap-2">
           <span className="truncate">
@@ -64,14 +64,14 @@ export function SessionRow({
             />
           </span>
           {session.originDevice && (
-            <span className="flex-none rounded-full border border-line2 px-1.5 text-[10.5px] whitespace-nowrap text-faint">
+            <span className="flex-none rounded-full border border-input px-1.5 text-[10.5px] whitespace-nowrap text-faint">
               {t("sidebar.fromOther")}
             </span>
           )}
           {queuedAt != null && (
             <span
               aria-label={t("queue.badge", { time: clock(queuedAt, i18n.language) })}
-              className="flex flex-none items-center gap-1 font-mono text-[10.5px] text-amber"
+              className="flex flex-none items-center gap-1 font-mono text-[10.5px] text-primary"
             >
               <ClockIcon width={11} height={11} />
               {clock(queuedAt, i18n.language)}
@@ -80,15 +80,19 @@ export function SessionRow({
           {shortcut !== null && <Kbd>{modLabel + shortcut}</Kbd>}
         </span>
         {line?.kind === "needs" && (
-          <span className="block text-[11.5px] text-amber">
+          <span className="block pr-3 text-[11.5px] text-primary">
             {t("sidebar.wantsToUse", { tool: line.tool })}
           </span>
         )}
         {line?.kind === "text" && (
-          <span className="block truncate text-[11.5px] text-dim">{line.text}</span>
+          <span className="block truncate pr-3 text-[11.5px] text-muted-foreground">
+            {line.text}
+          </span>
         )}
         {!line && branch && (
-          <span className="block truncate font-mono text-[11px] text-dim">{branch}</span>
+          <span className="block truncate font-mono text-[11px] text-muted-foreground">
+            {branch}
+          </span>
         )}
       </span>
     </button>

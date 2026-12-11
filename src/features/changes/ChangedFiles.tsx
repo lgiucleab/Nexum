@@ -27,18 +27,20 @@ export function ChangedFiles({
             key={f.path}
             className={cn(
               "flex items-center gap-2 px-3.5 py-1 text-[12.5px]",
-              onOpen && "cursor-pointer hover:bg-panel2",
+              onOpen && "cursor-pointer hover:bg-muted",
             )}
             title={f.path}
             onClick={onOpen && (() => onOpen(f.path))}
           >
-            <span className="truncate">{f.path.slice(cut + 1)}</span>
+            <span className="truncate font-mono">{f.path.slice(cut + 1)}</span>
             {cut > 0 && (
-              <span className="truncate text-[11.5px] text-faint">{f.path.slice(0, cut)}</span>
+              <span className="truncate font-mono text-[11.5px] text-faint">
+                {f.path.slice(0, cut)}
+              </span>
             )}
             <span
               aria-label={t(`changes.status.${f.code}`)}
-              className={cn("ml-auto font-mono text-[11px]", COLOR[f.code] ?? "text-amber")}
+              className={cn("ml-auto font-mono text-[11px]", COLOR[f.code] ?? "text-primary")}
             >
               {f.code}
             </span>

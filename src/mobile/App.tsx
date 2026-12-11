@@ -15,8 +15,6 @@ import type { PermissionDecision } from "../lib/api";
 import { cn } from "../lib/cn";
 import type { Connector, DeskMsg, Link, LinkState, SessionRow } from "./link";
 
-/** Badge color for a session whose account has none. */
-const NO_COLOR = "#64646c";
 /** How long an error toast stays. */
 const TOAST_MS = 5000;
 
@@ -85,7 +83,7 @@ export function App({ connect }: { connect: Connector | null }) {
     return (
       <main className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
         <h1 className="text-[17px] font-semibold">{t("mobile.pairTitle")}</h1>
-        <p className="text-dim">{t("mobile.pairBody")}</p>
+        <p className="text-muted-foreground">{t("mobile.pairBody")}</p>
       </main>
     );
 
@@ -102,12 +100,12 @@ export function App({ connect }: { connect: Connector | null }) {
   if (openId)
     return (
       <main className="flex h-full flex-col">
-        <header className="flex items-center gap-2.5 border-b border-line px-3.5 pt-3 pb-2.5">
+        <header className="flex items-center gap-2.5 border-b border-border px-3.5 pt-3 pb-2.5">
           <button
             type="button"
             aria-label={t("mobile.back")}
             onClick={() => show(null)}
-            className="grid h-8 w-6 place-items-center text-amber"
+            className="grid h-8 w-6 place-items-center text-primary"
           >
             <ChevronIcon className="rotate-180" />
           </button>
@@ -143,7 +141,13 @@ export function App({ connect }: { connect: Connector | null }) {
 
   return (
     <main className="flex h-full flex-col">
-      <header className="flex items-center gap-2.5 border-b border-line px-4 pt-3 pb-2.5">
+      <header className="flex items-center gap-2.5 border-b border-border px-[18px] pt-4 pb-2.5">
+        <div
+          aria-hidden
+          className="grid h-[26px] w-[26px] flex-none place-items-center border-[1.5px] border-foreground text-[13px] font-semibold"
+        >
+          {t("mobile.title").slice(0, 1)}
+        </div>
         <div className="flex-1">
           <div className="text-[15px] font-semibold">{t("mobile.title")}</div>
           <div className="text-[11.5px] text-faint">{t("mobile.computer")}</div>
@@ -162,7 +166,7 @@ function StatePill({ state }: { state: LinkState }) {
   const on = state === "online";
   return (
     <span className="flex items-center gap-1.5 text-[11px] text-faint">
-      <span className={cn("h-[7px] w-[7px] rounded-full", on ? "bg-green" : "bg-line2")} />
+      <span className={cn("h-[7px] w-[7px] rounded-full", on ? "bg-green" : "bg-input")} />
       {t(on ? "mobile.online" : state === "offline" ? "mobile.offline" : "mobile.connecting")}
     </span>
   );
@@ -201,9 +205,15 @@ function SessionList({
               key={s.id}
               type="button"
               onClick={() => onOpen(s.id)}
-              className="flex w-full items-start gap-2.5 px-4 py-2.5 text-left active:bg-panel2"
+              className="flex w-full items-center gap-2.5 border-b border-border px-4 py-2.5 text-left active:bg-muted"
             >
-              <ClientBadge client={s.client} color={s.color ?? NO_COLOR} size={26} />
+              {/* The logo inside a ring in the account's color, as in the desktop sidebar. */}
+              <span
+                className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-muted"
+                style={{ boxShadow: `0 0 0 1.5px ${s.color}` }}
+              >
+                <ClientBadge client={s.client} size={16} />
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="flex justify-between gap-2 text-[14px]">
                   <span className="truncate">{s.title}</span>
@@ -213,10 +223,10 @@ function SessionList({
                   className={cn(
                     "block truncate text-[12.5px]",
                     s.state === "waiting"
-                      ? "text-amber"
+                      ? "text-primary"
                       : s.state === "working"
                         ? "text-green"
-                        : "text-dim",
+                        : "text-muted-foreground",
                   )}
                 >
                   {s.state === "waiting"
@@ -245,20 +255,20 @@ function Composer(p: { disabled: boolean; placeholder: string; onSend: (text: st
     setText("");
   };
   return (
-    <div className="flex items-end gap-2 border-t border-line px-3 pt-2.5 pb-[max(env(safe-area-inset-bottom),14px)]">
+    <div className="flex items-end gap-2 border-t border-border px-3 pt-2.5 pb-[max(env(safe-area-inset-bottom),14px)]">
       <textarea
         rows={1}
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={p.placeholder}
-        className="max-h-32 min-h-[38px] flex-1 resize-none rounded-[19px] border border-line2 bg-transparent px-3.5 py-2 text-[15px] outline-none placeholder:text-faint focus:border-amber"
+        className="max-h-32 min-h-[38px] flex-1 resize-none rounded-[19px] border border-input bg-transparent px-3.5 py-2 text-[15px] outline-none placeholder:text-faint focus:border-primary"
       />
       <button
         type="button"
         aria-label={t("mobile.send")}
         disabled={p.disabled || !text.trim()}
         onClick={send}
-        className="grid h-[38px] w-[38px] flex-none place-items-center rounded-full bg-amber text-on-amber disabled:opacity-40"
+        className="grid h-[38px] w-[38px] flex-none place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-40"
       >
         <ArrowUpIcon />
       </button>

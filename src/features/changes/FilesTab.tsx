@@ -31,7 +31,7 @@ function Files({ target }: { target: GitTarget }) {
       onPick={(path) => setNoComposer(!mention(id, path))}
       note={
         noComposer && (
-          <p role="status" className="border-t border-line px-3 py-2 text-[11.5px] text-amber">
+          <p role="status" className="border-t border-border px-3 py-2 text-[11.5px] text-primary">
             {t("changes.noComposer")}
           </p>
         )

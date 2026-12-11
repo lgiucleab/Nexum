@@ -151,7 +151,7 @@ test("steps start with Node when it is missing", () => {
 
 test("Later with the box ticked turns auto-open off", () => {
   show([{ account: acct("Gem", "gemini"), check: noNode, status: null, state: "steps" }]);
-  fireEvent.click(screen.getByRole("checkbox", { name: "Don't show again" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Don't show again" }));
   fireEvent.click(screen.getByRole("button", { name: "Later" }));
   expect(close).toHaveBeenCalledWith(true);
 });

@@ -3,6 +3,9 @@
  * adding, and no account of that provider uses it yet) whether to use the
  * CLI's existing default login.
  */
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -69,7 +72,7 @@ export function AccountDialog({ open, editing, client: preset, onOpenChange, onA
           }}
         >
           {!editing && (
-            <div className="flex flex-col gap-1 text-[12px] text-dim">
+            <div className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               {t("accounts.provider")}
               <div className="flex gap-1.5" role="radiogroup" aria-label={t("accounts.provider")}>
                 {CLIENTS.map((c) => (
@@ -80,8 +83,8 @@ export function AccountDialog({ open, editing, client: preset, onOpenChange, onA
                     aria-checked={c === client}
                     onClick={() => setClient(c)}
                     className={cn(
-                      "rounded-md border border-line2 px-2.5 py-1 text-[12px] text-dim",
-                      c === client && "border-amber bg-amber-bg text-text",
+                      "rounded-md border border-input px-2.5 py-1 text-[12px] text-muted-foreground",
+                      c === client && "border-primary bg-primary-soft text-foreground",
                     )}
                   >
                     {t(`clients.${c}`)}
@@ -90,17 +93,16 @@ export function AccountDialog({ open, editing, client: preset, onOpenChange, onA
               </div>
             </div>
           )}
-          <label className="flex flex-col gap-1 text-[12px] text-dim">
+          <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
             {t("accounts.name")}
-            <input
+            <Input
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t("accounts.namePlaceholder")}
-              className="rounded-md border border-line2 bg-bg px-2 py-1.5 text-[13px] text-text outline-none focus:border-amber"
             />
           </label>
-          <div className="flex flex-col gap-1 text-[12px] text-dim">
+          <div className="flex flex-col gap-1 text-[12px] text-muted-foreground">
             {t("accounts.color")}
             <div className="flex gap-2" role="radiogroup" aria-label={t("accounts.color")}>
               {ACCOUNT_COLORS.map((c) => (
@@ -113,7 +115,7 @@ export function AccountDialog({ open, editing, client: preset, onOpenChange, onA
                   onClick={() => setColor(c)}
                   className={cn(
                     "h-6 w-6 rounded-full",
-                    c === color && "ring-2 ring-text ring-offset-2 ring-offset-panel",
+                    c === color && "ring-2 ring-foreground ring-offset-2 ring-offset-panel",
                   )}
                   style={{ background: c }}
                 />
@@ -121,7 +123,7 @@ export function AccountDialog({ open, editing, client: preset, onOpenChange, onA
             </div>
           </div>
           {editing && (
-            <div className="flex flex-col gap-1 text-[12px] text-dim">
+            <div className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               {t("accounts.icon")}
               <div
                 className="grid grid-cols-8 gap-1.5"
@@ -137,8 +139,8 @@ export function AccountDialog({ open, editing, client: preset, onOpenChange, onA
                     aria-label={i ?? t("accounts.iconInitial")}
                     onClick={() => setIcon(i)}
                     className={cn(
-                      "grid h-8 place-items-center rounded-md border border-line2 text-[14px] text-dim",
-                      i === icon && "border-amber bg-amber-bg text-amber",
+                      "grid h-8 place-items-center rounded-md border border-input text-[14px] text-muted-foreground",
+                      i === icon && "border-primary bg-primary-soft text-primary",
                     )}
                   >
                     {i ?? name.trim().slice(0, 1).toUpperCase()}
@@ -149,11 +151,11 @@ export function AccountDialog({ open, editing, client: preset, onOpenChange, onA
           )}
           {!editing && defaultFree && (
             <label className="flex items-start gap-2 text-[12px]">
-              <input
-                type="checkbox"
+              <Switch
+                size="sm"
+                className="mt-0.5"
                 checked={useDefault}
-                onChange={(e) => setUseDefault(e.target.checked)}
-                className="mt-0.5 accent-amber"
+                onCheckedChange={setUseDefault}
               />
               <span>
                 {t("accounts.useDefault")}
@@ -163,13 +165,15 @@ export function AccountDialog({ open, editing, client: preset, onOpenChange, onA
               </span>
             </label>
           )}
-          <button
+          <Button
             type="submit"
             disabled={!name.trim()}
-            className="self-end rounded-[7px] bg-amber px-3 py-1 text-[12px] font-semibold text-on-amber disabled:opacity-40"
+            variant="default"
+            size="sm"
+            className="self-end"
           >
             {t(editing ? "accounts.save" : "accounts.create")}
-          </button>
+          </Button>
         </form>
       </DialogContent>
     </Dialog>

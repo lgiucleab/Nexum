@@ -33,9 +33,9 @@ export function HandOverCard({ handOver, team, onSend, onDismiss }: Props) {
     onSend(to, text);
   };
 
-  const btn = "rounded-[7px] border border-line2 bg-panel2 px-2.5 py-1 text-[12px] text-text";
+  const btn = "rounded-[7px] border border-input bg-muted px-2.5 py-1 text-[12px] text-foreground";
   return (
-    <div className="mx-[18px] mb-2.5 rounded-[10px] border border-amber bg-amber-bg px-3 py-2.5">
+    <div className="mx-[18px] mb-2.5 rounded-[10px] border border-primary bg-primary-soft px-3 py-2.5">
       <div className="mb-1.5 flex items-center gap-2 font-semibold">
         <span className="flex-1">{t("teams.card.sendTo", { role: role(handOver.to) })}</span>
         {handOver.to === "reviewer" && (
@@ -50,21 +50,21 @@ export function HandOverCard({ handOver, team, onSend, onDismiss }: Props) {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           rows={5}
-          className="mb-1.5 w-full rounded-[7px] border border-line bg-bg px-2 py-1.5 text-[12.5px] text-text outline-none focus:border-amber"
+          className="mb-1.5 w-full rounded-[7px] border border-border bg-background px-2 py-1.5 text-[12.5px] text-foreground outline-none focus:border-primary"
         />
       ) : (
-        <p className="mb-1.5 line-clamp-4 rounded-[7px] border border-line bg-bg px-2 py-1.5 text-[12.5px] whitespace-pre-wrap text-dim">
+        <p className="mb-1.5 line-clamp-4 rounded-[7px] border border-border bg-background px-2 py-1.5 text-[12.5px] whitespace-pre-wrap text-muted-foreground">
           {handOver.text}
         </p>
       )}
       {handOver.withDiff && (
-        <p className="mb-2 text-[11.5px] text-dim">{t("teams.card.withDiff")}</p>
+        <p className="mb-2 text-[11.5px] text-muted-foreground">{t("teams.card.withDiff")}</p>
       )}
       <div className="flex flex-wrap gap-1.5">
         <button
           type="button"
           onClick={() => send()}
-          className="rounded-[7px] bg-amber px-2.5 py-1 text-[12px] font-semibold text-on-amber"
+          className="rounded-[7px] bg-primary px-2.5 py-1 text-[12px] font-semibold text-primary-foreground"
         >
           {t("teams.card.send")}
         </button>

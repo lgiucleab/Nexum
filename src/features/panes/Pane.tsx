@@ -33,7 +33,7 @@ export function Pane({ index, content, focused, single }: Props) {
   let body;
   if (content === null || (content.kind === "session" && !session))
     body = (
-      <div className="m-3 grid flex-1 place-items-center rounded-lg border border-dashed border-line2 text-faint">
+      <div className="m-3 grid flex-1 place-items-center rounded-lg border border-dashed border-input text-faint">
         {single ? t("chat.emptyPick") : t("panes.dropHere")}
       </div>
     );
@@ -61,9 +61,9 @@ export function Pane({ index, content, focused, single }: Props) {
         placeInPane(index, dropped);
       }}
       className={cn(
-        "flex min-h-0 min-w-0 flex-col bg-bg",
-        !single && focused && "ring-1 ring-amber ring-inset",
-        over && "ring-1 ring-amber/50 ring-inset",
+        "flex min-h-0 min-w-0 flex-col bg-background",
+        !single && focused && "ring-1 ring-primary ring-inset",
+        over && "ring-1 ring-primary/50 ring-inset",
       )}
     >
       {chrome && <PaneHeader index={index} content={content} session={session} />}

@@ -5,6 +5,8 @@
  * account: Install (official command, consent, visible terminal), Show
  * steps (when no method works without admin), or Sign in.
  */
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
 import { Channel } from "@tauri-apps/api/core";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,7 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../com
 import { accountsStatus, clientsInstall, type PtyMessage } from "../../lib/api";
 import { useSetup, type SetupRow } from "../../stores/setup";
 import { ConsentDialog } from "../market/ConsentDialog";
-import { btn, btnGhost, btnPrimary } from "../sync/ui";
+
 import { InstallSteps } from "./InstallSteps";
 import { SignInDialog } from "./SignInDialog";
 
@@ -65,38 +67,38 @@ function Row({ row }: { row: SetupRow }) {
   let action: React.ReactNode = null;
   if (row.state === "install")
     action = (
-      <button
+      <Button
         type="button"
-        className={btnPrimary}
+        variant="default"
         onClick={() => {
           setFailed(false);
           setOpen("consent");
         }}
       >
         {t("setup.install")}
-      </button>
+      </Button>
     );
   else if (row.state === "steps")
     action = (
-      <button
+      <Button
         type="button"
-        className={btnGhost}
+        variant="ghost"
         onClick={() => setOpen(open === "steps" ? null : "steps")}
       >
         {t(open === "steps" ? "setup.hideSteps" : "setup.showSteps")}
-      </button>
+      </Button>
     );
   else if (row.state === "signIn")
     action = (
-      <button type="button" className={btn} onClick={() => setSigningIn(true)}>
+      <Button type="button" variant="outline" onClick={() => setSigningIn(true)}>
         {t("setup.signIn")}
-      </button>
+      </Button>
     );
   else if (row.state === "signedIn")
     action = <span className="text-[12px] text-green">{t("setup.done")}</span>;
 
   return (
-    <li className="flex flex-col gap-2 border-b border-line py-2.5 last:border-0">
+    <li className="flex flex-col gap-2 border-b border-border py-2.5 last:border-0">
       <div className="flex items-center gap-2.5">
         <span className="h-2.5 w-2.5 rounded-full" style={{ background: account.color }} />
         <div className="min-w-0 flex-1">
@@ -107,7 +109,7 @@ function Row({ row }: { row: SetupRow }) {
         </div>
         {action}
       </div>
-      {failed && <p className="text-[12px] text-amber">{t("setup.installFailed")}</p>}
+      {failed && <p className="text-[12px] text-primary">{t("setup.installFailed")}</p>}
       {open === "consent" && check.method && (
         <ConsentDialog
           consent={{ kind: "install", command: check.method.command }}
@@ -120,7 +122,7 @@ function Row({ row }: { row: SetupRow }) {
         />
       )}
       {open === "terminal" && (
-        <div className="h-[220px] overflow-hidden rounded-lg border border-line2 bg-bg">
+        <div className="h-[220px] overflow-hidden rounded-lg border border-input bg-background">
           <Terminal open={run} onExit={onExit} />
         </div>
       )}
@@ -162,12 +164,12 @@ export function SetupDevice() {
         </ul>
         <div className="mt-4 flex items-center justify-between">
           <label className="flex items-center gap-2 text-[12px]">
-            <input type="checkbox" checked={off} onChange={(e) => setOff(e.target.checked)} />
+            <Switch size="sm" checked={off} onCheckedChange={setOff} />
             {t("setup.dontShowAgain")}
           </label>
-          <button type="button" className={btnGhost} onClick={close}>
+          <Button type="button" variant="ghost" onClick={close}>
             {t("setup.later")}
-          </button>
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

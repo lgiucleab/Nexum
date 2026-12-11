@@ -20,7 +20,7 @@ export function RightPanel() {
   const [tab, setTab] = useState<(typeof TABS)[number]>("changes");
   if (!open) return null;
   return (
-    <aside className="flex w-[300px] flex-none flex-col border-l border-line bg-panel">
+    <aside className="flex w-[300px] flex-none flex-col border-l border-border bg-card">
       <div role="tablist" className="flex gap-1 p-2.5">
         {TABS.map((k) => (
           <button
@@ -31,7 +31,9 @@ export function RightPanel() {
             onClick={() => setTab(k)}
             className={cn(
               "rounded-md px-2.5 py-1",
-              tab === k ? "bg-panel2 text-text" : "text-dim hover:text-text",
+              tab === k
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             {t(`changes.${k}`)}
@@ -56,7 +58,10 @@ export function PanelToggle() {
       aria-label={t("changes.togglePanel")}
       aria-pressed={open}
       onClick={toggle}
-      className={cn("rounded-md p-1", open ? "text-amber" : "text-dim hover:text-text")}
+      className={cn(
+        "rounded-md p-1",
+        open ? "text-primary" : "text-muted-foreground hover:text-foreground",
+      )}
     >
       <PanelIcon />
     </button>

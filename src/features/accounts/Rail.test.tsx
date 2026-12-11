@@ -1,5 +1,5 @@
-/** Tests for the rail's account menu. */
-import { fireEvent, render, screen } from "@testing-library/react";
+/** Tests for the rail: the account menu and the avatar that opens Settings. */
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
 vi.mock("../terminals/registry", () => ({
@@ -10,7 +10,7 @@ const { TooltipProvider } = await import("../../components/ui/tooltip");
 const { Rail } = await import("./Rail");
 const { account } = await import("../panes/testing");
 const { default: en } = await import("../../i18n/en.json");
-const { useUpdates } = await import("../updates/store");
+const { useSettings } = await import("../../stores/settings");
 
 beforeEach(() => useApp.setState({ ...initialState, accounts: [account] }));
 
@@ -29,65 +29,33 @@ test("account_without_login_shows_sign_in_here", async () => {
   expect(await screen.findByText("Sign in on this device…")).toBeInTheDocument();
 });
 
-test("the settings menu marks the language in use", async () => {
+test("the avatar opens Settings on Profile and closes it again", () => {
+  useSettings.setState({ open: false, section: "about" });
   render(
     <TooltipProvider>
       <Rail />
     </TooltipProvider>,
   );
-  fireEvent.pointerDown(screen.getByRole("button", { name: en.settings.title }), {
-    button: 0,
-    ctrlKey: false,
-  });
-  expect(await screen.findByRole("menuitemradio", { name: en.settings.en })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  expect(screen.getByRole("menuitemradio", { name: en.settings.es })).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
+  const avatar = screen.getByRole("button", { name: en.settings.open });
+  fireEvent.click(avatar);
+  expect(useSettings.getState()).toMatchObject({ open: true, section: "profile" });
+  expect(avatar).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(avatar);
+  expect(useSettings.getState().open).toBe(false);
 });
 
-test("the settings menu checks for updates", async () => {
-  const checkNow = vi.fn(async () => {});
-  useUpdates.setState({ checkNow });
+test("a collapsed sidebar can be restored from the rail on any screen", async () => {
+  const { useSidebar } = await import("../../stores/sidebar");
+  useSettings.setState({ open: true, section: "about" });
   render(
     <TooltipProvider>
       <Rail />
     </TooltipProvider>,
   );
-  fireEvent.pointerDown(screen.getByRole("button", { name: en.settings.title }), {
-    button: 0,
-    ctrlKey: false,
-  });
-  fireEvent.click(await screen.findByRole("menuitem", { name: en.updates.menu }));
-  expect(checkNow).toHaveBeenCalledWith(true);
-});
-
-test("the settings menu marks Dark and switches to Light", async () => {
-  localStorage.removeItem("nexum.theme");
-  render(
-    <TooltipProvider>
-      <Rail />
-    </TooltipProvider>,
-  );
-  const openMenu = () =>
-    fireEvent.pointerDown(screen.getByRole("button", { name: en.settings.title }), {
-      button: 0,
-      ctrlKey: false,
-    });
-  openMenu();
-  expect(await screen.findByRole("menuitemradio", { name: en.settings.dark })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  fireEvent.click(screen.getByRole("menuitemradio", { name: en.settings.light }));
-  expect(document.documentElement.dataset.theme).toBe("light");
-  openMenu();
-  expect(await screen.findByRole("menuitemradio", { name: en.settings.light })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  localStorage.removeItem("nexum.theme");
+  expect(screen.queryByRole("button", { name: en.sidebar.show })).toBeNull();
+  act(() => useSidebar.setState({ collapsed: true }));
+  fireEvent.click(screen.getByRole("button", { name: en.sidebar.show }));
+  expect(useSidebar.getState().collapsed).toBe(false);
+  expect(screen.queryByRole("button", { name: en.sidebar.show })).toBeNull();
+  useSettings.setState({ open: false });
 });

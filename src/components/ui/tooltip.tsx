@@ -2,7 +2,7 @@
  * Tooltip primitive in Nexum's colors, following shadcn/ui's tooltip (Radix
  * underneath). `Tip` is the one-line form used across the app.
  */
-import * as T from "@radix-ui/react-tooltip";
+import { Tooltip as T } from "radix-ui";
 import type { ReactNode } from "react";
 
 /** Wraps the app once so tooltips share their open delay. */
@@ -16,7 +16,7 @@ export function Tip({ label, children }: { label: ReactNode; children: ReactNode
       <T.Portal>
         <T.Content
           sideOffset={6}
-          className="z-50 rounded-md border border-line2 bg-panel2 px-2 py-1 text-[11.5px] text-text shadow-lg"
+          className="z-50 rounded-md border border-border bg-popover px-2 py-1 text-[11.5px] text-popover-foreground shadow-[0_4px_16px_rgba(0,0,0,0.3)]"
         >
           {label}
         </T.Content>

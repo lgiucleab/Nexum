@@ -2,7 +2,17 @@
  * "Share config": copies one Claude account's own files (CLAUDE.md, settings,
  * skills…) to other Claude accounts. Shows how each account compares, warns
  * about hooks that name the source's folder, and backs up what it replaces.
+ * The body is `SharedConfigPanel`, which Settings → Accounts also shows.
  */
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -14,12 +24,26 @@ import { accountMark } from "./mark";
 
 const STATE_CLASS: Record<ItemState, string> = {
   same: "text-faint",
-  differs: "text-amber",
-  missing: "text-dim",
+  differs: "text-primary",
+  missing: "text-muted-foreground",
 };
 
 /** The dialog; `onClose` hides it. */
 export function SharedConfigDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="w-[640px]">
+        <DialogTitle>{t("shared.title")}</DialogTitle>
+        <DialogDescription>{t("shared.body")}</DialogDescription>
+        <SharedConfigPanel onClose={onClose} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The source picker, comparison table and copy button; without `onClose` there is no Cancel. */
+export function SharedConfigPanel({ onClose }: { onClose?: () => void }) {
   const { t } = useTranslation();
   const accounts = useApp((s) => s.accounts);
   const claude = accounts.filter((a) => a.client === "claude");
@@ -81,140 +105,137 @@ export function SharedConfigDialog({ onClose }: { onClose: () => void }) {
     });
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="w-[640px]">
-        <DialogTitle>{t("shared.title")}</DialogTitle>
-        <DialogDescription>{t("shared.body")}</DialogDescription>
-        <label className="flex items-center gap-2 text-[12px] text-dim">
-          {t("shared.from")}
-          <select
-            value={source}
-            onChange={(e) => {
-              setSource(e.target.value);
-              // The old table belongs to the old source: no copying from it meanwhile.
-              setStatus(null);
-              setDone(null);
-            }}
-            className="rounded-md border border-line2 bg-panel2 px-2 py-1 text-[13px] text-text"
-          >
+    <>
+      <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+        {t("shared.from")}
+        <Select
+          value={source}
+          onValueChange={(v) => {
+            setSource(v);
+            // The old table belongs to the old source: no copying from it meanwhile.
+            setStatus(null);
+            setDone(null);
+          }}
+        >
+          <SelectTrigger size="sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
             {claude.map((a) => (
-              <option key={a.id} value={a.id}>
+              <SelectItem key={a.id} value={a.id}>
                 {a.configDir === null ? `${a.name} · ${t("shared.defaultLogin")}` : a.name}
-              </option>
+              </SelectItem>
             ))}
-          </select>
-        </label>
-        {status && status.targets.length === 0 && (
-          <p className="text-[12px] text-amber">{t("shared.noTargets")}</p>
-        )}
-        {status && status.targets.length > 0 && (
-          <table className="w-full border-collapse text-[12.5px]">
-            <thead>
-              <tr className="border-b border-line text-left text-[11px] text-faint">
-                <th className="px-2 py-1.5 font-medium">{t("shared.item")}</th>
+          </SelectContent>
+        </Select>
+      </label>
+      {status && status.targets.length === 0 && (
+        <p className="text-[12px] text-primary">{t("shared.noTargets")}</p>
+      )}
+      {status && status.targets.length > 0 && (
+        <table className="w-full border-collapse text-[12.5px]">
+          <thead>
+            <tr className="border-b border-border text-left text-[11px] text-faint">
+              <th className="px-2 py-1.5 font-medium">{t("shared.item")}</th>
+              {status.targets.map((x) => {
+                const a = claude.find((c) => c.id === x.accountId);
+                return (
+                  <th key={x.accountId} className="px-2 py-1.5 text-center font-medium">
+                    <label className="inline-flex items-center gap-1.5">
+                      <Switch
+                        size="sm"
+                        aria-label={a?.name}
+                        checked={!offTargets.has(x.accountId)}
+                        onCheckedChange={() => toggle(setOffTargets, x.accountId)}
+                      />
+                      <span style={{ color: a?.color }}>{a && accountMark(a)}</span>
+                      {a?.name}
+                    </label>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {status.items.map((item, i) => (
+              <tr
+                key={item.name}
+                className={cn("border-b border-border", item.count === null && "text-faint")}
+              >
+                <td className="px-2 py-1.5">
+                  <label className="flex items-center gap-2">
+                    <Switch
+                      size="sm"
+                      aria-label={item.name}
+                      disabled={item.count === null}
+                      checked={item.count !== null && !offItems.has(item.name)}
+                      onCheckedChange={() => toggle(setOffItems, item.name)}
+                    />
+                    <span className="font-mono">{item.name}</span>
+                    <span className="text-faint">
+                      {item.count === null
+                        ? t("shared.notInSource", { account: sourceName })
+                        : item.name.includes(".")
+                          ? null
+                          : t("shared.files", { count: item.count })}
+                    </span>
+                  </label>
+                </td>
                 {status.targets.map((x) => {
-                  const a = claude.find((c) => c.id === x.accountId);
+                  const st = x.states[i];
                   return (
-                    <th key={x.accountId} className="px-2 py-1.5 text-center font-medium">
-                      <label className="inline-flex items-center gap-1.5">
-                        <input
-                          type="checkbox"
-                          aria-label={a?.name}
-                          checked={!offTargets.has(x.accountId)}
-                          onChange={() => toggle(setOffTargets, x.accountId)}
-                          className="accent-amber"
-                        />
-                        <span style={{ color: a?.color }}>{a && accountMark(a)}</span>
-                        {a?.name}
-                      </label>
-                    </th>
+                    <td
+                      key={x.accountId}
+                      className={cn(
+                        "px-2 py-1.5 text-center font-mono text-[11px]",
+                        st && STATE_CLASS[st],
+                      )}
+                    >
+                      {st ? t(`shared.${st}`) : null}
+                    </td>
                   );
                 })}
               </tr>
-            </thead>
-            <tbody>
-              {status.items.map((item, i) => (
-                <tr
-                  key={item.name}
-                  className={cn("border-b border-line", item.count === null && "text-faint")}
-                >
-                  <td className="px-2 py-1.5">
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        aria-label={item.name}
-                        disabled={item.count === null}
-                        checked={item.count !== null && !offItems.has(item.name)}
-                        onChange={() => toggle(setOffItems, item.name)}
-                        className="accent-amber"
-                      />
-                      <span className="font-mono">{item.name}</span>
-                      <span className="text-faint">
-                        {item.count === null
-                          ? t("shared.notInSource", { account: sourceName })
-                          : item.name.includes(".")
-                            ? null
-                            : t("shared.files", { count: item.count })}
-                      </span>
-                    </label>
-                  </td>
-                  {status.targets.map((x) => {
-                    const st = x.states[i];
-                    return (
-                      <td
-                        key={x.accountId}
-                        className={cn(
-                          "px-2 py-1.5 text-center font-mono text-[11px]",
-                          st && STATE_CLASS[st],
-                        )}
-                      >
-                        {st ? t(`shared.${st}`) : null}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {status && status.hooks.length > 0 && (
-          <div className="rounded-lg border border-amber/35 bg-amber-bg px-3 py-2.5 text-[12px] text-dim">
-            <b className="text-amber">
-              {t("shared.hooksTitle", { count: status.hooks.length, account: sourceName })}
-            </b>
-            {status.hooks.map((h) => (
-              <div key={`${h.event} ${h.command}`} className="flex gap-2 font-mono text-[11.5px]">
-                <span className="text-faint">{h.event}</span>
-                <span className="text-text">{h.command}</span>
-              </div>
             ))}
-            <p className="mt-1">{t("shared.hooksBody", { account: sourceName })}</p>
-          </div>
-        )}
-        {done !== null && (
-          <p className="text-[12px] text-green">{t("shared.done", { count: done })}</p>
-        )}
-        <div className="flex items-center gap-2 text-[12px] text-faint">
-          {t("shared.backupNote")}
-          <div className="ml-auto flex gap-1.5">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-[7px] border border-line2 bg-panel2 px-3 py-1 text-text"
-            >
-              {t(done === null ? "shared.cancel" : "shared.close")}
-            </button>
-            <button
-              type="button"
-              disabled={busy || !changes}
-              onClick={() => void copy()}
-              className="rounded-[7px] bg-amber px-3 py-1 font-semibold whitespace-nowrap text-on-amber disabled:opacity-40"
-            >
-              {t(busy ? "shared.copying" : "shared.copy", { count: targets.length })}
-            </button>
-          </div>
+          </tbody>
+        </table>
+      )}
+      {status && status.hooks.length > 0 && (
+        <div className="rounded-lg border border-primary/35 bg-primary-soft px-3 py-2.5 text-[12px] text-muted-foreground">
+          <b className="text-primary">
+            {t("shared.hooksTitle", { count: status.hooks.length, account: sourceName })}
+          </b>
+          {status.hooks.map((h) => (
+            <div key={`${h.event} ${h.command}`} className="flex gap-2 font-mono text-[11.5px]">
+              <span className="text-faint">{h.event}</span>
+              <span className="text-foreground">{h.command}</span>
+            </div>
+          ))}
+          <p className="mt-1">{t("shared.hooksBody", { account: sourceName })}</p>
         </div>
-      </DialogContent>
-    </Dialog>
+      )}
+      {done !== null && (
+        <p className="text-[12px] text-green">{t("shared.done", { count: done })}</p>
+      )}
+      <div className="flex items-center gap-2 text-[12px] text-faint">
+        {t("shared.backupNote")}
+        <div className="ml-auto flex gap-1.5">
+          {onClose && (
+            <Button type="button" onClick={onClose} variant="outline">
+              {t(done === null ? "shared.cancel" : "shared.close")}
+            </Button>
+          )}
+          <Button
+            type="button"
+            disabled={busy || !changes}
+            onClick={() => void copy()}
+            variant="default"
+            className="whitespace-nowrap"
+          >
+            {t(busy ? "shared.copying" : "shared.copy", { count: targets.length })}
+          </Button>
+        </div>
+      </div>
+    </>
   );
 }

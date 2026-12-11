@@ -106,11 +106,11 @@ export function DetailPanel({ onTerminal }: { onTerminal: (action: TerminalActio
       : t(`market.${verb}`);
 
   return (
-    <aside className="flex w-[340px] flex-none flex-col gap-3 overflow-y-auto border-l border-line bg-panel p-[18px]">
+    <aside className="flex w-[340px] flex-none flex-col gap-3 overflow-y-auto border-l border-border bg-card p-[18px]">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h3 className="text-[15px] font-semibold break-words">{item.name}</h3>
-          <div className="font-mono text-[11.5px] break-all text-dim">
+          <div className="font-mono text-[11.5px] break-all text-muted-foreground">
             {item.id}
             {item.version && ` · ${t("market.version", { version: item.version })}`}
           </div>
@@ -119,17 +119,19 @@ export function DetailPanel({ onTerminal }: { onTerminal: (action: TerminalActio
           type="button"
           aria-label={t("market.close")}
           onClick={() => void m.select(null)}
-          className="text-faint hover:text-text"
+          className="text-faint hover:text-foreground"
         >
           <XIcon />
         </button>
       </div>
-      {item.author && <div className="text-[12px] text-dim">{item.author}</div>}
-      {item.description && <p className="text-[12.5px] text-dim">{item.description}</p>}
+      {item.author && <div className="text-[12px] text-muted-foreground">{item.author}</div>}
+      {item.description && (
+        <p className="text-[12.5px] text-muted-foreground">{item.description}</p>
+      )}
       {item.url && <div className="font-mono text-[11px] break-all text-faint">{item.url}</div>}
       {item.hooks && <p className="text-[11.5px] text-caution">{t("market.hooksTip")}</p>}
       {targets.length > 0 && (
-        <div className="text-[12px] text-dim">{t("market.into", { target })}</div>
+        <div className="text-[12px] text-muted-foreground">{t("market.into", { target })}</div>
       )}
       <div className="flex flex-wrap gap-2">
         {item.verbs.map((verb) => (
@@ -140,8 +142,8 @@ export function DetailPanel({ onTerminal }: { onTerminal: (action: TerminalActio
             onClick={() => act(verb)}
             className={
               verb === "install"
-                ? "rounded-[7px] bg-amber px-3 py-1.5 text-[12.5px] font-semibold text-on-amber disabled:opacity-50"
-                : "rounded-[7px] border border-line2 bg-panel2 px-3 py-1.5 text-[12.5px] disabled:opacity-50"
+                ? "rounded-[7px] bg-primary px-3 py-1.5 text-[12.5px] font-semibold text-primary-foreground disabled:opacity-50"
+                : "rounded-[7px] border border-input bg-muted px-3 py-1.5 text-[12.5px] disabled:opacity-50"
             }
           >
             {label(verb)}

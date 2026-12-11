@@ -1,7 +1,7 @@
 /**
  * An account in the rail: a ring filled to its five-hour usage in the
- * account's color, its icon (or initial) in the middle, a sign-in status dot, and a
- * small badge with its CLI's letter.
+ * account's color, its CLI's logo in the middle, a sign-in status dot, and a
+ * small round chip with its icon (or initial).
  */
 import type { ComponentProps } from "react";
 import { ClientBadge } from "../../components/ClientBadge";
@@ -24,7 +24,7 @@ export function AccountRing({ account, status, fiveHourPct, className, ...rest }
       ? "bg-faint"
       : status.signedIn
         ? "bg-green"
-        : "bg-amber";
+        : "bg-primary";
   return (
     <button
       type="button"
@@ -32,19 +32,22 @@ export function AccountRing({ account, status, fiveHourPct, className, ...rest }
         "relative grid h-9 w-9 place-items-center rounded-full outline-none",
         className,
       )}
-      style={{ background: `conic-gradient(${account.color} ${pct}%, var(--color-line2) 0)` }}
+      style={{ background: `conic-gradient(${account.color} ${pct}%, var(--color-input) 0)` }}
       {...rest}
     >
-      <span className="grid h-7 w-7 place-items-center rounded-full bg-panel2 text-[10px] font-bold">
-        {accountMark(account)}
+      <span className="grid h-7 w-7 place-items-center rounded-full bg-muted">
+        <ClientBadge client={account.client} size={18} />
       </span>
-      <span className="absolute -top-0.5 -left-0.5" data-testid="client-badge">
-        <ClientBadge client={account.client} color={account.color} size={13} />
+      <span
+        className="absolute -top-0.5 -left-0.5 grid h-4 w-4 place-items-center rounded-full bg-background text-[9px] leading-none font-bold"
+        data-testid="account-mark"
+      >
+        {accountMark(account)}
       </span>
       <span
         data-testid="status-dot"
         className={cn(
-          "absolute right-0 bottom-0 h-[9px] w-[9px] rounded-full border-2 border-bg",
+          "absolute right-0 bottom-0 h-[9px] w-[9px] rounded-full border-2 border-background",
           dot,
         )}
       />

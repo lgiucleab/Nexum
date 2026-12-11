@@ -55,7 +55,7 @@ beforeEach(() => {
 
 test("draft shows the worktree pill on by default when another session is active", () => {
   render(draft);
-  expect(screen.getByRole("button", { name: /New worktree/ })).toHaveClass("text-amber");
+  expect(screen.getByRole("button", { name: /New worktree/ })).toHaveClass("text-primary");
   expect(screen.queryByText(/same files/)).toBeNull();
 });
 

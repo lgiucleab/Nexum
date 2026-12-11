@@ -74,6 +74,8 @@ fake-sync = []
 
 [dev-dependencies]
 tempfile = "3.27.0"
+# `start_paused` tests (the result-page wait).
+tokio = { version = "1.54.1", features = ["test-util"] }
 # Turns `fake-sync` on for this crate's own tests, so a plain `cargo test`
 # runs tests/sync_contract.rs.
 nexum = { path = ".", features = ["fake-sync"] }

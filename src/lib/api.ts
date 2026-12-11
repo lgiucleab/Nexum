@@ -56,6 +56,7 @@ export const ERROR_CODES = [
   "shared.not_claude",
   "shared.same_folder",
   "shared.copy_failed",
+  "profile.invalid_photo",
 ] as const;
 
 /** Which official CLI. */
@@ -707,7 +708,12 @@ export type MergePair = {
 };
 
 export const syncStatus = () => call<SyncStatus>("sync_status");
-export const syncSignIn = (closeText: string) => call<SyncStatus>("sync_sign_in", { closeText });
+export const syncSignIn = (texts: {
+  approvedText: string;
+  closeText: string;
+  refusedText: string;
+  retryText: string;
+}) => call<SyncStatus>("sync_sign_in", texts);
 export const syncSignOut = () => call<void>("sync_sign_out");
 export const syncSetup = () => call<string>("sync_setup");
 export const syncSetupConfirm = (lastGroup: string) =>
@@ -766,6 +772,10 @@ export type NewTeam = {
   }[];
   auto: boolean;
   maxRounds: number;
+  /** A CLI effort value for all three agents, or null for the CLI's default. */
+  effort?: string | null;
+  /** A chat whose conversation briefs the Planner. */
+  briefFrom?: string | null;
 };
 
 /** A project's active teams. */
@@ -777,3 +787,31 @@ export const teamSendHandover = (id: string, to: TeamRole | null, text: string |
   call<void>("team_send_handover", { id, to, text });
 /** Drops a pending hand-over. */
 export const teamDismissHandover = (id: string) => call<void>("team_dismiss_handover", { id });
+
+/** Turns a team's automatic mode on or off. */
+export const teamSetAuto = (teamId: string, auto: boolean) =>
+  call<void>("team_set_auto", { teamId, auto });
+
+// ---------------------------------------------------------------- profile
+
+/** The user's name, email and picture (`profile::commands::Profile`). */
+export type Profile = {
+  name: string | null;
+  email: string | null;
+  /** The picture as a data URL. */
+  photo: string | null;
+  source: "own" | "sync" | "none";
+  /** Signed in before profile data was kept: signing in again fetches it. */
+  needsSignInAgain: boolean;
+};
+export const profileGet = () => call<Profile>("profile_get");
+/** Saves the user's own picture (a PNG, at most 1 MiB); sent as the raw body. */
+export const profileSetPhoto = async (bytes: Uint8Array): Promise<void> => {
+  try {
+    await invoke<void>("profile_set_photo", bytes);
+  } catch (e) {
+    throw toApiError(e);
+  }
+};
+/** Removes the user's own picture. */
+export const profileClearPhoto = () => call<void>("profile_clear_photo");

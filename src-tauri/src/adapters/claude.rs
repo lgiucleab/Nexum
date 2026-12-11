@@ -372,7 +372,9 @@ pub fn build_args(opts: &SpawnOptions) -> Vec<OsString> {
     flag("--resume", &opts.resume);
     flag("--model", &opts.model);
     flag("--permission-mode", &opts.permission_mode);
-    flag("--effort", &opts.effort);
+    // Claude defaults to medium effort; the other CLIs keep their own default.
+    let effort = opts.effort.clone().unwrap_or_else(|| "medium".into());
+    flag("--effort", &Some(effort));
     args.extend(opts.extra_args.iter().map(OsString::from));
     args
 }
@@ -393,7 +395,7 @@ pub fn interactive_args(opts: &SpawnOptions, new_id: Option<&str>) -> Vec<OsStri
         None => flag("--session-id", new_id),
     }
     flag("--model", opts.model.as_deref());
-    flag("--effort", opts.effort.as_deref());
+    flag("--effort", Some(opts.effort.as_deref().unwrap_or("medium")));
     flag("--permission-mode", opts.permission_mode.as_deref());
     args.extend(opts.extra_args.iter().map(OsString::from));
     args
@@ -1039,13 +1041,26 @@ mod tests {
     }
 
     #[test]
+    fn build_args_defaults_effort_to_medium() {
+        let args: Vec<String> = build_args(&SpawnOptions::default())
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert!(
+            args.windows(2)
+                .any(|w| w[0] == "--effort" && w[1] == "medium"),
+            "{args:?}"
+        );
+    }
+
+    #[test]
     fn cli_launch_uses_session_id_when_new() {
         let text = |v: Vec<OsString>| -> Vec<String> {
             v.iter().map(|a| a.to_string_lossy().into_owned()).collect()
         };
         assert_eq!(
             text(interactive_args(&SpawnOptions::default(), Some("u-1"))),
-            ["--session-id", "u-1"]
+            ["--session-id", "u-1", "--effort", "medium"]
         );
         let opts = SpawnOptions {
             resume: Some("c-9".into()),

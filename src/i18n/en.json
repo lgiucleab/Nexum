@@ -70,6 +70,9 @@
     "gh": {
       "missing": "The GitHub CLI (gh) isn't installed, or Nexum can't find it. Install it, then run gh auth login in a Nexum terminal."
     },
+    "profile": {
+      "invalid_photo": "That file isn't a picture Nexum can use."
+    },
     "shared": {
       "not_claude": "Only Claude accounts can share config.",
       "same_folder": "Those two accounts use the same folder.",
@@ -134,6 +137,7 @@
     "iconInitial": "Initial"
   },
   "settings": {
+    "back": "Back",
     "title": "Settings",
     "language": "Language",
     "en": "English",
@@ -141,9 +145,51 @@
     "theme": "Theme",
     "system": "Match system",
     "dark": "Dark",
-    "light": "Light"
+    "light": "Light",
+    "open": "Profile and settings",
+    "sections": {
+      "profile": "Profile",
+      "appearance": "Appearance",
+      "language": "Language",
+      "accounts": "Accounts",
+      "sync": "Sync and devices",
+      "phone": "Phone",
+      "notifications": "Notifications",
+      "updates": "Updates",
+      "about": "About"
+    },
+    "profile": {
+      "noName": "No name yet",
+      "signedOut": "Sign in to sync to show your name and picture here.",
+      "signInAgain": "Sign in again to get your photo",
+      "choosePhoto": "Choose photo",
+      "removePhoto": "Remove photo",
+      "fromSignIn": "Picture from your sign-in"
+    },
+    "accounts": {
+      "setupBody": "Install the CLIs this device is missing and sign each account in."
+    },
+    "updates": {
+      "body": "Nexum looks for a new version shortly after it starts. You can also look now."
+    },
+    "about": {
+      "body": "Nexum is free software under the GNU Affero General Public License 3.0.",
+      "credits": "Credits",
+      "lumesec": "lumesec: MIT licence, Copyright (c) 2026 LumeSec Technologies GmbH. Full text in LICENSES/lumesec.txt.",
+      "lobe": "Lobe Icons: MIT licence, for the AI client logos.",
+      "simpleIcons": "Simple Icons: CC0, for the GitHub and Google marks.",
+      "magicUi": "Magic UI: MIT licence, for the BlurFade motion.",
+      "version": "Nexum {{version}}"
+    }
+  },
+  "layout": {
+    "panes_one": "1 pane",
+    "panes_other": "{{count}} panes",
+    "grid": "2 × 2 grid"
   },
   "sidebar": {
+    "hide": "Hide sidebar",
+    "show": "Show sidebar",
     "search": "Search",
     "sessions": "Sessions",
     "newSession": "New session",
@@ -178,14 +224,16 @@
   },
   "shell": {
     "startupFailed": "Nexum could not start",
-    "rail": "Accounts"
+    "rail": "Accounts",
+    "menu": "Open menu",
+    "navigation": "Navigation"
   },
   "terminal": {
     "exited": "[process exited with code {{code}}]",
     "failed": "Could not open the terminal"
   },
   "chat": {
-    "placeholder": "Message {{client}}…",
+    "placeholder": "Type / for commands",
     "send": "Send",
     "stop": "Stop",
     "pickAccount": "Choose account",
@@ -223,12 +271,10 @@
       "model": "Model",
       "effort": "Effort",
       "mode": "Permissions",
-      "defaultModel": "Default model",
+      "defaultModel": "Default",
       "opus": "Opus",
       "sonnet": "Sonnet",
       "haiku": "Haiku",
-      "defaultEffort": "Effort · default",
-      "effortValue": "Effort · {{value}}",
       "low": "low",
       "medium": "medium",
       "high": "high",
@@ -262,11 +308,7 @@
       "noAccount": "Sign in to a {{client}} account on this device to continue here."
     },
     "handOff": {
-      "button": "Hand off",
-      "title": "Hand off to",
       "working": "Summarizing…",
-      "used": "{{pct}}% used",
-      "none": "No other account can take this chat",
       "note": "Handed off to {{account}}",
       "open": "Open"
     },
@@ -289,7 +331,14 @@
       "tooMany": "Up to 10 files per message",
       "elsewhere": "attached on another device",
       "open": "Open image"
-    }
+    },
+    "moreModels": "More models",
+    "switchTitle": "Switch account or provider",
+    "thisChat": "This chat",
+    "chatSoon": "Chat coming soon",
+    "switchUsed": "{{pct}}% used",
+    "switchHint": "Picking one hands this chat off: its CLI writes a summary and a new chat starts there.",
+    "switchRow": "{{provider}} · {{name}}"
   },
   "panes": {
     "dropHere": "Drop a session, terminal or command here",
@@ -302,13 +351,7 @@
     "viewSwitch": "Chat or CLI",
     "run": "Run",
     "stop": "Stop",
-    "layout": {
-      "label": "Layout",
-      "single": "1",
-      "two": "2",
-      "three": "3",
-      "grid": "2×2"
-    }
+    "layoutLabel": "Layout"
   },
   "changes": {
     "agent": "Agent",
@@ -468,10 +511,14 @@
     "loading": "Loading…"
   },
   "sync": {
-    "menu": "Sync…",
     "title": "Sync",
     "on": "On",
-    "closeTab": "Signed in to Nexum. You can close this tab.",
+    "result": {
+      "approved": "You're signed in to Nexum",
+      "close": "You can close this tab and go back to Nexum.",
+      "refused": "Sign-in didn't go through",
+      "retry": "Go back to Nexum and try again."
+    },
     "notConfigured": "Sync isn't available in this build of Nexum.",
     "notAllowed": "Sync isn't turned on for this account.",
     "heroTitle": "Your projects and chats on every computer",
@@ -708,7 +755,6 @@
     "needTwo": "Needs two signed-in Claude accounts"
   },
   "shared": {
-    "menu": "Share config…",
     "title": "Share config between accounts",
     "body": "Copies your own files from one account to others. Sign-ins, plugins and MCP servers are never copied.",
     "from": "From",
@@ -743,7 +789,6 @@
     "terminalTitle": "Terminal finished · {{project}}",
     "terminalBody": "{{name}} exited with code {{code}}",
     "shell": "Terminal",
-    "menu": "Notifications…",
     "title": "Notifications",
     "body": "Native notifications from this computer. Saved on this device only.",
     "reply": "Reply ready",
@@ -836,7 +881,6 @@
     "failed": "Couldn't install the update"
   },
   "phone": {
-    "menu": "Phone",
     "title": "Phone",
     "body": "See your sessions, answer permission requests and send messages from your phone. Nexum must stay open on this computer.",
     "allow": "Allow phone control",
@@ -909,7 +953,9 @@
       "noAccounts": "Add a Claude Code or OpenCode account first.",
       "start": "Start team",
       "cancel": "Cancel",
-      "accountOption": "{{client}} · {{name}}"
+      "accountOption": "{{client}} · {{name}}",
+      "fromChat": "Turn this chat into a team",
+      "needsGit": "Teams need a git repository"
     },
     "card": {
       "sendTo": "Send to {{role}}",
@@ -921,6 +967,24 @@
       "other": "Another agent",
       "dismiss": "Dismiss",
       "text": "Hand-over text"
+    }
+  },
+  "effort": {
+    "title": "Effort",
+    "faster": "Faster",
+    "smarter": "Smarter",
+    "recommended": "Recommended",
+    "help": "About effort",
+    "note": "Higher effort thinks longer before answering and uses your limits faster. Ultracode turns the chat into an agent team that hands work over on its own.",
+    "levels": {
+      "minimal": "Minimal",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "xhigh": "Extra",
+      "max": "Max",
+      "standard": "Standard",
+      "ultracode": "Ultracode"
     }
   }
 }

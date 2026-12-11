@@ -33,7 +33,7 @@ export function SectionNav({
       onClick={onClick}
       className={cn(
         "rounded-md px-2.5 py-1.5 text-left text-[12.5px]",
-        on ? "bg-panel2 text-text" : "text-dim hover:text-text",
+        on ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
       )}
     >
       {t(`market.sections.${key}`)}
@@ -42,12 +42,12 @@ export function SectionNav({
   return (
     <nav
       aria-label={t("market.sectionsLabel")}
-      className="flex w-40 flex-none flex-col gap-0.5 border-r border-line px-3 py-3"
+      className="flex w-40 flex-none flex-col gap-0.5 border-r border-border px-3 py-3"
     >
       {SECTIONS.map((s) => entry(s, !marketplaces && s === section, () => onSection(s)))}
       {withMarketplaces && (
         <>
-          <div className="my-2 h-px bg-line" />
+          <div className="my-2 h-px bg-border" />
           {entry("marketplaces", marketplaces, onMarketplaces)}
         </>
       )}

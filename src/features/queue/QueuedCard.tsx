@@ -2,6 +2,7 @@
  * A queued prompt at the end of its chat: when it sends, which device sends
  * it, and Cancel / Send now. Synced, so every device shows the same card.
  */
+import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import { ClockIcon } from "../../components/icons";
 import type { QueueItem } from "../../lib/api";
@@ -24,8 +25,8 @@ export function QueuedCard({ item, account, canSendNow, lost, onCancel, onSendNo
   const { t, i18n } = useTranslation();
   const window = t(item.window === "five_hour" ? "queue.fiveHour" : "queue.sevenDay");
   return (
-    <div className="mx-[18px] mb-2.5 rounded-[10px] border border-dashed border-amber/50 bg-amber-bg px-3 py-2.5">
-      <div className="mb-1 flex items-center gap-2 text-[11px] text-amber">
+    <div className="mx-[18px] mb-2.5 rounded-[10px] border border-dashed border-primary/50 bg-primary-soft px-3 py-2.5">
+      <div className="mb-1 flex items-center gap-2 text-[11px] text-primary">
         <ClockIcon width={12} height={12} />
         {t("queue.queuedAt", {
           time: sendTime(item.runAfter, i18n.language),
@@ -33,7 +34,7 @@ export function QueuedCard({ item, account, canSendNow, lost, onCancel, onSendNo
           window: window.toLowerCase(),
         })}
       </div>
-      <p className="whitespace-pre-wrap text-text">{item.prompt}</p>
+      <p className="whitespace-pre-wrap text-foreground">{item.prompt}</p>
       <p className="mt-1.5 text-[11px] text-faint">
         {t(
           lost
@@ -44,22 +45,19 @@ export function QueuedCard({ item, account, canSendNow, lost, onCancel, onSendNo
         )}
       </p>
       <div className="mt-2 flex justify-end gap-1.5">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-[7px] border border-line2 bg-panel2 px-2.5 py-1 text-[12px] text-text"
-        >
+        <Button type="button" onClick={onCancel} variant="outline" size="sm">
           {t("queue.cancel")}
-        </button>
+        </Button>
         {!lost && (
-          <button
+          <Button
             type="button"
             onClick={onSendNow}
             disabled={!canSendNow}
-            className="rounded-[7px] bg-amber px-2.5 py-1 text-[12px] font-semibold text-on-amber disabled:opacity-40"
+            variant="default"
+            size="sm"
           >
             {t("queue.sendNow")}
-          </button>
+          </Button>
         )}
       </div>
     </div>

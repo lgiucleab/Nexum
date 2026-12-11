@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import en from "../../i18n/en.json";
 import type { Account } from "../../lib/api";
+import { TooltipProvider } from "../../components/ui/tooltip";
 import { Composer, type ComposerProps } from "./Composer";
 
 const account: Account = {
@@ -66,9 +67,33 @@ test("draft cannot send until an account is chosen", async () => {
   expect(screen.getByRole("button", { name: en.chat.pickAccount })).toBeInTheDocument();
 });
 
-test("context use is shown as a percentage", () => {
-  render(<Composer {...props({ context: 0.22 })} />);
-  expect(screen.getByText("22% context")).toBeInTheDocument();
+test("context use is shown as a ring labelled with the percentage", () => {
+  render(
+    <TooltipProvider>
+      <Composer {...props({ context: 0.22 })} />
+    </TooltipProvider>,
+  );
+  expect(screen.getByRole("img", { name: "22% context" })).toBeInTheDocument();
+});
+
+test("the model button shows the reported model and effort; the menu sets both", async () => {
+  const p = props({ options: { model: null, effort: "high", permissionMode: null } });
+  render(<Composer {...p} reportedModel="claude-opus-5-5" />);
+  const button = screen.getByRole("button", { name: /^Opus 5\.5\s*High$/ });
+  await userEvent.click(button);
+  await userEvent.click(screen.getByRole("menuitem", { name: /Sonnet/ }));
+  expect(p.onOptions).toHaveBeenCalledWith({ model: "sonnet" });
+  await userEvent.click(button);
+  await userEvent.click(screen.getByRole("menuitem", { name: /Effort/ }));
+  const slider = screen.getByRole("slider");
+  slider.focus();
+  fireEvent.keyDown(slider, { key: "ArrowRight" });
+  expect(p.onOptions).toHaveBeenCalledWith({ effort: "xhigh" });
+});
+
+test("while the chat is handed off the model button says so", () => {
+  render(<Composer {...props()} handingOff />);
+  expect(screen.getByRole("button", { name: en.chat.handOff.working })).toBeDisabled();
 });
 
 test("the send-later menu lists the windows and disables one with no reading", async () => {
@@ -195,7 +220,7 @@ test("a file sent from the Files tab is added as @path, only to its own composer
   expect(box.value).toBe('look at @"src/my file.ts" ');
 });
 
-test("an OpenCode account offers its own models and modes, and no effort", async () => {
+test("an OpenCode account offers its own models and modes, and only Standard effort", async () => {
   const opencode: Account = { ...account, client: "open_code" };
   const p = props({
     account: opencode,
@@ -203,8 +228,10 @@ test("an OpenCode account offers its own models and modes, and no effort", async
     cliOptions: { models: ["opencode/big-pickle", "opencode/beam-free"], modes: ["build", "plan"] },
   });
   render(<Composer {...p} />);
-  expect(screen.queryByRole("button", { name: en.chat.options.defaultEffort })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: en.chat.options.defaultModel }));
+  expect(screen.getByRole("menuitem", { name: /Effort/ })).toHaveTextContent(
+    en.effort.levels.standard,
+  );
   expect(screen.getByRole("menuitem", { name: "big-pickle" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("menuitem", { name: "beam-free" }));
   expect(p.onOptions).toHaveBeenCalledWith({ model: "opencode/beam-free" });
@@ -297,4 +324,37 @@ test("attachments can be sent without text", async () => {
   await paste([file("shot.png", "image/png", 10)]);
   await userEvent.type(screen.getByRole("textbox"), "{Enter}");
   expect(p.onSend).toHaveBeenCalledWith("", [{ path: "/staged/shot.png" }]);
+});
+
+/** Drags the open effort slider from the middle to `fraction` of its width and releases it. */
+function dragSlider(fraction: number) {
+  const slider = screen.getByRole("slider");
+  slider.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 200, height: 20, right: 200, bottom: 20, x: 0, y: 0 }) as DOMRect;
+  slider.setPointerCapture = () => {};
+  slider.hasPointerCapture = () => false;
+  slider.releasePointerCapture = () => {};
+  const at = { pointerId: 1, button: 0, clientY: 10 };
+  fireEvent.pointerDown(slider, { ...at, clientX: 100, buttons: 1 });
+  fireEvent.pointerMove(slider, { ...at, clientX: 200 * fraction, buttons: 1 });
+  fireEvent.pointerUp(slider, { ...at, clientX: 200 * fraction, buttons: 0 });
+}
+
+test("dragging the effort slider to a level saves it on release", async () => {
+  const p = props({ options: { model: null, effort: "high", permissionMode: null } });
+  render(<Composer {...p} />);
+  await userEvent.click(screen.getByRole("button", { name: /High/ }));
+  await userEvent.click(screen.getByRole("menuitem", { name: /Effort/ }));
+  dragSlider(0);
+  expect(p.onOptions).toHaveBeenCalledWith({ effort: "low" });
+});
+
+test("dragging the effort slider to Ultracode asks to make a team", async () => {
+  const onUltracode = vi.fn();
+  const p = props({ options: { model: null, effort: "high", permissionMode: null }, onUltracode });
+  render(<Composer {...p} />);
+  await userEvent.click(screen.getByRole("button", { name: /High/ }));
+  await userEvent.click(screen.getByRole("menuitem", { name: /Effort/ }));
+  dragSlider(1);
+  expect(onUltracode).toHaveBeenCalled();
 });

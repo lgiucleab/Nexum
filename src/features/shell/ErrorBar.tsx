@@ -36,7 +36,7 @@ export function ErrorBar() {
         type="button"
         onClick={dismissError}
         aria-label={t("common.close")}
-        className="text-faint hover:text-text"
+        className="text-faint hover:text-foreground"
       >
         <XIcon />
       </button>

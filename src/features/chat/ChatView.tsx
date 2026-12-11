@@ -1,6 +1,7 @@
 /**
  * One session's chat (or its CLI view), or a new-session draft. Wires the
- * store to the header, transcript and composer.
+ * store to the header, transcript and composer, and Ultracode to the team
+ * the chat belongs to or to the dialog that turns it into one.
  */
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,6 +13,7 @@ import {
   chatAccounts,
   compareOpen,
   findSession,
+  noRepo,
   useApp,
   worktreeDefault,
 } from "../../stores/app";
@@ -20,13 +22,15 @@ import { ViewSwitch } from "../panes/ViewSwitch";
 import { dueItems } from "../queue/due";
 import { QueuedCard } from "../queue/QueuedCard";
 import { HandOverCard } from "../teams/HandOverCard";
+import { NewTeamDialog } from "../teams/NewTeamDialog";
 import { TerminalView } from "../terminals/TerminalView";
 import { ChatHeader } from "./ChatHeader";
 import { Composer, type Options } from "./Composer";
 import { ChatTranscript } from "./ChatTranscript";
 import { ContinueHere } from "./ContinueHere";
 import { CompareButton, CompareDialog } from "../compare/CompareDialog";
-import { HandedOffNote, HandOffMenu } from "./HandOff";
+import { HandedOffNote } from "./HandOff";
+import { switchTargets } from "./switchTargets";
 import { buildTranscript, contextUse } from "./transcript";
 
 /** A centered hint, with an optional action. */
@@ -38,14 +42,14 @@ export function Empty({
   action?: { label: string; run: () => void };
 }) {
   return (
-    <div className="grid flex-1 place-items-center text-dim">
+    <div className="grid flex-1 place-items-center text-muted-foreground">
       <div className="flex flex-col items-center gap-3">
         {text}
         {action && (
           <button
             type="button"
             onClick={action.run}
-            className="rounded-[7px] bg-amber px-3 py-1 text-[12px] font-semibold text-on-amber"
+            className="rounded-[7px] bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground"
           >
             {action.label}
           </button>
@@ -70,19 +74,19 @@ function WorktreeNotice({ projectId }: { projectId: string }) {
   const st = state.git[`p:${projectId}`];
   if (st === null)
     return (
-      <div className="mx-[18px] my-2.5 flex items-center gap-2.5 rounded-[10px] border border-dashed border-line2 px-3 py-2.5 text-[12px] text-dim">
+      <div className="mx-[18px] my-2.5 flex items-center gap-2.5 rounded-[10px] border border-dashed border-input px-3 py-2.5 text-[12px] text-muted-foreground">
         <span className="flex-1">{t("changes.notRepo")}</span>
         <button
           type="button"
           onClick={() => void state.initGit(projectId)}
-          className="rounded-[7px] border border-line2 bg-panel2 px-2.5 py-1 text-[12px] text-text"
+          className="rounded-[7px] border border-input bg-muted px-2.5 py-1 text-[12px] text-foreground"
         >
           {t("changes.init")}
         </button>
       </div>
     );
   if (worktreeOn(state, projectId) || !anotherActive(state, projectId)) return null;
-  return <p className="mx-[18px] mb-2 text-[11.5px] text-amber">{t("chat.sharedWarning")}</p>;
+  return <p className="mx-[18px] mb-2 text-[11.5px] text-primary">{t("chat.sharedWarning")}</p>;
 }
 
 /** Props: the session or draft to show, and whether it sits in a smaller pane. */
@@ -103,9 +107,18 @@ export function ChatView({ content, compact }: Props) {
   const sessionEvents = session ? events[session.id] : undefined;
   const items = useMemo(() => buildTranscript(sessionEvents ?? []), [sessionEvents]);
   const context = useMemo(() => contextUse(sessionEvents ?? []), [sessionEvents]);
+  // The model the CLI last said it runs (Claude's `system/init`).
+  const reportedModel = useMemo(() => {
+    const started = [...(sessionEvents ?? [])]
+      .reverse()
+      .find((e) => e.event.type === "session_started")?.event;
+    return started?.type === "session_started" ? started.model : null;
+  }, [sessionEvents]);
   // Option changes on a running session wait here for the user's OK (they stop the reply).
   const [pending, setPending] = useState<Partial<Options> | null>(null);
   const [comparing, setComparing] = useState(false);
+  // Ultracode picked outside a team: the dialog that turns this chat into one.
+  const [teaming, setTeaming] = useState(false);
   const draftProject = content.kind === "draft" ? content.projectId : null;
   const refreshGit = state.refreshGit;
   // The worktree choice depends on the project's git state; read it now.
@@ -121,6 +134,7 @@ export function ChatView({ content, compact }: Props) {
   const cli = (content.kind === "session" && content.view === "cli") || ide;
   const account = accounts.find((a) => a.id === (session ? session.accountId : draft.accountId));
   const running = session?.status === "running";
+  const handingOff = !!session && state.continuing === session.id;
   // Made on another device: read-only here, no CLI view.
   const remote = session?.originDevice ? session : null;
   const queued = session ? state.queue.filter((q) => q.sessionId === session.id) : [];
@@ -144,6 +158,9 @@ export function ChatView({ content, compact }: Props) {
   const options: Options = session
     ? { model: session.model, effort: session.effort, permissionMode: session.permissionMode }
     : { model: draft.model, effort: draft.effort, permissionMode: draft.permissionMode };
+  const onOptions = (p: Partial<Options>) =>
+    running ? setPending(p) : void setOptions(session?.id ?? null, p);
+  const client = account?.client ?? "claude";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -153,22 +170,14 @@ export function ChatView({ content, compact }: Props) {
           title={session?.title ?? t("chat.newSession")}
           account={account}
           branch={session?.branch ?? null}
-          actions={
-            !remote &&
-            projectId && (
-              <>
-                {session && <HandOffMenu session={session} />}
-                <CompareButton onOpen={() => setComparing(true)} />
-              </>
-            )
-          }
+          actions={!remote && projectId && <CompareButton onOpen={() => setComparing(true)} />}
           viewSwitch={
             remote ? (
-              <span className="flex gap-1.5 text-[11px] text-dim">
-                <span className="rounded-full border border-line2 px-2 py-px">
+              <span className="flex gap-1.5 text-[11px] text-muted-foreground">
+                <span className="rounded-full border border-input px-2 py-px">
                   {t("sidebar.fromOther")}
                 </span>
-                <span className="rounded-full border border-line2 px-2 py-px">
+                <span className="rounded-full border border-input px-2 py-px">
                   {t("chat.remote.readOnly")}
                 </span>
               </span>
@@ -264,8 +273,30 @@ export function ChatView({ content, compact }: Props) {
               : undefined
           }
           cliOptions={account ? state.cliOptions[account.id] : undefined}
+          reportedModel={reportedModel}
+          targets={switchTargets(accounts, state.status, account?.id ?? "", state.usage)}
+          // A saved chat is handed off (not mid-reply: the summary would miss its end);
+          // a draft just changes its account.
+          onSwitch={
+            session
+              ? running || handingOff
+                ? undefined
+                : (accountId) => void state.handOff(session.id, accountId)
+              : (accountId) => void setOptions(null, { accountId })
+          }
+          handingOff={handingOff}
           onStop={() => session && void stop(session.id)}
-          onOptions={(p) => (running ? setPending(p) : void setOptions(session?.id ?? null, p))}
+          onOptions={onOptions}
+          team={team && { auto: team.auto, setAuto: (on) => void state.setTeamAuto(team.id, on) }}
+          // A draft has no conversation to brief a team with, so Ultracode there is just top effort.
+          onUltracode={
+            session && !team
+              ? () => {
+                  void refreshGit({ projectId: session.projectId });
+                  setTeaming(true);
+                }
+              : undefined
+          }
           onAccount={(accountId) => void setOptions(null, { accountId })}
           queue={
             session && account?.client === "claude"
@@ -290,6 +321,17 @@ export function ChatView({ content, compact }: Props) {
           }
         />
       )}
+      {teaming && session && account && (
+        <NewTeamDialog
+          projectId={session.projectId}
+          accounts={chatAccounts(accounts)}
+          preset={{ accountId: account.id, client, briefFrom: session.id }}
+          noRepo={noRepo(state, session.projectId)}
+          onCreate={state.createTeam}
+          // Not made: nothing was written for the drag, so the slider shows the chat's own effort again.
+          onClose={() => setTeaming(false)}
+        />
+      )}
       {comparing && projectId && (
         <CompareDialog
           projectId={projectId}
@@ -305,7 +347,7 @@ export function ChatView({ content, compact }: Props) {
             <button
               type="button"
               onClick={() => setPending(null)}
-              className="rounded-[7px] border border-line2 bg-panel2 px-3 py-1 text-[12px]"
+              className="rounded-[7px] border border-input bg-muted px-3 py-1 text-[12px]"
             >
               {t("chat.confirmStop.cancel")}
             </button>
@@ -315,7 +357,7 @@ export function ChatView({ content, compact }: Props) {
                 if (pending) void setOptions(session?.id ?? null, pending);
                 setPending(null);
               }}
-              className="rounded-[7px] bg-amber px-3 py-1 text-[12px] font-semibold text-on-amber"
+              className="rounded-[7px] bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground"
             >
               {t("chat.confirmStop.ok")}
             </button>

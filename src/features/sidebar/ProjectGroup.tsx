@@ -35,7 +35,7 @@ export function ProjectGroup({ project, drafting, onNewSession, children }: Prop
           {t("sidebar.notHere")}{" "}
           <button
             type="button"
-            className="text-amber hover:underline"
+            className="text-primary hover:underline"
             onClick={() => void chooseFolder(project.id)}
           >
             {t("sidebar.chooseFolder")}
@@ -50,8 +50,8 @@ export function ProjectGroup({ project, drafting, onNewSession, children }: Prop
               type="button"
               onClick={onNewSession}
               className={cn(
-                "mx-2 my-px flex w-[calc(100%-16px)] items-center gap-2 rounded-[7px] border border-transparent px-2 py-1 text-left text-dim hover:text-text",
-                drafting && "border-line2 bg-panel2 text-text",
+                "mx-2 my-px flex w-[calc(100%-16px)] items-center gap-2 rounded-[7px] border border-transparent px-2 py-1 text-left text-muted-foreground hover:text-foreground",
+                drafting && "border-input bg-muted text-foreground",
               )}
             >
               <PlusIcon />

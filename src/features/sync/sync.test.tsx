@@ -76,7 +76,7 @@ test("merge_screen_sends_only_ticked_pairs", async () => {
   ];
   const merge = vi.fn(async () => {});
   render(<MergeScreen pairs={pairs} onMerge={merge} />);
-  const boxes = screen.getAllByRole("checkbox");
+  const boxes = screen.getAllByRole("switch");
   expect(boxes).toHaveLength(3);
   fireEvent.click(boxes[2]); // untick "scratch"
   fireEvent.click(screen.getByRole("button", { name: "Merge 2" }));

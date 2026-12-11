@@ -35,11 +35,11 @@ function Entry({ item, client, onAnswer }: { item: Item } & Omit<Props, "items">
       return (
         <div className="flex max-w-[70%] flex-col items-end self-end">
           {item.from && (
-            <span className="mb-0.5 text-[11px] text-amber">
+            <span className="mb-0.5 text-[11px] text-primary">
               {t("teams.from", { role: t(`teams.roles.${item.from}`) })}
             </span>
           )}
-          <div className="rounded-xl border border-line2 bg-panel2 px-3 py-2 whitespace-pre-wrap select-text">
+          <div className="rounded-xl border border-input bg-muted px-3 py-2 whitespace-pre-wrap select-text">
             {item.text}
           </div>
           <SentChips items={item.attachments} />
@@ -64,16 +64,16 @@ function Entry({ item, client, onAnswer }: { item: Item } & Omit<Props, "items">
     case "turn":
       return <TurnFooter item={item} />;
     case "notice":
-      return <div className="text-[12px] text-amber select-text">{item.text}</div>;
+      return <div className="text-[12px] text-primary select-text">{item.text}</div>;
     case "resumed":
       return (
-        <div className="flex items-center gap-2.5 text-[12px] text-dim before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+        <div className="flex items-center gap-2.5 text-[12px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
           {item.model ? t("chat.resumedModel", { model: item.model }) : t("chat.resumed")}
         </div>
       );
     case "cliView":
       return (
-        <div className="flex items-center gap-2.5 text-[12px] text-dim before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+        <div className="flex items-center gap-2.5 text-[12px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
           {t("chat.cliDivider")}
         </div>
       );
@@ -120,7 +120,7 @@ export function ChatTranscript({ items, client, onAnswer, jumpTo, onJumped }: Pr
         <div
           key={item.key}
           data-key={item.key}
-          className="flex flex-col rounded-xl transition-shadow data-jumped:ring-2 data-jumped:ring-amber/60"
+          className="flex flex-col rounded-xl transition-shadow data-jumped:ring-2 data-jumped:ring-primary/60"
         >
           <Entry item={item} client={client} onAnswer={onAnswer} />
         </div>

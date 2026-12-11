@@ -147,7 +147,7 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
         type="button"
         aria-label={t("ide.more", { name: path.split("/").pop() })}
         onClick={(e) => openMenu(e, path, folder)}
-        className="text-faint opacity-0 group-hover:opacity-100 hover:text-text focus:opacity-100"
+        className="text-faint opacity-0 group-hover:opacity-100 hover:text-foreground focus:opacity-100"
       >
         <DotsIcon width={12} height={12} />
       </button>
@@ -170,8 +170,8 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
         key={path}
         onContextMenu={(e) => openMenu(e, path, false)}
         className={cn(
-          "group flex items-center gap-1.5 rounded-[5px] pr-1.5 hover:bg-panel2",
-          path === active && "bg-panel2",
+          "group flex items-center gap-1.5 rounded-[5px] pr-1.5 hover:bg-muted",
+          path === active && "bg-muted",
         )}
         style={{ paddingLeft: 6 + depth * 12 + 14 }}
       >
@@ -180,12 +180,12 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
           onClick={() => onPick(path)}
           className="flex min-w-0 flex-1 items-center gap-1.5 py-[2px] text-left"
         >
-          <span className="flex-1 truncate">{label}</span>
+          <span className="flex-1 truncate font-mono">{label}</span>
           {codes.get(path) && (
             <span
               className={cn(
                 "w-3 text-center text-[10.5px] font-semibold",
-                ["A", "U"].includes(codes.get(path)!) ? "text-green" : "text-amber",
+                ["A", "U"].includes(codes.get(path)!) ? "text-green" : "text-primary",
               )}
             >
               {codes.get(path)}
@@ -199,7 +199,7 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
           onClick={() =>
             void api.openProjectFile(target, path).catch((e) => useApp.setState({ error: e }))
           }
-          className="text-faint opacity-0 group-hover:opacity-100 hover:text-text focus:opacity-100"
+          className="text-faint opacity-0 group-hover:opacity-100 hover:text-foreground focus:opacity-100"
         >
           <OpenIcon width={12} height={12} />
         </button>
@@ -218,13 +218,13 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
               <div
                 key={n.path}
                 onContextMenu={(e) => openMenu(e, n.path, true)}
-                className="group flex items-center rounded-[5px] pr-1.5 hover:bg-panel2"
+                className="group flex items-center rounded-[5px] pr-1.5 hover:bg-muted"
               >
                 <button
                   type="button"
                   aria-expanded={open.has(n.path)}
                   onClick={() => toggle(n.path)}
-                  className="flex min-w-0 flex-1 items-center gap-1.5 py-[2px] text-left text-dim"
+                  className="flex min-w-0 flex-1 items-center gap-1.5 py-[2px] text-left text-muted-foreground"
                   style={{ paddingLeft: 6 + depth * 12 }}
                 >
                   <ChevronIcon
@@ -232,7 +232,7 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
                     height={10}
                     className={cn("flex-none text-faint", open.has(n.path) && "rotate-90")}
                   />
-                  <span className="truncate">{n.name}</span>
+                  <span className="truncate font-mono">{n.name}</span>
                 </button>
                 {moreButton(n.path, true)}
               </div>
@@ -258,13 +258,13 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t("changes.filterFiles")}
-          className="min-w-0 flex-1 rounded-[7px] border border-line2 bg-bg px-2 py-1 text-[12px] outline-none placeholder:text-faint"
+          className="min-w-0 flex-1 rounded-[7px] border border-input bg-background px-2 py-1 text-[12px] outline-none placeholder:text-faint"
         />
         {actions && (
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={t("ide.new")}
-              className="rounded-[6px] p-1 text-faint hover:bg-panel2 hover:text-text"
+              className="rounded-[6px] p-1 text-faint hover:bg-muted hover:text-foreground"
             >
               <PlusIcon width={13} height={13} />
             </DropdownMenuTrigger>
@@ -327,7 +327,7 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
         </DropdownMenu>
       )}
       {note}
-      <p className="border-t border-line px-3 py-2 text-[11.5px] text-faint">
+      <p className="border-t border-border px-3 py-2 text-[11.5px] text-faint">
         {t("changes.fileCount", { count: files?.length ?? 0 })}
       </p>
     </div>
@@ -377,7 +377,7 @@ function NameBox({ depth, initial, label, onDone }: NameBoxProps) {
           if (e.key === "Escape") end(null);
         }}
         onBlur={() => end(null)}
-        className="w-full rounded-[4px] border border-amber bg-bg px-1.5 text-[12.5px] outline-none"
+        className="w-full rounded-[4px] border border-primary bg-background px-1.5 text-[12.5px] outline-none"
       />
     </div>
   );

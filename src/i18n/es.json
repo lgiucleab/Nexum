@@ -70,6 +70,9 @@
     "gh": {
       "missing": "La CLI de GitHub (gh) no está instalada o Nexum no la encuentra. Instálala y ejecuta gh auth login en una terminal de Nexum."
     },
+    "profile": {
+      "invalid_photo": "Ese archivo no es una imagen que Nexum pueda usar."
+    },
     "shared": {
       "not_claude": "Solo las cuentas de Claude pueden compartir configuración.",
       "same_folder": "Esas dos cuentas usan la misma carpeta.",
@@ -134,6 +137,7 @@
     "iconInitial": "Inicial"
   },
   "settings": {
+    "back": "Atrás",
     "title": "Ajustes",
     "language": "Idioma",
     "en": "English",
@@ -141,9 +145,51 @@
     "theme": "Tema",
     "system": "Como el sistema",
     "dark": "Oscuro",
-    "light": "Claro"
+    "light": "Claro",
+    "open": "Perfil y ajustes",
+    "sections": {
+      "profile": "Perfil",
+      "appearance": "Apariencia",
+      "language": "Idioma",
+      "accounts": "Cuentas",
+      "sync": "Sincronización y dispositivos",
+      "phone": "Teléfono",
+      "notifications": "Notificaciones",
+      "updates": "Actualizaciones",
+      "about": "Acerca de"
+    },
+    "profile": {
+      "noName": "Aún sin nombre",
+      "signedOut": "Inicia sesión en la sincronización para ver aquí tu nombre y tu foto.",
+      "signInAgain": "Vuelve a iniciar sesión para ver tu foto",
+      "choosePhoto": "Elegir foto",
+      "removePhoto": "Quitar foto",
+      "fromSignIn": "Foto de tu inicio de sesión"
+    },
+    "accounts": {
+      "setupBody": "Instala las CLI que faltan en este dispositivo e inicia sesión en cada cuenta."
+    },
+    "updates": {
+      "body": "Nexum busca una versión nueva poco después de arrancar. También puedes buscarla ahora."
+    },
+    "about": {
+      "body": "Nexum es software libre bajo la GNU Affero General Public License 3.0.",
+      "credits": "Créditos",
+      "lumesec": "lumesec: licencia MIT, Copyright (c) 2026 LumeSec Technologies GmbH. Texto completo en LICENSES/lumesec.txt.",
+      "lobe": "Lobe Icons: licencia MIT, para los logotipos de los clientes de IA.",
+      "simpleIcons": "Simple Icons: CC0, para las marcas de GitHub y Google.",
+      "magicUi": "Magic UI: licencia MIT, para la animación BlurFade.",
+      "version": "Nexum {{version}}"
+    }
+  },
+  "layout": {
+    "panes_one": "1 panel",
+    "panes_other": "{{count}} paneles",
+    "grid": "Cuadrícula 2 × 2"
   },
   "sidebar": {
+    "hide": "Ocultar barra lateral",
+    "show": "Mostrar barra lateral",
     "search": "Buscar",
     "sessions": "Sesiones",
     "newSession": "Nueva sesión",
@@ -178,14 +224,16 @@
   },
   "shell": {
     "startupFailed": "Nexum no se pudo iniciar",
-    "rail": "Cuentas"
+    "rail": "Cuentas",
+    "menu": "Abrir menú",
+    "navigation": "Navegación"
   },
   "terminal": {
     "exited": "[el proceso terminó con código {{code}}]",
     "failed": "No se pudo abrir el terminal"
   },
   "chat": {
-    "placeholder": "Escribe a {{client}}…",
+    "placeholder": "Escribe / para comandos",
     "send": "Enviar",
     "stop": "Detener",
     "pickAccount": "Elige una cuenta",
@@ -223,12 +271,10 @@
       "model": "Modelo",
       "effort": "Esfuerzo",
       "mode": "Permisos",
-      "defaultModel": "Modelo por defecto",
+      "defaultModel": "Predeterminado",
       "opus": "Opus",
       "sonnet": "Sonnet",
       "haiku": "Haiku",
-      "defaultEffort": "Esfuerzo · por defecto",
-      "effortValue": "Esfuerzo · {{value}}",
       "low": "bajo",
       "medium": "medio",
       "high": "alto",
@@ -262,11 +308,7 @@
       "noAccount": "Inicia sesión en una cuenta de {{client}} en este dispositivo para continuar aquí."
     },
     "handOff": {
-      "button": "Pasar a otra cuenta",
-      "title": "Pasar a",
       "working": "Resumiendo…",
-      "used": "{{pct}} % usado",
-      "none": "Ninguna otra cuenta puede seguir este chat",
       "note": "Pasado a {{account}}",
       "open": "Abrir"
     },
@@ -289,7 +331,14 @@
       "tooMany": "Hasta 10 archivos por mensaje",
       "elsewhere": "adjuntado en otro dispositivo",
       "open": "Abrir imagen"
-    }
+    },
+    "moreModels": "Más modelos",
+    "switchTitle": "Cambiar de cuenta o proveedor",
+    "thisChat": "Este chat",
+    "chatSoon": "Chat muy pronto",
+    "switchUsed": "{{pct}} % usado",
+    "switchHint": "Al elegir una, este chat se traspasa: su CLI escribe un resumen y empieza un chat nuevo allí.",
+    "switchRow": "{{provider}} · {{name}}"
   },
   "panes": {
     "dropHere": "Suelta aquí una sesión, terminal o comando",
@@ -302,13 +351,7 @@
     "viewSwitch": "Chat o CLI",
     "run": "Ejecutar",
     "stop": "Detener",
-    "layout": {
-      "label": "Distribución",
-      "single": "1",
-      "two": "2",
-      "three": "3",
-      "grid": "2×2"
-    }
+    "layoutLabel": "Distribución"
   },
   "changes": {
     "agent": "Agente",
@@ -468,10 +511,14 @@
     "loading": "Cargando…"
   },
   "sync": {
-    "menu": "Sincronización…",
     "title": "Sincronización",
     "on": "Activa",
-    "closeTab": "Sesión iniciada en Nexum. Ya puedes cerrar esta pestaña.",
+    "result": {
+      "approved": "Has iniciado sesión en Nexum",
+      "close": "Ya puedes cerrar esta pestaña y volver a Nexum.",
+      "refused": "No se pudo iniciar sesión",
+      "retry": "Vuelve a Nexum e inténtalo de nuevo."
+    },
     "notConfigured": "La sincronización no está disponible en esta versión de Nexum.",
     "notAllowed": "La sincronización no está activada para esta cuenta.",
     "heroTitle": "Tus proyectos y chats en todos tus equipos",
@@ -708,7 +755,6 @@
     "needTwo": "Necesita dos cuentas de Claude con sesión iniciada"
   },
   "shared": {
-    "menu": "Compartir configuración…",
     "title": "Compartir configuración entre cuentas",
     "body": "Copia tus propios archivos de una cuenta a otras. Nunca se copian inicios de sesión, plugins ni servidores MCP.",
     "from": "Desde",
@@ -743,7 +789,6 @@
     "terminalTitle": "Terminal terminado · {{project}}",
     "terminalBody": "{{name}} terminó con código {{code}}",
     "shell": "Terminal",
-    "menu": "Notificaciones…",
     "title": "Notificaciones",
     "body": "Notificaciones nativas de este ordenador. Se guardan solo en este dispositivo.",
     "reply": "Respuesta lista",
@@ -836,7 +881,6 @@
     "failed": "No se pudo instalar la actualización"
   },
   "phone": {
-    "menu": "Teléfono",
     "title": "Teléfono",
     "body": "Mira tus sesiones, responde a las solicitudes de permiso y envía mensajes desde tu teléfono. Nexum tiene que seguir abierto en este ordenador.",
     "allow": "Permitir el control desde el teléfono",
@@ -909,7 +953,9 @@
       "noAccounts": "Añade antes una cuenta de Claude Code u OpenCode.",
       "start": "Crear equipo",
       "cancel": "Cancelar",
-      "accountOption": "{{client}} · {{name}}"
+      "accountOption": "{{client}} · {{name}}",
+      "fromChat": "Convertir este chat en un equipo",
+      "needsGit": "Los equipos necesitan un repositorio git"
     },
     "card": {
       "sendTo": "Enviar a {{role}}",
@@ -921,6 +967,24 @@
       "other": "Otro agente",
       "dismiss": "Descartar",
       "text": "Texto del traspaso"
+    }
+  },
+  "effort": {
+    "title": "Esfuerzo",
+    "faster": "Más rápido",
+    "smarter": "Más inteligente",
+    "recommended": "Recomendado",
+    "help": "Sobre el esfuerzo",
+    "note": "Más esfuerzo piensa más antes de responder y gasta tus límites más rápido. Ultracode convierte el chat en un equipo de agentes que se pasa el trabajo solo.",
+    "levels": {
+      "minimal": "Mínimo",
+      "low": "Bajo",
+      "medium": "Medio",
+      "high": "Alto",
+      "xhigh": "Extra",
+      "max": "Máx",
+      "standard": "Estándar",
+      "ultracode": "Ultracode"
     }
   }
 }

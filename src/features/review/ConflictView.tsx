@@ -4,12 +4,11 @@
  * branch's side, and a button per choice. A file git couldn't mark line by
  * line (binary, too big, deleted on one side) resolves whole.
  */
+import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import type { ConflictFile, Side } from "../../lib/api";
 import { cn } from "../../lib/cn";
 
-const BTN =
-  "rounded-[7px] border border-line2 bg-panel2 px-2.5 py-0.5 text-[12px] disabled:opacity-40";
 /** Plain lines kept on each side of a long unchanged run. */
 const CONTEXT = 3;
 
@@ -28,38 +27,41 @@ export function ConflictView({ conflict, ours, theirs, busy, onResolve }: Props)
   /** The three choices for conflict `index` (null: the whole file, no "both"). */
   const choices = (index: number | null) => (
     <div className="ml-auto flex gap-2">
-      <button
+      <Button
         type="button"
         disabled={busy}
-        className={BTN}
+        variant="outline"
+        size="sm"
         onClick={() => onResolve(index, "ours")}
       >
         {t("review.use", { side: ours })}
-      </button>
+      </Button>
       {index !== null && (
-        <button
+        <Button
           type="button"
           disabled={busy}
-          className={BTN}
+          variant="outline"
+          size="sm"
           onClick={() => onResolve(index, "both")}
         >
           {t("review.useBoth")}
-        </button>
+        </Button>
       )}
-      <button
+      <Button
         type="button"
         disabled={busy}
-        className={BTN}
+        variant="outline"
+        size="sm"
         onClick={() => onResolve(index, "theirs")}
       >
         {t("review.use", { side: theirs })}
-      </button>
+      </Button>
     </div>
   );
 
   if (conflict.segments.length === 0)
     return (
-      <div className="flex flex-col gap-3 text-[12.5px] text-dim">
+      <div className="flex flex-col gap-3 text-[12.5px] text-muted-foreground">
         <p>{t("review.wholeFile")}</p>
         <div className="flex">{choices(null)}</div>
       </div>
@@ -91,9 +93,9 @@ export function ConflictView({ conflict, ours, theirs, busy, onResolve }: Props)
           [theirs, s.theirs, "bg-green/10"],
         ];
         return (
-          <section key={i} className="overflow-hidden rounded-[9px] border border-amber/40">
-            <div className="flex items-center gap-2 border-b border-line bg-panel2 px-3 py-1 font-sans">
-              <span className="text-[11.5px] text-amber">{t("review.conflict")}</span>
+          <section key={i} className="overflow-hidden rounded-[9px] border border-primary/40">
+            <div className="flex items-center gap-2 border-b border-border bg-muted px-3 py-1 font-sans">
+              <span className="text-[11.5px] text-primary">{t("review.conflict")}</span>
               {choices(n)}
             </div>
             <div
@@ -101,8 +103,8 @@ export function ConflictView({ conflict, ours, theirs, busy, onResolve }: Props)
               style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}
             >
               {columns.map(([label, lines, tint], c) => (
-                <div key={c} className="min-w-0 border-r border-line last:border-r-0">
-                  <div className="border-b border-line px-3 py-0.5 font-sans text-[11px] text-faint">
+                <div key={c} className="min-w-0 border-r border-border last:border-r-0">
+                  <div className="border-b border-border px-3 py-0.5 font-sans text-[11px] text-faint">
                     {label}
                   </div>
                   <pre

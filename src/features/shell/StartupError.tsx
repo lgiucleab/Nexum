@@ -8,9 +8,9 @@ export function StartupError({ error }: { error: ApiError }) {
   const key = i18n.exists(`errors.${error.code}`) ? `errors.${error.code}` : "errors.unknown";
   return (
     <div className="grid h-full place-items-center p-8">
-      <div className="max-w-md rounded-xl border border-line2 bg-panel p-5">
+      <div className="max-w-md rounded-xl border border-input bg-card p-5">
         <h1 className="mb-2 font-semibold">{t("shell.startupFailed")}</h1>
-        <p className="text-dim">{t(key)}</p>
+        <p className="text-muted-foreground">{t(key)}</p>
       </div>
     </div>
   );

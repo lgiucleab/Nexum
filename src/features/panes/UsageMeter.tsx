@@ -32,8 +32,11 @@ export function UsageMeter({ usage }: { usage: UsageSnapshot | null | undefined 
   return (
     <span className="ml-auto flex items-center gap-1.5">
       {[t("panes.percent", { pct: shown }), resets].filter(Boolean).join(DOT)}
-      <span className="block h-1 w-[46px] overflow-hidden rounded-sm bg-line2">
-        <span className="block h-full bg-dim" style={{ width: `${Math.min(shown, 100)}%` }} />
+      <span className="block h-1 w-[46px] overflow-hidden rounded-sm bg-input">
+        <span
+          className="block h-full bg-muted-foreground"
+          style={{ width: `${Math.min(shown, 100)}%` }}
+        />
       </span>
     </span>
   );

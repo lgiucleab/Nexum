@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use super::SyncError;
 use super::auth::{
-    AppAuth, AuthStatus, REDIRECT_PORTS, listen_once, pkce, random_state, sign_in_url,
+    AppAuth, AuthStatus, REDIRECT_PORTS, ResultTexts, listen_once, pkce, random_state, sign_in_url,
 };
 use super::devices::{DeviceInfo, Devices, JoinState, Pending};
 use super::engine::{Engine, KeyHandle, Signal, SyncSink, Warning};
@@ -169,28 +169,57 @@ fn devices(state: &State<'_, AppState>) -> Result<Arc<Devices>, ApiError> {
 }
 
 /// Signs in through the system browser and waits for the redirect (up to
-/// 10 minutes). `close_text` is the translated "You can close this tab" for
-/// the page the browser lands on.
+/// 10 minutes). The four texts are the translated result pages the browser
+/// lands on; the page waits for the token exchange, then shows approved or
+/// refused.
 #[tauri::command]
 pub async fn sync_sign_in(
     app: AppHandle,
     state: State<'_, AppState>,
+    approved_text: String,
     close_text: String,
+    refused_text: String,
+    retry_text: String,
 ) -> Result<SyncStatus, ApiError> {
     let auth = parts(&state)?.auth.clone();
     let (verifier, challenge) = pkce();
     let st = random_state();
-    let (addr, rx) = listen_once(REDIRECT_PORTS, &close_text).await?;
+    let (addr, rx) = listen_once(
+        REDIRECT_PORTS,
+        ResultTexts {
+            approved: approved_text,
+            close: close_text,
+            refused: refused_text,
+            retry: retry_text,
+        },
+    )
+    .await?;
     let url = sign_in_url(auth.config(), &challenge, &st, addr.port());
     app.opener()
         .open_url(url.as_str(), None::<&str>)
         .map_err(|e| SyncError::SignInFailed(e.to_string()))?;
     // The listener drops the sender when it times out.
-    let cb = rx
+    let (cb, answer) = rx
         .await
         .map_err(|_| SyncError::SignInFailed("timed out".into()))?;
-    auth.exchange(&cb.code_for(&st)?, &verifier, addr.port())
-        .await?;
+    // The browser's page waits for this verdict; a failure anywhere says "refused".
+    let exchanged = match cb.code_for(&st) {
+        Ok(code) => auth.exchange(&code, &verifier, addr.port()).await,
+        Err(e) => Err(e),
+    };
+    let _ = answer.send(exchanged.is_ok());
+    exchanged?;
+    // Best effort: a picture that can't be fetched never fails sign-in.
+    if let Ok(Some(id)) = auth.identity().await
+        && let Some(url) = id.picture
+    {
+        match crate::profile::fetch_picture(&url).await {
+            Ok(bytes) => {
+                let _ = crate::profile::store_synced(&state.ready()?.data_dir, &bytes);
+            }
+            Err(e) => eprintln!("profile picture not saved: {e}"),
+        }
+    }
     parts(&state)?.signal(Signal::Start);
     sync_status(state).await
 }
@@ -198,9 +227,11 @@ pub async fn sync_sign_in(
 /// Signs out of the Nexum account. Local data and device keys stay.
 #[tauri::command]
 pub async fn sync_sign_out(state: State<'_, AppState>) -> Result<(), ApiError> {
-    if let Some(p) = &state.ready()?.sync {
+    let ready = state.ready()?;
+    if let Some(p) = &ready.sync {
         p.auth.sign_out().await?;
     }
+    crate::profile::clear_synced(&ready.data_dir);
     Ok(())
 }
 

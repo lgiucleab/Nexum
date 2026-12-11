@@ -22,15 +22,7 @@ async function show(query: string, hits: SearchHit[]) {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const search = vi.fn(async () => hits);
   const onOpen = vi.fn();
-  render(
-    <MessageHits
-      query={query}
-      search={search}
-      projectName={() => "nexum"}
-      colorOf={() => "#d97757"}
-      onOpen={onOpen}
-    />,
-  );
+  render(<MessageHits query={query} search={search} projectName={() => "nexum"} onOpen={onOpen} />);
   await act(async () => {
     await vi.advanceTimersByTimeAsync(300);
   });

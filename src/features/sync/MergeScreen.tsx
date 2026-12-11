@@ -2,11 +2,13 @@
  * The one-time merge list after joining with data already on this device:
  * every likely pair starts ticked, and only ticked pairs are merged.
  */
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { ArrowRightIcon } from "../../components/icons";
 import { useTranslation } from "react-i18next";
 import type { MergePair } from "../../lib/api";
-import { btnGhost, btnPrimary, footer, heading } from "./ui";
+import { footer, heading } from "./ui";
 
 /** Lists `pairs`; `onMerge` gets the ticked ones (none = keep all separate). */
 export function MergeScreen({
@@ -32,18 +34,13 @@ export function MergeScreen({
   return (
     <div className="flex flex-col gap-3">
       <h3 className={heading}>{t("sync.mergeTitle")}</h3>
-      <p className="text-dim">{t("sync.mergeBody")}</p>
+      <p className="text-muted-foreground">{t("sync.mergeBody")}</p>
       {pairs.map((p) => (
         <label
           key={p.local}
-          className="flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-line bg-bg px-3 py-2.5"
+          className="flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-border bg-background px-3 py-2.5"
         >
-          <input
-            type="checkbox"
-            className="h-4 w-4 accent-amber"
-            checked={ticked.has(p.local)}
-            onChange={() => toggle(p.local)}
-          />
+          <Switch size="sm" checked={ticked.has(p.local)} onCheckedChange={() => toggle(p.local)} />
           <b>{p.name}</b>
           <span className="text-[12px] text-faint">
             {t(p.kind === "project" ? "sync.kindProject" : "sync.kindAccount")}
@@ -53,17 +50,17 @@ export function MergeScreen({
         </label>
       ))}
       <div className={footer}>
-        <button type="button" className={btnGhost} disabled={busy} onClick={() => onMerge([])}>
+        <Button type="button" variant="ghost" disabled={busy} onClick={() => onMerge([])}>
           {t("sync.keepSeparate")}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={btnPrimary}
+          variant="default"
           disabled={busy || picks.length === 0}
           onClick={() => onMerge(picks)}
         >
           {t("sync.mergeCount", { count: picks.length })}
-        </button>
+        </Button>
       </div>
     </div>
   );

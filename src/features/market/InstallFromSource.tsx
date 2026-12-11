@@ -43,11 +43,11 @@ export function InstallFromSource({
           aria-label={t(gemini ? "market.installFromUrl" : "market.installFromPackage")}
           aria-invalid={invalid}
           placeholder={t(gemini ? "market.urlPlaceholder" : "market.packagePlaceholder")}
-          className="min-w-0 flex-1 rounded-lg border border-line2 bg-transparent px-2.5 py-1.5 font-mono text-[12px] text-text outline-none placeholder:text-faint focus:border-faint"
+          className="min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 py-1.5 font-mono text-[12px] text-foreground outline-none placeholder:text-faint focus:border-faint"
         />
         <button
           type="submit"
-          className="rounded-[7px] border border-line2 bg-panel2 px-3 py-1 text-[12px]"
+          className="rounded-[7px] border border-input bg-muted px-3 py-1 text-[12px]"
         >
           {t("market.install")}
         </button>

@@ -25,9 +25,9 @@ export function ViewSwitch({ session, view, mini = false }: Props) {
       mini ? "rounded px-2 py-px text-[11px]" : "rounded-md px-3 py-0.5 text-[12px]",
       on
         ? mini
-          ? "bg-amber-bg text-amber"
-          : "text-text shadow-[inset_0_0_0_1.5px_var(--color-amber)]"
-        : "text-dim enabled:hover:text-text disabled:text-faint",
+          ? "bg-primary-soft text-primary"
+          : "text-foreground shadow-[inset_0_0_0_1.5px_var(--color-primary)]"
+        : "text-muted-foreground enabled:hover:text-foreground disabled:text-faint",
     );
   const cli = (
     <button
@@ -44,7 +44,7 @@ export function ViewSwitch({ session, view, mini = false }: Props) {
     <div
       role="group"
       aria-label={t("panes.viewSwitch")}
-      className={cn("flex border border-line2", mini ? "rounded-md p-px" : "rounded-lg p-0.5")}
+      className={cn("flex border border-input", mini ? "rounded-md p-px" : "rounded-lg p-0.5")}
     >
       <button
         type="button"

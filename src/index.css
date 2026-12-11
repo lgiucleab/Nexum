@@ -1,22 +1,36 @@
 /*
- * Global styles: Tailwind plus Nexum's theme. The colors and type are copied
- * from the approved phase 1 mockup (.superpowers/mockups/phase1.html).
+ * Global styles: Tailwind plus Nexum's theme (shadcn token names, Linear-style
+ * palette, violet accent). Values: docs/superpowers/specs/2026-12-10-redesign-design.md.
  */
 @import "tailwindcss";
+@import "tw-animate-css";
 
 @theme {
-  --color-bg: #0b0b0c;
-  --color-panel: #121214;
-  --color-panel2: #18181b;
-  --color-line: #232326;
-  --color-line2: #2e2e33;
-  --color-text: #e6e6e8;
-  --color-dim: #9a9aa2;
-  --color-faint: #64646c;
-  /* Amber is the app's only accent: primary actions, active toggles, "needs you". */
-  --color-amber: #f2a93b;
-  --color-amber-bg: rgba(242, 169, 59, 0.12);
-  --color-on-amber: #1a1205;
+  /* shadcn token names; dark values come from the redesign spec's "Values" table. */
+  --color-background: #08090a;
+  --color-foreground: #f7f8f8;
+  --color-card: #0f1011;
+  --color-card-foreground: #f7f8f8;
+  --color-popover: #0f1011;
+  --color-popover-foreground: #f7f8f8;
+  --color-muted: #161718;
+  --color-muted-foreground: #8a8f98;
+  --color-border: rgba(255, 255, 255, 0.06);
+  --color-input: rgba(255, 255, 255, 0.1);
+  --color-ring: #8654fb;
+  --color-faint: #62666d;
+  /* shadcn hover surfaces: resolve to the muted / input tokens, so the light theme follows. */
+  --color-secondary: var(--color-muted);
+  --color-secondary-foreground: var(--color-foreground);
+  --color-accent: var(--color-input);
+  --color-accent-foreground: var(--color-foreground);
+  /* Primary is the violet accent: primary actions, active toggles, "needs you", running, focus rings. */
+  --color-primary: #8654fb;
+  --color-primary-soft: rgba(134, 84, 251, 0.12);
+  --color-primary-foreground: #ffffff;
+  --color-destructive: #f87171;
+  /* Highlight on the effort slider only. */
+  --color-glint: #ffffff;
   --color-green: #4ade80;
   --color-red: #f87171;
   --color-bubble: #14201f;
@@ -30,28 +44,41 @@
   --color-warn-text: #f5d39b;
   /* Cautions (plugins that add hooks). */
   --color-caution: #fbbf24;
-  --font-sans: "Inter", -apple-system, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 :root {
   color-scheme: dark;
 }
 
+/* shadcn base rule: a bare `border` uses the border token, not currentColor. */
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+}
+
 /* The light theme (picked in Settings; dark stays the default). */
 :root[data-theme="light"] {
   color-scheme: light;
-  --color-bg: #fafafa;
-  --color-panel: #ffffff;
-  --color-panel2: #f4f4f5;
-  --color-line: #e7e7ea;
-  --color-line2: #d9d9de;
-  --color-text: #18181b;
-  --color-dim: #5f5f68;
-  --color-faint: #92929b;
-  --color-amber: #d98a10;
-  --color-amber-bg: rgba(217, 138, 16, 0.12);
-  --color-on-amber: #1a1205;
+  --color-background: #f7f8f8;
+  --color-foreground: #1b1c1f;
+  --color-card: #ffffff;
+  --color-card-foreground: #1b1c1f;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #1b1c1f;
+  --color-muted: #f1f2f4;
+  --color-muted-foreground: #6b6f76;
+  --color-border: #e6e6e9;
+  --color-input: #dcdde1;
+  --color-ring: #6219f3;
+  --color-faint: #9b9ea4;
+  --color-primary: #6219f3;
+  --color-primary-soft: rgba(98, 25, 243, 0.12);
+  --color-primary-foreground: #ffffff;
+  --color-destructive: #dc2626;
+  --color-glint: #c9bdff;
   --color-green: #16a34a;
   --color-red: #dc2626;
   --color-bubble: #eef6f4;
@@ -71,9 +98,21 @@ body,
 }
 
 body {
-  @apply bg-bg font-sans text-text antialiased;
+  @apply bg-background font-sans text-foreground antialiased;
   font-size: 13px;
   line-height: 1.45;
   /* A desktop app: text is selectable where it matters (messages), not everywhere. */
   user-select: none;
+}
+
+/* Respect the OS "reduce motion" setting: no animations or smooth scrolling. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

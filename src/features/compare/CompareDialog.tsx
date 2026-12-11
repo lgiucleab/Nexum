@@ -30,7 +30,7 @@ export function CompareButton({ onOpen }: { onOpen: () => void }) {
       aria-disabled={!ready || undefined}
       onClick={() => ready && onOpen()}
       className={cn(
-        "rounded-[7px] border border-line2 bg-panel2 px-2.5 py-0.5 text-[12px]",
+        "rounded-[7px] border border-input bg-muted px-2.5 py-0.5 text-[12px]",
         !ready && "cursor-default opacity-50",
       )}
     >
@@ -67,13 +67,13 @@ export function CompareDialog({ projectId, accountId, onClose }: Props) {
   }
 
   const picker = (label: string, value: string, set: (v: string) => void) => (
-    <label className="flex flex-1 flex-col gap-1 text-[12px] text-dim">
+    <label className="flex flex-1 flex-col gap-1 text-[12px] text-muted-foreground">
       {label}
       <select
         aria-label={label}
         value={value}
         onChange={(e) => set(e.target.value)}
-        className="rounded-md border border-line2 bg-panel2 px-2 py-1.5 text-[13px] text-text"
+        className="rounded-md border border-input bg-muted px-2 py-1.5 text-[13px] text-foreground"
       >
         {usable.map((x) => (
           <option key={x.id} value={x.id}>
@@ -100,8 +100,8 @@ export function CompareDialog({ projectId, accountId, onClose }: Props) {
             {picker(t("compare.a"), a, setA)}
             {picker(t("compare.b"), b, setB)}
           </div>
-          {same && <p className="text-[12px] text-amber">{t("compare.same")}</p>}
-          <label className="flex flex-col gap-1 text-[12px] text-dim">
+          {same && <p className="text-[12px] text-primary">{t("compare.same")}</p>}
+          <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
             {t("compare.prompt")}
             <textarea
               autoFocus
@@ -109,13 +109,13 @@ export function CompareDialog({ projectId, accountId, onClose }: Props) {
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={t("compare.placeholder")}
-              className="resize-none rounded-md border border-line2 bg-bg px-2 py-1.5 text-[13px] text-text outline-none focus:border-amber"
+              className="resize-none rounded-md border border-input bg-background px-2 py-1.5 text-[13px] text-foreground outline-none focus:border-primary"
             />
           </label>
           <button
             type="submit"
             disabled={busy || same || !a || !b || !text.trim()}
-            className="self-end rounded-[7px] bg-amber px-3 py-1 text-[12px] font-semibold text-on-amber disabled:opacity-40"
+            className="self-end rounded-[7px] bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
           >
             {t(busy ? "compare.starting" : "compare.start")}
           </button>

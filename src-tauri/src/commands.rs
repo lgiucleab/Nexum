@@ -173,6 +173,7 @@ pub const ERROR_CODES: &[&str] = &[
     "shared.not_claude",
     "shared.same_folder",
     "shared.copy_failed",
+    "profile.invalid_photo",
 ];
 
 /// What the commands work with once the database is open.

@@ -71,20 +71,22 @@ function WindowBar({ k, s, now }: { k: WindowKey; s: WindowState; now: number })
   else if (s.runsOutAt != null)
     note = {
       text: t("limits.runsOut", { in: duration(t, s.runsOutAt - now) }),
-      tone: "text-amber",
+      tone: "text-primary",
     };
   else if (s.safe) note = { text: t("limits.safe") };
   else if (pct >= 90) note = { text: t("limits.nearly"), tone: "text-red" };
   return (
     <div className="min-w-0">
-      <div className="mb-1 flex justify-between gap-2 text-[12px] text-dim">
+      <div className="mb-1 flex justify-between gap-2 text-[12px] text-muted-foreground">
         <span>{t(`limits.window.${k}`)}</span>
         <span className="truncate">
-          <b className="font-semibold text-text tabular-nums">{t("limits.percent", { pct })}</b>
+          <b className="font-semibold text-foreground tabular-nums">
+            {t("limits.percent", { pct })}
+          </b>
           {reset && ` · ${reset}`}
         </span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-sm bg-line2">
+      <div className="h-1.5 overflow-hidden rounded-sm bg-input">
         <div
           className={cn("h-full rounded-sm", s.stale ? "bg-faint/40" : barColor(pct))}
           style={{ width: `${Math.min(pct, 100)}%` }}
@@ -108,10 +110,10 @@ function Tile({
   tone?: string;
 }) {
   return (
-    <div className="rounded-[10px] border border-line bg-panel px-3.5 py-3">
+    <div className="rounded-[10px] border border-border bg-card px-3.5 py-3">
       <div className="text-[11px] tracking-wide text-faint uppercase">{label}</div>
       <div className={cn("mt-0.5 text-[22px] font-semibold tabular-nums", tone)}>{value}</div>
-      <div className="text-[12px] text-dim">{sub}</div>
+      <div className="text-[12px] text-muted-foreground">{sub}</div>
     </div>
   );
 }
@@ -185,13 +187,13 @@ export function LimitsScreen() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-center gap-3 border-b border-line px-6 py-4">
+      <header className="flex items-center gap-3 border-b border-border px-6 py-4">
         <h2 className="text-[17px] font-semibold">{t("limits.title")}</h2>
         <span className="text-[12px] text-faint">
           {t("limits.updated")}
           {lastTs > 0 && ` · ${t("limits.lastReading", { ago: ago(t, now - lastTs) })}`}
         </span>
-        <label className="ml-auto flex items-center gap-1.5 text-[12px] text-dim">
+        <label className="ml-auto flex items-center gap-1.5 text-[12px] text-muted-foreground">
           {t("limits.rateLabel")}
           <input
             aria-label={t("limits.rate")}
@@ -201,8 +203,8 @@ export function LimitsScreen() {
               localStorage.setItem(RATE_KEY, e.target.value);
             }}
             className={cn(
-              "w-16 rounded-md border bg-bg px-2 py-0.5 font-mono text-text",
-              rate == null ? "border-red" : "border-line2",
+              "w-16 rounded-md border bg-background px-2 py-0.5 font-mono text-foreground",
+              rate == null ? "border-red" : "border-input",
             )}
           />
           {t("limits.rate")}
@@ -210,7 +212,7 @@ export function LimitsScreen() {
         <div
           role="radiogroup"
           aria-label={t("limits.periodLabel")}
-          className="flex rounded-lg border border-line2 p-0.5"
+          className="flex rounded-lg border border-input p-0.5"
         >
           {PERIODS.map((p) => (
             <button
@@ -222,8 +224,8 @@ export function LimitsScreen() {
               className={cn(
                 "rounded-md px-3 py-0.5 text-[12px]",
                 p === period
-                  ? "text-text shadow-[inset_0_0_0_1.5px_var(--color-amber)]"
-                  : "text-dim",
+                  ? "text-foreground shadow-[inset_0_0_0_1.5px_var(--color-primary)]"
+                  : "text-muted-foreground",
               )}
             >
               {t(`limits.period.${p}`)}
@@ -251,7 +253,7 @@ export function LimitsScreen() {
             <Tile
               label={t("limits.first")}
               value={first.r.account.name}
-              tone="text-amber"
+              tone="text-primary"
               sub={
                 first.s.out
                   ? t("limits.firstUsedUp", { window: t(`limits.window.${first.k}`) })
@@ -328,7 +330,7 @@ function AccountRow({
   return (
     <li
       className={cn(
-        "grid items-center gap-5 rounded-[10px] border border-line bg-panel px-4 py-3.5",
+        "grid items-center gap-5 rounded-[10px] border border-border bg-card px-4 py-3.5",
         reports && row.lastTs != null
           ? "grid-cols-[200px_1fr_1fr_110px]"
           : costs

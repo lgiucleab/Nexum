@@ -44,14 +44,14 @@ export function ItemCard({
       onClick={() => onOpen(item)}
       aria-pressed={selected}
       className={cn(
-        "flex flex-col gap-2 rounded-[11px] border bg-panel px-3 py-3 text-left",
-        selected ? "border-amber" : "border-line2 hover:border-faint",
+        "flex flex-col gap-2 rounded-[11px] border bg-card px-3 py-3 text-left",
+        selected ? "border-primary" : "border-input hover:border-faint",
       )}
     >
       <div className="flex min-w-0 items-center gap-2">
         <span
           aria-hidden="true"
-          className="grid h-7 w-7 flex-none place-items-center rounded-md bg-panel2 text-[11px] font-semibold text-dim"
+          className="grid h-7 w-7 flex-none place-items-center rounded-md bg-muted text-[11px] font-semibold text-muted-foreground"
         >
           {initials(item.name)}
         </span>
@@ -66,15 +66,20 @@ export function ItemCard({
         ) : item.installed ? (
           <span className="flex-none text-[11px] text-green">{t("market.installedPill")}</span>
         ) : (
-          popularity && <span className="flex-none text-[11px] text-dim">{popularity}</span>
+          popularity && (
+            <span className="flex-none text-[11px] text-muted-foreground">{popularity}</span>
+          )
         )}
       </div>
       {item.description && (
-        <p className="line-clamp-2 text-[12.5px] text-dim">{item.description}</p>
+        <p className="line-clamp-2 text-[12.5px] text-muted-foreground">{item.description}</p>
       )}
       <div className="flex flex-wrap gap-1.5">
         {kinds.map((k) => (
-          <span key={k} className="rounded-[5px] bg-panel2 px-1.5 text-[10.5px] text-dim">
+          <span
+            key={k}
+            className="rounded-[5px] bg-muted px-1.5 text-[10.5px] text-muted-foreground"
+          >
             {t(`market.kinds.${k}`)}
           </span>
         ))}

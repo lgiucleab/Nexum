@@ -10,7 +10,7 @@ use std::time::Duration;
 use nexum_lib::projects;
 use nexum_lib::storage::Db;
 use nexum_lib::sync::SyncError;
-use nexum_lib::sync::auth::{AppAuth, listen_once, pkce, sign_in_url};
+use nexum_lib::sync::auth::{AppAuth, ResultTexts, listen_once, pkce, sign_in_url};
 use nexum_lib::sync::transport::{SyncConfig, TokenSource};
 use nexum_lib::sync::{secret_get, secret_put};
 use serde_json::{Value, json};
@@ -172,46 +172,61 @@ async fn hit(addr: SocketAddr, target: &str) -> String {
     out
 }
 
+/// Result-page texts; `close` is the line the escaping test looks for.
+fn texts(close: &str) -> ResultTexts {
+    ResultTexts {
+        approved: "Signed in".into(),
+        close: close.into(),
+        refused: "Refused".into(),
+        retry: "Try again".into(),
+    }
+}
+
 #[tokio::test]
 async fn callback_with_wrong_state_is_rejected() {
-    let (addr, rx) = listen_once(0..=0, "Close <this> tab").await.unwrap();
+    let (addr, rx) = listen_once(0..=0, texts("Close <this> tab")).await.unwrap();
     // Unrelated requests (a favicon) don't end the wait.
     assert!(hit(addr, "/favicon.ico").await.starts_with("HTTP/1.1 404"));
-    let page = hit(addr, "/callback?code=good&state=forged").await;
-    assert!(page.starts_with("HTTP/1.1 200"));
-    assert!(
-        page.contains("Close &lt;this&gt; tab"),
-        "text is escaped: {page}"
-    );
-    let cb = rx.await.unwrap();
+    let page = tokio::spawn(hit(addr, "/callback?code=good&state=forged"));
+    let (cb, answer) = rx.await.unwrap();
     assert_eq!(
         cb.code_for("expected").err().map(|e| e.to_string()),
         Some(SyncError::SignInFailed("state mismatch".into()).to_string())
     );
+    answer.send(false).unwrap();
+    let page = page.await.unwrap();
+    assert!(page.starts_with("HTTP/1.1 200"));
+    assert!(page.contains("Refused"), "{page}");
 }
 
 #[tokio::test]
 async fn callback_with_right_state_gives_the_code() {
-    let (addr, rx) = listen_once(0..=0, "ok").await.unwrap();
-    hit(addr, "/callback?code=good&state=s1").await;
-    assert_eq!(rx.await.unwrap().code_for("s1").unwrap(), "good");
+    let (addr, rx) = listen_once(0..=0, texts("ok")).await.unwrap();
+    let page = tokio::spawn(hit(addr, "/callback?code=good&state=s1"));
+    let (cb, answer) = rx.await.unwrap();
+    assert_eq!(cb.code_for("s1").unwrap(), "good");
+    answer.send(true).unwrap();
+    page.await.unwrap();
 }
 
 #[tokio::test]
 async fn repeated_callback_still_gets_the_page_and_first_code_wins() {
     // Browsers sometimes load the redirect twice (a prefetch, then the real
     // navigation); the second load must not hit a closed port.
-    let (addr, rx) = listen_once(0..=0, "Close this tab").await.unwrap();
-    hit(addr, "/callback?code=first&state=s1").await;
+    let (addr, rx) = listen_once(0..=0, texts("Close this tab")).await.unwrap();
+    let first = tokio::spawn(hit(addr, "/callback?code=first&state=s1"));
+    let (cb, answer) = rx.await.unwrap();
+    answer.send(true).unwrap();
+    first.await.unwrap();
     let again = hit(addr, "/callback?code=second&state=s1").await;
     assert!(again.starts_with("HTTP/1.1 200"), "{again}");
     assert!(again.contains("Close this tab"));
-    assert_eq!(rx.await.unwrap().code_for("s1").unwrap(), "first");
+    assert_eq!(cb.code_for("s1").unwrap(), "first");
 }
 
 #[tokio::test]
 async fn listener_binds_loopback_only() {
-    let (addr, _rx) = listen_once(0..=0, "ok").await.unwrap();
+    let (addr, _rx) = listen_once(0..=0, texts("ok")).await.unwrap();
     assert!(addr.ip().is_loopback());
     // If this machine has a non-loopback address, the port is closed there.
     // (UDP "connect" picks the outgoing interface without sending anything.)
@@ -239,7 +254,7 @@ fn sign_in_url_carries_pkce_resource_and_loopback_redirect() {
     assert_eq!(url.path(), "/api/auth/oauth2/authorize");
     assert_eq!(q["client_id"], "nexum-desktop");
     assert_eq!(q["response_type"], "code");
-    assert_eq!(q["scope"], "openid email offline_access");
+    assert_eq!(q["scope"], "openid email profile offline_access");
     assert_eq!(q["resource"], "https://sync.example.com/v1");
     assert_eq!(q["code_challenge"], challenge);
     assert_eq!(q["code_challenge_method"], "S256");

@@ -45,7 +45,8 @@ export function WorktreeCard({ sessionId }: { sessionId: string }) {
     if (worktree && projectId) void refreshGit({ projectId });
   }, [worktree, projectId, refreshGit]);
   if (!session) return null;
-  const card = "mx-3 mt-auto mb-3 rounded-[10px] border border-line2 p-[11px] text-[12px] text-dim";
+  const card =
+    "mx-3 mt-auto mb-3 rounded-[10px] border border-input p-[11px] text-[12px] text-muted-foreground";
   if (session.worktreePath && session.branch) {
     const button = (
       <button
@@ -66,17 +67,18 @@ export function WorktreeCard({ sessionId }: { sessionId: string }) {
     const off = busy || dirty || pending !== null;
     const offMerge = off || projectBusy;
     const small =
-      "rounded-[7px] border border-line2 bg-panel2 px-2.5 py-1 text-[12px] text-text disabled:opacity-40";
+      "rounded-[7px] border border-input bg-muted px-2.5 py-1 text-[12px] text-foreground disabled:opacity-40";
     return (
       <div className={card}>
-        <b className="mb-1 block text-text">{t("changes.worktreeTitle")}</b>
-        {t("changes.worktreeBefore")} <span className="font-mono text-text">{session.branch}</span>
+        <b className="mb-1 block text-foreground">{t("changes.worktreeTitle")}</b>
+        {t("changes.worktreeBefore")}{" "}
+        <span className="font-mono text-foreground">{session.branch}</span>
         {t("changes.worktreeAfter")}
         {prUrl && (
           <button
             type="button"
             onClick={() => void openLink(prUrl)}
-            className="mt-2 block text-left text-amber underline"
+            className="mt-2 block text-left text-primary underline"
           >
             {t("changes.prOpen")}
           </button>
@@ -88,7 +90,7 @@ export function WorktreeCard({ sessionId }: { sessionId: string }) {
               disabled={off}
               title={dirty ? t("changes.commitFirst") : undefined}
               onClick={() => land("pr", () => openPr(session.id))}
-              className="rounded-[7px] bg-amber px-2.5 py-1 text-[12px] font-semibold text-on-amber disabled:opacity-40"
+              className="rounded-[7px] bg-primary px-2.5 py-1 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
             >
               {pending === "pr" ? t("changes.opening") : t("changes.openPr")}
             </button>
@@ -127,7 +129,7 @@ export function WorktreeCard({ sessionId }: { sessionId: string }) {
   if (!shared) return null;
   return (
     <div className={card}>
-      <b className="mb-1 block text-text">{t("changes.sharedTitle")}</b>
+      <b className="mb-1 block text-foreground">{t("changes.sharedTitle")}</b>
       {t("changes.sharedText")}
     </div>
   );

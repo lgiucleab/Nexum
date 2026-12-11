@@ -3,10 +3,12 @@
  * approval from another device (both show the same code), or recover with
  * the recovery key when no device is left.
  */
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSync } from "../../stores/sync";
-import { btn, btnPrimary, card, formatCode, heading, input } from "./ui";
+import { card, formatCode, heading } from "./ui";
 
 /** The two ways in, side by side. */
 export function JoinOrRecover() {
@@ -22,7 +24,7 @@ export function JoinOrRecover() {
   return (
     <div className="flex flex-col gap-3.5">
       <h3 className={heading}>{t("sync.joinTitle")}</h3>
-      <p className="text-dim">{t("sync.joinBody")}</p>
+      <p className="text-muted-foreground">{t("sync.joinBody")}</p>
       <div className="grid grid-cols-2 gap-3">
         <div className={`${card} flex flex-col gap-2.5`}>
           <h4 className="font-semibold">{t("sync.fromOther")}</h4>
@@ -38,34 +40,29 @@ export function JoinOrRecover() {
             </>
           ) : null}
           {!state || state.step === "rejected" ? (
-            <button
-              type="button"
-              className={btnPrimary}
-              disabled={busy}
-              onClick={() => void join()}
-            >
+            <Button type="button" variant="default" disabled={busy} onClick={() => void join()}>
               {t("sync.joinStart")}
-            </button>
+            </Button>
           ) : state.step === "approved" ? (
-            <button
+            <Button
               type="button"
-              className={btnPrimary}
+              variant="default"
               disabled={busy}
               onClick={() => void finishJoin()}
             >
               {t("sync.finishJoin")}
-            </button>
+            </Button>
           ) : (
-            <button type="button" className={btnPrimary} disabled>
+            <Button type="button" variant="default" disabled>
               {t("sync.waiting")}
-            </button>
+            </Button>
           )}
         </div>
         <div className={`${card} flex flex-col gap-2.5`}>
           <h4 className="font-semibold">{t("sync.useRecovery")}</h4>
           <p className="text-[12px] text-faint">{t("sync.useRecoveryBody")}</p>
-          <input
-            className={`${input} text-[12px]`}
+          <Input
+            className="font-mono text-[12px]"
             aria-label={t("sync.useRecovery")}
             placeholder={t("sync.recoveryPlaceholder")}
             value={text}
@@ -81,14 +78,14 @@ export function JoinOrRecover() {
               {t("errors.sync.wrong_recovery_key")}
             </p>
           )}
-          <button
+          <Button
             type="button"
-            className={btn}
+            variant="outline"
             disabled={busy || text.trim().length === 0}
             onClick={() => void recover(text).then((ok) => setWrong(!ok))}
           >
             {t("sync.recover")}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

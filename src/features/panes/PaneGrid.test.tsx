@@ -37,8 +37,8 @@ test("grid layout renders four panes and marks the focused one", () => {
   render(<PaneGrid />);
   const panes = screen.getAllByTestId("pane");
   expect(panes).toHaveLength(4);
-  expect(panes[2]).toHaveClass("ring-amber");
-  expect(panes[0]).not.toHaveClass("ring-amber");
+  expect(panes[2]).toHaveClass("ring-primary");
+  expect(panes[0]).not.toHaveClass("ring-primary");
 });
 
 test("dropping a session on a pane places it", () => {
@@ -60,5 +60,5 @@ test("single layout shows the full chat header and no pane header", () => {
   expect(screen.getByText("Title s1")).toBeInTheDocument();
   expect(screen.getByRole("group", { name: "Chat or CLI" })).toBeInTheDocument();
   expect(screen.queryByTestId("pane-header")).toBeNull();
-  expect(screen.getAllByTestId("pane")[0]).not.toHaveClass("ring-amber");
+  expect(screen.getAllByTestId("pane")[0]).not.toHaveClass("ring-primary");
 });

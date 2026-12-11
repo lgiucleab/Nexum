@@ -6,11 +6,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
+import { cn } from "../../lib/cn";
+import { useBreakpoint } from "../../lib/breakpoint";
+import { useSidebar } from "../../stores/sidebar";
+import { SidebarToggle } from "./SidebarToggle";
 import { Kbd } from "../../components/Kbd";
 import { PlusIcon, SearchIcon } from "../../components/icons";
 import { messagesSearch, type SavedCommand, type Session, type Team } from "../../lib/api";
 import { modHeld, searchShortcut } from "../../lib/platform";
-import { chatAccounts, focusedContent, useApp } from "../../stores/app";
+import { chatAccounts, focusedContent, noRepo, useApp } from "../../stores/app";
 import { NewTeamDialog } from "../teams/NewTeamDialog";
 import { TeamsSection, teamSessionIds } from "../teams/TeamsSection";
 import { dragContent } from "../panes/drag";
@@ -107,7 +111,7 @@ function TermsSection(props: {
 }) {
   const { t } = useTranslation();
   const add =
-    "flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-dim hover:bg-panel2 hover:text-text";
+    "flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground hover:bg-muted hover:text-foreground";
   return (
     <>
       <div className="px-3.5 pt-2.5 pb-1 text-[11px] text-faint">{t("sidebar.terminals")}</div>
@@ -149,6 +153,7 @@ export function Sidebar() {
   const openTerminal = useApp((s) => s.openTerminal);
   const [adding, setAdding] = useState<string | null>(null);
   const [teaming, setTeaming] = useState<string | null>(null);
+  const teamingNoRepo = useApp((s) => !!teaming && noRepo(s, teaming));
   const teams = useApp((s) => s.teams);
   const createTeam = useApp((s) => s.createTeam);
   const selected = useApp(focusedContent);
@@ -156,6 +161,9 @@ export function Sidebar() {
   const addProject = useApp((s) => s.addProject);
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
+  // At phone width the sidebar is the drawer, which is never collapsed.
+  const phone = useBreakpoint() === "phone";
+  const collapsed = useSidebar((s) => s.collapsed) && !phone;
 
   // Rows in the order shown, filtered by the search text (terminals have no text to match).
   const shown = useMemo(() => {
@@ -210,71 +218,83 @@ export function Sidebar() {
     return () => window.removeEventListener("keydown", onKey);
   }, [firstNine, open, runCommand]);
 
+  // 268 px (200 at tablet width); fills the drawer at phone width. Collapsing animates the outer width to 0.
   return (
-    <aside className="flex w-[268px] flex-none flex-col border-r border-line bg-panel">
-      <label className="m-2.5 flex items-center gap-2 rounded-[7px] border border-line2 px-2.5 py-1.5 text-faint focus-within:border-amber">
-        <SearchIcon />
-        <input
-          ref={search}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t("sidebar.search")}
-          aria-label={t("sidebar.search")}
-          className="min-w-0 flex-1 bg-transparent text-text outline-none placeholder:text-faint"
-        />
-        <Kbd>{searchShortcut}</Kbd>
-      </label>
-      <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-        {shown.map(({ project, rows, commands: saved, terminals: shells }) => (
-          <ProjectGroup
-            key={project.id}
-            project={project}
-            drafting={selected?.kind === "draft" && selected.projectId === project.id}
-            onNewSession={() => void open({ kind: "draft", projectId: project.id })}
-          >
-            {project.path && !query.trim() && (
-              <ProjectTeams projectId={project.id} onNew={() => setTeaming(project.id)} />
-            )}
-            {rows.map((s) => (
-              <Row key={s.id} session={s} shortcut={shortcut("session", s.id)} />
-            ))}
-            <TermsSection
-              commands={saved}
-              terminals={shells}
-              allTerminals={terminals[project.id] ?? []}
-              shortcut={shortcut}
-              onAddTerminal={() => void openTerminal(project.id)}
-              onAddCommand={() => setAdding(project.id)}
+    <aside
+      inert={collapsed}
+      className={cn(
+        "flex-none overflow-hidden border-r border-border bg-card transition-[width] duration-[250ms] motion-reduce:transition-none max-sm:min-w-0 max-sm:flex-1 max-sm:border-r-0",
+        collapsed ? "w-0 border-r-0" : "w-[268px] max-lg:w-[200px] max-sm:w-auto",
+      )}
+    >
+      <div className="flex h-full w-[268px] flex-col max-lg:w-[200px] max-sm:w-full">
+        <div className="flex items-center gap-1 pr-2.5">
+          <label className="my-2.5 ml-2.5 flex min-w-0 flex-1 items-center gap-2 rounded-[7px] border border-input px-2.5 py-1.5 text-faint focus-within:border-primary">
+            <SearchIcon />
+            <input
+              ref={search}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("sidebar.search")}
+              aria-label={t("sidebar.search")}
+              className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-faint"
             />
-          </ProjectGroup>
-        ))}
-        <MessageHits
-          query={query}
-          search={messagesSearch}
-          projectName={(id) => projects.find((p) => p.id === id)?.name ?? ""}
-          colorOf={(id) => accounts.find((a) => a.id === id)?.color ?? "#64646c"}
-          onOpen={(id, seq) => void openAt(id, seq)}
-        />
+            <Kbd>{searchShortcut}</Kbd>
+          </label>
+          <SidebarToggle />
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+          {shown.map(({ project, rows, commands: saved, terminals: shells }) => (
+            <ProjectGroup
+              key={project.id}
+              project={project}
+              drafting={selected?.kind === "draft" && selected.projectId === project.id}
+              onNewSession={() => void open({ kind: "draft", projectId: project.id })}
+            >
+              {project.path && !query.trim() && (
+                <ProjectTeams projectId={project.id} onNew={() => setTeaming(project.id)} />
+              )}
+              {rows.map((s) => (
+                <Row key={s.id} session={s} shortcut={shortcut("session", s.id)} />
+              ))}
+              <TermsSection
+                commands={saved}
+                terminals={shells}
+                allTerminals={terminals[project.id] ?? []}
+                shortcut={shortcut}
+                onAddTerminal={() => void openTerminal(project.id)}
+                onAddCommand={() => setAdding(project.id)}
+              />
+            </ProjectGroup>
+          ))}
+          <MessageHits
+            query={query}
+            search={messagesSearch}
+            projectName={(id) => projects.find((p) => p.id === id)?.name ?? ""}
+            onOpen={(id, seq) => void openAt(id, seq)}
+          />
+        </div>
+        {teaming && (
+          <NewTeamDialog
+            projectId={teaming}
+            noRepo={teamingNoRepo}
+            accounts={chatAccounts(accounts)}
+            onCreate={createTeam}
+            onClose={() => setTeaming(null)}
+          />
+        )}
+        {adding && (
+          <AddCommandDialog projectId={adding} open onOpenChange={(o) => !o && setAdding(null)} />
+        )}
+        <button
+          type="button"
+          onClick={() => void addProject()}
+          className="flex items-center gap-2 border-t border-border px-3.5 py-3 text-left text-muted-foreground hover:text-foreground"
+        >
+          <PlusIcon />
+          {t("sidebar.addProject")}
+        </button>
       </div>
-      {teaming && (
-        <NewTeamDialog
-          projectId={teaming}
-          accounts={chatAccounts(accounts)}
-          onCreate={createTeam}
-          onClose={() => setTeaming(null)}
-        />
-      )}
-      {adding && (
-        <AddCommandDialog projectId={adding} open onOpenChange={(o) => !o && setAdding(null)} />
-      )}
-      <button
-        type="button"
-        onClick={() => void addProject()}
-        className="flex items-center gap-2 border-t border-line px-3.5 py-3 text-left text-dim hover:text-text"
-      >
-        <PlusIcon />
-        {t("sidebar.addProject")}
-      </button>
     </aside>
   );
 }

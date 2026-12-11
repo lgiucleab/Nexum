@@ -34,14 +34,14 @@ export function OpenCodeUninstallDialog({
       <DialogContent className="w-[480px]">
         <DialogTitle>{t("market.ocUninstallTitle")}</DialogTitle>
         <DialogDescription>{t("market.ocUninstallBody")}</DialogDescription>
-        <code className="rounded-[7px] border border-line2 bg-code px-2.5 py-2 font-mono text-[12px] break-all">
+        <code className="rounded-[7px] border border-input bg-code px-2.5 py-2 font-mono text-[12px] break-all">
           {pkg}
         </code>
         <div className="flex justify-end gap-2">
           <button
             type="button"
             onClick={() => void attempt(() => marketOpenOpencodeConfig(accountId))}
-            className="rounded-[7px] border border-line2 bg-panel2 px-3 py-1.5"
+            className="rounded-[7px] border border-input bg-muted px-3 py-1.5"
           >
             {t("market.openConfig")}
           </button>
@@ -50,7 +50,7 @@ export function OpenCodeUninstallDialog({
             onClick={async () => {
               if (await attempt(() => marketForget(accountId, pkg))) onClose();
             }}
-            className="rounded-[7px] bg-amber px-3 py-1.5 font-semibold text-on-amber"
+            className="rounded-[7px] bg-primary px-3 py-1.5 font-semibold text-primary-foreground"
           >
             {t("market.iRemovedIt")}
           </button>

@@ -50,7 +50,7 @@ export function TermRow({
     <div
       className={cn(
         "group mx-2 my-px flex w-[calc(100%-16px)] items-center gap-1 rounded-[7px] border border-transparent pr-1",
-        active ? "border-line2 bg-panel2" : "hover:bg-panel2/60",
+        active ? "border-input bg-muted" : "hover:bg-muted/60",
       )}
     >
       <button
@@ -72,7 +72,7 @@ export function TermRow({
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={t("sidebar.rowMenu")}
-          className="rounded p-0.5 text-faint opacity-0 group-hover:opacity-100 hover:text-text focus-visible:opacity-100 data-[state=open]:opacity-100"
+          className="rounded p-0.5 text-faint opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100"
         >
           <DotsIcon width="12" height="12" />
         </DropdownMenuTrigger>

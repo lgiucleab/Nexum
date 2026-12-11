@@ -37,6 +37,7 @@ import { fromStored, type TimedEvent } from "../features/chat/transcript";
 import { commentsPrompt, type ReviewComment } from "../features/review/prompt";
 import { terminals, type Opener } from "../features/terminals/registry";
 import { limitsReached, send as notify } from "../features/notifications/notify";
+import { useSettings } from "./settings";
 import {
   EMPTY_LAYOUT,
   parseLayout,
@@ -147,6 +148,8 @@ export type Actions = {
   createTeam(newTeam: NewTeam): Promise<boolean>;
   /** Shows a team's three agents side by side, the Planner focused. */
   openTeam(team: Team): void;
+  /** Turns a team's automatic hand-over on or off. */
+  setTeamAuto(teamId: string, auto: boolean): Promise<void>;
   /** Sends a pending hand-over (to another agent / with edited text when given). */
   sendHandOver(id: string, to?: TeamRole, text?: string): Promise<void>;
   /** Drops a pending hand-over. */
@@ -320,7 +323,7 @@ export function chatAccounts(accounts: Account[]): Account[] {
   return accounts.filter((a) => a.client === "claude" || a.client === "open_code");
 }
 
-/** The accounts Compare and Hand off may use: still Claude only. */
+/** The accounts Compare may use: still Claude only. */
 export function claudeAccounts(accounts: Account[]): Account[] {
   return accounts.filter((a) => a.client === "claude");
 }
@@ -356,6 +359,12 @@ export function anotherActive(state: State, projectId: string, except?: string):
 export function canWorktree(state: State, projectId: string): boolean {
   const st = state.git[`p:${projectId}`];
   return typeof st === "object" && !!st?.hasCommits;
+}
+
+/** Whether the project is known to have no worktree to give (no repository, or no commit yet). */
+export function noRepo(state: State, projectId: string): boolean {
+  const st = state.git[`p:${projectId}`];
+  return st === null || (typeof st === "object" && !st.hasCommits);
 }
 
 /** A new session gets a worktree by default when another one is active and
@@ -841,6 +850,11 @@ export const useApp = create<State & Actions>()((set, get) => {
       for (const p of panes) if (p?.kind === "session") void loadHistory(p.id);
     },
 
+    async setTeamAuto(teamId, auto) {
+      await attempt(() => api.teamSetAuto(teamId, auto));
+      await get().refreshTeams();
+    },
+
     async sendHandOver(id, to, text) {
       await attempt(() => api.teamSendHandover(id, to ?? null, text ?? null));
       await get().refreshTeams();
@@ -867,6 +881,7 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (!projectId) return;
       // Opening something means showing it, whichever screen is up.
       set({ activeProject: projectId, screen: "work" });
+      useSettings.getState().close();
       const l = get().layouts[projectId] ?? EMPTY_LAYOUT;
       // Already on screen: focus it as it is (a CLI view stays a CLI view).
       const shown = l.panes.findIndex((p) => sameThing(p, content));
@@ -1311,6 +1326,8 @@ export const useApp = create<State & Actions>()((set, get) => {
 
     setScreen(screen) {
       set({ screen });
+      // Picking a screen leaves the Settings page.
+      useSettings.getState().close();
     },
 
     async openReview(target, path) {

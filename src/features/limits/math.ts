@@ -74,8 +74,8 @@ export function windowState(snaps: UsageSnapshot[], key: WindowKey, now: number)
 /** The bar colour for a percent: grey, amber from 60, red from 90. */
 export function barColor(used: number): string {
   if (used >= 90) return "bg-red";
-  if (used >= 60) return "bg-amber";
-  return "bg-dim";
+  if (used >= 60) return "bg-primary";
+  return "bg-muted-foreground";
 }
 
 /** An account's percent used for room: its fullest known window (a used-up

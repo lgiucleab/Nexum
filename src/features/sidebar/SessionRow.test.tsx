@@ -45,7 +45,7 @@ test("session row shows amber line when a permission is pending", () => {
     />,
   );
   const line = screen.getByText(i18n.t("sidebar.wantsToUse", { tool: "Edit" }));
-  expect(line).toHaveClass("text-amber");
+  expect(line).toHaveClass("text-primary");
 });
 
 test("session row shows the last reply line otherwise", () => {
@@ -59,7 +59,7 @@ test("session row shows the last reply line otherwise", () => {
       onSelect={() => {}}
     />,
   );
-  expect(screen.getByText("Tests green.")).toHaveClass("text-dim");
+  expect(screen.getByText("Tests green.")).toHaveClass("text-muted-foreground");
 });
 
 test("session row shows the shortcut for the first nine rows only", () => {

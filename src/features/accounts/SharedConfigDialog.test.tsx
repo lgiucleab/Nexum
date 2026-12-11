@@ -1,5 +1,6 @@
 /** Tests for "Share config": the comparison table, the hook warning and the copy. */
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import "../../i18n";
 import type { Account, SharedStatus } from "../../lib/api";
@@ -64,14 +65,14 @@ test("starts on the default login and shows how each account compares", async ()
   expect(within(row).getByText("differs")).toBeInTheDocument();
   expect(within(row).getByText("same")).toBeInTheDocument();
   expect(screen.getByText("~/.claude/hooks/notify.sh")).toBeInTheDocument();
-  expect(screen.getByRole("checkbox", { name: "agents" })).toBeDisabled();
+  expect(screen.getByRole("switch", { name: "agents" })).toBeDisabled();
 });
 
 test("copies the ticked items to the ticked accounts and reports the backups", async () => {
   render(<SharedConfigDialog onClose={() => {}} />);
   await screen.findByText("differs");
-  fireEvent.click(screen.getByRole("checkbox", { name: "Client" }));
-  fireEvent.click(screen.getByRole("checkbox", { name: "skills" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Client" }));
+  fireEvent.click(screen.getByRole("switch", { name: "skills" }));
   fireEvent.click(screen.getByRole("button", { name: "Copy to 1 account" }));
   expect(await screen.findByText(/2 replaced items were backed up/)).toBeInTheDocument();
   expect(calls.copy).toEqual([["a1", ["a2"], ["CLAUDE.md", "settings.json"]]]);
@@ -82,7 +83,7 @@ test("copies the ticked items to the ticked accounts and reports the backups", a
 test("can't copy when every ticked account already has the same files", async () => {
   render(<SharedConfigDialog onClose={() => {}} />);
   await screen.findByText("differs");
-  fireEvent.click(screen.getByRole("checkbox", { name: "Personal" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Personal" }));
   expect(screen.getByRole("button", { name: "Copy to 1 account" })).toBeDisabled();
 });
 
@@ -93,7 +94,8 @@ test("switching the source clears the old table until the new one arrives", asyn
   const pending = new Promise<SharedStatus>((r) => (release = r));
   const api = await import("../../lib/api");
   vi.spyOn(api, "sharedConfigStatus").mockReturnValueOnce(pending);
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "a2" } });
+  await userEvent.click(screen.getByRole("combobox"));
+  await userEvent.click(await screen.findByRole("option", { name: "Personal" }));
   expect(screen.queryByText("differs")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Copy to/ })).toBeDisabled();
   release(status);
