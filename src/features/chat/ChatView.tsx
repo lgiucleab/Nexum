@@ -26,7 +26,8 @@ import { Composer, type Options } from "./Composer";
 import { ChatTranscript } from "./ChatTranscript";
 import { ContinueHere } from "./ContinueHere";
 import { CompareButton, CompareDialog } from "../compare/CompareDialog";
-import { HandedOffNote, HandOffMenu } from "./HandOff";
+import { HandedOffNote } from "./HandOff";
+import { switchTargets } from "./switchTargets";
 import { buildTranscript, contextUse } from "./transcript";
 
 /** A centered hint, with an optional action. */
@@ -103,6 +104,13 @@ export function ChatView({ content, compact }: Props) {
   const sessionEvents = session ? events[session.id] : undefined;
   const items = useMemo(() => buildTranscript(sessionEvents ?? []), [sessionEvents]);
   const context = useMemo(() => contextUse(sessionEvents ?? []), [sessionEvents]);
+  // The model the CLI last said it runs (Claude's `system/init`).
+  const reportedModel = useMemo(() => {
+    const started = [...(sessionEvents ?? [])]
+      .reverse()
+      .find((e) => e.event.type === "session_started")?.event;
+    return started?.type === "session_started" ? started.model : null;
+  }, [sessionEvents]);
   // Option changes on a running session wait here for the user's OK (they stop the reply).
   const [pending, setPending] = useState<Partial<Options> | null>(null);
   const [comparing, setComparing] = useState(false);
@@ -121,6 +129,7 @@ export function ChatView({ content, compact }: Props) {
   const cli = (content.kind === "session" && content.view === "cli") || ide;
   const account = accounts.find((a) => a.id === (session ? session.accountId : draft.accountId));
   const running = session?.status === "running";
+  const handingOff = !!session && state.continuing === session.id;
   // Made on another device: read-only here, no CLI view.
   const remote = session?.originDevice ? session : null;
   const queued = session ? state.queue.filter((q) => q.sessionId === session.id) : [];
@@ -153,15 +162,7 @@ export function ChatView({ content, compact }: Props) {
           title={session?.title ?? t("chat.newSession")}
           account={account}
           branch={session?.branch ?? null}
-          actions={
-            !remote &&
-            projectId && (
-              <>
-                {session && <HandOffMenu session={session} />}
-                <CompareButton onOpen={() => setComparing(true)} />
-              </>
-            )
-          }
+          actions={!remote && projectId && <CompareButton onOpen={() => setComparing(true)} />}
           viewSwitch={
             remote ? (
               <span className="flex gap-1.5 text-[11px] text-muted-foreground">
@@ -264,6 +265,18 @@ export function ChatView({ content, compact }: Props) {
               : undefined
           }
           cliOptions={account ? state.cliOptions[account.id] : undefined}
+          reportedModel={reportedModel}
+          targets={switchTargets(accounts, state.status, account?.id ?? "")}
+          // A saved chat is handed off (not mid-reply: the summary would miss its end);
+          // a draft just changes its account.
+          onSwitch={
+            session
+              ? running || handingOff
+                ? undefined
+                : (accountId) => void state.handOff(session.id, accountId)
+              : (accountId) => void setOptions(null, { accountId })
+          }
+          handingOff={handingOff}
           onStop={() => session && void stop(session.id)}
           onOptions={(p) => (running ? setPending(p) : void setOptions(session?.id ?? null, p))}
           onAccount={(accountId) => void setOptions(null, { accountId })}

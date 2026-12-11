@@ -1,6 +1,6 @@
 /**
  * The chat's header: CLI badge, title, account and branch chips, and the
- * Chat/CLI switch when the chat is a saved session, plus actions (Hand off, Compare).
+ * Chat/CLI switch when the chat is a saved session, plus actions (Compare).
  */
 import type { ReactNode } from "react";
 import { ClientBadge } from "../../components/ClientBadge";
@@ -16,7 +16,7 @@ type Props = {
   branch: string | null;
   /** The Chat/CLI switch, or null for a draft. */
   viewSwitch: ReactNode;
-  /** Buttons before the switch (Hand off, Compare). */
+  /** Buttons before the switch (Compare). */
   actions?: ReactNode;
 };
 

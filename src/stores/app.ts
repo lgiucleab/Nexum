@@ -320,7 +320,7 @@ export function chatAccounts(accounts: Account[]): Account[] {
   return accounts.filter((a) => a.client === "claude" || a.client === "open_code");
 }
 
-/** The accounts Compare and Hand off may use: still Claude only. */
+/** The accounts Compare may use: still Claude only. */
 export function claudeAccounts(accounts: Account[]): Account[] {
   return accounts.filter((a) => a.client === "claude");
 }

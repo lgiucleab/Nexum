@@ -1,9 +1,10 @@
 /**
- * The message box: Enter sends, Shift+Enter adds a line. Pills choose the
- * account and worktree (new sessions only), model, effort and permission mode; the right
- * side shows context use, the clock (send later, when a limit resets) and
- * Send, or Stop while a reply is running. `@` picks a project file and `/`
- * a command; picking only inserts text.
+ * The message box: Enter sends, Shift+Enter adds a line. The bar holds attach,
+ * the text and Send (or Stop while a reply is running). Below it, the account
+ * and worktree pills (new sessions only) and the clock (send later, when a
+ * limit resets) sit left; the model button (model, effort, switching account),
+ * the permission mode and the context ring sit right. `@` picks a project file
+ * and `/` a command; picking only inserts text.
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,6 +20,7 @@ import { Tip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
 import type { Account, AttachmentSource, QueueWindow } from "../../lib/api";
 import { fromFile, fromPath, MAX_ATTACHMENTS, PendingChips, type Pending } from "./Attachments";
+import { effortStops, effortToCli, levelFromStored } from "./effort";
 import { sendTime } from "./format";
 import {
   MENTION_EVENT,
@@ -29,9 +31,12 @@ import {
   type MentionDetail,
   type Token,
 } from "./mentions";
+import { ModelMenu } from "./ModelMenu";
+import { displayModel } from "./modelName";
 import { OptionPill, type Choice } from "./OptionPill";
+import type { SwitchTarget } from "./switchTargets";
 
-/** The CLI start-up options the pills edit. */
+/** The CLI start-up options the model menu and pills edit. */
 export type Options = {
   model: string | null;
   effort: string | null;
@@ -74,12 +79,18 @@ export type ComposerProps = {
     /** Queues the text; resolves false when it failed (the text is kept). */
     onQueue: (text: string, window: QueueWindow, runAfter: number) => Promise<boolean>;
   };
+  /** The model id the CLI last reported, if any ("claude-opus-5-5"). */
+  reportedModel?: string | null;
+  /** The accounts "More models" offers. */
+  targets?: SwitchTarget[];
+  /** Picks one of `targets`; absent = none can be picked now. */
+  onSwitch?: (accountId: string) => void;
+  /** This chat is being handed off: the model button says so. */
+  handingOff?: boolean;
 };
 
 /** Model aliases the Claude CLI accepts; null = its default. */
 const MODELS = [null, "opus", "sonnet", "haiku"] as const;
-/** `--effort` levels; null = the CLI's default. */
-const EFFORTS = [null, "low", "medium", "high", "xhigh", "max"] as const;
 /** Permission modes offered; the modes that skip prompts are left out on purpose. */
 const MODES = [null, "acceptEdits", "plan"] as const;
 
@@ -105,6 +116,8 @@ export function Composer(p: ComposerProps) {
   // onChange and onSelect both fire for one keystroke: this keeps it to one read.
   const reading = useRef(false);
   const [selected, setSelected] = useState(0);
+  // The effort stop under the pointer while dragging; null shows the stored one.
+  const [liveEffort, setLiveEffort] = useState<string | null>(null);
   // A file picked in the Files tab for this composer goes at the end of the text.
   useEffect(() => {
     if (!p.id) return;
@@ -226,16 +239,9 @@ export function Composer(p: ComposerProps) {
     }
   }
 
-  const modelLabel = (m: string | null) => t(m ? `chat.options.${m}` : "chat.options.defaultModel");
-  const effortLabel = (e: string | null) =>
-    e
-      ? t("chat.options.effortValue", { value: t(`chat.options.${e}`) })
-      : t("chat.options.defaultEffort");
   const modeLabel = (m: string | null) => t(`chat.options.${m ?? "ask"}`);
-  const opencode = p.account?.client === "open_code";
-  // OpenCode names models `provider/model`; the provider adds nothing in a pill.
-  const cliModelLabel = (m: string | null) =>
-    m ? m.slice(m.indexOf("/") + 1) : t("chat.options.defaultModel");
+  const client = p.account?.client ?? "claude";
+  const opencode = client === "open_code";
   // OpenCode starts in `build`; its modes have no separate "ask" state.
   const cliModeLabel = (m: string | null) => t(`chat.options.${m ?? "build"}`, m ?? "build");
   // A value OpenCode doesn't offer (kept from a Claude account) isn't sent, so show the default.
@@ -245,10 +251,14 @@ export function Composer(p: ComposerProps) {
   /** Menu choices from a list of values. */
   const choices = <V,>(values: readonly V[], label: (v: V) => string): Choice<V>[] =>
     values.map((value) => ({ value, label: label(value) }));
+  const model = opencode ? offered(p.options.model, p.cliOptions?.models) : p.options.model;
+  // OpenCode takes no effort.
+  const stops = opencode ? null : effortStops(client);
+  const level = liveEffort ?? levelFromStored(client, p.options.effort, false);
 
   return (
     <div
-      className="relative mx-[18px] mb-3.5 rounded-[14px] border border-input bg-card px-3 py-2.5"
+      className="relative mx-[18px] mb-3.5"
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) e.preventDefault();
       }}
@@ -271,150 +281,84 @@ export function Composer(p: ComposerProps) {
           onPick={(v) => pick(menu, v)}
         />
       )}
-      <PendingChips items={pending} onRemove={unattach} />
-      {attachError && <p className="pb-1.5 text-[12px] text-red">{attachError}</p>}
-      <textarea
-        ref={box}
-        onPaste={(e) => {
-          const files = e.clipboardData?.files;
-          if (!files || files.length === 0) return;
-          e.preventDefault();
-          void attach(Array.from(files, stagedFrom));
-        }}
-        value={text}
-        rows={Math.min(8, Math.max(2, text.split("\n").length))}
-        aria-controls={menu ? listId : undefined}
-        aria-activedescendant={menu && rows.length > 0 ? `${listId}-${current}` : undefined}
-        onChange={(e) => edit(e.target.value, e.target.selectionStart)}
-        onSelect={(e) => follow(e.currentTarget.value, e.currentTarget.selectionStart)}
-        onFocus={(e) => {
-          setFocused(true);
-          follow(e.currentTarget.value, e.currentTarget.selectionStart);
-        }}
-        onBlur={() => setFocused(false)}
-        onKeyDown={(e) => {
-          // Keys inside an IME composition belong to the IME (picking a candidate).
-          if (e.nativeEvent.isComposing) return;
-          if (menu && e.key === "Escape") {
-            e.preventDefault();
-            setDismissed(true);
-            return;
-          }
-          if (menu && rows.length > 0) {
-            const move = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-            if (move) {
+      <div className="rounded-[10px] border border-input bg-card px-2 py-1.5 shadow-sm">
+        <PendingChips items={pending} onRemove={unattach} />
+        {attachError && <p className="pb-1.5 text-[12px] text-red">{attachError}</p>}
+        <div className="flex items-end gap-1.5">
+          {p.pickFiles && (
+            <button
+              type="button"
+              aria-label={t("chat.attach.button")}
+              title={t("chat.attach.button")}
+              onClick={() =>
+                void p
+                  .pickFiles?.()
+                  .then((paths) => attach(paths.map((path) => Promise.resolve(fromPath(path)))))
+              }
+              className="grid h-7 w-7 flex-none place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <ClipIcon />
+            </button>
+          )}
+          <textarea
+            ref={box}
+            onPaste={(e) => {
+              const files = e.clipboardData?.files;
+              if (!files || files.length === 0) return;
               e.preventDefault();
-              setSelected((current + move + rows.length) % rows.length);
-              return;
-            }
-            if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
-              e.preventDefault();
-              pick(menu, rows[current]);
-              return;
-            }
-          }
-          // A half-typed `@path` must not be sent while the list is still coming.
-          if (loading && (e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
-            e.preventDefault();
-            return;
-          }
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            void send();
-          }
-        }}
-        placeholder={t("chat.placeholder", {
-          client: t(`clients.${p.account?.client ?? "claude"}`),
-        })}
-        className="w-full resize-none bg-transparent px-0.5 pt-1 pb-2 outline-none placeholder:text-faint"
-      />
-      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-        {p.pickFiles && (
-          <button
-            type="button"
-            aria-label={t("chat.attach.button")}
-            title={t("chat.attach.button")}
-            onClick={() =>
-              void p
-                .pickFiles?.()
-                .then((paths) => attach(paths.map((path) => Promise.resolve(fromPath(path)))))
-            }
-            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <ClipIcon />
-          </button>
-        )}
-        {p.isDraft && (
-          <OptionPill
-            label={p.account?.name ?? t("chat.pickAccount")}
-            heading={t("shell.rail")}
-            attention={!p.account}
-            choices={p.accounts.map((a) => ({ value: a.id, label: a.name }))}
-            onPick={p.onAccount}
+              void attach(Array.from(files, stagedFrom));
+            }}
+            value={text}
+            rows={Math.min(8, text.split("\n").length)}
+            aria-controls={menu ? listId : undefined}
+            aria-activedescendant={menu && rows.length > 0 ? `${listId}-${current}` : undefined}
+            onChange={(e) => edit(e.target.value, e.target.selectionStart)}
+            onSelect={(e) => follow(e.currentTarget.value, e.currentTarget.selectionStart)}
+            onFocus={(e) => {
+              setFocused(true);
+              follow(e.currentTarget.value, e.currentTarget.selectionStart);
+            }}
+            onBlur={() => setFocused(false)}
+            onKeyDown={(e) => {
+              // Keys inside an IME composition belong to the IME (picking a candidate).
+              if (e.nativeEvent.isComposing) return;
+              if (menu && e.key === "Escape") {
+                e.preventDefault();
+                setDismissed(true);
+                return;
+              }
+              if (menu && rows.length > 0) {
+                const move = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+                if (move) {
+                  e.preventDefault();
+                  setSelected((current + move + rows.length) % rows.length);
+                  return;
+                }
+                if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
+                  e.preventDefault();
+                  pick(menu, rows[current]);
+                  return;
+                }
+              }
+              // A half-typed `@path` must not be sent while the list is still coming.
+              if (loading && (e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
+                e.preventDefault();
+                return;
+              }
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void send();
+              }
+            }}
+            placeholder={t("chat.placeholder")}
+            className="min-w-0 flex-1 resize-none bg-transparent px-0.5 py-1 outline-none placeholder:text-faint"
           />
-        )}
-        {opencode ? (
-          <>
-            <OptionPill
-              label={cliModelLabel(offered(p.options.model, p.cliOptions?.models))}
-              heading={t("chat.options.model")}
-              choices={choices([null, ...(p.cliOptions?.models ?? [])], cliModelLabel)}
-              onPick={(model) => p.onOptions({ model })}
-            />
-            <OptionPill
-              label={cliModeLabel(
-                offered(p.options.permissionMode, p.cliOptions?.modes ?? ["build", "plan"]),
-              )}
-              heading={t("chat.options.opencodeMode")}
-              choices={choices(p.cliOptions?.modes ?? ["build", "plan"], cliModeLabel)}
-              onPick={(permissionMode) => p.onOptions({ permissionMode })}
-            />
-          </>
-        ) : (
-          <>
-            <OptionPill
-              label={modelLabel(p.options.model)}
-              heading={t("chat.options.model")}
-              choices={choices(MODELS, modelLabel)}
-              onPick={(model) => p.onOptions({ model })}
-            />
-            <OptionPill
-              label={effortLabel(p.options.effort)}
-              heading={t("chat.options.effort")}
-              choices={choices(EFFORTS, effortLabel)}
-              onPick={(effort) => p.onOptions({ effort })}
-            />
-            <OptionPill
-              label={modeLabel(p.options.permissionMode)}
-              heading={t("chat.options.mode")}
-              choices={choices(MODES, modeLabel)}
-              onPick={(permissionMode) => p.onOptions({ permissionMode })}
-            />
-          </>
-        )}
-        {p.worktree && <WorktreePill {...p.worktree} />}
-        <span className="ml-auto flex items-center gap-2">
-          {p.context !== null && (
-            <span className="font-mono text-[11px] text-faint">
-              {t("chat.context", { pct: Math.round(p.context * 100) })}
-            </span>
-          )}
-          {p.queue && (
-            <SendLater
-              {...p.queue}
-              account={p.account?.name ?? ""}
-              disabled={text.trim() === ""}
-              onPick={async (w, at) => {
-                if (await p.queue?.onQueue(text, w, at)) setText("");
-              }}
-            />
-          )}
           {p.running ? (
             <button
               type="button"
               onClick={p.onStop}
               aria-label={t("chat.stop")}
-              className="grid h-7 w-7 place-items-center rounded-full bg-muted text-foreground"
+              className="grid h-7 w-7 flex-none place-items-center rounded-[7px] bg-muted text-foreground"
             >
               <StopIcon />
             </button>
@@ -424,14 +368,110 @@ export function Composer(p: ComposerProps) {
               onClick={() => void send()}
               disabled={!canSend}
               aria-label={t("chat.send")}
-              className="grid h-7 w-7 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-40"
+              className="grid h-7 w-7 flex-none place-items-center rounded-[7px] bg-primary text-primary-foreground disabled:opacity-40"
             >
               <ArrowUpIcon />
             </button>
           )}
+        </div>
+      </div>
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 px-1">
+        {p.isDraft && (
+          <OptionPill
+            label={p.account?.name ?? t("chat.pickAccount")}
+            heading={t("shell.rail")}
+            attention={!p.account}
+            choices={p.accounts.map((a) => ({ value: a.id, label: a.name }))}
+            onPick={p.onAccount}
+          />
+        )}
+        {p.worktree && <WorktreePill {...p.worktree} />}
+        {p.queue && (
+          <SendLater
+            {...p.queue}
+            account={p.account?.name ?? ""}
+            disabled={text.trim() === ""}
+            onPick={async (w, at) => {
+              if (await p.queue?.onQueue(text, w, at)) setText("");
+            }}
+          />
+        )}
+        <span className="ml-auto flex items-center gap-1.5">
+          <ModelMenu
+            label={
+              p.handingOff ? (
+                t("chat.handOff.working")
+              ) : (
+                <>
+                  {displayModel(model, p.reportedModel)}
+                  {stops && (
+                    <span className="text-muted-foreground">{t(`effort.levels.${level}`)}</span>
+                  )}
+                </>
+              )
+            }
+            disabled={p.handingOff}
+            models={opencode ? [null, ...(p.cliOptions?.models ?? [])] : [...MODELS]}
+            model={model}
+            onModel={(m) => p.onOptions({ model: m })}
+            stops={stops}
+            effort={level}
+            onEffortInput={setLiveEffort}
+            onEffortCommit={(id) => {
+              setLiveEffort(null);
+              const effort = effortToCli(client, id);
+              if (effort !== null) p.onOptions({ effort });
+            }}
+            targets={p.targets ?? []}
+            onSwitch={p.onSwitch}
+          />
+          {opencode ? (
+            <OptionPill
+              label={cliModeLabel(
+                offered(p.options.permissionMode, p.cliOptions?.modes ?? ["build", "plan"]),
+              )}
+              heading={t("chat.options.opencodeMode")}
+              choices={choices(p.cliOptions?.modes ?? ["build", "plan"], cliModeLabel)}
+              onPick={(permissionMode) => p.onOptions({ permissionMode })}
+            />
+          ) : (
+            <OptionPill
+              label={modeLabel(p.options.permissionMode)}
+              heading={t("chat.options.mode")}
+              choices={choices(MODES, modeLabel)}
+              onPick={(permissionMode) => p.onOptions({ permissionMode })}
+            />
+          )}
+          {p.context !== null && <ContextRing use={p.context} />}
         </span>
       </div>
     </div>
+  );
+}
+
+/** A small ring filled to the context use (0..1); the tooltip gives the percentage. */
+function ContextRing({ use }: { use: number }) {
+  const { t } = useTranslation();
+  const label = t("chat.context", { pct: Math.round(use * 100) });
+  const r = 6;
+  const length = 2 * Math.PI * r;
+  return (
+    <Tip label={label}>
+      <span role="img" aria-label={label} tabIndex={0} className="grid h-6 w-6 place-items-center">
+        <svg viewBox="0 0 16 16" width={16} height={16} fill="none" strokeWidth={2}>
+          <circle cx={8} cy={8} r={r} stroke="var(--color-input)" />
+          <circle
+            cx={8}
+            cy={8}
+            r={r}
+            stroke="var(--color-primary)"
+            strokeLinecap="round"
+            strokeDasharray={`${Math.min(1, Math.max(0, use)) * length} ${length}`}
+            transform="rotate(-90 8 8)"
+          />
+        </svg>
+      </span>
+    </Tip>
   );
 }
 

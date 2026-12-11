@@ -185,7 +185,7 @@
     "failed": "No se pudo abrir el terminal"
   },
   "chat": {
-    "placeholder": "Escribe a {{client}}…",
+    "placeholder": "Escribe / para comandos",
     "send": "Enviar",
     "stop": "Detener",
     "pickAccount": "Elige una cuenta",
@@ -223,12 +223,10 @@
       "model": "Modelo",
       "effort": "Esfuerzo",
       "mode": "Permisos",
-      "defaultModel": "Modelo por defecto",
+      "defaultModel": "Predeterminado",
       "opus": "Opus",
       "sonnet": "Sonnet",
       "haiku": "Haiku",
-      "defaultEffort": "Esfuerzo · por defecto",
-      "effortValue": "Esfuerzo · {{value}}",
       "low": "bajo",
       "medium": "medio",
       "high": "alto",
@@ -262,11 +260,7 @@
       "noAccount": "Inicia sesión en una cuenta de {{client}} en este dispositivo para continuar aquí."
     },
     "handOff": {
-      "button": "Pasar a otra cuenta",
-      "title": "Pasar a",
       "working": "Resumiendo…",
-      "used": "{{pct}} % usado",
-      "none": "Ninguna otra cuenta puede seguir este chat",
       "note": "Pasado a {{account}}",
       "open": "Abrir"
     },
@@ -289,7 +283,13 @@
       "tooMany": "Hasta 10 archivos por mensaje",
       "elsewhere": "adjuntado en otro dispositivo",
       "open": "Abrir imagen"
-    }
+    },
+    "moreModels": "Más modelos",
+    "switchTitle": "Cambiar de cuenta o proveedor",
+    "thisChat": "Este chat",
+    "chatSoon": "Chat muy pronto",
+    "switchHint": "Al elegir una, este chat se traspasa: su CLI escribe un resumen y empieza un chat nuevo allí.",
+    "switchRow": "{{provider}} · {{name}}"
   },
   "panes": {
     "dropHere": "Suelta aquí una sesión, terminal o comando",

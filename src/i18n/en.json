@@ -185,7 +185,7 @@
     "failed": "Could not open the terminal"
   },
   "chat": {
-    "placeholder": "Message {{client}}…",
+    "placeholder": "Type / for commands",
     "send": "Send",
     "stop": "Stop",
     "pickAccount": "Choose account",
@@ -223,12 +223,10 @@
       "model": "Model",
       "effort": "Effort",
       "mode": "Permissions",
-      "defaultModel": "Default model",
+      "defaultModel": "Default",
       "opus": "Opus",
       "sonnet": "Sonnet",
       "haiku": "Haiku",
-      "defaultEffort": "Effort · default",
-      "effortValue": "Effort · {{value}}",
       "low": "low",
       "medium": "medium",
       "high": "high",
@@ -262,11 +260,7 @@
       "noAccount": "Sign in to a {{client}} account on this device to continue here."
     },
     "handOff": {
-      "button": "Hand off",
-      "title": "Hand off to",
       "working": "Summarizing…",
-      "used": "{{pct}}% used",
-      "none": "No other account can take this chat",
       "note": "Handed off to {{account}}",
       "open": "Open"
     },
@@ -289,7 +283,13 @@
       "tooMany": "Up to 10 files per message",
       "elsewhere": "attached on another device",
       "open": "Open image"
-    }
+    },
+    "moreModels": "More models",
+    "switchTitle": "Switch account or provider",
+    "thisChat": "This chat",
+    "chatSoon": "Chat coming soon",
+    "switchHint": "Picking one hands this chat off: its CLI writes a summary and a new chat starts there.",
+    "switchRow": "{{provider}} · {{name}}"
   },
   "panes": {
     "dropHere": "Drop a session, terminal or command here",

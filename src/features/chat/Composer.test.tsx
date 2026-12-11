@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import en from "../../i18n/en.json";
 import type { Account } from "../../lib/api";
+import { TooltipProvider } from "../../components/ui/tooltip";
 import { Composer, type ComposerProps } from "./Composer";
 
 const account: Account = {
@@ -66,9 +67,33 @@ test("draft cannot send until an account is chosen", async () => {
   expect(screen.getByRole("button", { name: en.chat.pickAccount })).toBeInTheDocument();
 });
 
-test("context use is shown as a percentage", () => {
-  render(<Composer {...props({ context: 0.22 })} />);
-  expect(screen.getByText("22% context")).toBeInTheDocument();
+test("context use is shown as a ring labelled with the percentage", () => {
+  render(
+    <TooltipProvider>
+      <Composer {...props({ context: 0.22 })} />
+    </TooltipProvider>,
+  );
+  expect(screen.getByRole("img", { name: "22% context" })).toBeInTheDocument();
+});
+
+test("the model button shows the reported model and effort; the menu sets both", async () => {
+  const p = props({ options: { model: null, effort: "high", permissionMode: null } });
+  render(<Composer {...p} reportedModel="claude-opus-5-5" />);
+  const button = screen.getByRole("button", { name: /^Opus 5\.5\s*High$/ });
+  await userEvent.click(button);
+  await userEvent.click(screen.getByRole("menuitem", { name: /Sonnet/ }));
+  expect(p.onOptions).toHaveBeenCalledWith({ model: "sonnet" });
+  await userEvent.click(button);
+  await userEvent.click(screen.getByRole("menuitem", { name: /Effort/ }));
+  const slider = screen.getByRole("slider");
+  slider.focus();
+  fireEvent.keyDown(slider, { key: "ArrowRight" });
+  expect(p.onOptions).toHaveBeenCalledWith({ effort: "xhigh" });
+});
+
+test("while the chat is handed off the model button says so", () => {
+  render(<Composer {...props()} handingOff />);
+  expect(screen.getByRole("button", { name: en.chat.handOff.working })).toBeDisabled();
 });
 
 test("the send-later menu lists the windows and disables one with no reading", async () => {
@@ -203,8 +228,8 @@ test("an OpenCode account offers its own models and modes, and no effort", async
     cliOptions: { models: ["opencode/big-pickle", "opencode/beam-free"], modes: ["build", "plan"] },
   });
   render(<Composer {...p} />);
-  expect(screen.queryByRole("button", { name: en.chat.options.defaultEffort })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: en.chat.options.defaultModel }));
+  expect(screen.queryByRole("menuitem", { name: /Effort/ })).toBeNull();
   expect(screen.getByRole("menuitem", { name: "big-pickle" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("menuitem", { name: "beam-free" }));
   expect(p.onOptions).toHaveBeenCalledWith({ model: "opencode/beam-free" });
