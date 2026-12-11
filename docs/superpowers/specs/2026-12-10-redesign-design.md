@@ -38,6 +38,7 @@ The owner wants Nexum to look like a modern, quiet product tool in the spirit of
 ## Constraints
 
 All of CLAUDE.md, in particular:
+
 - No provider APIs or keys.
 - Never touch CLI credentials.
 - macOS, Windows and Linux.
@@ -48,6 +49,7 @@ All of CLAUDE.md, in particular:
 - Conventional Commits.
 
 Also:
+
 - **lumesec** (`elements.lumesec.ai`, MIT) is copied in with its copyright notice kept.
 - **Logos:**
   - Claude, the Codex app icon and Gemini come from Lobe Icons (`@lobehub/icons-static-svg`, MIT).
@@ -80,19 +82,20 @@ Style: the owner compared the OpenCode-like mockup (v7, monospace, light cyberpu
   - `destructive`, plus the existing green and red semantic colours.
 
   Every current token (`bg`, `panel`, `panel2`, `line`, `text`, `dim`, `faint`, `amber`…) is mapped onto them, and every use in the code moves to the new names in the same change.
+
 - **Values (from the mockup):**
 
-  | Token | Dark | Light |
-  |---|---|---|
-  | background | `#08090a` | `#f7f8f8` |
-  | card / popover | `#0f1011` | `#ffffff` |
-  | muted | `#161718` | `#f1f2f4` |
-  | border | `rgba(255,255,255,.06)` | `#e6e6e9` |
-  | input | `rgba(255,255,255,.10)` | `#dcdde1` |
-  | foreground | `#f7f8f8` | `#1b1c1f` |
-  | muted-foreground | `#8a8f98` | `#6b6f76` |
-  | faint (extra token) | `#62666d` | `#9b9ea4` |
-  | primary | `#8654fb` | `#6219f3` |
+  | Token               | Dark                    | Light     |
+  | ------------------- | ----------------------- | --------- |
+  | background          | `#08090a`               | `#f7f8f8` |
+  | card / popover      | `#0f1011`               | `#ffffff` |
+  | muted               | `#161718`               | `#f1f2f4` |
+  | border              | `rgba(255,255,255,.06)` | `#e6e6e9` |
+  | input               | `rgba(255,255,255,.10)` | `#dcdde1` |
+  | foreground          | `#f7f8f8`               | `#1b1c1f` |
+  | muted-foreground    | `#8a8f98`               | `#6b6f76` |
+  | faint (extra token) | `#62666d`               | `#9b9ea4` |
+  | primary             | `#8654fb`               | `#6219f3` |
 
 - **Accent:** violet, everywhere amber is used today (primary actions, active toggles, "needs you", running, focus rings). The glint (`#ffffff` dark, `#c9bdff` light) is used only by the slider.
 - **Shape:** soft shadows on menus, popovers and dialogs; 8–12 px corner radius; no scanlines, cut corners or corner brackets.
@@ -161,14 +164,15 @@ Style: the owner compared the OpenCode-like mockup (v7, monospace, light cyberpu
   - the level name gets room on its right so the "pop" on arriving at the last stop is never clipped.
 - **Stops per CLI** (computed in `src/features/chat/effort.ts`; Ultracode always last):
 
-  | CLI | Stops | Recommended | Sent to the CLI |
-  |---|---|---|---|
-  | Claude | Low, Medium, High, Extra, Max, Ultracode | Medium | `--effort low/medium/high/xhigh/max`; Ultracode → `--effort max` |
-  | OpenCode | Standard, Ultracode | Standard | nothing (OpenCode has no effort option Nexum uses yet) |
-  | Codex (later) | the model's `supported_reasoning_levels` from `codex debug models`, its own `ultra` folded into Ultracode | the model's `default_reasoning_level` | `-c model_reasoning_effort=<level>`; Ultracode → its highest level |
-  | Gemini (later) | Standard, Ultracode | Standard | nothing (Gemini CLI has no effort flag) |
+  | CLI            | Stops                                                                                                     | Recommended                           | Sent to the CLI                                                    |
+  | -------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------ |
+  | Claude         | Low, Medium, High, Extra, Max, Ultracode                                                                  | Medium                                | `--effort low/medium/high/xhigh/max`; Ultracode → `--effort max`   |
+  | OpenCode       | Standard, Ultracode                                                                                       | Standard                              | nothing (OpenCode has no effort option Nexum uses yet)             |
+  | Codex (later)  | the model's `supported_reasoning_levels` from `codex debug models`, its own `ultra` folded into Ultracode | the model's `default_reasoning_level` | `-c model_reasoning_effort=<level>`; Ultracode → its highest level |
+  | Gemini (later) | Standard, Ultracode                                                                                       | Standard                              | nothing (Gemini CLI has no effort flag)                            |
 
   The Codex and Gemini rows are built and tested in `effort.ts` now and used when their chats arrive.
+
 - **OpenCode variants:** the owner asked for the variants the CLI lists. Nexum can't read them yet (`opencode models` fails on the dev machine, so there is no recording to test against); until then OpenCode uses Standard → Ultracode. Builder's call, to revisit when a recording exists.
 - **No "default" stop:** new Claude chats start at Medium, sent explicitly. Chats and team agents stored with no effort (`null`) show as Medium and get `--effort medium` from their next start. No data migration.
 - **The button text updates while dragging.** The value is saved on release, as today's `onOptions({ effort })`.
@@ -196,17 +200,17 @@ Ultracode means: that model's highest effort, plus agent-team features.
 - **Layout:** a section list on the left, each section with a lucide icon (the active one in violet), content on the right. On a phone-width window the list becomes its own screen.
 - **Sections:**
 
-  | Section | Icon | Contents |
-  |---|---|---|
-  | **Profile** | user | Photo, display name from sync or set locally, sync account email |
-  | **Appearance** | sun | Theme dark / light / system |
-  | **Language** | globe | English / Español |
-  | **Accounts** | users | The accounts list with colour, rename and remove (existing dialogs), Shared config, and "Open setup" |
-  | **Sync and devices** | refresh-cw | `SyncSettings`, `Devices` |
-  | **Phone** | smartphone | The `PhoneDialog` content |
-  | **Notifications** | bell | Existing notification settings |
-  | **Updates** | download | Existing update check |
-  | **About** | info | Version, licence, credits including lumesec and Lobe Icons |
+  | Section              | Icon       | Contents                                                                                             |
+  | -------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
+  | **Profile**          | user       | Photo, display name from sync or set locally, sync account email                                     |
+  | **Appearance**       | sun        | Theme dark / light / system                                                                          |
+  | **Language**         | globe      | English / Español                                                                                    |
+  | **Accounts**         | users      | The accounts list with colour, rename and remove (existing dialogs), Shared config, and "Open setup" |
+  | **Sync and devices** | refresh-cw | `SyncSettings`, `Devices`                                                                            |
+  | **Phone**            | smartphone | The `PhoneDialog` content                                                                            |
+  | **Notifications**    | bell       | Existing notification settings                                                                       |
+  | **Updates**          | download   | Existing update check                                                                                |
+  | **About**            | info       | Version, licence, credits including lumesec and Lobe Icons                                           |
 
 ### User photo
 
@@ -235,11 +239,11 @@ Every dialog and form is restyled with the shadcn components, with no new fields
 
 - **Desktop window breakpoints:**
 
-  | Width | Layout |
-  |---|---|
-  | Under 640 px | The rail hides; the sidebar becomes a drawer opened by a menu button; panes stack |
-  | 640 px to 1024 px | Narrower sidebar |
-  | Above 1024 px | Today's layout |
+  | Width             | Layout                                                                            |
+  | ----------------- | --------------------------------------------------------------------------------- |
+  | Under 640 px      | The rail hides; the sidebar becomes a drawer opened by a menu button; panes stack |
+  | 640 px to 1024 px | Narrower sidebar                                                                  |
+  | Above 1024 px     | Today's layout                                                                    |
 
 - **Phone control page:** `src/mobile` is restyled with the same tokens and checked at 375 px and 768 px.
 
