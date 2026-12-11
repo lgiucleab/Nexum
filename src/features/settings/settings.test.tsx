@@ -30,6 +30,7 @@ const { SettingsPage } = await import("./SettingsPage");
 const { initials } = await import("./sections/Profile");
 const { useSync, initialSync } = await import("../../stores/sync");
 const { account } = await import("../panes/testing");
+const { setWidth } = await import("../../test/width");
 
 const synced = {
   configured: true,
@@ -70,6 +71,24 @@ test("renders nine sections", () => {
   const about = within(nav).getByRole("tab", { name: en.settings.sections.about });
   expect(about.querySelector("svg")).toHaveClass("text-primary");
   expect(items[0].querySelector("svg")).not.toHaveClass("text-primary");
+});
+
+test("at phone width the section list is its own screen, with a back button from a section", () => {
+  const original = window.matchMedia;
+  setWidth(375);
+  try {
+    page("profile");
+    const nav = screen.getByRole("tablist", { name: en.settings.title });
+    expect(screen.queryByRole("tabpanel")).toBeNull();
+    fireEvent.click(within(nav).getByRole("tab", { name: en.settings.sections.about }));
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getByRole("tabpanel")).toHaveTextContent(en.settings.sections.about);
+    fireEvent.click(screen.getByRole("button", { name: en.settings.back }));
+    expect(screen.getByRole("tablist", { name: en.settings.title })).toBeInTheDocument();
+    expect(screen.queryByRole("tabpanel")).toBeNull();
+  } finally {
+    window.matchMedia = original;
+  }
 });
 
 test("avatar falls back to initials", async () => {

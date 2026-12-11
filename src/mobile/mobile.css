@@ -1,8 +1,14 @@
-/* The phone app's styles: the desktop theme, with classes found anywhere in src/. */
+/*
+ * The phone app's styles: the desktop theme (tokens, Inter, light values under
+ * `data-theme="light"`, which main.tsx sets from the system), with classes
+ * found anywhere in src/.
+ */
 @import "../index.css";
 @source "..";
 
 html,
 body {
   overscroll-behavior: none;
+  /* Rows show their own pressed state (`active:bg-muted`) instead of the grey tap flash. */
+  -webkit-tap-highlight-color: transparent;
 }

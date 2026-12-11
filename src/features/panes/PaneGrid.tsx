@@ -1,6 +1,6 @@
 /**
- * The main area: the active project's panes in a 1, 2 or 2×2 grid,
- * separated by 1px lines, with the compare bar under them while a compare
+ * The main area: the active project's panes in a 1, 2 or 2×2 grid (one
+ * stacked column at phone width), separated by 1px lines, with the compare bar under them while a compare
  * is open. Shows the add-project hint before any project.
  */
 import { useTranslation } from "react-i18next";
@@ -36,14 +36,21 @@ export function PaneGrid() {
     );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* No title strip outside macOS, so the switch gets its own bar. */}
+      {/* No title strip outside macOS, so the switch gets its own bar (the strip shows at phone width). */}
       {!isMac && (
-        <div className="flex h-8 flex-none items-center justify-end gap-2 border-b border-border px-2">
+        <div className="flex h-8 flex-none items-center justify-end gap-2 border-b border-border px-2 max-sm:hidden">
           <LayoutSwitch />
           <PanelToggle />
         </div>
       )}
-      <div className={cn("grid min-h-0 flex-1 gap-px bg-border", COLUMNS[layout.kind])}>
+      <div
+        className={cn(
+          "grid min-h-0 flex-1 gap-px bg-border",
+          COLUMNS[layout.kind],
+          // Phone width: the panes stack in one column, each an equal share of the height.
+          "max-sm:auto-rows-fr max-sm:grid-cols-1 max-sm:grid-rows-none",
+        )}
+      >
         {layout.panes.map((content, i) => (
           <Pane
             key={i}

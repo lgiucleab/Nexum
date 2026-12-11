@@ -40,6 +40,29 @@ export function DialogContent({ className, children, ...props }: ComponentProps<
   );
 }
 
+/** A side sheet sliding in from the left edge, full height, closed by Escape or the backdrop. */
+export function DialogSheetContent({
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof D.Content>) {
+  return (
+    <D.Portal>
+      <D.Overlay className="fixed inset-0 z-40 bg-black/60 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+      <D.Content
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 flex w-[84%] max-w-[320px] border-r border-input bg-card text-card-foreground outline-none",
+          "data-[state=open]:animate-in data-[state=open]:slide-in-from-left",
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </D.Content>
+    </D.Portal>
+  );
+}
+
 /** The dialog's heading (required by screen readers). */
 export function DialogTitle({ className, ...props }: ComponentProps<typeof D.Title>) {
   return <D.Title className={cn("mb-3 text-[14px] font-semibold", className)} {...props} />;

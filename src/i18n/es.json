@@ -137,6 +137,7 @@
     "iconInitial": "Inicial"
   },
   "settings": {
+    "back": "Atrás",
     "title": "Ajustes",
     "language": "Idioma",
     "en": "English",
@@ -216,7 +217,9 @@
   },
   "shell": {
     "startupFailed": "Nexum no se pudo iniciar",
-    "rail": "Cuentas"
+    "rail": "Cuentas",
+    "menu": "Abrir menú",
+    "navigation": "Navegación"
   },
   "terminal": {
     "exited": "[el proceso terminó con código {{code}}]",

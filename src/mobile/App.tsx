@@ -141,7 +141,13 @@ export function App({ connect }: { connect: Connector | null }) {
 
   return (
     <main className="flex h-full flex-col">
-      <header className="flex items-center gap-2.5 border-b border-border px-4 pt-3 pb-2.5">
+      <header className="flex items-center gap-2.5 border-b border-border px-[18px] pt-4 pb-2.5">
+        <div
+          aria-hidden
+          className="grid h-[26px] w-[26px] flex-none place-items-center border-[1.5px] border-foreground text-[13px] font-semibold"
+        >
+          {t("mobile.title").slice(0, 1)}
+        </div>
         <div className="flex-1">
           <div className="text-[15px] font-semibold">{t("mobile.title")}</div>
           <div className="text-[11.5px] text-faint">{t("mobile.computer")}</div>
@@ -199,9 +205,15 @@ function SessionList({
               key={s.id}
               type="button"
               onClick={() => onOpen(s.id)}
-              className="flex w-full items-start gap-2.5 px-4 py-2.5 text-left active:bg-muted"
+              className="flex w-full items-center gap-2.5 border-b border-border px-4 py-2.5 text-left active:bg-muted"
             >
-              <ClientBadge client={s.client} size={26} />
+              {/* The logo inside a ring in the account's color, as in the desktop sidebar. */}
+              <span
+                className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-muted"
+                style={{ boxShadow: `0 0 0 1.5px ${s.color}` }}
+              >
+                <ClientBadge client={s.client} size={16} />
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="flex justify-between gap-2 text-[14px]">
                   <span className="truncate">{s.title}</span>

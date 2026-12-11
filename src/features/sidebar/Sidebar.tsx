@@ -211,8 +211,9 @@ export function Sidebar() {
     return () => window.removeEventListener("keydown", onKey);
   }, [firstNine, open, runCommand]);
 
+  // 200 px at tablet width; fills the drawer at phone width.
   return (
-    <aside className="flex w-[268px] flex-none flex-col border-r border-border bg-card">
+    <aside className="flex w-[268px] flex-none flex-col border-r border-border bg-card max-lg:w-[200px] max-sm:min-w-0 max-sm:flex-1 max-sm:border-r-0">
       <label className="m-2.5 flex items-center gap-2 rounded-[7px] border border-input px-2.5 py-1.5 text-faint focus-within:border-primary">
         <SearchIcon />
         <input

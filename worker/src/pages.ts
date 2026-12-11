@@ -1,8 +1,9 @@
 /**
  * The two small pages the browser shows during sign-in, in English or
  * Spanish (from Accept-Language): the GitHub/Google chooser (Better Auth's
- * `loginPage`) and the consent step (`consentPage`). Plain HTML with one
- * inline script each; the script posts the signed query Better Auth put in
+ * `loginPage`) and the consent step (`consentPage`). Plain HTML in Nexum's
+ * palette (dark or light, following the system) with everything inline, so
+ * nothing loads from another site, and one inline script each; the script posts the signed query Better Auth put in
  * the URL back to it, which resumes the authorize flow.
  */
 
@@ -32,6 +33,29 @@ const TEXT = {
   },
 } as const;
 
+// Provider marks from Simple Icons (CC0, https://simpleicons.org), the same as
+// src/assets/logos; `currentColor` lets them follow the theme's text color.
+const GITHUB_MARK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>`;
+const GOOGLE_MARK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></svg>`;
+
+/**
+ * The pages' styles: the app's tokens (dark by default, light when the system
+ * asks), the system UI font, and a centered card that fades in.
+ */
+const STYLE = `:root{color-scheme:dark;--bg:#08090a;--card:#0f1011;--muted:#161718;--border:rgba(255,255,255,.06);--input:rgba(255,255,255,.10);--fg:#f7f8f8;--dim:#8a8f98;--primary:#8654fb;--red:#f87171}
+@media (prefers-color-scheme: light){:root{color-scheme:light;--bg:#f7f8f8;--card:#fff;--muted:#f1f2f4;--border:#e6e6e9;--input:#dcdde1;--fg:#1b1c1f;--dim:#6b6f76;--primary:#6219f3;--red:#dc2626}}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+main{display:flex;flex-direction:column;align-items:center;gap:14px;box-sizing:border-box;width:min(340px,calc(100% - 32px));padding:28px 24px;border:1px solid var(--border);border-radius:12px;background:var(--card);text-align:center;animation:in .4s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(4px)}}
+@media (prefers-reduced-motion: reduce){main{animation:none}}
+.mark{width:34px;height:34px;display:grid;place-items:center;box-sizing:border-box;border:1.5px solid var(--fg);font-size:16px;font-weight:600}
+h1{margin:0;font-size:18px;font-weight:500}p{margin:0;color:var(--dim)}
+.actions{display:flex;flex-direction:column;gap:8px;width:100%}.actions.row{flex-direction:row}.row button{flex:1}
+button{display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;padding:8px 12px;border-radius:7px;border:1px solid var(--input);background:var(--muted);color:var(--fg);cursor:pointer}
+button:hover{border-color:var(--dim)}button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+button.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+svg{width:15px;height:15px;flex:none;fill:currentColor}#err{color:var(--red)}`;
+
 /** The first of en/es in `accept` (an Accept-Language header), else en. */
 export function pickLang(accept: string | null): Lang {
   for (const part of (accept ?? "").split(",")) {
@@ -47,10 +71,7 @@ function page(lang: Lang, title: string, body: string, script: string): Response
   const nonce = crypto.randomUUID();
   const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
-<style>body{font:15px system-ui,sans-serif;background:#111;color:#eee;display:grid;place-items:center;min-height:100vh;margin:0}
-main{display:flex;flex-direction:column;gap:12px;width:300px}h1{font-size:18px;margin:0 0 8px}
-button{font:inherit;padding:10px;border-radius:8px;border:1px solid #444;background:#222;color:#eee;cursor:pointer}
-button.primary{background:#f59e0b;color:#111;border:0}p{margin:0;color:#aaa}#err{color:#f87171}</style></head>
+<style>${STYLE}</style></head>
 <body><main>${body}<p id="err" hidden>${TEXT[lang].failed}</p></main>
 <script nonce="${nonce}">
 const q = location.search.slice(1);
@@ -80,7 +101,8 @@ export function loginPage(lang: Lang): Response {
   return page(
     lang,
     t.title,
-    `<h1>${t.title}</h1><button id="gh">${t.github}</button><button id="gg">${t.google}</button>`,
+    `<div class="mark" aria-hidden="true">N</div><h1>${t.title}</h1>
+<div class="actions"><button id="gh">${GITHUB_MARK}${t.github}</button><button id="gg">${GOOGLE_MARK}${t.google}</button></div>`,
     `document.getElementById("gh").onclick = () => post("/api/auth/sign-in/social", { provider: "github" });
 document.getElementById("gg").onclick = () => post("/api/auth/sign-in/social", { provider: "google" });`,
   );
@@ -92,7 +114,8 @@ export function consentPage(lang: Lang): Response {
   return page(
     lang,
     t.consentTitle,
-    `<h1>${t.consentTitle}</h1><p>${t.consentBody}</p><button id="ok" class="primary">${t.allow}</button><button id="no">${t.cancel}</button>`,
+    `<h1>${t.consentTitle}</h1><p>${t.consentBody}</p>
+<div class="actions row"><button id="ok" class="primary">${t.allow}</button><button id="no">${t.cancel}</button></div>`,
     `document.getElementById("ok").onclick = () => post("/api/auth/oauth2/consent", { accept: true });
 document.getElementById("no").onclick = () => post("/api/auth/oauth2/consent", { accept: false });`,
   );
