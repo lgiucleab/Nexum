@@ -1447,3 +1447,37 @@ async fn team_from_chat_briefs_planner() {
         .unwrap();
     assert!(first.starts_with("Conversation so far"), "{first}");
 }
+
+/// A brief that can't be read (here: a stored event that no longer parses)
+/// must not turn a made team into an error: the user would retry and get a
+/// second team and worktree.
+#[tokio::test]
+async fn team_from_chat_with_unreadable_brief_still_returns_the_team() {
+    use nexum_lib::teams::{self, service};
+    let e = env(&[]);
+    let req = e.worktree_request(false);
+    let chat = e.session();
+    let ev = AgentEvent::UserMessage {
+        text: "Add voice input".into(),
+        attachments: vec![],
+        from: None,
+    };
+    messages::append(&e.db, chat.id, "user", &ev).unwrap();
+    e.db.with(|c| {
+        c.execute(
+            "UPDATE messages SET payload_json = '{' WHERE session_id = ?1",
+            [chat.id.to_string()],
+        )
+    })
+    .unwrap();
+    let mut new = team_request(&req);
+    new.brief_from = Some(chat.id);
+    let team = service::create(&e.svc, &e.db, e._dir.path(), |_| collector().0, new)
+        .await
+        .expect("the team was made, so create succeeds");
+    let listed = teams::list(&e.db, req.project_id).unwrap();
+    assert_eq!(
+        listed.iter().map(|t| t.id).collect::<Vec<_>>(),
+        vec![team.id]
+    );
+}

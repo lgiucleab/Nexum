@@ -84,7 +84,8 @@ pub fn decide(team: &Team, from: Role, turn_error: bool) -> Decision {
 /// Creates a team: the Planner's session gets a new worktree, the Builder's
 /// and the Reviewer's share it. Everything is checked first; if a later
 /// step fails, what was made is removed again. With `brief_from`, the
-/// Planner is sent that chat's conversation (its events go to `sink`).
+/// Planner is sent that chat's conversation (its events go to `sink`); a
+/// brief that fails once the team exists is logged, not returned.
 pub async fn create(
     svc: &SessionService,
     db: &Db,
@@ -183,10 +184,23 @@ pub async fn create(
         }
     }
     let team = result?;
+    // The team exists from here on: a brief that can't be read or sent is
+    // logged, never returned, or a retry would make a second team. The
+    // Planner then waits idle for the owner. (ServiceError names session
+    // ids, so the send failure is logged without it.)
     if let Some(chat) = new.brief_from {
-        let brief = super::transcript_brief(db, chat, super::MAX_BRIEF_CHARS)?;
-        // The team exists either way; a refused send leaves the Planner idle for the owner.
-        let _ = svc.send(planner.id, &brief, sink(planner.id)).await;
+        match super::transcript_brief(db, chat, super::MAX_BRIEF_CHARS) {
+            Ok(brief) => {
+                if svc
+                    .send(planner.id, &brief, sink(planner.id))
+                    .await
+                    .is_err()
+                {
+                    eprintln!("team created, but its Planner could not be sent the chat brief");
+                }
+            }
+            Err(e) => eprintln!("team created, but the chat brief could not be read: {e}"),
+        }
     }
     Ok(team)
 }
