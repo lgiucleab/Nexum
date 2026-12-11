@@ -466,7 +466,7 @@ async fn set_options_restarts_with_new_flags() {
     let argv = std::fs::read_to_string(&e.argv).unwrap();
     let lines: Vec<&str> = argv.lines().collect();
     assert_eq!(lines.len(), 2, "the live process was not restarted: {argv}");
-    assert!(!lines[0].contains("--effort"), "{argv}");
+    assert!(lines[0].contains("--effort medium"), "{argv}");
     assert!(lines[1].contains("--effort low"), "{argv}");
     assert!(lines[1].contains("--resume"), "{argv}");
 }
