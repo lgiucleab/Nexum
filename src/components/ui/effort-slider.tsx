@@ -1,7 +1,7 @@
 /**
  * Effort slider: a stop slider whose last stop, Ultracode, grows a pulsing pixel trail from the thumb.
  * Adapted from the "Ultracode slider" of LumeSec Elements (https://elements.lumesec.ai), MIT licence,
- * Copyright (c) LumeSec. Changes: the levels come in as a prop, text comes from react-i18next, and the
+ * Copyright (c) 2026 LumeSec Technologies GmbH. Changes: the levels come in as a prop, text comes from react-i18next, and the
  * accent colours are Nexum's `primary` and `glint` theme tokens.
  */
 import * as React from "react";
@@ -78,13 +78,15 @@ export function EffortSlider({
 }: EffortSliderProps) {
   const { t } = useTranslation();
   const last = levels.length - 1;
+  const recommendedIndex = levelIndex(recommended ?? "", levels, -1);
+  // An omitted or unknown level must never land on Ultracode: use the recommended stop, else the first.
+  const fallbackIndex = Math.max(recommendedIndex, 0);
   const [committed, setCommitted] = useControllableState<EffortLevel>({
     value,
-    defaultValue: defaultValue ?? levels[last].id,
+    defaultValue: defaultValue ?? levels[fallbackIndex].id,
     onChange: onValueChange,
   });
-  const committedIndex = levelIndex(committed, levels, last);
-  const recommendedIndex = levelIndex(recommended ?? "", levels, -1);
+  const committedIndex = levelIndex(committed, levels, fallbackIndex);
   const strings = {
     effort: t("effort.title"),
     faster: t("effort.faster"),
@@ -345,7 +347,9 @@ export function EffortSlider({
     // from the latest committed level, so presses that arrive before a re-render still add up
     setCommitted(
       (previous) =>
-        levels[clamp(keyTarget(key, levelIndex(previous, levels, last), last) ?? 0, 0, last)].id,
+        levels[
+          clamp(keyTarget(key, levelIndex(previous, levels, fallbackIndex), last) ?? 0, 0, last)
+        ].id,
     );
   }
 
@@ -718,7 +722,7 @@ const PANEL_KEYFRAMES: Keyframe[] = [
     boxShadow: `${PANEL_SHADOW}, 0 0 0 1px ${accentMix(60)}, 0 0 48px 6px ${accentMix(38)}`,
   },
   {
-    borderColor: "var(--border)",
+    borderColor: "var(--color-border)",
     boxShadow: `${PANEL_SHADOW}, 0 0 0 0 transparent, 0 0 0 0 transparent`,
   },
 ];

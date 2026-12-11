@@ -3,7 +3,7 @@
  * and pointer positions in a component's own CSS pixels.
  * Importing this module touches nothing in the browser; the hook starts its work in an effect.
  *
- * Copied from LumeSec Elements (https://elements.lumesec.ai), MIT licence, Copyright (c) LumeSec.
+ * Copied from LumeSec Elements (https://elements.lumesec.ai), MIT licence, Copyright (c) 2026 LumeSec Technologies GmbH.
  */
 import * as React from "react";
 

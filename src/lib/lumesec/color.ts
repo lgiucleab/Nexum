@@ -6,7 +6,7 @@
  * works: hex, `rgb()`, `oklch()` (shadcn's default), `color-mix()` and `var()` chains.
  * Importing this module touches nothing in the browser; work starts on the first call.
  *
- * Copied from LumeSec Elements (https://elements.lumesec.ai), MIT licence, Copyright (c) LumeSec.
+ * Copied from LumeSec Elements (https://elements.lumesec.ai), MIT licence, Copyright (c) 2026 LumeSec Technologies GmbH.
  */
 import * as React from "react";
 

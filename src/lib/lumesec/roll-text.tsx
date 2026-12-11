@@ -1,7 +1,7 @@
 /**
  * LumeSec Elements: text that rolls over a horizontal axis when it changes, like a split-flap display.
  *
- * Copied from LumeSec Elements (https://elements.lumesec.ai), MIT licence, Copyright (c) LumeSec.
+ * Copied from LumeSec Elements (https://elements.lumesec.ai), MIT licence, Copyright (c) 2026 LumeSec Technologies GmbH.
  */
 import * as React from "react";
 

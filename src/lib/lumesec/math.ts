@@ -1,7 +1,7 @@
 /**
  * LumeSec Elements: small math and colour helpers shared by the native React components. Pure; safe on the server.
  *
- * Copied from LumeSec Elements (https://elements.lumesec.ai), MIT licence, Copyright (c) LumeSec.
+ * Copied from LumeSec Elements (https://elements.lumesec.ai), MIT licence, Copyright (c) 2026 LumeSec Technologies GmbH.
  */
 
 /** An sRGB colour as `[red, green, blue]`, each 0 to 255. */

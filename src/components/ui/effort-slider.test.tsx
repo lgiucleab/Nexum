@@ -44,4 +44,16 @@ describe("EffortSlider", () => {
     render(<EffortSlider levels={claude} recommended="medium" />);
     expect(screen.getByText("Recommended").style.left).toContain("20% + 4.8px");
   });
+
+  it("omitted default starts at the recommended stop, not Ultracode", () => {
+    render(<EffortSlider levels={claude} recommended="medium" />);
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "1");
+  });
+
+  it("an unknown value shows a non-Ultracode stop", () => {
+    render(<EffortSlider levels={claude} value="bogus" recommended="medium" />);
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "1");
+    render(<EffortSlider levels={claude} value="bogus" />);
+    expect(screen.getAllByRole("slider")[1]).toHaveAttribute("aria-valuenow", "0");
+  });
 });

@@ -2,7 +2,7 @@
  * LumeSec Elements: state that a component owns or its parent controls, and form reset support for controls
  * that keep their own state.
  *
- * Copied from LumeSec Elements (https://elements.lumesec.ai), MIT licence, Copyright (c) LumeSec.
+ * Copied from LumeSec Elements (https://elements.lumesec.ai), MIT licence, Copyright (c) 2026 LumeSec Technologies GmbH.
  */
 import * as React from "react";
 
