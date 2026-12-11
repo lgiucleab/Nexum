@@ -114,3 +114,42 @@ test("a removed device can only sign out", () => {
   expect(screen.getByText(/This device was removed from sync/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Start again" })).not.toBeInTheDocument();
 });
+
+test("Not now on first setup closes without setting up", () => {
+  const setup = vi.fn(async () => {});
+  const onClose = vi.fn();
+  useSync.setState({
+    status: { ...synced, deviceReady: false, accountHasData: false },
+    setup,
+  });
+  render(<SyncSettings onClose={onClose} />);
+  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+  expect(onClose).toHaveBeenCalled();
+  expect(setup).not.toHaveBeenCalled();
+});
+
+test("Not now on join closes without requesting", () => {
+  const join = vi.fn(async () => {});
+  const onClose = vi.fn();
+  useSync.setState({
+    status: { ...synced, deviceReady: false, accountHasData: true },
+    join,
+  });
+  render(<SyncSettings onClose={onClose} />);
+  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+  expect(onClose).toHaveBeenCalled();
+  expect(join).not.toHaveBeenCalled();
+});
+
+test("no Not now while the recovery key is shown, or without onClose", () => {
+  useSync.setState({ status: { ...synced, deviceReady: false }, recoveryKey: "7QKD-M2XA-GX4R" });
+  const { unmount } = render(<SyncSettings onClose={() => {}} />);
+  expect(screen.queryByRole("button", { name: "Not now" })).not.toBeInTheDocument();
+  unmount();
+  useSync.setState({
+    recoveryKey: null,
+    status: { ...synced, deviceReady: false, accountHasData: false },
+  });
+  render(<SyncSettings />);
+  expect(screen.queryByRole("button", { name: "Not now" })).not.toBeInTheDocument();
+});

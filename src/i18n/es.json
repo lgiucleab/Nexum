@@ -579,6 +579,7 @@
     "deleteData": "Borrar los datos sincronizados…",
     "done": "Listo",
     "signOut": "Cerrar sesión",
+    "notNow": "Ahora no",
     "wipeTitle": "¿Borrar los datos sincronizados?",
     "wipeBody": "Esto elimina todo lo que Nexum guardó en el servidor de sincronización. Los datos de este equipo se conservan. Tus otros dispositivos dejarán de sincronizar.",
     "wipeType": "Escribe {{word}} para confirmar",

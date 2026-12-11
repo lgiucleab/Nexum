@@ -57,7 +57,12 @@ export function SyncSettings({ onClose }: { onClose?: () => void }) {
     );
   if (s.mergePairs?.length)
     return <MergeScreen pairs={s.mergePairs} busy={s.busy} onMerge={(p) => void s.merge(p)} />;
-  if (!status.deviceReady) return status.accountHasData ? <JoinOrRecover /> : <SetupFirst />;
+  if (!status.deviceReady)
+    return status.accountHasData ? (
+      <JoinOrRecover onNotNow={onClose} />
+    ) : (
+      <SetupFirst onNotNow={onClose} />
+    );
   return <Synced onClose={onClose} />;
 }
 
@@ -90,8 +95,8 @@ function SignedOut() {
   );
 }
 
-/** First device of the account: make the keys and the recovery key. */
-function SetupFirst() {
+/** First device of the account: make the keys and the recovery key. `onNotNow` (dialog only) skips setup. */
+function SetupFirst({ onNotNow }: { onNotNow?: () => void }) {
   const { t } = useTranslation();
   const setup = useSync((s) => s.setup);
   const signOut = useSync((s) => s.signOut);
@@ -101,6 +106,11 @@ function SetupFirst() {
       <h3 className={heading}>{t("sync.setupTitle")}</h3>
       <p className="text-muted-foreground">{t("sync.setupBody")}</p>
       <div className={footer}>
+        {onNotNow && (
+          <Button type="button" variant="ghost" onClick={onNotNow}>
+            {t("sync.notNow")}
+          </Button>
+        )}
         <Button type="button" variant="ghost" onClick={() => void signOut()}>
           {t("sync.signOut")}
         </Button>

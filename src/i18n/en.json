@@ -579,6 +579,7 @@
     "deleteData": "Delete synced data…",
     "done": "Done",
     "signOut": "Sign out",
+    "notNow": "Not now",
     "wipeTitle": "Delete synced data?",
     "wipeBody": "This removes everything Nexum stored on the sync server. Data on this computer stays. Your other devices stop syncing.",
     "wipeType": "Type {{word}} to confirm",
