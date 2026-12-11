@@ -659,17 +659,17 @@ mod tests {
         assert!(again.contains("signed in to Nexum"), "{again}");
     }
 
-    #[tokio::test(start_paused = true)]
+    #[tokio::test]
     async fn listen_once_timeout_shows_refused() {
         let (addr, rx) = listen_once(0..=0, texts()).await.unwrap();
-        // Send the request before waiting, so the paused clock can't jump
-        // past SIGN_IN_TIMEOUT while the listener still has no callback.
         let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
         s.write_all(b"GET /callback?code=c&state=s HTTP/1.1\r\nhost: x\r\n\r\n")
             .await
             .unwrap();
-        // Hold the responder: the paused clock jumps past RESULT_WAIT.
         let (_, _answer) = rx.await.unwrap();
+        // Pause only now, so no earlier timeout (request read, sign-in) can
+        // fire early; holding the responder, the clock jumps past RESULT_WAIT.
+        tokio::time::pause();
         let mut page = String::new();
         s.read_to_string(&mut page).await.unwrap();
         assert!(page.contains("didn't go through"), "{page}");
