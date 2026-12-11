@@ -14,6 +14,7 @@ import { Rail } from "../accounts/Rail";
 import { RightPanel } from "../changes/RightPanel";
 import { useGitRefresh } from "../changes/useGitRefresh";
 import { focusedContent, useApp } from "../../stores/app";
+import { useSidebarShortcut } from "../sidebar/SidebarToggle";
 import { useSettings } from "../../stores/settings";
 import { Sidebar } from "../sidebar/Sidebar";
 import { ErrorBar } from "./ErrorBar";
@@ -32,6 +33,9 @@ export function Shell({ main }: { main: ReactNode }) {
   }, []);
   const phone = useBreakpoint() === "phone";
   const [drawer, setDrawer] = useState(false);
+  useSidebarShortcut();
+  // Leaving phone width closes the drawer, so it does not reopen when the window narrows again.
+  if (!phone && drawer) setDrawer(false);
   // Picking something in the drawer (a session, a screen, Settings) closes it to show the result.
   useEffect(() => {
     const close = () => setDrawer(false);
@@ -72,7 +76,8 @@ export function Shell({ main }: { main: ReactNode }) {
           <UpdateBanner />
           {main}
         </main>
-        {work && <RightPanel />}
+        {/* Beside the main area it would leave ~75px at phone width. */}
+        {work && !phone && <RightPanel />}
       </div>
     </div>
   );

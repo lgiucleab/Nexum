@@ -78,7 +78,7 @@ export function Rail() {
   return (
     <nav
       aria-label={t("shell.rail")}
-      className="flex w-14 flex-none flex-col items-center gap-3 border-r border-border py-2.5"
+      className="flex w-14 flex-none flex-col items-center gap-3 border-r border-border bg-background py-2.5"
     >
       <div className="grid h-8 w-8 place-items-center rounded-[9px] bg-gradient-to-br from-primary to-[#c2410c] font-bold text-[#111]">
         {t("app.title").slice(0, 1)}

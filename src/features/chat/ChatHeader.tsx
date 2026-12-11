@@ -6,6 +6,8 @@ import type { ReactNode } from "react";
 import { ClientBadge } from "../../components/ClientBadge";
 import { BranchIcon } from "../../components/icons";
 import type { Account, ClientKind } from "../../lib/api";
+import { useSidebar } from "../../stores/sidebar";
+import { SidebarToggle } from "../sidebar/SidebarToggle";
 import { accountMark } from "../accounts/mark";
 
 /** Props: what the header shows. */
@@ -22,8 +24,10 @@ type Props = {
 
 /** The 46px header bar. */
 export function ChatHeader({ client, title, account, branch, viewSwitch, actions }: Props) {
+  const collapsed = useSidebar((s) => s.collapsed);
   return (
     <header className="flex h-[46px] flex-none items-center gap-2.5 border-b border-border px-3.5 whitespace-nowrap">
+      {collapsed && <SidebarToggle show />}
       <ClientBadge client={client} />
       <b className="truncate font-semibold">{title}</b>
       {account && (

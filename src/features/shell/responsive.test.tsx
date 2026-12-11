@@ -8,7 +8,10 @@ import { setWidth } from "../../test/width";
 
 // The sidebar, git panel and backend events are stubbed: these tests only cover the layout.
 vi.mock("../sidebar/Sidebar", () => ({ Sidebar: () => <div data-testid="sidebar-stub" /> }));
-vi.mock("../changes/RightPanel", () => ({ RightPanel: () => null, PanelToggle: () => null }));
+vi.mock("../changes/RightPanel", () => ({
+  RightPanel: () => <div data-testid="right-panel-stub" />,
+  PanelToggle: () => null,
+}));
 vi.mock("../changes/useGitRefresh", () => ({ useGitRefresh: () => {} }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
 
@@ -56,4 +59,36 @@ test("desktop width keeps the rail and sidebar and has no menu button", () => {
   expect(screen.getByRole("navigation", { name: en.shell.rail })).toBeInTheDocument();
   expect(screen.getByTestId("sidebar-stub")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: en.shell.menu })).toBeNull();
+});
+
+test("phone width does not put the right panel beside the main area", () => {
+  setWidth(375);
+  shell();
+  expect(screen.queryByTestId("right-panel-stub")).toBeNull();
+});
+
+test("desktop width keeps the right panel", () => {
+  setWidth(1400);
+  shell();
+  expect(screen.getByTestId("right-panel-stub")).toBeInTheDocument();
+});
+
+test("the drawer does not reopen after the window widened and narrowed again", () => {
+  setWidth(375);
+  const { rerender } = shell();
+  fireEvent.click(screen.getByRole("button", { name: en.shell.menu }));
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  // matchMedia is not live in the test helper, so widen and re-render by hand.
+  const again = () =>
+    rerender(
+      <TooltipProvider>
+        <Shell main={null} />
+      </TooltipProvider>,
+    );
+  setWidth(1400);
+  window.dispatchEvent(new Event("resize"));
+  again();
+  setWidth(375);
+  again();
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

@@ -182,7 +182,14 @@
       "version": "Nexum {{version}}"
     }
   },
+  "layout": {
+    "panes_one": "1 pane",
+    "panes_other": "{{count}} panes",
+    "grid": "2 × 2 grid"
+  },
   "sidebar": {
+    "hide": "Hide sidebar",
+    "show": "Show sidebar",
     "search": "Search",
     "sessions": "Sessions",
     "newSession": "New session",
@@ -343,13 +350,7 @@
     "viewSwitch": "Chat or CLI",
     "run": "Run",
     "stop": "Stop",
-    "layout": {
-      "label": "Layout",
-      "single": "1",
-      "two": "2",
-      "three": "3",
-      "grid": "2×2"
-    }
+    "layoutLabel": "Layout"
   },
   "changes": {
     "agent": "Agent",
