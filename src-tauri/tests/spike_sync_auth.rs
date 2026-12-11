@@ -14,7 +14,7 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use nexum_lib::storage::Db;
 use nexum_lib::sync::SyncError;
 use nexum_lib::sync::auth::{
-    AppAuth, REDIRECT_PORTS, listen_once, pkce, random_state, sign_in_url,
+    AppAuth, REDIRECT_PORTS, ResultTexts, listen_once, pkce, random_state, sign_in_url,
 };
 use nexum_lib::sync::transport::{CloudflareTransport, SyncConfig, SyncTransport, TokenSource};
 
@@ -73,17 +73,27 @@ async fn spike_sync_auth() {
     let db = Arc::new(Db::open(&dir.path().join("n.db"), &[7; 32]).unwrap());
     let auth = Arc::new(AppAuth::new(cfg.clone(), db).unwrap());
 
-    let (addr, rx) = listen_once(REDIRECT_PORTS, "You can close this tab.")
-        .await
-        .unwrap();
+    let (addr, rx) = listen_once(
+        REDIRECT_PORTS,
+        ResultTexts {
+            approved: "You're signed in to Nexum".into(),
+            close: "You can close this tab.".into(),
+            refused: "Sign-in didn't go through".into(),
+            retry: "Try again.".into(),
+        },
+    )
+    .await
+    .unwrap();
     let (verifier, challenge) = pkce();
     let state = random_state();
     println!(
         "\nOpen this URL in your browser and sign in:\n\n{}\n",
         sign_in_url(&cfg, &challenge, &state, addr.port())
     );
-    let code = rx.await.expect("callback").code_for(&state).unwrap();
+    let (cb, answer) = rx.await.expect("callback");
+    let code = cb.code_for(&state).unwrap();
     auth.exchange(&code, &verifier, addr.port()).await.unwrap();
+    let _ = answer.send(true);
     println!("signed in: {}", auth.status().await.unwrap().signed_in);
 
     describe(&auth.token().await.unwrap());

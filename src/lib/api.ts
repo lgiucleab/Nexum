@@ -708,7 +708,12 @@ export type MergePair = {
 };
 
 export const syncStatus = () => call<SyncStatus>("sync_status");
-export const syncSignIn = (closeText: string) => call<SyncStatus>("sync_sign_in", { closeText });
+export const syncSignIn = (texts: {
+  approvedText: string;
+  closeText: string;
+  refusedText: string;
+  retryText: string;
+}) => call<SyncStatus>("sync_sign_in", texts);
 export const syncSignOut = () => call<void>("sync_sign_out");
 export const syncSetup = () => call<string>("sync_setup");
 export const syncSetupConfirm = (lastGroup: string) =>

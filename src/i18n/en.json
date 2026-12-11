@@ -474,7 +474,12 @@
     "menu": "Sync…",
     "title": "Sync",
     "on": "On",
-    "closeTab": "Signed in to Nexum. You can close this tab.",
+    "result": {
+      "approved": "You're signed in to Nexum",
+      "close": "You can close this tab and go back to Nexum.",
+      "refused": "Sign-in didn't go through",
+      "retry": "Go back to Nexum and try again."
+    },
     "notConfigured": "Sync isn't available in this build of Nexum.",
     "notAllowed": "Sync isn't turned on for this account.",
     "heroTitle": "Your projects and chats on every computer",

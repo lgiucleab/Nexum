@@ -474,7 +474,12 @@
     "menu": "Sincronización…",
     "title": "Sincronización",
     "on": "Activa",
-    "closeTab": "Sesión iniciada en Nexum. Ya puedes cerrar esta pestaña.",
+    "result": {
+      "approved": "Has iniciado sesión en Nexum",
+      "close": "Ya puedes cerrar esta pestaña y volver a Nexum.",
+      "refused": "No se pudo iniciar sesión",
+      "retry": "Vuelve a Nexum e inténtalo de nuevo."
+    },
     "notConfigured": "La sincronización no está disponible en esta versión de Nexum.",
     "notAllowed": "La sincronización no está activada para esta cuenta.",
     "heroTitle": "Tus proyectos y chats en todos tus equipos",

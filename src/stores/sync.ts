@@ -151,7 +151,14 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
     },
 
     async signIn() {
-      const status = await busy(() => api.syncSignIn(i18n.t("sync.closeTab")));
+      const status = await busy(() =>
+        api.syncSignIn({
+          approvedText: i18n.t("sync.result.approved"),
+          closeText: i18n.t("sync.result.close"),
+          refusedText: i18n.t("sync.result.refused"),
+          retryText: i18n.t("sync.result.retry"),
+        }),
+      );
       if (status) {
         set({ status });
         await get().refresh();

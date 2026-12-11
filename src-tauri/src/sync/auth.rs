@@ -38,6 +38,8 @@ const REFRESH_MARGIN_S: i64 = 60;
 /// How long the loopback listener waits for the browser.
 pub const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
+/// How long the first callback's response is held for the app's verdict.
+const RESULT_WAIT: Duration = Duration::from_secs(30);
 /// How long the listener keeps answering after the first callback.
 const CALLBACK_LINGER: Duration = Duration::from_secs(30);
 /// Name of the token row in `sync_secrets`.
@@ -113,15 +115,53 @@ impl Callback {
     }
 }
 
+/// The translated texts of the two result pages (the frontend owns the
+/// strings, so the listener takes them as arguments).
+#[derive(Debug, Clone)]
+pub struct ResultTexts {
+    /// Heading when sign-in worked.
+    pub approved: String,
+    /// The line under it ("You can close this tab ...").
+    pub close: String,
+    /// Heading when it didn't.
+    pub refused: String,
+    /// The line under it ("... try again").
+    pub retry: String,
+}
+
+/// The result page: the template filled with HTML-escaped texts.
+fn result_page(approved: bool, texts: &ResultTexts) -> String {
+    let (class, icon, heading, line) = if approved {
+        ("ok", "M6 12.5l4 4 8-9", &texts.approved, &texts.close)
+    } else {
+        ("bad", "M7 7l10 10M17 7L7 17", &texts.refused, &texts.retry)
+    };
+    // `{{LINE}}` first and once: the heading comes earlier in the template,
+    // so text that looks like a placeholder can't be expanded by the next step.
+    include_str!("result_page.html")
+        .replace("{{CLASS}}", class)
+        .replace("{{ICON}}", icon)
+        .replacen("{{LINE}}", &escape_html(line), 1)
+        .replacen("{{HEADING}}", &escape_html(heading), 1)
+}
+
 /// Listens on 127.0.0.1 only, on the first free port in `ports` (`0..=0` =
-/// any port), for one `GET /callback`. It answers that request with
-/// `page_text` (translated by the frontend) and other paths with 404, sends
-/// the first callback, then keeps answering repeats for `CALLBACK_LINGER`
-/// before it stops. Gives up after `SIGN_IN_TIMEOUT` (the receiver then errors).
+/// any port), for one `GET /callback`. Other paths get 404. The first
+/// callback is sent with a responder and its HTTP response is held until the
+/// app answers: `true` shows the approved page; `false`, a dropped responder
+/// or `RESULT_WAIT` shows the refused one. Repeats get the same final page
+/// for `CALLBACK_LINGER`. Gives up after `SIGN_IN_TIMEOUT` (the receiver then
+/// errors).
 pub async fn listen_once(
     ports: RangeInclusive<u16>,
-    page_text: &str,
-) -> Result<(SocketAddr, oneshot::Receiver<Callback>), SyncError> {
+    texts: ResultTexts,
+) -> Result<
+    (
+        SocketAddr,
+        oneshot::Receiver<(Callback, oneshot::Sender<bool>)>,
+    ),
+    SyncError,
+> {
     let mut listener = None;
     for port in ports {
         if let Ok(l) = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await {
@@ -131,29 +171,37 @@ pub async fn listen_once(
     }
     let listener = listener.ok_or_else(|| SyncError::SignInFailed("no free port".into()))?;
     let addr = listener.local_addr()?;
-    let page = format!(
-        "<!doctype html><meta charset=utf-8><title>Nexum</title>\
-         <body style=\"font:16px system-ui;text-align:center;padding:3em\"><p>{}</p>",
-        escape_html(page_text)
-    );
     let (tx, rx) = oneshot::channel();
     tokio::spawn(async move {
         let first = tokio::time::timeout(SIGN_IN_TIMEOUT, async {
             loop {
-                if let Some(cb) = serve_one(&listener, &page).await {
-                    return cb;
+                if let Some(hit) = accept_callback(&listener).await {
+                    return hit;
                 }
             }
         })
         .await;
-        let Ok(cb) = first else { return };
-        let _ = tx.send(cb);
+        let Ok((mut sock, cb)) = first else { return };
+        let (answer_tx, answer_rx) = oneshot::channel();
+        if tx.send((cb, answer_tx)).is_err() {
+            return;
+        }
+        // The sequential accept loop is fine here: other requests queue in
+        // the backlog for at most RESULT_WAIT.
+        let approved = matches!(
+            tokio::time::timeout(RESULT_WAIT, answer_rx).await,
+            Ok(Ok(true))
+        );
+        let page = result_page(approved, &texts);
+        respond(&mut sock, &page).await;
         // Browsers sometimes load the redirect twice (a prefetch, then the
         // real navigation): keep answering with the same page for a while.
         // Only the first code is used.
         let _ = tokio::time::timeout(CALLBACK_LINGER, async {
             loop {
-                serve_one(&listener, &page).await;
+                if let Some((mut s, _)) = accept_callback(&listener).await {
+                    respond(&mut s, &page).await;
+                }
             }
         })
         .await;
@@ -161,9 +209,9 @@ pub async fn listen_once(
     Ok((addr, rx))
 }
 
-/// Answers one request: `/callback` gets `page` and its query is returned;
-/// anything else gets 404 and `None`.
-async fn serve_one(listener: &TcpListener, page: &str) -> Option<Callback> {
+/// Accepts one connection. A `/callback` request returns its socket (still
+/// unanswered) and query; anything else gets 404 and `None`.
+async fn accept_callback(listener: &TcpListener) -> Option<(tokio::net::TcpStream, Callback)> {
     let (mut sock, _) = listener.accept().await.ok()?;
     let target = read_target(&mut sock).await?;
     let url = Url::parse(&format!("http://127.0.0.1{target}")).ok()?;
@@ -182,12 +230,18 @@ async fn serve_one(listener: &TcpListener, page: &str) -> Option<Callback> {
             _ => {}
         }
     }
+    Some((sock, cb))
+}
+
+/// Writes `page` as a 200 HTML response.
+async fn respond(sock: &mut tokio::net::TcpStream, page: &str) {
     let resp = format!(
         "HTTP/1.1 200 OK\r\ncontent-type: text/html; charset=utf-8\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{page}",
         page.len()
     );
     let _ = sock.write_all(resp.as_bytes()).await;
-    Some(cb)
+    // Close now: the client reads until EOF and must not wait for the linger.
+    let _ = sock.shutdown().await;
 }
 
 /// The request target of an HTTP request line, read with a short timeout.
@@ -551,5 +605,82 @@ mod tests {
         let mut fresh = again;
         fresh.profile_known = true;
         assert!(Tokens::from_bytes(&fresh.to_bytes()).unwrap().profile_known);
+    }
+
+    fn texts() -> ResultTexts {
+        ResultTexts {
+            approved: "You're signed in to Nexum".into(),
+            close: "Close <this> tab".into(),
+            refused: "Sign-in didn't go through".into(),
+            retry: "Try again.".into(),
+        }
+    }
+
+    /// `GET <target>` against the listener; returns the whole response.
+    async fn hit(addr: SocketAddr, target: &str) -> String {
+        let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
+        s.write_all(format!("GET {target} HTTP/1.1\r\nhost: x\r\n\r\n").as_bytes())
+            .await
+            .unwrap();
+        let mut out = String::new();
+        s.read_to_string(&mut out).await.unwrap();
+        out
+    }
+
+    #[tokio::test]
+    async fn listen_once_approved_after_exchange() {
+        let (addr, rx) = listen_once(0..=0, texts()).await.unwrap();
+        let page = tokio::spawn(hit(addr, "/callback?code=c&state=s"));
+        let (cb, answer) = rx.await.unwrap();
+        assert_eq!(cb.code_for("s").unwrap(), "c");
+        answer.send(true).unwrap();
+        let body = page.await.unwrap();
+        assert!(body.contains("signed in to Nexum"), "{body}");
+        assert!(body.contains("Close &lt;this&gt; tab"), "escaped: {body}");
+    }
+
+    #[tokio::test]
+    async fn listen_once_refused_on_error() {
+        let (addr, rx) = listen_once(0..=0, texts()).await.unwrap();
+        let page = tokio::spawn(hit(addr, "/callback?error=access_denied"));
+        let (_, answer) = rx.await.unwrap();
+        answer.send(false).unwrap();
+        assert!(page.await.unwrap().contains("didn't go through"));
+    }
+
+    #[tokio::test]
+    async fn listen_once_repeat_gets_final_page() {
+        let (addr, rx) = listen_once(0..=0, texts()).await.unwrap();
+        let first = tokio::spawn(hit(addr, "/callback?code=a&state=s"));
+        let (_, answer) = rx.await.unwrap();
+        answer.send(true).unwrap();
+        assert!(first.await.unwrap().contains("signed in to Nexum"));
+        let again = hit(addr, "/callback?code=b&state=s").await;
+        assert!(again.contains("signed in to Nexum"), "{again}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn listen_once_timeout_shows_refused() {
+        let (addr, rx) = listen_once(0..=0, texts()).await.unwrap();
+        // Send the request before waiting, so the paused clock can't jump
+        // past SIGN_IN_TIMEOUT while the listener still has no callback.
+        let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
+        s.write_all(b"GET /callback?code=c&state=s HTTP/1.1\r\nhost: x\r\n\r\n")
+            .await
+            .unwrap();
+        // Hold the responder: the paused clock jumps past RESULT_WAIT.
+        let (_, _answer) = rx.await.unwrap();
+        let mut page = String::new();
+        s.read_to_string(&mut page).await.unwrap();
+        assert!(page.contains("didn't go through"), "{page}");
+    }
+
+    #[test]
+    fn result_page_has_no_external_urls() {
+        for approved in [true, false] {
+            let page = result_page(approved, &texts());
+            assert!(!page.contains("http://") && !page.contains("https://"));
+            assert!(!page.contains("<script"));
+        }
     }
 }
