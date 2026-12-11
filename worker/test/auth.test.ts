@@ -44,7 +44,7 @@ function authorize(redirect: string) {
     response_type: "code",
     client_id: env.NEXUM_CLIENT_ID,
     redirect_uri: redirect,
-    scope: "openid email offline_access",
+    scope: env.DESKTOP_SCOPE,
     state: "st",
     code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
     code_challenge_method: "S256",
@@ -114,6 +114,14 @@ describe("sign-in", () => {
     const loc = new URL(r.headers.get("location")!, BASE);
     expect(loc.pathname).toBe("/login");
     expect(loc.searchParams.get("sig")).toBeTruthy();
+  });
+
+  it("the app's client row allows every scope the desktop app asks for", async () => {
+    const row = await env.AUTH_DB.prepare('SELECT "scopes" FROM "oauthClient" WHERE "clientId" = ?')
+      .bind(env.NEXUM_CLIENT_ID)
+      .first<{ scopes: string }>();
+    const allowed: string[] = JSON.parse(row!.scopes);
+    expect(env.DESKTOP_SCOPE.split(" ").filter((s) => !allowed.includes(s))).toEqual([]);
   });
 
   it("authorize never redirects to a non-loopback redirect_uri", async () => {
