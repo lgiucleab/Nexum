@@ -17,6 +17,8 @@ import {
 import { Tip } from "../../components/ui/tooltip";
 import type { Account } from "../../lib/api";
 import { useApp } from "../../stores/app";
+import { useSidebar } from "../../stores/sidebar";
+import { SidebarToggle } from "../sidebar/SidebarToggle";
 import { ApproveDevice } from "../sync/ApproveDevice";
 import { SyncDialog } from "../sync/SyncSettings";
 import { AccountDialog } from "./AccountDialog";
@@ -30,6 +32,7 @@ import { SignInDialog } from "./SignInDialog";
 export function Rail() {
   const { t } = useTranslation();
   const accounts = useApp((s) => s.accounts);
+  const collapsed = useSidebar((s) => s.collapsed);
   const status = useApp((s) => s.status);
   const usage = useApp((s) => s.usage);
   const refreshAccount = useApp((s) => s.refreshAccount);
@@ -84,6 +87,8 @@ export function Rail() {
         {t("app.title").slice(0, 1)}
       </div>
       <div className="h-1.5" />
+      {/* The rail is always visible at tablet and desktop width, so it is the way back from any screen. */}
+      {collapsed && <SidebarToggle show />}
       {accounts.map((a) => (
         <DropdownMenu key={a.id}>
           <Tip label={label(a)}>
