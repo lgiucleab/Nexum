@@ -16,7 +16,7 @@ import { sessionStats } from "./stats";
 /** A small section with a heading. */
 function Section(p: { title: string; children: React.ReactNode; last?: boolean }) {
   return (
-    <section className={p.last ? "px-3.5 py-2.5" : "border-b border-line px-3.5 py-2.5"}>
+    <section className={p.last ? "px-3.5 py-2.5" : "border-b border-border px-3.5 py-2.5"}>
       <h4 className="mb-1.5 text-[11px] font-medium tracking-[.06em] text-faint uppercase">
         {p.title}
       </h4>
@@ -29,7 +29,7 @@ function Section(p: { title: string; children: React.ReactNode; last?: boolean }
 function Row(p: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex justify-between gap-3 py-px text-[12.5px]">
-      <span className="text-dim">{p.label}</span>
+      <span className="text-muted-foreground">{p.label}</span>
       <span className="truncate">{p.value}</span>
     </div>
   );
@@ -38,7 +38,7 @@ function Row(p: { label: string; value: React.ReactNode }) {
 /** A thin amber bar filled to `pct` (0–100). */
 function Bar({ pct }: { pct: number }) {
   return (
-    <div className="my-[3px] h-[5px] overflow-hidden rounded-[3px] bg-line2">
+    <div className="my-[3px] h-[5px] overflow-hidden rounded-[3px] bg-input">
       <i
         className={cn("block h-full", barColor(pct))}
         style={{ width: `${Math.min(100, pct)}%` }}
@@ -144,7 +144,7 @@ export function AgentTab() {
         {stats.tools.length ? (
           <div className="flex flex-wrap gap-[5px]">
             {stats.tools.map(([name, n]) => (
-              <span key={name} className="rounded-[5px] bg-panel2 px-[7px] text-[11.5px]">
+              <span key={name} className="rounded-[5px] bg-muted px-[7px] text-[11.5px]">
                 {name}
                 <b className="ml-[3px] font-normal text-faint">{n}</b>
               </span>

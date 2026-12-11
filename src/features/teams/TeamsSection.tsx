@@ -60,7 +60,7 @@ export function TeamsSection({
           onClick={onNew}
           aria-label={t("teams.add")}
           title={t("teams.add")}
-          className="rounded p-0.5 hover:bg-panel2 hover:text-text"
+          className="rounded p-0.5 hover:bg-muted hover:text-foreground"
         >
           <PlusIcon width="11" height="11" />
         </button>
@@ -84,14 +84,14 @@ export function TeamsSection({
             <button
               type="button"
               onClick={() => onOpenTeam(team)}
-              className="mx-2 my-px flex w-[calc(100%-16px)] items-center gap-2 rounded-[7px] bg-panel2 px-2 py-1 text-left font-medium"
+              className="mx-2 my-px flex w-[calc(100%-16px)] items-center gap-2 rounded-[7px] bg-muted px-2 py-1 text-left font-medium"
             >
               <span className="flex-1 truncate">{team.name}</span>
               <span
                 className={cn(
                   "text-[11px] font-normal",
                   summary === "waitingForYou"
-                    ? "text-amber"
+                    ? "text-primary"
                     : summary === "working"
                       ? "text-green"
                       : "text-faint",
@@ -109,7 +109,7 @@ export function TeamsSection({
                   key={a.role}
                   type="button"
                   onClick={() => onOpenAgent(a.sessionId)}
-                  className="flex w-full items-center gap-2 py-0.5 pr-4 pl-7 text-left text-dim hover:text-text"
+                  className="flex w-full items-center gap-2 py-0.5 pr-4 pl-7 text-left text-muted-foreground hover:text-foreground"
                 >
                   {session && (
                     <ClientBadge
@@ -118,12 +118,14 @@ export function TeamsSection({
                       size={16}
                     />
                   )}
-                  <span className="flex-1 truncate text-text">{t(`teams.roles.${a.role}`)}</span>
+                  <span className="flex-1 truncate text-foreground">
+                    {t(`teams.roles.${a.role}`)}
+                  </span>
                   <span
                     className={cn(
                       "text-[11px]",
                       state === "handOver" || state === "waiting"
-                        ? "text-amber"
+                        ? "text-primary"
                         : state === "working"
                           ? "text-green"
                           : "text-faint",

@@ -32,7 +32,7 @@ export function SignInDialog({ account, onClose }: { account: Account; onClose: 
       <DialogContent className="w-[720px]">
         <DialogTitle>{t("accounts.signInTitle", { name: account.name })}</DialogTitle>
         <DialogDescription>{t("accounts.signInHint")}</DialogDescription>
-        <div className="h-[380px] overflow-hidden rounded-lg border border-line2 bg-bg">
+        <div className="h-[380px] overflow-hidden rounded-lg border border-input bg-background">
           <Terminal open={open} />
         </div>
       </DialogContent>

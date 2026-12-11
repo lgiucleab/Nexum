@@ -27,7 +27,7 @@ export function ChangedFiles({
             key={f.path}
             className={cn(
               "flex items-center gap-2 px-3.5 py-1 text-[12.5px]",
-              onOpen && "cursor-pointer hover:bg-panel2",
+              onOpen && "cursor-pointer hover:bg-muted",
             )}
             title={f.path}
             onClick={onOpen && (() => onOpen(f.path))}
@@ -38,7 +38,7 @@ export function ChangedFiles({
             )}
             <span
               aria-label={t(`changes.status.${f.code}`)}
-              className={cn("ml-auto font-mono text-[11px]", COLOR[f.code] ?? "text-amber")}
+              className={cn("ml-auto font-mono text-[11px]", COLOR[f.code] ?? "text-primary")}
             >
               {f.code}
             </span>

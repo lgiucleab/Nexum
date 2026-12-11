@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 /** Small bordered mono text for a shortcut. */
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="rounded border border-line2 px-1 font-mono text-[10px] text-faint">
+    <kbd className="rounded border border-input px-1 font-mono text-[10px] text-faint">
       {children}
     </kbd>
   );

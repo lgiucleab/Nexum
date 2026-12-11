@@ -107,7 +107,7 @@ function TermsSection(props: {
 }) {
   const { t } = useTranslation();
   const add =
-    "flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-dim hover:bg-panel2 hover:text-text";
+    "flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground hover:bg-muted hover:text-foreground";
   return (
     <>
       <div className="px-3.5 pt-2.5 pb-1 text-[11px] text-faint">{t("sidebar.terminals")}</div>
@@ -211,8 +211,8 @@ export function Sidebar() {
   }, [firstNine, open, runCommand]);
 
   return (
-    <aside className="flex w-[268px] flex-none flex-col border-r border-line bg-panel">
-      <label className="m-2.5 flex items-center gap-2 rounded-[7px] border border-line2 px-2.5 py-1.5 text-faint focus-within:border-amber">
+    <aside className="flex w-[268px] flex-none flex-col border-r border-border bg-card">
+      <label className="m-2.5 flex items-center gap-2 rounded-[7px] border border-input px-2.5 py-1.5 text-faint focus-within:border-primary">
         <SearchIcon />
         <input
           ref={search}
@@ -220,7 +220,7 @@ export function Sidebar() {
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t("sidebar.search")}
           aria-label={t("sidebar.search")}
-          className="min-w-0 flex-1 bg-transparent text-text outline-none placeholder:text-faint"
+          className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-faint"
         />
         <Kbd>{searchShortcut}</Kbd>
       </label>
@@ -270,7 +270,7 @@ export function Sidebar() {
       <button
         type="button"
         onClick={() => void addProject()}
-        className="flex items-center gap-2 border-t border-line px-3.5 py-3 text-left text-dim hover:text-text"
+        className="flex items-center gap-2 border-t border-border px-3.5 py-3 text-left text-muted-foreground hover:text-foreground"
       >
         <PlusIcon />
         {t("sidebar.addProject")}

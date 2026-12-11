@@ -22,7 +22,7 @@ export function DropdownMenuContent({
       <M.Content
         sideOffset={sideOffset}
         className={cn(
-          "z-50 min-w-[160px] rounded-lg border border-line2 bg-panel2 p-1 shadow-xl",
+          "z-50 min-w-[160px] rounded-lg border border-input bg-muted p-1 shadow-xl",
           className,
         )}
         {...props}
@@ -37,7 +37,7 @@ export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof 
     <M.Item
       className={cn(
         "flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-[12px] outline-none",
-        "data-[disabled]:opacity-40 data-[highlighted]:bg-line2",
+        "data-[disabled]:opacity-40 data-[highlighted]:bg-input",
         className,
       )}
       {...props}
@@ -52,5 +52,5 @@ export function DropdownMenuLabel({ className, ...props }: ComponentProps<typeof
 
 /** A thin line between groups of items. */
 export function DropdownMenuSeparator({ className, ...props }: ComponentProps<typeof M.Separator>) {
-  return <M.Separator className={cn("my-1 h-px bg-line", className)} {...props} />;
+  return <M.Separator className={cn("my-1 h-px bg-border", className)} {...props} />;
 }

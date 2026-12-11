@@ -20,7 +20,7 @@ export function LayoutSwitch() {
     <div
       role="group"
       aria-label={t("panes.layout.label")}
-      className="flex rounded-md border border-line2 p-px text-[11.5px]"
+      className="flex rounded-md border border-input p-px text-[11.5px]"
     >
       {KINDS.map((k) => (
         <button
@@ -30,7 +30,9 @@ export function LayoutSwitch() {
           onClick={() => setLayoutKind(k)}
           className={cn(
             "rounded px-2 py-px",
-            kind === k ? "bg-amber-bg text-amber" : "text-dim hover:text-text",
+            kind === k
+              ? "bg-primary-soft text-primary"
+              : "text-muted-foreground hover:text-foreground",
           )}
         >
           {t(`panes.layout.${k}`)}

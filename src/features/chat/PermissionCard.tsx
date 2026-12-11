@@ -21,7 +21,7 @@ export function PermissionCard({ item, client, onAnswer }: Props) {
   const detail = permissionDetail(item.input);
   if (item.state === "open") {
     return (
-      <div className="max-w-[78%] rounded-xl border border-amber/45 bg-amber-bg px-3.5 py-3">
+      <div className="max-w-[78%] rounded-xl border border-primary/45 bg-primary-soft px-3.5 py-3">
         <div className="font-semibold">
           {t("chat.permission.title", { client: t(`clients.${client}`), tool: item.tool })}
         </div>
@@ -32,21 +32,21 @@ export function PermissionCard({ item, client, onAnswer }: Props) {
           <button
             type="button"
             onClick={() => onAnswer(item.id, "allow")}
-            className="rounded-[7px] bg-amber px-3 py-1 text-[12px] font-semibold text-on-amber"
+            className="rounded-[7px] bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground"
           >
             {t("chat.permission.allow")}
           </button>
           <button
             type="button"
             onClick={() => onAnswer(item.id, "always_allow")}
-            className="rounded-[7px] border border-line2 bg-panel2 px-3 py-1 text-[12px]"
+            className="rounded-[7px] border border-input bg-muted px-3 py-1 text-[12px]"
           >
             {t("chat.permission.always")}
           </button>
           <button
             type="button"
             onClick={() => onAnswer(item.id, "deny")}
-            className="rounded-[7px] border border-line2 bg-panel2 px-3 py-1 text-[12px]"
+            className="rounded-[7px] border border-input bg-muted px-3 py-1 text-[12px]"
           >
             {t("chat.permission.deny")}
           </button>
@@ -66,14 +66,16 @@ export function PermissionCard({ item, client, onAnswer }: Props) {
           ? "chat.permission.alwaysAllowed"
           : "chat.permission.allowed";
   return (
-    <div className="flex items-center gap-2 text-[12px] text-dim">
+    <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
       {item.state === "denied" ? (
         <XIcon className="text-red" />
       ) : (
         <CheckIcon className="text-green" />
       )}
       {t(label)}
-      <code className="font-mono text-text">{detail ? item.tool + DOT + detail : item.tool}</code>
+      <code className="font-mono text-foreground">
+        {detail ? item.tool + DOT + detail : item.tool}
+      </code>
     </div>
   );
 }

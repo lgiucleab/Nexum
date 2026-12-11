@@ -23,7 +23,7 @@ export function CompareBar() {
   }
 
   return (
-    <div className="flex-none border-t border-line bg-panel px-3.5 py-2.5">
+    <div className="flex-none border-t border-border bg-card px-3.5 py-2.5">
       <textarea
         rows={2}
         value={text}
@@ -44,7 +44,7 @@ export function CompareBar() {
             type="button"
             disabled={!running}
             onClick={() => void state.stopBoth()}
-            className="rounded-[7px] border border-line2 bg-panel2 px-2.5 py-0.5 text-text disabled:opacity-40"
+            className="rounded-[7px] border border-input bg-muted px-2.5 py-0.5 text-foreground disabled:opacity-40"
           >
             {t("compare.stopBoth")}
           </button>
@@ -52,7 +52,7 @@ export function CompareBar() {
             type="button"
             disabled={!text.trim()}
             onClick={send}
-            className="rounded-[7px] bg-amber px-2.5 py-0.5 font-semibold text-on-amber disabled:opacity-40"
+            className="rounded-[7px] bg-primary px-2.5 py-0.5 font-semibold text-primary-foreground disabled:opacity-40"
           >
             {t("compare.sendBoth")}
           </button>
@@ -60,7 +60,7 @@ export function CompareBar() {
             type="button"
             aria-label={t("compare.close")}
             onClick={state.closeCompare}
-            className="grid h-6 w-6 place-items-center rounded-md text-dim hover:bg-panel2"
+            className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted"
           >
             <XIcon width="12" height="12" />
           </button>

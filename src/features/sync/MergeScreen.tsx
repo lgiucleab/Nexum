@@ -32,15 +32,15 @@ export function MergeScreen({
   return (
     <div className="flex flex-col gap-3">
       <h3 className={heading}>{t("sync.mergeTitle")}</h3>
-      <p className="text-dim">{t("sync.mergeBody")}</p>
+      <p className="text-muted-foreground">{t("sync.mergeBody")}</p>
       {pairs.map((p) => (
         <label
           key={p.local}
-          className="flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-line bg-bg px-3 py-2.5"
+          className="flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-border bg-background px-3 py-2.5"
         >
           <input
             type="checkbox"
-            className="h-4 w-4 accent-amber"
+            className="h-4 w-4 accent-primary"
             checked={ticked.has(p.local)}
             onChange={() => toggle(p.local)}
           />

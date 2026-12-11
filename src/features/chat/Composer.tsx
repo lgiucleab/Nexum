@@ -248,7 +248,7 @@ export function Composer(p: ComposerProps) {
 
   return (
     <div
-      className="relative mx-[18px] mb-3.5 rounded-[14px] border border-line2 bg-panel px-3 py-2.5"
+      className="relative mx-[18px] mb-3.5 rounded-[14px] border border-input bg-card px-3 py-2.5"
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) e.preventDefault();
       }}
@@ -339,7 +339,7 @@ export function Composer(p: ComposerProps) {
                 .pickFiles?.()
                 .then((paths) => attach(paths.map((path) => Promise.resolve(fromPath(path)))))
             }
-            className="rounded-md p-1 text-dim hover:bg-panel2 hover:text-ink"
+            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <ClipIcon />
           </button>
@@ -414,7 +414,7 @@ export function Composer(p: ComposerProps) {
               type="button"
               onClick={p.onStop}
               aria-label={t("chat.stop")}
-              className="grid h-7 w-7 place-items-center rounded-full bg-panel2 text-text"
+              className="grid h-7 w-7 place-items-center rounded-full bg-muted text-foreground"
             >
               <StopIcon />
             </button>
@@ -424,7 +424,7 @@ export function Composer(p: ComposerProps) {
               onClick={() => void send()}
               disabled={!canSend}
               aria-label={t("chat.send")}
-              className="grid h-7 w-7 place-items-center rounded-full bg-amber text-on-amber disabled:opacity-40"
+              className="grid h-7 w-7 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-40"
             >
               <ArrowUpIcon />
             </button>
@@ -453,7 +453,7 @@ function SendLater(
           type="button"
           disabled={p.disabled}
           aria-label={t("queue.sendLater")}
-          className="grid h-7 w-7 place-items-center rounded-full text-dim hover:bg-panel2 hover:text-text disabled:opacity-40"
+          className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
         >
           <ClockIcon />
         </button>
@@ -492,7 +492,9 @@ function WorktreePill({ on, disabled, onToggle }: NonNullable<ComposerProps["wor
       onClick={onToggle}
       className={cn(
         "flex items-center gap-1 rounded-md px-2 py-0.5 text-[11.5px] whitespace-nowrap disabled:opacity-50",
-        on ? "bg-amber-bg text-amber" : "bg-panel2 text-dim hover:text-text",
+        on
+          ? "bg-primary-soft text-primary"
+          : "bg-muted text-muted-foreground hover:text-foreground",
       )}
     >
       <BranchIcon width={12} height={12} />
@@ -532,7 +534,7 @@ function MentionMenu(p: {
     return [v.slice(0, at), v.slice(at)];
   };
   return (
-    <div className="absolute bottom-full left-0 mb-1.5 w-[420px] max-w-full overflow-hidden rounded-[10px] border border-line2 bg-panel shadow-[0_10px_30px_#0008]">
+    <div className="absolute bottom-full left-0 mb-1.5 w-[420px] max-w-full overflow-hidden rounded-[10px] border border-input bg-card shadow-[0_10px_30px_#0008]">
       <div className="px-3 pt-2 pb-1 text-[10.5px] tracking-[.06em] text-faint uppercase">
         {t(p.kind === "@" ? "chat.mention.files" : "chat.mention.commands")}
       </div>
@@ -557,7 +559,7 @@ function MentionMenu(p: {
                 }}
                 className={cn(
                   "flex cursor-pointer items-baseline gap-2 px-3 py-[5px] font-mono text-[12px]",
-                  i === p.selected && "bg-panel2 shadow-[inset_2px_0_var(--color-amber)]",
+                  i === p.selected && "bg-muted shadow-[inset_2px_0_var(--color-primary)]",
                 )}
               >
                 <span className="truncate">
@@ -566,7 +568,7 @@ function MentionMenu(p: {
                   {main}
                 </span>
                 {p.skills.includes(v) && (
-                  <span className="ml-auto rounded border border-line2 px-1.5 font-sans text-[10px] text-dim">
+                  <span className="ml-auto rounded border border-input px-1.5 font-sans text-[10px] text-muted-foreground">
                     {t("chat.mention.skill")}
                   </span>
                 )}
@@ -575,7 +577,7 @@ function MentionMenu(p: {
           })}
         </ul>
       )}
-      <div className="border-t border-line px-3 py-1.5 text-[10.5px] text-faint">
+      <div className="border-t border-border px-3 py-1.5 text-[10.5px] text-faint">
         {t("chat.mention.help")}
       </div>
     </div>

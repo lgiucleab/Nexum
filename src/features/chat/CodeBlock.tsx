@@ -15,8 +15,8 @@ export function CodeBlock({ label, extra, copyText, children }: Props) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   return (
-    <div className="overflow-hidden rounded-[9px] border border-line2 bg-code font-mono text-[12px] leading-[1.6]">
-      <div className="flex items-center justify-between gap-2 border-b border-line px-2.5 py-1 text-[11px] text-faint">
+    <div className="overflow-hidden rounded-[9px] border border-input bg-code font-mono text-[12px] leading-[1.6]">
+      <div className="flex items-center justify-between gap-2 border-b border-border px-2.5 py-1 text-[11px] text-faint">
         <span className="truncate">{label}</span>
         <span className="flex items-center gap-2">
           {extra}
@@ -24,7 +24,7 @@ export function CodeBlock({ label, extra, copyText, children }: Props) {
             type="button"
             aria-label={t(copied ? "chat.copied" : "chat.copy")}
             onClick={() => void navigator.clipboard.writeText(copyText).then(() => setCopied(true))}
-            className="hover:text-text"
+            className="hover:text-foreground"
           >
             {copied ? <CheckIcon className="text-green" /> : <CopyIcon />}
           </button>

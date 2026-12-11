@@ -90,6 +90,6 @@ test("a limit at 90% or more has a red bar, like the Limits screen", () => {
   const { container } = render(<AgentTab />);
   const bars = [...container.querySelectorAll("i")].map((b) => b.className);
   // 62% (5-hour) is amber; 18% (weekly) is grey.
-  expect(bars.some((c) => c.includes("bg-amber"))).toBe(true);
-  expect(bars.some((c) => c.includes("bg-dim"))).toBe(true);
+  expect(bars.some((c) => c.includes("bg-primary"))).toBe(true);
+  expect(bars.some((c) => c.includes("bg-muted-foreground"))).toBe(true);
 });

@@ -25,10 +25,10 @@ export function SetupRecovery() {
   return (
     <div className="flex flex-col gap-3.5">
       <h3 className={heading}>{t("sync.recoveryTitle")}</h3>
-      <p className="text-dim">{t("sync.recoveryBody")}</p>
-      <div className="rounded-[10px] border border-dashed border-line2 bg-bg px-4 py-3.5 text-center font-mono text-[15px] leading-[1.9] tracking-wide break-words select-all">
+      <p className="text-muted-foreground">{t("sync.recoveryBody")}</p>
+      <div className="rounded-[10px] border border-dashed border-input bg-background px-4 py-3.5 text-center font-mono text-[15px] leading-[1.9] tracking-wide break-words select-all">
         {groups.length > 0 && `${groups.join("-")}-`}
-        <span className="text-amber">{last}</span>
+        <span className="text-primary">{last}</span>
       </div>
       <div className="flex items-center gap-2.5">
         <button

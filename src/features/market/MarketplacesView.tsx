@@ -27,7 +27,7 @@ export function MarketplacesView() {
     await loadMarketplaces();
   }
 
-  const button = "rounded-[7px] border border-line2 bg-panel2 px-2.5 py-1 text-[12px]";
+  const button = "rounded-[7px] border border-input bg-muted px-2.5 py-1 text-[12px]";
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-3">
       <form
@@ -45,7 +45,7 @@ export function MarketplacesView() {
           onChange={(e) => setSource(e.target.value)}
           aria-label={t("market.marketplaceSource")}
           placeholder={t("market.marketplacePlaceholder")}
-          className="min-w-0 flex-1 rounded-lg border border-line2 bg-transparent px-2.5 py-1.5 text-text outline-none placeholder:text-faint focus:border-faint"
+          className="min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-foreground outline-none placeholder:text-faint focus:border-faint"
         />
         <button type="submit" disabled={busy} className={button}>
           {t("market.addMarketplace")}
@@ -56,10 +56,12 @@ export function MarketplacesView() {
           <li className="text-[12.5px] text-faint">{t("market.noMarketplaces")}</li>
         )}
         {marketplaces?.map((mp) => (
-          <li key={mp.name} className="flex items-center gap-3 border-b border-line py-2.5">
+          <li key={mp.name} className="flex items-center gap-3 border-b border-border py-2.5">
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{mp.name}</div>
-              <div className="truncate font-mono text-[11.5px] text-dim">{mp.source}</div>
+              <div className="truncate font-mono text-[11.5px] text-muted-foreground">
+                {mp.source}
+              </div>
             </div>
             <button
               type="button"

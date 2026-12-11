@@ -28,7 +28,7 @@ export function ResultsBar({ results, accounts }: { results: RunResult[]; accoun
       <div className="text-[11px] tracking-[.04em] text-faint uppercase">
         {t("market.lastResult")}
       </div>
-      <div className="flex flex-col gap-1 rounded-[9px] border border-line2 px-3 py-2 text-[12px]">
+      <div className="flex flex-col gap-1 rounded-[9px] border border-input px-3 py-2 text-[12px]">
         {ok.length > 0 && (
           <span className="text-green">
             {t("market.resultOk", { names: ok.map((r) => name(r.accountId)).join(", ") })}

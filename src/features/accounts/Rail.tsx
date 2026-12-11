@@ -82,9 +82,9 @@ export function Rail() {
   return (
     <nav
       aria-label={t("shell.rail")}
-      className="flex w-14 flex-none flex-col items-center gap-3 border-r border-line py-2.5"
+      className="flex w-14 flex-none flex-col items-center gap-3 border-r border-border py-2.5"
     >
-      <div className="grid h-8 w-8 place-items-center rounded-[9px] bg-gradient-to-br from-amber to-[#c2410c] font-bold text-[#111]">
+      <div className="grid h-8 w-8 place-items-center rounded-[9px] bg-gradient-to-br from-primary to-[#c2410c] font-bold text-[#111]">
         {t("app.title").slice(0, 1)}
       </div>
       <div className="h-1.5" />
@@ -123,7 +123,7 @@ export function Rail() {
           type="button"
           aria-label={t("accounts.add")}
           onClick={() => setDialog({ editing: null })}
-          className="grid h-[30px] w-[30px] place-items-center rounded-lg border border-dashed border-line2 text-faint hover:text-text"
+          className="grid h-[30px] w-[30px] place-items-center rounded-lg border border-dashed border-input text-faint hover:text-foreground"
         >
           <PlusIcon />
         </button>
@@ -134,7 +134,7 @@ export function Rail() {
           aria-label={t("limits.title")}
           aria-pressed={screen === "limits"}
           onClick={() => setScreen(screen === "limits" ? "work" : "limits")}
-          className="mt-auto grid h-8 w-8 place-items-center rounded-lg border border-transparent text-dim hover:text-text aria-pressed:border-amber/35 aria-pressed:bg-amber-bg aria-pressed:text-amber"
+          className="mt-auto grid h-8 w-8 place-items-center rounded-lg border border-transparent text-muted-foreground hover:text-foreground aria-pressed:border-primary/35 aria-pressed:bg-primary-soft aria-pressed:text-primary"
         >
           <GaugeIcon />
         </button>
@@ -145,7 +145,7 @@ export function Rail() {
           aria-label={t("market.title")}
           aria-pressed={screen === "plugins"}
           onClick={() => setScreen(screen === "plugins" ? "work" : "plugins")}
-          className="grid h-8 w-8 place-items-center rounded-lg border border-transparent text-dim hover:text-text aria-pressed:border-amber/35 aria-pressed:bg-amber-bg aria-pressed:text-amber"
+          className="grid h-8 w-8 place-items-center rounded-lg border border-transparent text-muted-foreground hover:text-foreground aria-pressed:border-primary/35 aria-pressed:bg-primary-soft aria-pressed:text-primary"
         >
           <PuzzleIcon />
         </button>
@@ -156,7 +156,7 @@ export function Rail() {
             <button
               type="button"
               aria-label={t("settings.title")}
-              className="grid h-7 w-7 place-items-center rounded-[7px] border border-line2 text-dim hover:text-text"
+              className="grid h-7 w-7 place-items-center rounded-[7px] border border-input text-muted-foreground hover:text-foreground"
             >
               <GearIcon />
             </button>

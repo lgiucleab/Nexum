@@ -37,7 +37,7 @@ export function SyncSettings() {
   const s = useSync();
   const status = s.status;
   if (!status) return null;
-  if (!status.configured) return <p className="text-dim">{t("sync.notConfigured")}</p>;
+  if (!status.configured) return <p className="text-muted-foreground">{t("sync.notConfigured")}</p>;
   if (s.stopped) return <Stopped />;
   if (!status.signedIn) return <SignedOut />;
   if (s.recoveryKey) return <SetupRecovery />;
@@ -45,7 +45,7 @@ export function SyncSettings() {
     return (
       <div className="flex flex-col gap-3">
         <h3 className={heading}>{t("sync.title")}</h3>
-        <p className="text-dim">{t("sync.notAllowed")}</p>
+        <p className="text-muted-foreground">{t("sync.notAllowed")}</p>
         <div className={footer}>
           <button type="button" className={btnGhost} onClick={() => void s.signOut()}>
             {t("sync.signOut")}
@@ -68,12 +68,12 @@ function SignedOut() {
     <div className="flex flex-col gap-3.5">
       <h3 className={heading}>{t("sync.title")}</h3>
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 flex-none place-items-center rounded-[10px] bg-amber-bg text-[18px] text-amber">
+        <span className="grid h-10 w-10 flex-none place-items-center rounded-[10px] bg-primary-soft text-[18px] text-primary">
           <LockIcon width="18" height="18" />
         </span>
         <div>
           <b>{t("sync.heroTitle")}</b>
-          <p className="text-dim">{t("sync.heroBody")}</p>
+          <p className="text-muted-foreground">{t("sync.heroBody")}</p>
         </div>
       </div>
       <p className={`${card} text-[12px] text-faint`}>
@@ -97,7 +97,7 @@ function SetupFirst() {
   return (
     <div className="flex flex-col gap-3">
       <h3 className={heading}>{t("sync.setupTitle")}</h3>
-      <p className="text-dim">{t("sync.setupBody")}</p>
+      <p className="text-muted-foreground">{t("sync.setupBody")}</p>
       <div className={footer}>
         <button type="button" className={btnGhost} onClick={() => void signOut()}>
           {t("sync.signOut")}
@@ -122,7 +122,7 @@ function Synced() {
     return (
       <div className="flex flex-col gap-3">
         <h3 className={heading}>{t("sync.wipeTitle")}</h3>
-        <p className="text-dim">{t("sync.wipeBody")}</p>
+        <p className="text-muted-foreground">{t("sync.wipeBody")}</p>
         <label className="flex flex-col gap-1.5">
           <span>{t("sync.wipeType", { word })}</span>
           <input
@@ -177,15 +177,15 @@ function Synced() {
               total: s.progress.total.toLocaleString(),
             })}
           </p>
-          <div className="h-1.5 overflow-hidden rounded-full bg-line">
+          <div className="h-1.5 overflow-hidden rounded-full bg-border">
             <div
-              className="h-full bg-amber"
+              className="h-full bg-primary"
               style={{ width: `${(100 * s.progress.pushed) / Math.max(1, s.progress.total)}%` }}
             />
           </div>
         </div>
       )}
-      {s.clockSkew && <p className="text-[12px] text-amber">{t("sync.clockSkew")}</p>}
+      {s.clockSkew && <p className="text-[12px] text-primary">{t("sync.clockSkew")}</p>}
       <Devices />
       <p className="text-[12px] text-faint">{t("sync.removeNote")}</p>
       <button
@@ -218,7 +218,7 @@ function Stopped() {
   return (
     <div className="flex flex-col gap-3">
       <h3 className={heading}>{t("sync.stoppedTitle")}</h3>
-      <p className="rounded-[10px] border border-amber/30 bg-amber-bg px-3 py-2.5 text-[12px] text-amber">
+      <p className="rounded-[10px] border border-primary/30 bg-primary-soft px-3 py-2.5 text-[12px] text-primary">
         {t(wiped ? "sync.wiped" : "sync.removed")}
       </p>
       {wiped && <p className="text-[12px] text-faint">{t("sync.startAgainNote")}</p>}

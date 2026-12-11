@@ -20,7 +20,7 @@ import { cn } from "../../lib/cn";
 import { findSession, targetKey, useApp } from "../../stores/app";
 
 const BTN =
-  "rounded-[7px] border border-line2 bg-panel2 px-2.5 py-0.5 text-[12px] disabled:opacity-40";
+  "rounded-[7px] border border-input bg-muted px-2.5 py-0.5 text-[12px] disabled:opacity-40";
 
 /** Line background and sign color per diff line kind. */
 const LINE: Record<string, string> = { "+": "bg-green/10", "-": "bg-red/10" };
@@ -64,10 +64,12 @@ export function ReviewScreen() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {st?.merging && (
-        <div className="flex items-center gap-2 border-b border-line bg-amber/10 px-4 py-1.5 text-[12px]">
-          <b className="text-amber">{t("review.merging", { from: st.merging, into })}</b>
+        <div className="flex items-center gap-2 border-b border-border bg-primary/10 px-4 py-1.5 text-[12px]">
+          <b className="text-primary">{t("review.merging", { from: st.merging, into })}</b>
           {unresolved > 0 && (
-            <span className="text-dim">{t("review.conflictsLeft", { count: unresolved })}</span>
+            <span className="text-muted-foreground">
+              {t("review.conflictsLeft", { count: unresolved })}
+            </span>
           )}
           <AskToResolve merging={st.merging} into={into} />
           <div className="ml-auto flex gap-2">
@@ -83,14 +85,14 @@ export function ReviewScreen() {
               type="button"
               disabled={busy || unresolved > 0}
               onClick={() => run(() => endMerge(review.target, false))}
-              className="rounded-[7px] bg-amber px-2.5 py-0.5 text-[12px] font-semibold text-on-amber disabled:opacity-40"
+              className="rounded-[7px] bg-primary px-2.5 py-0.5 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
             >
               {t("review.finishMerge")}
             </button>
           </div>
         </div>
       )}
-      <header className="flex items-center gap-2 border-b border-line px-4 py-2">
+      <header className="flex items-center gap-2 border-b border-border px-4 py-2">
         <h1 className="text-[13px] font-semibold">{t("review.title")}</h1>
         {review.path && <span className="truncate font-mono text-[12px]">{review.path}</span>}
         {diff && diff.hunks.length > 0 && (
@@ -143,7 +145,7 @@ export function ReviewScreen() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <nav className="w-60 shrink-0 overflow-y-auto border-r border-line py-2">
+        <nav className="w-60 shrink-0 overflow-y-auto border-r border-border py-2">
           <div className="px-3.5 pb-1 text-[11px] uppercase text-faint">{t("review.files")}</div>
           {listed.map((f) => (
             <button
@@ -153,7 +155,7 @@ export function ReviewScreen() {
               onClick={() => void select(f.path)}
               className={cn(
                 "flex w-full items-center gap-2 px-3.5 py-1 text-left text-[12.5px]",
-                f.path === review.path && "bg-panel2",
+                f.path === review.path && "bg-muted",
               )}
             >
               <span className="truncate">{f.path.slice(f.path.lastIndexOf("/") + 1)}</span>
@@ -163,7 +165,7 @@ export function ReviewScreen() {
               {f.code === "U" && (
                 <span
                   aria-label={t("changes.status.U")}
-                  className="ml-auto font-mono text-[11px] text-amber"
+                  className="ml-auto font-mono text-[11px] text-primary"
                 >
                   {f.code}
                 </span>
@@ -233,7 +235,7 @@ export function ReviewScreen() {
                   run(() => (u === "file" ? reviewWholeFile(true) : reviewChunk(u.patch, "undo")));
                 setUndo(null);
               }}
-              className="rounded-[7px] bg-red px-3 py-1 text-[12px] font-semibold text-bg"
+              className="rounded-[7px] bg-red px-3 py-1 text-[12px] font-semibold text-background"
             >
               {t("review.undoConfirm")}
             </button>
@@ -261,11 +263,11 @@ function Chunk({ hunk, path, untracked, busy, onKeep, onUndo }: ChunkProps) {
   return (
     <section
       className={cn(
-        "mb-3 overflow-hidden rounded-[9px] border border-line",
+        "mb-3 overflow-hidden rounded-[9px] border border-border",
         hunk.kept && "opacity-70",
       )}
     >
-      <div className="flex items-center gap-2 border-b border-line bg-panel2 px-3 py-1">
+      <div className="flex items-center gap-2 border-b border-border bg-muted px-3 py-1">
         <span className="font-mono text-[11.5px] text-faint">{hunk.header}</span>
         {hunk.kept && (
           <span className="flex items-center gap-1 text-[11.5px] text-green">
@@ -311,7 +313,7 @@ function Row({ line, onComment }: { line: DiffLine; onComment: () => void }) {
         type="button"
         aria-label={t("review.comment", { line: lineNo(line) })}
         onClick={onComment}
-        className="w-12 shrink-0 pr-2 text-right text-faint hover:text-text"
+        className="w-12 shrink-0 pr-2 text-right text-faint hover:text-foreground"
       >
         {lineNo(line)}
       </button>
@@ -330,7 +332,7 @@ function LineComments({ path, line }: { path: string; line: DiffLine }) {
     c.path === path && c.line === lineNo(line) && c.code === line.text ? (
       <div
         key={i}
-        className="mx-3 my-1 rounded-[7px] border border-line bg-panel2 px-3 py-1.5 font-sans"
+        className="mx-3 my-1 rounded-[7px] border border-border bg-muted px-3 py-1.5 font-sans"
       >
         <div className="flex items-center text-[11px] text-faint">
           {t("review.yourComment", { line: c.line })}
@@ -369,7 +371,7 @@ function CommentBox({ path, line, onDone }: { path: string; line: DiffLine; onDo
           }
           if (e.key === "Escape") onDone();
         }}
-        className="flex-1 rounded-[7px] border border-line2 bg-panel2 px-2 py-1 text-[12.5px]"
+        className="flex-1 rounded-[7px] border border-input bg-muted px-2 py-1 text-[12.5px]"
       />
       <div className="flex flex-col gap-1">
         <button type="button" className={BTN} onClick={add}>
@@ -395,7 +397,7 @@ function CommentsBar() {
   const send = useApp((s) => s.sendComments);
   if (!comments?.length) return null;
   return (
-    <footer className="flex items-center gap-3 border-t border-line px-4 py-2 text-[12.5px]">
+    <footer className="flex items-center gap-3 border-t border-border px-4 py-2 text-[12.5px]">
       <span>{t("review.comments", { count: comments.length })}</span>
       <div className="ml-auto flex items-center gap-2">
         {title === undefined && (
@@ -408,7 +410,7 @@ function CommentsBar() {
           <button
             type="button"
             onClick={() => void send()}
-            className="rounded-[7px] bg-amber px-3 py-1 text-[12px] font-semibold text-on-amber"
+            className="rounded-[7px] bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground"
           >
             {t("review.send", { title })}
           </button>

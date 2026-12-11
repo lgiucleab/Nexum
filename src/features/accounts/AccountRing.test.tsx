@@ -25,7 +25,7 @@ test("account ring shows amber dot when signed out", () => {
   render(
     <AccountRing account={account} status={{ signedIn: false, method: null }} fiveHourPct={null} />,
   );
-  expect(screen.getByTestId("status-dot")).toHaveClass("bg-amber");
+  expect(screen.getByTestId("status-dot")).toHaveClass("bg-primary");
 });
 
 test("account ring shows a green dot when signed in and a faint one when unknown", () => {

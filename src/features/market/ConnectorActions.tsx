@@ -17,7 +17,7 @@ export function ConnectorActions({ account, onDone }: { account: Account; onDone
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex flex-none items-center gap-1.5 rounded-[7px] whitespace-nowrap border border-line2 bg-panel2 px-2.5 py-1 text-[12px]"
+        className="flex flex-none items-center gap-1.5 rounded-[7px] whitespace-nowrap border border-input bg-muted px-2.5 py-1 text-[12px]"
       >
         <PlusIcon width={12} height={12} />
         {t("market.addConnector")}

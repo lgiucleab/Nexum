@@ -75,32 +75,35 @@ export function NewTeamDialog({ projectId, accounts, onCreate, onClose }: Props)
     if (made) onClose();
   };
 
-  const field = "rounded-[6px] border border-line2 bg-bg px-2 py-1 text-[12px] text-text";
+  const field =
+    "rounded-[6px] border border-input bg-background px-2 py-1 text-[12px] text-foreground";
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="w-[520px]">
         <DialogTitle>{t("teams.new.title")}</DialogTitle>
         <DialogDescription>{t("teams.new.body")}</DialogDescription>
         {accounts.length === 0 ? (
-          <p className="text-dim">{t("teams.new.noAccounts")}</p>
+          <p className="text-muted-foreground">{t("teams.new.noAccounts")}</p>
         ) : (
           <>
             <label className="mb-3 block">
-              <span className="mb-1 block text-[12px] text-dim">{t("teams.new.task")}</span>
+              <span className="mb-1 block text-[12px] text-muted-foreground">
+                {t("teams.new.task")}
+              </span>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={t("teams.new.taskPlaceholder")}
-                className="w-full rounded-[7px] border border-line2 bg-bg px-2.5 py-1.5 outline-none focus:border-amber"
+                className="w-full rounded-[7px] border border-input bg-background px-2.5 py-1.5 outline-none focus:border-primary"
               />
             </label>
-            <div className="mb-3 overflow-hidden rounded-[9px] border border-line">
+            <div className="mb-3 overflow-hidden rounded-[9px] border border-border">
               {picks.map((p) => {
                 const role = t(`teams.roles.${p.role}`);
                 return (
                   <div
                     key={p.role}
-                    className="grid grid-cols-[82px_1fr_128px] items-center gap-2.5 border-t border-line px-3 py-2 first:border-t-0"
+                    className="grid grid-cols-[82px_1fr_128px] items-center gap-2.5 border-t border-border px-3 py-2 first:border-t-0"
                   >
                     <b className="font-semibold">{role}</b>
                     <select
@@ -137,7 +140,7 @@ export function NewTeamDialog({ projectId, accounts, onCreate, onClose }: Props)
                 );
               })}
             </div>
-            <label className="flex items-center gap-2 pb-3 text-dim">
+            <label className="flex items-center gap-2 pb-3 text-muted-foreground">
               <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
               {t("teams.new.auto")}
               <input
@@ -147,7 +150,7 @@ export function NewTeamDialog({ projectId, accounts, onCreate, onClose }: Props)
                 aria-label={t("teams.new.roundsLabel")}
                 value={rounds}
                 onChange={(e) => setRounds(Math.min(10, Math.max(1, Number(e.target.value) || 1)))}
-                className="w-12 rounded-[6px] border border-line2 bg-bg px-1.5 py-0.5 text-text"
+                className="w-12 rounded-[6px] border border-input bg-background px-1.5 py-0.5 text-foreground"
               />
               {t("teams.new.rounds")}
             </label>

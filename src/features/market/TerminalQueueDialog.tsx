@@ -89,14 +89,14 @@ export function TerminalQueueDialog({
           {started ? (hint ?? t("market.terminalHint")) : intro}
         </DialogDescription>
         {started ? (
-          <div className="h-[380px] overflow-hidden rounded-lg border border-line2 bg-bg">
+          <div className="h-[380px] overflow-hidden rounded-lg border border-input bg-background">
             <Terminal key={account.id} open={open} onExit={onExit} />
           </div>
         ) : (
           <button
             type="button"
             onClick={() => setStarted(true)}
-            className="self-start rounded-[7px] bg-amber px-3 py-1.5 font-semibold text-on-amber"
+            className="self-start rounded-[7px] bg-primary px-3 py-1.5 font-semibold text-primary-foreground"
           >
             {t("market.start")}
           </button>
@@ -105,7 +105,7 @@ export function TerminalQueueDialog({
           <button
             type="button"
             onClick={() => (last ? finish() : setIndex(index + 1))}
-            className="self-end rounded-[7px] bg-amber px-3 py-1.5 font-semibold text-on-amber"
+            className="self-end rounded-[7px] bg-primary px-3 py-1.5 font-semibold text-primary-foreground"
           >
             {last ? t("market.done") : t("market.next", { name: accounts[index + 1].name })}
           </button>

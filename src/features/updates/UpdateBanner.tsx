@@ -6,8 +6,8 @@ import { useApp } from "../../stores/app";
 import { RELEASES_URL, useUpdates } from "./store";
 
 const strip =
-  "flex flex-none items-center gap-2 border-b border-line2 bg-panel2 px-3.5 py-1.5 text-[12px]";
-const button = "rounded-md border border-line2 px-2 py-0.5 hover:text-text";
+  "flex flex-none items-center gap-2 border-b border-input bg-muted px-3.5 py-1.5 text-[12px]";
+const button = "rounded-md border border-input px-2 py-0.5 hover:text-foreground";
 
 /** The update banner; renders nothing without news. */
 export function UpdateBanner() {

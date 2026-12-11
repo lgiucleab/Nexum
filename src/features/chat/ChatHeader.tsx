@@ -23,17 +23,17 @@ type Props = {
 /** The 46px header bar. */
 export function ChatHeader({ client, title, account, branch, viewSwitch, actions }: Props) {
   return (
-    <header className="flex h-[46px] flex-none items-center gap-2.5 border-b border-line px-3.5 whitespace-nowrap">
+    <header className="flex h-[46px] flex-none items-center gap-2.5 border-b border-border px-3.5 whitespace-nowrap">
       <ClientBadge client={client} color={account?.color ?? "#64646c"} />
       <b className="truncate font-semibold">{title}</b>
       {account && (
-        <span className="flex items-center gap-1.5 rounded-md border border-line2 px-2 py-px font-mono text-[11.5px] text-dim">
+        <span className="flex items-center gap-1.5 rounded-md border border-input px-2 py-px font-mono text-[11.5px] text-muted-foreground">
           <span style={{ color: account.color }}>{accountMark(account)}</span>
           {account.name}
         </span>
       )}
       {branch && (
-        <span className="flex items-center gap-1 rounded-md border border-line2 px-2 py-px font-mono text-[11.5px] text-dim">
+        <span className="flex items-center gap-1 rounded-md border border-input px-2 py-px font-mono text-[11.5px] text-muted-foreground">
           <BranchIcon width="11" height="11" />
           {branch}
         </span>

@@ -24,7 +24,7 @@ const CLIENT_ORDER: ClientKind[] = ["claude", "codex", "gemini", "open_code"];
 export function AccountDot({ account }: { account: Account }) {
   return (
     <span
-      className="grid h-5 w-5 flex-none place-items-center rounded-full text-[10px] font-bold text-on-amber"
+      className="grid h-5 w-5 flex-none place-items-center rounded-full text-[10px] font-bold text-primary-foreground"
       style={{ background: account.color }}
     >
       {accountMark(account)}
@@ -49,7 +49,7 @@ export function HandOffMenu({ session }: { session: Session }) {
     ([, list]) => list.length > 0,
   );
 
-  const button = "rounded-[7px] border border-line2 bg-panel2 px-2.5 py-0.5 text-[12px]";
+  const button = "rounded-[7px] border border-input bg-muted px-2.5 py-0.5 text-[12px]";
   // Nobody to hand to: greyed out, and the tooltip says why (aria-disabled keeps it hoverable).
   if (groups.length === 0 && !working)
     return (
@@ -89,7 +89,7 @@ export function HandOffMenu({ session }: { session: Session }) {
                   {a.name}
                   {pct != null && (
                     <span
-                      className={`ml-auto font-mono text-[11px] ${pct >= 90 ? "text-amber" : "text-faint"}`}
+                      className={`ml-auto font-mono text-[11px] ${pct >= 90 ? "text-primary" : "text-faint"}`}
                     >
                       {t("chat.handOff.used", { pct: Math.round(pct) })}
                     </span>
@@ -112,13 +112,13 @@ export function HandedOffNote({ session }: { session: Session }) {
   const account = state.accounts.find((a) => a.id === next?.accountId);
   if (!next || !account) return null;
   return (
-    <div className="mx-[18px] mb-2 flex items-center gap-2 rounded-lg border border-line2 px-3 py-1.5 text-[12px] text-dim">
+    <div className="mx-[18px] mb-2 flex items-center gap-2 rounded-lg border border-input px-3 py-1.5 text-[12px] text-muted-foreground">
       <AccountDot account={account} />
       {t("chat.handOff.note", { account: account.name })}
       <button
         type="button"
         onClick={() => void state.open({ kind: "session", id: next.id, view: "chat" })}
-        className="ml-auto text-text underline"
+        className="ml-auto text-foreground underline"
       >
         {t("chat.handOff.open")}
       </button>

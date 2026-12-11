@@ -23,7 +23,7 @@ const components: Components = {
   },
   code({ children }) {
     return (
-      <code className="rounded border border-line bg-code px-1 font-mono text-[12px]">
+      <code className="rounded border border-border bg-code px-1 font-mono text-[12px]">
         {children}
       </code>
     );
@@ -31,7 +31,7 @@ const components: Components = {
   a({ href, children }) {
     return (
       <Tip label={href}>
-        <span className="text-amber underline decoration-amber/40">{children}</span>
+        <span className="text-primary underline decoration-primary/40">{children}</span>
       </Tip>
     );
   },
@@ -41,7 +41,7 @@ const components: Components = {
   h2: ({ children }) => <h2 className="text-[14px] font-semibold">{children}</h2>,
   h3: ({ children }) => <h3 className="font-semibold">{children}</h3>,
   table: ({ children }) => (
-    <table className="border-collapse text-[12px] [&_td]:border [&_td]:border-line2 [&_td]:px-2 [&_th]:border [&_th]:border-line2 [&_th]:px-2">
+    <table className="border-collapse text-[12px] [&_td]:border [&_td]:border-input [&_td]:px-2 [&_th]:border [&_th]:border-input [&_th]:px-2">
       {children}
     </table>
   ),

@@ -22,7 +22,7 @@ export function JoinOrRecover() {
   return (
     <div className="flex flex-col gap-3.5">
       <h3 className={heading}>{t("sync.joinTitle")}</h3>
-      <p className="text-dim">{t("sync.joinBody")}</p>
+      <p className="text-muted-foreground">{t("sync.joinBody")}</p>
       <div className="grid grid-cols-2 gap-3">
         <div className={`${card} flex flex-col gap-2.5`}>
           <h4 className="font-semibold">{t("sync.fromOther")}</h4>

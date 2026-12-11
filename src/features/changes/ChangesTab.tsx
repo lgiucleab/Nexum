@@ -16,7 +16,7 @@ import { WorktreeCard } from "./WorktreeCard";
 
 /** Small bordered button used for Pull, Push and Write. */
 const BUTTON =
-  "rounded-[7px] border border-line2 bg-panel2 px-2.5 py-1 text-[12px] text-text disabled:opacity-40";
+  "rounded-[7px] border border-input bg-muted px-2.5 py-1 text-[12px] text-foreground disabled:opacity-40";
 
 /** The tab for whatever the panel follows. */
 export function ChangesTab() {
@@ -70,7 +70,7 @@ function Changes({ target }: { target: GitTarget }) {
     return <p className="px-3.5 py-2 text-[12px] text-faint">{t("changes.loading")}</p>;
   if (st === null)
     return (
-      <div className="m-3 flex flex-col gap-2.5 rounded-[10px] border border-dashed border-line2 p-3 text-[12px] text-dim">
+      <div className="m-3 flex flex-col gap-2.5 rounded-[10px] border border-dashed border-input p-3 text-[12px] text-muted-foreground">
         {t("changes.notRepo")}
         {projectId && (
           <button
@@ -100,27 +100,29 @@ function Changes({ target }: { target: GitTarget }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="flex items-center gap-1.5 px-3.5 py-1 font-mono text-[12px] text-dim">
+      <div className="flex items-center gap-1.5 px-3.5 py-1 font-mono text-[12px] text-muted-foreground">
         <BranchIcon />
         <span className="truncate">{st.branch ?? t("changes.detached")}</span>
       </div>
       {st.merging && (
-        <div className="mx-3 my-1.5 flex flex-col gap-2 rounded-[10px] border border-amber/40 bg-amber/10 p-2.5 text-[12px]">
-          <b className="text-amber">
+        <div className="mx-3 my-1.5 flex flex-col gap-2 rounded-[10px] border border-primary/40 bg-primary/10 p-2.5 text-[12px]">
+          <b className="text-primary">
             {t("changes.merging", {
               from: st.merging,
               into: st.branch ?? t("changes.detached"),
             })}
           </b>
           {conflicts > 0 && (
-            <span className="text-dim">{t("changes.conflicts", { count: conflicts })}</span>
+            <span className="text-muted-foreground">
+              {t("changes.conflicts", { count: conflicts })}
+            </span>
           )}
           <div className="flex gap-1.5">
             {conflicts > 0 && (
               <button
                 type="button"
                 onClick={() => void openReview(target)}
-                className="rounded-[7px] bg-amber px-2.5 py-1 text-[12px] font-semibold text-on-amber"
+                className="rounded-[7px] bg-primary px-2.5 py-1 text-[12px] font-semibold text-primary-foreground"
               >
                 {t("changes.resolve")}
               </button>
@@ -142,7 +144,7 @@ function Changes({ target }: { target: GitTarget }) {
         value={message}
         onChange={(e) => setMessage(e.target.value)}
         rows={3}
-        className="mx-3 my-1.5 resize-none rounded-lg border border-line2 bg-transparent px-2.5 py-2 text-[12.5px] text-text outline-none placeholder:text-faint focus:border-amber"
+        className="mx-3 my-1.5 resize-none rounded-lg border border-input bg-transparent px-2.5 py-2 text-[12.5px] text-foreground outline-none placeholder:text-faint focus:border-primary"
       />
       <div className="mx-3 my-1.5 flex gap-1.5">
         <button
@@ -153,7 +155,7 @@ function Changes({ target }: { target: GitTarget }) {
               if (await commit(target, message)) setMessage("");
             })
           }
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-[7px] bg-amber px-2.5 py-1 text-[12px] font-semibold text-on-amber disabled:opacity-40"
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-[7px] bg-primary px-2.5 py-1 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
         >
           <CheckIcon />
           {/* Kept (staged) changes are all a commit takes once there are any. */}
@@ -177,7 +179,7 @@ function Changes({ target }: { target: GitTarget }) {
           </button>
         )}
       </div>
-      <div className="flex items-center gap-1 px-3.5 pt-2 pb-1 text-[12px] text-dim">
+      <div className="flex items-center gap-1 px-3.5 pt-2 pb-1 text-[12px] text-muted-foreground">
         <ChevronIcon className="rotate-90" />
         {t("changes.changeCount", { count: st.files.length })}
         {st.files.length > 0 && (
@@ -195,7 +197,7 @@ function Changes({ target }: { target: GitTarget }) {
       ) : (
         <p className="px-3.5 py-1 text-[12px] text-faint">{t("changes.noChanges")}</p>
       )}
-      <div className="mx-3 mt-3 flex items-center gap-1.5 text-[12px] text-dim">
+      <div className="mx-3 mt-3 flex items-center gap-1.5 text-[12px] text-muted-foreground">
         <span className="mr-auto">{sync}</span>
         {/* Both sides moved on: a fast-forward pull can't work, a merge can. */}
         {st.ahead > 0 && st.behind > 0 && (
@@ -254,7 +256,7 @@ export function GitError({ text, target }: { text: string; target: GitTarget }) 
             return { gitOutput: rest };
           })
         }
-        className="self-start text-faint hover:text-text"
+        className="self-start text-faint hover:text-foreground"
       >
         <XIcon />
       </button>

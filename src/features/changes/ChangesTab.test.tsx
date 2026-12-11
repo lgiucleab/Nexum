@@ -121,7 +121,7 @@ test("files show name, folder and status letter", () => {
   );
   expect(screen.getByText("é.ts")).toBeInTheDocument();
   expect(screen.getByText("src/a b")).toBeInTheDocument();
-  expect(screen.getByText("M")).toHaveClass("text-amber");
+  expect(screen.getByText("M")).toHaveClass("text-primary");
   expect(screen.getByText("?")).toHaveClass("text-green");
 });
 

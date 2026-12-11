@@ -22,14 +22,14 @@ export function DialogContent({ className, children, ...props }: ComponentProps<
       <D.Content
         className={cn(
           "fixed top-1/2 left-1/2 z-50 w-[420px] max-w-[90vw] -translate-x-1/2 -translate-y-1/2",
-          "rounded-xl border border-line2 bg-panel p-5 shadow-2xl outline-none",
+          "rounded-xl border border-input bg-card p-5 shadow-2xl outline-none",
           className,
         )}
         {...props}
       >
         {children}
         <D.Close
-          className="absolute top-3 right-3 grid h-7 w-7 place-items-center rounded-md text-faint hover:text-text"
+          className="absolute top-3 right-3 grid h-7 w-7 place-items-center rounded-md text-faint hover:text-foreground"
           aria-label={t("common.close")}
         >
           <XIcon />
@@ -46,7 +46,9 @@ export function DialogTitle({ className, ...props }: ComponentProps<typeof D.Tit
 
 /** Secondary text under the title. */
 export function DialogDescription({ className, ...props }: ComponentProps<typeof D.Description>) {
-  return <D.Description className={cn("mb-4 text-[12px] text-dim", className)} {...props} />;
+  return (
+    <D.Description className={cn("mb-4 text-[12px] text-muted-foreground", className)} {...props} />
+  );
 }
 
 /** Closes the dialog when its child is clicked. */

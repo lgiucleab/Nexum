@@ -38,7 +38,9 @@ export function ProviderTabs({
           onClick={() => onChange(c)}
           className={cn(
             "flex items-center gap-2 border-b-2 px-3 pt-1.5 pb-2 font-medium",
-            c === value ? "border-amber text-text" : "border-transparent text-dim hover:text-text",
+            c === value
+              ? "border-primary text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground",
           )}
         >
           <ClientBadge client={c} color={PROVIDER_COLOR[c]} size={18} />

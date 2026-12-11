@@ -28,7 +28,7 @@ export function ApproveDevice() {
           </p>
         ) : request.code ? (
           <>
-            <p className="text-dim">{t("sync.approveBody")}</p>
+            <p className="text-muted-foreground">{t("sync.approveBody")}</p>
             <p className="py-2.5 text-center font-mono text-[30px] tracking-[0.18em]">
               {formatCode(request.code)}
             </p>
@@ -37,7 +37,7 @@ export function ApproveDevice() {
             </p>
           </>
         ) : (
-          <p className="text-dim">{t("sync.waitingCode")}</p>
+          <p className="text-muted-foreground">{t("sync.waitingCode")}</p>
         )}
         <div className={footer}>
           <button

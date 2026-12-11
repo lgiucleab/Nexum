@@ -61,7 +61,7 @@ export function SearchPanel({ target, onPick }: Props) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={t("ide.searchPlaceholder")}
-        className="mx-2.5 mb-2 rounded-[7px] border border-line2 bg-bg px-2 py-1 text-[12px] outline-none placeholder:text-faint"
+        className="mx-2.5 mb-2 rounded-[7px] border border-input bg-background px-2 py-1 text-[12px] outline-none placeholder:text-faint"
       />
       <div className="min-h-0 flex-1 overflow-y-auto text-[12.5px]">
         {found === null ? (
@@ -80,7 +80,7 @@ export function SearchPanel({ target, onPick }: Props) {
                   key={m.line}
                   type="button"
                   onClick={() => onPick(path, m.line)}
-                  className="flex w-full gap-1.5 truncate py-px pr-2 pl-5 text-left font-mono text-[11.5px] text-dim hover:bg-panel2"
+                  className="flex w-full gap-1.5 truncate py-px pr-2 pl-5 text-left font-mono text-[11.5px] text-muted-foreground hover:bg-muted"
                 >
                   <span className="text-faint">{m.line}</span>
                   <Marked text={m.text} query={q} />
@@ -91,7 +91,7 @@ export function SearchPanel({ target, onPick }: Props) {
         )}
       </div>
       {!!found?.length && (
-        <p className="border-t border-line px-3 py-2 text-[11.5px] text-faint">
+        <p className="border-t border-border px-3 py-2 text-[11.5px] text-faint">
           {found.length >= CAP
             ? t("ide.capped", { count: CAP })
             : // Two plurals: "1 match in 1 file", "3 matches in 2 files".

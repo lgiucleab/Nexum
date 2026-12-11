@@ -13,7 +13,7 @@ export function Titlebar() {
   return (
     <header
       data-tauri-drag-region
-      className="flex h-10 flex-none items-center border-b border-line pl-[86px] text-dim"
+      className="flex h-10 flex-none items-center border-b border-border pl-[86px] text-muted-foreground"
     >
       <span data-tauri-drag-region>{t("app.title")}</span>
       <div className="ml-auto flex items-center gap-2 pr-3">

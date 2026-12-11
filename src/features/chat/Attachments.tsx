@@ -105,7 +105,7 @@ function Chip(p: {
       type="button"
       aria-label={t("chat.attach.remove", { name: p.name })}
       onClick={p.onRemove}
-      className="ml-1 rounded text-faint hover:text-ink"
+      className="ml-1 rounded text-faint hover:text-foreground"
     >
       <XIcon width={11} height={11} />
     </button>
@@ -117,16 +117,16 @@ function Chip(p: {
           src={p.image}
           alt={p.name}
           title={p.name}
-          className="h-16 w-16 rounded-md border border-line2 object-cover"
+          className="h-16 w-16 rounded-md border border-input object-cover"
         />
         {remove && (
-          <span className="absolute top-0.5 right-0.5 rounded bg-panel/90 px-0.5">{remove}</span>
+          <span className="absolute top-0.5 right-0.5 rounded bg-card/90 px-0.5">{remove}</span>
         )}
       </span>
     );
   return (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line2 bg-panel2 px-2 py-1 text-[12px]">
-      <FileIcon className="shrink-0 text-dim" />
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-input bg-muted px-2 py-1 text-[12px]">
+      <FileIcon className="shrink-0 text-muted-foreground" />
       <span className="max-w-48 shrink-0 truncate">{p.name}</span>
       {p.elsewhere && <span className="truncate text-faint">{t("chat.attach.elsewhere")}</span>}
       {remove}
@@ -152,7 +152,7 @@ function SavedChip({ a }: { a: api.AttachmentRef }) {
           src={image}
           alt={a.name}
           title={a.name}
-          className="h-24 w-24 rounded-md border border-line2 object-cover"
+          className="h-24 w-24 rounded-md border border-input object-cover"
         />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>

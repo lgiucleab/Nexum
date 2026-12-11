@@ -43,7 +43,7 @@ function SourceLine({ catalog, onRefresh }: { catalog: CatalogInfo; onRefresh: (
     ? t("market.source", { source: catalog.source, when: ago(catalog.fetchedAt, i18n.language) })
     : t("market.sourceNever", { source: catalog.source });
   return (
-    <span className={cn("ml-auto text-[11.5px]", catalog.stale ? "text-amber" : "text-faint")}>
+    <span className={cn("ml-auto text-[11.5px]", catalog.stale ? "text-primary" : "text-faint")}>
       {text}
       {catalog.stale && ` · ${t("market.stale")}`}
       {catalog.stale && catalog.error && ` (${catalog.error})`}
@@ -51,7 +51,7 @@ function SourceLine({ catalog, onRefresh }: { catalog: CatalogInfo; onRefresh: (
         type="button"
         aria-label={t("market.refresh")}
         onClick={onRefresh}
-        className="ml-1.5 inline-grid align-middle hover:text-text"
+        className="ml-1.5 inline-grid align-middle hover:text-foreground"
       >
         <RefreshIcon width={12} height={12} />
       </button>
@@ -66,7 +66,7 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (v: View) => voi
     <div
       role="radiogroup"
       aria-label={t("market.viewLabel")}
-      className="flex rounded-lg border border-line2 p-0.5"
+      className="flex rounded-lg border border-input p-0.5"
     >
       {(["discover", "installed"] as const).map((v) => (
         <button
@@ -77,7 +77,9 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (v: View) => voi
           onClick={() => onChange(v)}
           className={cn(
             "rounded-md px-3 py-0.5 text-[12px]",
-            v === view ? "text-text shadow-[inset_0_0_0_1.5px_var(--color-amber)]" : "text-dim",
+            v === view
+              ? "text-foreground shadow-[inset_0_0_0_1.5px_var(--color-primary)]"
+              : "text-muted-foreground",
           )}
         >
           {t(`market.${v}`)}
@@ -133,7 +135,7 @@ export function PluginsScreen() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="border-b border-line px-6 pt-4">
+      <header className="border-b border-border px-6 pt-4">
         <div className="mb-3 flex items-center gap-3">
           <h2 className="text-[17px] font-semibold">{t("market.title")}</h2>
           <AccountPicker accounts={accounts} />
@@ -153,12 +155,12 @@ export function PluginsScreen() {
         />
         <div className="flex min-w-0 flex-1 flex-col">
           {!hasAccount ? (
-            <div className="m-6 flex items-center gap-3 rounded-[10px] border border-line2 bg-panel px-4 py-3 text-[12.5px] text-dim">
+            <div className="m-6 flex items-center gap-3 rounded-[10px] border border-input bg-card px-4 py-3 text-[12.5px] text-muted-foreground">
               {t("market.noAccounts", { client: clientName })}
               <button
                 type="button"
                 onClick={() => setAdding(true)}
-                className="ml-auto rounded-[7px] bg-amber px-3 py-1 font-semibold text-on-amber"
+                className="ml-auto rounded-[7px] bg-primary px-3 py-1 font-semibold text-primary-foreground"
               >
                 {t("market.addAccount", { client: clientName })}
               </button>
@@ -169,14 +171,14 @@ export function PluginsScreen() {
             <>
               <div className="flex items-center gap-2.5 px-6 py-3">
                 <ViewSwitch view={m.view} onChange={m.setView} />
-                <label className="flex max-w-[420px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-line2 px-2.5 py-1.5 text-faint focus-within:border-faint">
+                <label className="flex max-w-[420px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-input px-2.5 py-1.5 text-faint focus-within:border-faint">
                   <SearchIcon />
                   <input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder={t("market.search")}
                     aria-label={t("market.search")}
-                    className="min-w-0 flex-1 bg-transparent text-text outline-none placeholder:text-faint"
+                    className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-faint"
                   />
                 </label>
                 {m.section === "connectors" && current && (
@@ -208,7 +210,7 @@ export function PluginsScreen() {
                 </div>
               )}
               {m.page?.cliMissing && (
-                <p className="mx-6 mb-3 rounded-[10px] border border-amber/45 bg-amber-bg px-3 py-2 text-[12px]">
+                <p className="mx-6 mb-3 rounded-[10px] border border-primary/45 bg-primary-soft px-3 py-2 text-[12px]">
                   {t("market.cliMissing", { client: clientName })}
                 </p>
               )}

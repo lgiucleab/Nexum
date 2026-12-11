@@ -11,7 +11,7 @@ import { KINDS, loadPrefs, savePrefs, type Prefs } from "./notify";
 /** One row: its label, hint and switch. */
 function Row(p: { name: string; hint: string; on: boolean; onToggle: () => void }) {
   return (
-    <div className="flex items-center gap-3 border-b border-line py-2 last:border-b-0">
+    <div className="flex items-center gap-3 border-b border-border py-2 last:border-b-0">
       <div className="flex-1">
         <div className="text-[13px] font-medium">{p.name}</div>
         <div className="text-[11.5px] text-faint">{p.hint}</div>
@@ -24,13 +24,13 @@ function Row(p: { name: string; hint: string; on: boolean; onToggle: () => void 
         onClick={p.onToggle}
         className={cn(
           "relative h-[17px] w-[30px] flex-none rounded-full transition-colors",
-          p.on ? "bg-amber" : "bg-line2",
+          p.on ? "bg-primary" : "bg-input",
         )}
       >
         <span
           className={cn(
             "absolute top-[2px] h-[13px] w-[13px] rounded-full transition-[left]",
-            p.on ? "left-[15px] bg-on-amber" : "left-[2px] bg-dim",
+            p.on ? "left-[15px] bg-primary-foreground" : "left-[2px] bg-muted-foreground",
           )}
         />
       </button>
@@ -71,7 +71,7 @@ export function NotificationsDialog({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[7px] border border-line2 bg-panel2 px-3 py-1 text-text"
+            className="rounded-[7px] border border-input bg-muted px-3 py-1 text-foreground"
           >
             {t("notify.close")}
           </button>

@@ -96,7 +96,7 @@ function Row({ row }: { row: SetupRow }) {
     action = <span className="text-[12px] text-green">{t("setup.done")}</span>;
 
   return (
-    <li className="flex flex-col gap-2 border-b border-line py-2.5 last:border-0">
+    <li className="flex flex-col gap-2 border-b border-border py-2.5 last:border-0">
       <div className="flex items-center gap-2.5">
         <span className="h-2.5 w-2.5 rounded-full" style={{ background: account.color }} />
         <div className="min-w-0 flex-1">
@@ -107,7 +107,7 @@ function Row({ row }: { row: SetupRow }) {
         </div>
         {action}
       </div>
-      {failed && <p className="text-[12px] text-amber">{t("setup.installFailed")}</p>}
+      {failed && <p className="text-[12px] text-primary">{t("setup.installFailed")}</p>}
       {open === "consent" && check.method && (
         <ConsentDialog
           consent={{ kind: "install", command: check.method.command }}
@@ -120,7 +120,7 @@ function Row({ row }: { row: SetupRow }) {
         />
       )}
       {open === "terminal" && (
-        <div className="h-[220px] overflow-hidden rounded-lg border border-line2 bg-bg">
+        <div className="h-[220px] overflow-hidden rounded-lg border border-input bg-background">
           <Terminal open={run} onExit={onExit} />
         </div>
       )}

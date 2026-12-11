@@ -38,12 +38,12 @@ export function PaneGrid() {
     <div className="flex min-h-0 flex-1 flex-col">
       {/* No title strip outside macOS, so the switch gets its own bar. */}
       {!isMac && (
-        <div className="flex h-8 flex-none items-center justify-end gap-2 border-b border-line px-2">
+        <div className="flex h-8 flex-none items-center justify-end gap-2 border-b border-border px-2">
           <LayoutSwitch />
           <PanelToggle />
         </div>
       )}
-      <div className={cn("grid min-h-0 flex-1 gap-px bg-line", COLUMNS[layout.kind])}>
+      <div className={cn("grid min-h-0 flex-1 gap-px bg-border", COLUMNS[layout.kind])}>
         {layout.panes.map((content, i) => (
           <Pane
             key={i}

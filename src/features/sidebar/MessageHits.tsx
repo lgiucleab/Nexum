@@ -60,7 +60,7 @@ export function MessageHits({ query, search, projectName, colorOf, onOpen }: Mes
           key={h.sessionId}
           type="button"
           onClick={() => onOpen(h.sessionId, h.seq)}
-          className="flex w-full gap-2 rounded-md px-1.5 py-1.5 text-left hover:bg-panel2"
+          className="flex w-full gap-2 rounded-md px-1.5 py-1.5 text-left hover:bg-muted"
         >
           <ClientBadge client={h.client} color={colorOf(h.accountId)} size={16} />
           <span className="min-w-0 flex-1">
@@ -68,7 +68,7 @@ export function MessageHits({ query, search, projectName, colorOf, onOpen }: Mes
               {h.title}
               <span className="ml-1.5 text-faint">{projectName(h.projectId)}</span>
             </span>
-            <span className="block truncate text-[12px] text-dim">{h.snippet}</span>
+            <span className="block truncate text-[12px] text-muted-foreground">{h.snippet}</span>
           </span>
         </button>
       ))}
@@ -76,7 +76,7 @@ export function MessageHits({ query, search, projectName, colorOf, onOpen }: Mes
         <button
           type="button"
           onClick={() => setAllFor(q)}
-          className="px-1.5 py-1 text-[12px] text-dim hover:text-text"
+          className="px-1.5 py-1 text-[12px] text-muted-foreground hover:text-foreground"
         >
           {t("sidebar.showMore", { count: hits.length - FIRST })}
         </button>

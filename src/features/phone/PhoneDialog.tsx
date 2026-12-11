@@ -60,8 +60,8 @@ export function PhoneDialog({ onClose }: { onClose: () => void }) {
         <DialogTitle>{t("phone.title")}</DialogTitle>
         <DialogDescription>{t("phone.body")}</DialogDescription>
         {status && !status.signedIn && !status.enabled ? (
-          <div className="flex items-center gap-3 border-t border-line pt-3">
-            <p className="flex-1 text-dim">{t("phone.signInBody")}</p>
+          <div className="flex items-center gap-3 border-t border-border pt-3">
+            <p className="flex-1 text-muted-foreground">{t("phone.signInBody")}</p>
             <button
               type="button"
               className={btnPrimary}
@@ -75,7 +75,7 @@ export function PhoneDialog({ onClose }: { onClose: () => void }) {
           </div>
         ) : status ? (
           <>
-            <div className="flex items-center justify-between border-t border-line py-2.5">
+            <div className="flex items-center justify-between border-t border-border py-2.5">
               <span>{t("phone.allow")}</span>
               <button
                 type="button"
@@ -86,33 +86,35 @@ export function PhoneDialog({ onClose }: { onClose: () => void }) {
                 onClick={() => void run(status.enabled ? api.phoneDisable : api.phoneEnable)}
                 className={cn(
                   "relative h-[17px] w-[30px] flex-none rounded-full transition-colors",
-                  status.enabled ? "bg-amber" : "bg-line2",
+                  status.enabled ? "bg-primary" : "bg-input",
                 )}
               >
                 <span
                   className={cn(
                     "absolute top-[2px] h-[13px] w-[13px] rounded-full transition-[left]",
-                    status.enabled ? "left-[15px] bg-on-amber" : "left-[2px] bg-dim",
+                    status.enabled
+                      ? "left-[15px] bg-primary-foreground"
+                      : "left-[2px] bg-muted-foreground",
                   )}
                 />
               </button>
             </div>
             {status.enabled && status.qrSvg && (
-              <div className="flex items-center gap-4 border-t border-line py-3.5">
+              <div className="flex items-center gap-4 border-t border-border py-3.5">
                 <img
                   alt={t("phone.qr")}
                   src={`data:image/svg+xml;utf8,${encodeURIComponent(status.qrSvg)}`}
                   className="h-[132px] w-[132px] flex-none rounded-lg bg-white"
                 />
-                <div className="text-[12.5px] text-dim">
-                  <p className="font-medium text-text">{t("phone.scan")}</p>
+                <div className="text-[12.5px] text-muted-foreground">
+                  <p className="font-medium text-foreground">{t("phone.scan")}</p>
                   <p className="mt-1">{t("phone.how")}</p>
                   <p className="mt-3">{t("phone.private")}</p>
                 </div>
               </div>
             )}
             {status.enabled && (
-              <div className="border-t border-line pt-3">
+              <div className="border-t border-border pt-3">
                 <div className="text-[11px] tracking-wide text-faint uppercase">
                   {t("phone.phones")}
                 </div>
@@ -124,7 +126,7 @@ export function PhoneDialog({ onClose }: { onClose: () => void }) {
                       <span
                         className={cn(
                           "h-[7px] w-[7px] rounded-full",
-                          p.connected ? "bg-green" : "bg-line2",
+                          p.connected ? "bg-green" : "bg-input",
                         )}
                       />
                       <span className="flex-1">{p.name}</span>
