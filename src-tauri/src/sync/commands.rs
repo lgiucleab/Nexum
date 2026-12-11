@@ -191,6 +191,17 @@ pub async fn sync_sign_in(
         .map_err(|_| SyncError::SignInFailed("timed out".into()))?;
     auth.exchange(&cb.code_for(&st)?, &verifier, addr.port())
         .await?;
+    // Best effort: a picture that can't be fetched never fails sign-in.
+    if let Ok(Some(id)) = auth.identity().await
+        && let Some(url) = id.picture
+    {
+        match crate::profile::fetch_picture(auth.http(), &url).await {
+            Ok(bytes) => {
+                let _ = crate::profile::store_synced(&state.ready()?.data_dir, &bytes);
+            }
+            Err(e) => eprintln!("profile picture not saved: {e}"),
+        }
+    }
     parts(&state)?.signal(Signal::Start);
     sync_status(state).await
 }
@@ -198,9 +209,11 @@ pub async fn sync_sign_in(
 /// Signs out of the Nexum account. Local data and device keys stay.
 #[tauri::command]
 pub async fn sync_sign_out(state: State<'_, AppState>) -> Result<(), ApiError> {
-    if let Some(p) = &state.ready()?.sync {
+    let ready = state.ready()?;
+    if let Some(p) = &ready.sync {
         p.auth.sign_out().await?;
     }
+    crate::profile::clear_synced(&ready.data_dir);
     Ok(())
 }
 

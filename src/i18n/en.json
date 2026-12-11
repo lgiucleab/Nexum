@@ -70,6 +70,9 @@
     "gh": {
       "missing": "The GitHub CLI (gh) isn't installed, or Nexum can't find it. Install it, then run gh auth login in a Nexum terminal."
     },
+    "profile": {
+      "invalid_photo": "That file isn't a picture Nexum can use."
+    },
     "shared": {
       "not_claude": "Only Claude accounts can share config.",
       "same_folder": "Those two accounts use the same folder.",

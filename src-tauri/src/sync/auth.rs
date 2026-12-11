@@ -81,8 +81,8 @@ pub fn sign_in_url(cfg: &SyncConfig, challenge: &str, state: &str, port: u16) ->
         .append_pair("response_type", "code")
         .append_pair("client_id", &cfg.client_id)
         .append_pair("redirect_uri", &redirect_uri(port))
-        // offline_access: a refresh token; email: shown in the sync settings.
-        .append_pair("scope", "openid email offline_access")
+        // offline_access: a refresh token; email, profile: name and picture shown in settings.
+        .append_pair("scope", "openid email profile offline_access")
         .append_pair("resource", &cfg.resource())
         .append_pair("state", state)
         .append_pair("code_challenge", challenge)
@@ -228,6 +228,19 @@ pub struct Tokens {
     /// Unix seconds when `access` expires.
     pub expires_at: i64,
     pub email: Option<String>,
+    pub name: Option<String>,
+    /// The picture URL from userinfo.
+    pub picture: Option<String>,
+    /// Userinfo was read with the `profile` scope (false for tokens stored by older versions).
+    pub profile_known: bool,
+}
+
+/// The signed-in user's profile fields.
+pub struct Identity {
+    pub name: Option<String>,
+    pub email: Option<String>,
+    pub picture: Option<String>,
+    pub profile_known: bool,
 }
 
 impl Tokens {
@@ -235,7 +248,7 @@ impl Tokens {
     fn to_bytes(&self) -> Vec<u8> {
         json!({
             "access": self.access, "refresh": self.refresh, "expires_at": self.expires_at,
-            "email": self.email,
+            "email": self.email, "name": self.name, "picture": self.picture,
         })
         .to_string()
         .into_bytes()
@@ -249,6 +262,10 @@ impl Tokens {
             refresh: v["refresh"].as_str().map(String::from),
             expires_at: v["expires_at"].as_i64()?,
             email: v["email"].as_str().map(String::from),
+            name: v["name"].as_str().map(String::from),
+            picture: v["picture"].as_str().map(String::from),
+            // Written as null when absent, so a missing key means an old store.
+            profile_known: v.get("picture").is_some(),
         })
     }
 }
@@ -330,6 +347,21 @@ impl AppAuth {
             email: t.as_ref().and_then(|t| t.email.clone()),
             enabled: t.is_some(),
         })
+    }
+
+    /// The signed-in user's name, email and picture URL; `None` when signed out.
+    pub async fn identity(&self) -> Result<Option<Identity>, SyncError> {
+        Ok(self.load().await?.map(|t| Identity {
+            name: t.name,
+            email: t.email,
+            picture: t.picture,
+            profile_known: t.profile_known,
+        }))
+    }
+
+    /// A client for downloading the profile picture.
+    pub fn http(&self) -> &reqwest::Client {
+        &self.http
     }
 
     /// Revokes the refresh token at the server (best effort: offline or a
@@ -422,6 +454,9 @@ impl AppAuth {
                 refresh: v["refresh_token"].as_str().map(String::from),
                 expires_at: now_s() + v["expires_in"].as_i64().unwrap_or(0),
                 email: None,
+                name: None,
+                picture: None,
+                profile_known: false,
             }));
         }
         let info: Value = self
@@ -444,6 +479,9 @@ impl AppAuth {
             refresh: v["refresh_token"].as_str().map(String::from),
             expires_at: now_s() + v["expires_in"].as_i64().unwrap_or(0),
             email: info["email"].as_str().map(String::from),
+            name: info["name"].as_str().map(String::from),
+            picture: info["picture"].as_str().map(String::from),
+            profile_known: true,
         }))
     }
 }
@@ -464,7 +502,12 @@ impl TokenSource for AppAuth {
         };
         let client_id = self.cfg.client_id.clone();
         let resource = self.cfg.resource();
-        let email = t.email.clone();
+        let (email, name, picture, profile_known) = (
+            t.email.clone(),
+            t.name.clone(),
+            t.picture.clone(),
+            t.profile_known,
+        );
         // No userinfo here: the server has already rotated the refresh token,
         // so nothing may stand between its answer and saving the new tokens.
         let fresh = self
@@ -486,9 +529,27 @@ impl TokenSource for AppAuth {
         // Keep the old refresh token if the server didn't rotate it.
         fresh.refresh = fresh.refresh.or(Some(refresh));
         fresh.email = email;
+        fresh.name = name;
+        fresh.picture = picture;
+        fresh.profile_known = profile_known;
         self.save(&fresh)?;
         let access = fresh.access.clone();
         *cache = Some(fresh);
         Ok(access)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_tokens_without_name_load() {
+        let t =
+            Tokens::from_bytes(br#"{"access":"a","refresh":null,"expires_at":5,"email":"e@x"}"#)
+                .unwrap();
+        assert!(t.name.is_none() && t.picture.is_none() && !t.profile_known);
+        let again = Tokens::from_bytes(&t.to_bytes()).unwrap();
+        assert!(again.profile_known, "new stores carry the picture key");
     }
 }

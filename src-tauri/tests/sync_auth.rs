@@ -239,7 +239,7 @@ fn sign_in_url_carries_pkce_resource_and_loopback_redirect() {
     assert_eq!(url.path(), "/api/auth/oauth2/authorize");
     assert_eq!(q["client_id"], "nexum-desktop");
     assert_eq!(q["response_type"], "code");
-    assert_eq!(q["scope"], "openid email offline_access");
+    assert_eq!(q["scope"], "openid email profile offline_access");
     assert_eq!(q["resource"], "https://sync.example.com/v1");
     assert_eq!(q["code_challenge"], challenge);
     assert_eq!(q["code_challenge_method"], "S256");

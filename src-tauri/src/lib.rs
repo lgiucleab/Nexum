@@ -13,6 +13,7 @@ pub mod layouts;
 pub mod market;
 pub mod market_commands;
 pub mod process;
+pub mod profile;
 pub mod projects;
 pub mod queue;
 pub mod relay;
@@ -160,6 +161,9 @@ pub fn run() {
             sync::commands::sync_start_again,
             sync::commands::sync_merge_candidates,
             sync::commands::sync_merge,
+            profile::commands::profile_get,
+            profile::commands::profile_set_photo,
+            profile::commands::profile_clear_photo,
         ])
         // Window focus is a reason to sync now.
         .on_window_event(|window, event| {
