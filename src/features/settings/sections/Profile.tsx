@@ -12,7 +12,9 @@ import * as api from "../../../lib/api";
 import type { ApiError, Profile } from "../../../lib/api";
 import { useSettings } from "../../../stores/settings";
 import { card } from "../../sync/ui";
+import { useSync } from "../../../stores/sync";
 import { toAvatarPng } from "../avatar";
+import { DeleteAccount } from "./DeleteAccount";
 
 /** Up to two capital letters: first and last word of the name, else the email's first letter. */
 export function initials(name: string | null, email: string | null): string {
@@ -50,6 +52,7 @@ export function ProfileSection() {
   const { t } = useTranslation();
   const profile = useSettings((s) => s.profile);
   const loadProfile = useSettings((s) => s.loadProfile);
+  const signedIn = useSync((s) => s.status?.signedIn);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -140,6 +143,7 @@ export function ProfileSection() {
           {error}
         </p>
       )}
+      {signedIn && <DeleteAccount />}
     </div>
   );
 }

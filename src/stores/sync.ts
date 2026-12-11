@@ -70,6 +70,8 @@ export type SyncActions = {
   /** Stops waiting for the browser; the pending sign-in then ends as cancelled. */
   cancelSignIn(): Promise<void>;
   signOut(): Promise<void>;
+  /** Deletes the account on the server; the backend has already signed out here. Throws on failure. */
+  deleteAccount(): Promise<void>;
   setup(): Promise<void>;
   /** Resolves false when the typed group is wrong. */
   confirmSetup(lastGroup: string): Promise<boolean>;
@@ -126,13 +128,18 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
   /**
    * The account was deleted (here or elsewhere): the backend has already
    * forgotten it, so only this store and the profile reset; the gate then
-   * shows the sign-in screen with the notice.
+   * shows the sign-in screen, with the notice unless the user chose it here.
    */
-  const accountDeleted = async () => {
+  const accountDeleted = async (notice = true) => {
     const s = get().status;
     // Signed out at once, so the gate never flashes the app before the refresh answers.
     const status = s && { ...s, signedIn: false, email: null, enabled: false, deviceReady: false };
-    set({ ...initialSync, status, checked: true, signInNotice: "sync.account_deleted" });
+    set({
+      ...initialSync,
+      status,
+      checked: true,
+      signInNotice: notice ? "sync.account_deleted" : null,
+    });
     await useSettings.getState().loadProfile();
     await get().refresh();
   };
@@ -241,6 +248,12 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
       // The synced identity must not stay on screen after signing out.
       if (done) await useSettings.getState().loadProfile();
       await get().refresh();
+    },
+
+    async deleteAccount() {
+      await api.syncDeleteAccount();
+      // The backend already forgot tokens and keys: reset only, no syncSignOut, no notice.
+      await accountDeleted(false);
     },
 
     async setup() {

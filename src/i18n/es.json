@@ -168,6 +168,17 @@
       "removePhoto": "Quitar foto",
       "fromSignIn": "Foto de tu inicio de sesión"
     },
+    "deleteAccount": {
+      "button": "Eliminar cuenta",
+      "body": "Elimina de forma permanente tu cuenta de Nexum y todo lo que el servidor guarda de ella.",
+      "title": "¿Eliminar tu cuenta de Nexum?",
+      "goes": "Se elimina tu inicio de sesión, tus datos sincronizados cifrados, y tus dispositivos y teléfonos vinculados.",
+      "stays": "Todo lo que hay en este ordenador y tus inicios de sesión en las CLI se quedan.",
+      "irreversible": "No se puede deshacer.",
+      "hint": "Escribe la palabra delete para confirmar.",
+      "confirm": "Eliminar cuenta",
+      "cancel": "Cancelar"
+    },
     "accounts": {
       "setupBody": "Instala las CLI que faltan en este dispositivo e inicia sesión en cada cuenta."
     },

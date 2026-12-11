@@ -218,3 +218,65 @@ test("about shows the app version", async () => {
   page("about");
   expect(await screen.findByText(/9\.8\.7/)).toBeInTheDocument();
 });
+
+/** Opens the Delete account dialog from the Profile section. */
+const openDelete = async () => {
+  page("profile");
+  fireEvent.click(await screen.findByRole("button", { name: en.settings.deleteAccount.button }));
+  return screen.findByRole("dialog");
+};
+
+test("delete account stays disabled until 'delete' is typed", async () => {
+  useSync.setState({ ...initialSync, status: synced });
+  const dialog = await openDelete();
+  const confirm = within(dialog).getByRole("button", { name: en.settings.deleteAccount.confirm });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "delete" } });
+  expect(confirm).toBeEnabled();
+});
+
+test("deleting calls the server and signs out", async () => {
+  const del = vi.spyOn(await import("../../lib/api"), "syncDeleteAccount").mockResolvedValue();
+  const signOut = vi.spyOn(await import("../../lib/api"), "syncSignOut");
+  const status = vi
+    .spyOn(await import("../../lib/api"), "syncStatus")
+    .mockResolvedValue({ ...synced, signedIn: false, email: null, enabled: false });
+  useSync.setState({ ...initialSync, status: synced });
+  const dialog = await openDelete();
+  fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "delete" } });
+  await act(async () =>
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: en.settings.deleteAccount.confirm }),
+    ),
+  );
+  expect(del).toHaveBeenCalled();
+  expect(signOut).not.toHaveBeenCalled();
+  expect(useSync.getState().status?.signedIn).toBe(false);
+  expect(useSync.getState().signInNotice).toBeNull();
+  del.mockRestore();
+  status.mockRestore();
+});
+
+test("a failed delete shows the error and keeps the user signed in", async () => {
+  const del = vi
+    .spyOn(await import("../../lib/api"), "syncDeleteAccount")
+    .mockRejectedValue({ code: "sync.network", message: "" });
+  useSync.setState({ ...initialSync, status: synced });
+  const dialog = await openDelete();
+  fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "delete" } });
+  await act(async () =>
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: en.settings.deleteAccount.confirm }),
+    ),
+  );
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent(en.errors.sync.network);
+  expect(useSync.getState().status?.signedIn).toBe(true);
+  del.mockRestore();
+});
+
+test("no delete row when signed out", async () => {
+  useSync.setState({ ...initialSync, status: { ...synced, signedIn: false } });
+  page("profile");
+  await screen.findByText(en.settings.profile.noName);
+  expect(screen.queryByRole("button", { name: en.settings.deleteAccount.button })).toBeNull();
+});

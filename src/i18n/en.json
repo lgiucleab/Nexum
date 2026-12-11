@@ -168,6 +168,17 @@
       "removePhoto": "Remove photo",
       "fromSignIn": "Picture from your sign-in"
     },
+    "deleteAccount": {
+      "button": "Delete account",
+      "body": "Permanently delete your Nexum account and everything the server holds for it.",
+      "title": "Delete your Nexum account?",
+      "goes": "This removes your sign-in, your encrypted synced data, and your paired devices and phones.",
+      "stays": "Everything on this computer and your CLI logins stay.",
+      "irreversible": "This can't be undone.",
+      "hint": "Type delete to confirm.",
+      "confirm": "Delete account",
+      "cancel": "Cancel"
+    },
     "accounts": {
       "setupBody": "Install the CLIs this device is missing and sign each account in."
     },
