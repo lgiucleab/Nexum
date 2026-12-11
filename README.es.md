@@ -25,6 +25,8 @@ Las primeras versiones aún no están firmadas, así que la primera vez hace fal
 - **macOS:** clic derecho sobre Nexum en Aplicaciones, elige **Abrir** y luego **Abrir** otra vez.
 - **Windows:** si SmartScreen dice «Windows protegió su PC», pulsa **Más información** y luego **Ejecutar de todas formas**.
 
+En el primer arranque Nexum te pide iniciar sesión con GitHub o Google; el inicio de sesión termina en tu navegador. Los inicios de sesión de tus CLI de IA se quedan en tu equipo y nunca se sincronizan. Consulta la [política de privacidad](docs/PRIVACY.es.md).
+
 ## Compilar desde el código
 
 Requisitos: [Rust](https://rustup.rs) (stable), [bun](https://bun.sh) y los [requisitos de Tauri 2](https://tauri.app/start/prerequisites/) de tu sistema.

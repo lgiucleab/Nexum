@@ -25,6 +25,8 @@ Early builds are not code-signed yet, so the first open needs one extra step:
 - **macOS:** right-click Nexum in Applications, choose **Open**, then **Open** again.
 - **Windows:** if SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**.
 
+On first launch Nexum asks you to sign in with GitHub or Google; sign-in finishes in your browser. Your AI CLI logins stay on your computer and never sync. See the [privacy policy](docs/PRIVACY.md).
+
 ## Build from source
 
 Requirements: [Rust](https://rustup.rs) (stable), [bun](https://bun.sh), and the [Tauri 2 prerequisites](https://tauri.app/start/prerequisites/) for your OS.
