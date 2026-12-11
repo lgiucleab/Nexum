@@ -120,11 +120,18 @@ test("ultracode in a chat opens prefilled team dialog", async () => {
   expect(setOptions).not.toHaveBeenCalled();
 });
 
-test("ultracode_cancel_sets_max", async () => {
+test("ultracode cancel keeps the chat's effort and leaves a running reply alone", async () => {
+  useApp.setState({
+    sessions: { p1: [session("s1", { effort: "medium", status: "running" })] },
+  });
   toUltracode(await slider("s1"));
   await userEvent.click(await screen.findByRole("button", { name: en.teams.new.cancel }));
   expect(api.teamCreate).not.toHaveBeenCalled();
-  expect(setOptions).toHaveBeenCalledWith("s1", { effort: "max" });
+  expect(setOptions).not.toHaveBeenCalled();
+  expect(screen.queryByText(en.chat.confirmStop.title)).toBeNull();
+  await userEvent.click(modelButton());
+  await userEvent.click(screen.getByRole("menuitem", { name: /Effort/ }));
+  expect(screen.getByRole("slider")).toHaveAttribute("aria-valuetext", "Medium");
 });
 
 test("opencode ultracode cancel returns to standard", async () => {

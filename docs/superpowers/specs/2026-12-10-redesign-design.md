@@ -191,7 +191,7 @@ Ultracode means: that model's highest effort, plus agent-team features.
   - this chat's account for all three roles;
   - automatic hand-over on;
   - 3 review rounds.
-- **Start creates the team.** Cancel puts the slider back on the stop before Ultracode.
+- **Start creates the team.** Cancel puts the slider back on the stop the chat had before the drag and writes nothing (a running reply is never stopped).
 - **Folder that isn't a git repository:** the dialog opens with Start disabled and the existing "teams need git" message, since teams need a worktree.
 
 ### Settings page
@@ -252,7 +252,7 @@ Every dialog and form is restyled with the shadcn components, with no new fields
 - **Vitest:**
   - the model menu (pick by click and by number; the Effort row opens the slider; More models lists accounts by provider, marks this chat, greys Codex and Gemini, and picking one calls `handOff`);
   - the effort stops per CLI and model, and each stop → the CLI value (Claude, OpenCode, and the Codex and Gemini rows);
-  - Ultracode in an ordinary chat opens the pre-filled dialog, and Cancel returns to the stop before it;
+  - Ultracode in an ordinary chat opens the pre-filled dialog, and Cancel returns to the chat's previous stop without writing anything;
   - Ultracode in a team chat toggles auto hand-over;
   - the model display names;
   - the layout dropdown picks a layout; the sidebar collapses with its button and with ⌘B / Ctrl+B, and stays collapsed after a reload;

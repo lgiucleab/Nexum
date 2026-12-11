@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effortStops, effortToCli, levelFromStored, stopBefore } from "./effort";
+import { effortStops, effortToCli, levelFromStored } from "./effort";
 
 describe("effort stops", () => {
   it("claude ultracode sends max", () => {
@@ -39,8 +39,5 @@ describe("effort stops", () => {
       ids: ["low", "medium", "high", "xhigh", "ultracode"],
       recommended: "medium",
     });
-  });
-  it("stop before ultracode", () => {
-    expect(stopBefore(effortStops("claude"))).toBe("max");
   });
 });

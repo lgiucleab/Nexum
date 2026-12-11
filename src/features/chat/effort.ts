@@ -51,8 +51,3 @@ export function levelFromStored(
   const stops = effortStops(client);
   return effort && stops.ids.includes(effort) ? effort : stops.recommended;
 }
-
-/** The stop just before "ultracode". */
-export function stopBefore(stops: EffortStops): string {
-  return stops.ids[stops.ids.indexOf("ultracode") - 1];
-}

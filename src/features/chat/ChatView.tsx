@@ -3,7 +3,7 @@
  * store to the header, transcript and composer, and Ultracode to the team
  * the chat belongs to or to the dialog that turns it into one.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as api from "../../lib/api";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -28,7 +28,6 @@ import { ChatHeader } from "./ChatHeader";
 import { Composer, type Options } from "./Composer";
 import { ChatTranscript } from "./ChatTranscript";
 import { ContinueHere } from "./ContinueHere";
-import { effortStops, effortToCli, stopBefore } from "./effort";
 import { CompareButton, CompareDialog } from "../compare/CompareDialog";
 import { HandedOffNote } from "./HandOff";
 import { switchTargets } from "./switchTargets";
@@ -120,7 +119,6 @@ export function ChatView({ content, compact }: Props) {
   const [comparing, setComparing] = useState(false);
   // Ultracode picked outside a team: the dialog that turns this chat into one.
   const [teaming, setTeaming] = useState(false);
-  const teamMade = useRef(false);
   const draftProject = content.kind === "draft" ? content.projectId : null;
   const refreshGit = state.refreshGit;
   // The worktree choice depends on the project's git state; read it now.
@@ -294,7 +292,6 @@ export function ChatView({ content, compact }: Props) {
           onUltracode={
             session && !team
               ? () => {
-                  teamMade.current = false;
                   void refreshGit({ projectId: session.projectId });
                   setTeaming(true);
                 }
@@ -330,14 +327,9 @@ export function ChatView({ content, compact }: Props) {
           accounts={chatAccounts(accounts)}
           preset={{ accountId: account.id, client, briefFrom: session.id }}
           noRepo={noRepo(state, session.projectId)}
-          onCreate={async (newTeam) => (teamMade.current = await state.createTeam(newTeam))}
-          onClose={() => {
-            setTeaming(false);
-            if (teamMade.current) return;
-            // Not made: the slider settles on the stop before Ultracode.
-            const effort = effortToCli(client, stopBefore(effortStops(client)));
-            if (effort !== null) onOptions({ effort });
-          }}
+          onCreate={state.createTeam}
+          // Not made: nothing was written for the drag, so the slider shows the chat's own effort again.
+          onClose={() => setTeaming(false)}
         />
       )}
       {comparing && projectId && (
