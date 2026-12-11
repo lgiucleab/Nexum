@@ -2,6 +2,7 @@
  * A queued prompt at the end of its chat: when it sends, which device sends
  * it, and Cancel / Send now. Synced, so every device shows the same card.
  */
+import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import { ClockIcon } from "../../components/icons";
 import type { QueueItem } from "../../lib/api";
@@ -44,22 +45,19 @@ export function QueuedCard({ item, account, canSendNow, lost, onCancel, onSendNo
         )}
       </p>
       <div className="mt-2 flex justify-end gap-1.5">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-[7px] border border-input bg-muted px-2.5 py-1 text-[12px] text-foreground"
-        >
+        <Button type="button" onClick={onCancel} variant="outline" size="sm">
           {t("queue.cancel")}
-        </button>
+        </Button>
         {!lost && (
-          <button
+          <Button
             type="button"
             onClick={onSendNow}
             disabled={!canSendNow}
-            className="rounded-[7px] bg-primary px-2.5 py-1 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
+            variant="default"
+            size="sm"
           >
             {t("queue.sendNow")}
-          </button>
+          </Button>
         )}
       </div>
     </div>

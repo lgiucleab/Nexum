@@ -5,6 +5,8 @@
  * needs the Nexum account; signed out, the dialog sends the user to sync's
  * sign-in instead.
  */
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,7 +15,6 @@ import * as api from "../../lib/api";
 import type { ApiError, PhoneStatus } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useSync } from "../../stores/sync";
-import { btnGhost, btnPrimary } from "../sync/ui";
 
 /** The dialog; `onClose` hides it. */
 export function PhoneDialog({ onClose }: { onClose: () => void }) {
@@ -62,42 +63,29 @@ export function PhoneDialog({ onClose }: { onClose: () => void }) {
         {status && !status.signedIn && !status.enabled ? (
           <div className="flex items-center gap-3 border-t border-border pt-3">
             <p className="flex-1 text-muted-foreground">{t("phone.signInBody")}</p>
-            <button
+            <Button
               type="button"
-              className={btnPrimary}
+              variant="default"
               onClick={() => {
                 useSync.getState().setDialogOpen(true);
                 onClose();
               }}
             >
               {t("phone.signIn")}
-            </button>
+            </Button>
           </div>
         ) : status ? (
           <>
             <div className="flex items-center justify-between border-t border-border py-2.5">
               <span>{t("phone.allow")}</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={status.enabled}
+              <Switch
+                checked={status.enabled}
                 aria-label={t("phone.allow")}
                 disabled={busy}
-                onClick={() => void run(status.enabled ? api.phoneDisable : api.phoneEnable)}
-                className={cn(
-                  "relative h-[17px] w-[30px] flex-none rounded-full transition-colors",
-                  status.enabled ? "bg-primary" : "bg-input",
-                )}
-              >
-                <span
-                  className={cn(
-                    "absolute top-[2px] h-[13px] w-[13px] rounded-full transition-[left]",
-                    status.enabled
-                      ? "left-[15px] bg-primary-foreground"
-                      : "left-[2px] bg-muted-foreground",
-                  )}
-                />
-              </button>
+                onCheckedChange={() =>
+                  void run(status.enabled ? api.phoneDisable : api.phoneEnable)
+                }
+              />
             </div>
             {status.enabled && status.qrSvg && (
               <div className="flex items-center gap-4 border-t border-border py-3.5">
@@ -138,9 +126,9 @@ export function PhoneDialog({ onClose }: { onClose: () => void }) {
                 )}
                 <div className="mt-2 flex items-center gap-3">
                   <p className="flex-1 text-[11.5px] text-faint">{t("phone.forgetHint")}</p>
-                  <button
+                  <Button
                     type="button"
-                    className={btnGhost}
+                    variant="ghost"
                     disabled={busy}
                     onClick={() =>
                       void run(async () => {
@@ -150,7 +138,7 @@ export function PhoneDialog({ onClose }: { onClose: () => void }) {
                     }
                   >
                     {t("phone.forget")}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}

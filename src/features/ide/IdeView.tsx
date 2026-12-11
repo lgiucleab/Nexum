@@ -279,6 +279,7 @@ export function IdeView({ session }: { session: Session }) {
                 <button
                   type="button"
                   role="tab"
+                  className="font-mono"
                   aria-selected={x.path === tabs.active}
                   onClick={() => change((t) => openTab(t, x.path, ""))}
                 >

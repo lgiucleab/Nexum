@@ -32,9 +32,11 @@ export function ChangedFiles({
             title={f.path}
             onClick={onOpen && (() => onOpen(f.path))}
           >
-            <span className="truncate">{f.path.slice(cut + 1)}</span>
+            <span className="truncate font-mono">{f.path.slice(cut + 1)}</span>
             {cut > 0 && (
-              <span className="truncate text-[11.5px] text-faint">{f.path.slice(0, cut)}</span>
+              <span className="truncate font-mono text-[11.5px] text-faint">
+                {f.path.slice(0, cut)}
+              </span>
             )}
             <span
               aria-label={t(`changes.status.${f.code}`)}

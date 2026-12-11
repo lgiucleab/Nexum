@@ -3,11 +3,23 @@
  * and automatic hand-over with its round limit. Starting it makes the
  * worktree and the three sessions; nothing is sent yet.
  */
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import type { Account, ClientKind, NewTeam, TeamRole } from "../../lib/api";
-import { btnGhost, btnPrimary } from "../sync/ui";
+
+/** Select item value standing for "default mode" (Radix Select forbids empty values). */
+const DEFAULT_MODE = "__default";
 
 const ROLES: TeamRole[] = ["planner", "builder", "reviewer"];
 
@@ -75,8 +87,6 @@ export function NewTeamDialog({ projectId, accounts, onCreate, onClose }: Props)
     if (made) onClose();
   };
 
-  const field =
-    "rounded-[6px] border border-input bg-background px-2 py-1 text-[12px] text-foreground";
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="w-[520px]">
@@ -90,11 +100,10 @@ export function NewTeamDialog({ projectId, accounts, onCreate, onClose }: Props)
               <span className="mb-1 block text-[12px] text-muted-foreground">
                 {t("teams.new.task")}
               </span>
-              <input
+              <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={t("teams.new.taskPlaceholder")}
-                className="w-full rounded-[7px] border border-input bg-background px-2.5 py-1.5 outline-none focus:border-primary"
               />
             </label>
             <div className="mb-3 overflow-hidden rounded-[9px] border border-border">
@@ -106,33 +115,45 @@ export function NewTeamDialog({ projectId, accounts, onCreate, onClose }: Props)
                     className="grid grid-cols-[82px_1fr_128px] items-center gap-2.5 border-t border-border px-3 py-2 first:border-t-0"
                   >
                     <b className="font-semibold">{role}</b>
-                    <select
-                      aria-label={t("teams.new.account", { role })}
-                      value={p.accountId}
-                      onChange={(e) => pickAccount(p.role, e.target.value)}
-                      className={field}
+                    <Select value={p.accountId} onValueChange={(v) => pickAccount(p.role, v)}>
+                      <SelectTrigger
+                        size="sm"
+                        className="w-full"
+                        aria-label={t("teams.new.account", { role })}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {accounts.map((a) => (
+                          <SelectItem key={a.id} value={a.id}>
+                            {t("teams.new.accountOption", {
+                              client: t(`clients.${a.client}`),
+                              name: a.name,
+                            })}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {/* Radix Select forbids empty item values, so the default mode (null) maps to a sentinel. */}
+                    <Select
+                      value={p.mode ?? DEFAULT_MODE}
+                      onValueChange={(v) => pickMode(p.role, v === DEFAULT_MODE ? null : v)}
                     >
-                      {accounts.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {t("teams.new.accountOption", {
-                            client: t(`clients.${a.client}`),
-                            name: a.name,
-                          })}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      aria-label={t("teams.new.mode", { role })}
-                      value={p.mode ?? ""}
-                      onChange={(e) => pickMode(p.role, e.target.value || null)}
-                      className={field}
-                    >
-                      {modes(client(p.accountId)).map((m) => (
-                        <option key={m ?? ""} value={m ?? ""}>
-                          {t(`chat.options.${m ?? "ask"}`)}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger
+                        size="sm"
+                        className="w-full"
+                        aria-label={t("teams.new.mode", { role })}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {modes(client(p.accountId)).map((m) => (
+                          <SelectItem key={m ?? DEFAULT_MODE} value={m ?? DEFAULT_MODE}>
+                            {t(`chat.options.${m ?? "ask"}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <span className="col-start-2 col-end-4 text-[12px] text-faint">
                       {t(`teams.briefs.${p.role}`)}
                     </span>
@@ -141,16 +162,16 @@ export function NewTeamDialog({ projectId, accounts, onCreate, onClose }: Props)
               })}
             </div>
             <label className="flex items-center gap-2 pb-3 text-muted-foreground">
-              <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
+              <Switch size="sm" checked={auto} onCheckedChange={setAuto} />
               {t("teams.new.auto")}
-              <input
+              <Input
                 type="number"
                 min={1}
                 max={10}
                 aria-label={t("teams.new.roundsLabel")}
                 value={rounds}
                 onChange={(e) => setRounds(Math.min(10, Math.max(1, Number(e.target.value) || 1)))}
-                className="w-12 rounded-[6px] border border-input bg-background px-1.5 py-0.5 text-foreground"
+                className="h-7 w-14 px-1.5"
               />
               {t("teams.new.rounds")}
             </label>
@@ -159,17 +180,17 @@ export function NewTeamDialog({ projectId, accounts, onCreate, onClose }: Props)
         <div className="flex items-center justify-between">
           <span className="text-[12px] text-faint">{t("teams.new.worktree")}</span>
           <div className="flex gap-2">
-            <button type="button" className={btnGhost} onClick={onClose}>
+            <Button type="button" variant="ghost" onClick={onClose}>
               {t("teams.new.cancel")}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={btnPrimary}
+              variant="default"
               disabled={busy || !name.trim() || accounts.length === 0}
               onClick={() => void start()}
             >
               {t("teams.new.start")}
-            </button>
+            </Button>
           </div>
         </div>
       </DialogContent>

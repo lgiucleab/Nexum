@@ -3,6 +3,8 @@
  * chunks on the right with Keep / Unkeep / Undo, and comments on lines that
  * go to the chat as one prompt. Kept means staged in git.
  */
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -73,22 +75,24 @@ export function ReviewScreen() {
           )}
           <AskToResolve merging={st.merging} into={into} />
           <div className="ml-auto flex gap-2">
-            <button
+            <Button
               type="button"
               disabled={busy}
-              className={BTN}
+              variant="outline"
+              size="sm"
               onClick={() => run(() => endMerge(review.target, true))}
             >
               {t("review.abortMerge")}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               disabled={busy || unresolved > 0}
               onClick={() => run(() => endMerge(review.target, false))}
-              className="rounded-[7px] bg-primary px-2.5 py-0.5 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
+              variant="default"
+              size="sm"
             >
               {t("review.finishMerge")}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -103,44 +107,58 @@ export function ReviewScreen() {
         <div className="ml-auto flex gap-2">
           {conflict && (
             <>
-              <button
+              <Button
                 type="button"
                 disabled={busy}
-                className={BTN}
+                variant="outline"
+                size="sm"
                 onClick={() => run(restartConflicts)}
               >
                 {t("review.startOver")}
-              </button>
+              </Button>
               {/* For a file fixed by hand or by a chat, or with example markers in it. */}
-              <button
+              <Button
                 type="button"
                 disabled={busy}
-                className={BTN}
+                variant="outline"
+                size="sm"
                 onClick={() => run(markResolved)}
               >
                 {t("review.markResolved")}
-              </button>
+              </Button>
             </>
           )}
           {review.path && !conflict && (
             <>
-              <button type="button" disabled={busy} className={BTN} onClick={() => setUndo("file")}>
-                {t("review.undoFile")}
-              </button>
-              <button
+              <Button
                 type="button"
-                className={BTN}
+                disabled={busy}
+                variant="outline"
+                size="sm"
+                onClick={() => setUndo("file")}
+              >
+                {t("review.undoFile")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
                 disabled={busy}
                 onClick={() => run(() => reviewWholeFile(false))}
               >
                 {t("review.keepFile")}
-              </button>
+              </Button>
             </>
           )}
-          <button type="button" className={`${BTN} flex items-center gap-1`} onClick={close}>
+          <Button
+            type="button"
+            variant="outline"
+            className="flex items-center gap-1"
+            onClick={close}
+          >
             <XIcon />
             {t("review.close")}
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -158,7 +176,9 @@ export function ReviewScreen() {
                 f.path === review.path && "bg-muted",
               )}
             >
-              <span className="truncate">{f.path.slice(f.path.lastIndexOf("/") + 1)}</span>
+              <span className="truncate font-mono">
+                {f.path.slice(f.path.lastIndexOf("/") + 1)}
+              </span>
               {(f.code === "?" || f.code === "A") && (
                 <span className="text-[11px] text-green">{t("review.new")}</span>
               )}
@@ -277,14 +297,14 @@ function Chunk({ hunk, path, untracked, busy, onKeep, onUndo }: ChunkProps) {
         )}
         <div className="ml-auto flex gap-2">
           {!hunk.kept && (
-            <button type="button" disabled={busy} className={BTN} onClick={onUndo}>
+            <Button type="button" disabled={busy} variant="outline" size="sm" onClick={onUndo}>
               {t("review.undo")}
-            </button>
+            </Button>
           )}
           {(!hunk.kept || !untracked) && (
-            <button type="button" disabled={busy} className={BTN} onClick={onKeep}>
+            <Button type="button" disabled={busy} variant="outline" size="sm" onClick={onKeep}>
               {t(hunk.kept ? "review.unkeep" : "review.keep")}
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -358,7 +378,7 @@ function CommentBox({ path, line, onDone }: { path: string; line: DiffLine; onDo
   };
   return (
     <div className="mx-3 my-1 flex gap-2 font-sans">
-      <textarea
+      <Textarea
         autoFocus
         rows={2}
         value={text}
@@ -371,15 +391,15 @@ function CommentBox({ path, line, onDone }: { path: string; line: DiffLine; onDo
           }
           if (e.key === "Escape") onDone();
         }}
-        className="flex-1 rounded-[7px] border border-input bg-muted px-2 py-1 text-[12.5px]"
+        className="min-h-0 flex-1 text-[12.5px]"
       />
       <div className="flex flex-col gap-1">
-        <button type="button" className={BTN} onClick={add}>
+        <Button type="button" variant="outline" size="sm" onClick={add}>
           {t("review.addComment")}
-        </button>
-        <button type="button" className={BTN} onClick={onDone}>
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={onDone}>
           {t("review.cancel")}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -403,17 +423,13 @@ function CommentsBar() {
         {title === undefined && (
           <span className="text-[11.5px] text-faint">{t("review.sendNeedsChat")}</span>
         )}
-        <button type="button" className={BTN} onClick={discard}>
+        <Button type="button" variant="outline" size="sm" onClick={discard}>
           {t("review.discard")}
-        </button>
+        </Button>
         {title !== undefined && (
-          <button
-            type="button"
-            onClick={() => void send()}
-            className="rounded-[7px] bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground"
-          >
+          <Button type="button" onClick={() => void send()} variant="default" size="sm">
             {t("review.send", { title })}
-          </button>
+          </Button>
         )}
       </div>
     </footer>
@@ -440,9 +456,10 @@ function AskToResolve({ merging, into }: { merging: string; into: string }) {
   const conflicted = (files ?? []).filter((f) => f.code === "U").map((f) => `- ${f.path}`);
   if (conflicted.length === 0) return null;
   return (
-    <button
+    <Button
       type="button"
-      className={BTN}
+      variant="outline"
+      size="sm"
       onClick={() =>
         void send(
           { sessionId: session.id },
@@ -451,6 +468,6 @@ function AskToResolve({ merging, into }: { merging: string; into: string }) {
       }
     >
       {t("review.askResolve", { title: session.title })}
-    </button>
+    </Button>
   );
 }

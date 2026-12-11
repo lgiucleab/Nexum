@@ -22,7 +22,7 @@ export function DropdownMenuContent({
       <M.Content
         sideOffset={sideOffset}
         className={cn(
-          "z-50 min-w-[160px] rounded-lg border border-input bg-muted p-1 shadow-xl",
+          "z-50 min-w-[160px] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-[0_8px_30px_rgba(0,0,0,0.35)]",
           className,
         )}
         {...props}
@@ -37,7 +37,7 @@ export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof 
     <M.Item
       className={cn(
         "flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-[12px] outline-none",
-        "data-[disabled]:opacity-40 data-[highlighted]:bg-input",
+        "data-[disabled]:opacity-40 data-[highlighted]:bg-accent",
         className,
       )}
       {...props}

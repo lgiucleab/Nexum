@@ -4,10 +4,11 @@
  * screen; a request the server changed (commitment mismatch) can only be
  * rejected.
  */
+import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import { useSync } from "../../stores/sync";
-import { btnDanger, btnPrimary, footer, formatCode } from "./ui";
+import { footer, formatCode } from "./ui";
 
 /** The approve dialog for the first pending request, if any. */
 export function ApproveDevice() {
@@ -40,23 +41,23 @@ export function ApproveDevice() {
           <p className="text-muted-foreground">{t("sync.waitingCode")}</p>
         )}
         <div className={footer}>
-          <button
+          <Button
             type="button"
-            className={btnDanger}
+            variant="destructive"
             disabled={busy}
             onClick={() => void reject(request.id)}
           >
             {t("sync.reject")}
-          </button>
+          </Button>
           {request.code && !request.tampered && (
-            <button
+            <Button
               type="button"
-              className={btnPrimary}
+              variant="default"
               disabled={busy}
               onClick={() => void approve(request.id)}
             >
               {t("sync.approve")}
-            </button>
+            </Button>
           )}
         </div>
       </DialogContent>

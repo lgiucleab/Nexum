@@ -2,6 +2,7 @@
  * The trusted devices of the account. Names aren't shown: a device can't
  * encrypt one before it is approved, so others are listed by a short id.
  */
+import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import { useSync } from "../../stores/sync";
 import { DeviceIcon } from "../../components/icons";
@@ -28,14 +29,15 @@ export function Devices() {
             {d.thisDevice ? t("sync.thisDevice") : t("sync.otherDevice", { id: d.id.slice(-6) })}
           </b>
           {!d.thisDevice && (
-            <button
+            <Button
               type="button"
-              className="ml-auto rounded-[8px] px-3 py-1 text-red hover:bg-red/10 disabled:opacity-50"
+              variant="ghost"
+              className="ml-auto text-red hover:bg-red/10 hover:text-red"
               disabled={busy}
               onClick={() => void removeDevice(d.id)}
             >
               {t("sync.remove")}
-            </button>
+            </Button>
           )}
         </div>
       ))}

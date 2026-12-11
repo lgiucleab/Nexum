@@ -110,8 +110,9 @@ test("New team defaults each role's mode, keeps automatic mode off, and submits"
   const start = screen.getByRole("button", { name: en.teams.new.start });
   expect(start).toBeDisabled();
   await userEvent.type(screen.getByLabelText(en.teams.new.task), "Voice input");
-  await userEvent.selectOptions(screen.getByLabelText("Account for Reviewer"), "a2");
-  expect(screen.getByRole("checkbox")).not.toBeChecked();
+  await userEvent.click(screen.getByRole("combobox", { name: "Account for Reviewer" }));
+  await userEvent.click(await screen.findByRole("option", { name: /Zen/ }));
+  expect(screen.getByRole("switch")).not.toBeChecked();
   await userEvent.click(start);
   expect(onCreate).toHaveBeenCalledWith({
     projectId: "p1",

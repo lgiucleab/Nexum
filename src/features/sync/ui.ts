@@ -1,14 +1,4 @@
-/** Shared class names for the sync screens' buttons, inputs and boxes. */
-export const btn =
-  "rounded-[8px] border border-input bg-muted px-3.5 py-1.5 font-medium disabled:opacity-50";
-export const btnPrimary =
-  "rounded-[8px] border border-primary bg-primary px-3.5 py-1.5 font-semibold text-primary-foreground disabled:opacity-50";
-export const btnGhost =
-  "rounded-[8px] px-3.5 py-1.5 font-medium text-muted-foreground hover:text-foreground disabled:opacity-50";
-export const btnDanger =
-  "rounded-[8px] border border-red/35 px-3.5 py-1.5 font-medium text-red disabled:opacity-50";
-export const input =
-  "rounded-[8px] border border-input bg-background px-2.5 py-1.5 font-mono text-foreground outline-none focus:border-primary";
+/** Shared class names for the sync screens' boxes, headings and footers (buttons and inputs are the shadcn ones). */
 export const card = "rounded-[10px] border border-border bg-background px-3.5 py-3";
 export const heading = "text-[15px] font-semibold";
 export const footer =

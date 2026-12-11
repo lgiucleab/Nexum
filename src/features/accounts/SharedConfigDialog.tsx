@@ -3,6 +3,15 @@
  * skills…) to other Claude accounts. Shows how each account compares, warns
  * about hooks that name the source's folder, and backs up what it replaces.
  */
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -87,22 +96,26 @@ export function SharedConfigDialog({ onClose }: { onClose: () => void }) {
         <DialogDescription>{t("shared.body")}</DialogDescription>
         <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
           {t("shared.from")}
-          <select
+          <Select
             value={source}
-            onChange={(e) => {
-              setSource(e.target.value);
+            onValueChange={(v) => {
+              setSource(v);
               // The old table belongs to the old source: no copying from it meanwhile.
               setStatus(null);
               setDone(null);
             }}
-            className="rounded-md border border-input bg-muted px-2 py-1 text-[13px] text-foreground"
           >
-            {claude.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.configDir === null ? `${a.name} · ${t("shared.defaultLogin")}` : a.name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger size="sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {claude.map((a) => (
+                <SelectItem key={a.id} value={a.id}>
+                  {a.configDir === null ? `${a.name} · ${t("shared.defaultLogin")}` : a.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </label>
         {status && status.targets.length === 0 && (
           <p className="text-[12px] text-primary">{t("shared.noTargets")}</p>
@@ -117,12 +130,11 @@ export function SharedConfigDialog({ onClose }: { onClose: () => void }) {
                   return (
                     <th key={x.accountId} className="px-2 py-1.5 text-center font-medium">
                       <label className="inline-flex items-center gap-1.5">
-                        <input
-                          type="checkbox"
+                        <Switch
+                          size="sm"
                           aria-label={a?.name}
                           checked={!offTargets.has(x.accountId)}
-                          onChange={() => toggle(setOffTargets, x.accountId)}
-                          className="accent-primary"
+                          onCheckedChange={() => toggle(setOffTargets, x.accountId)}
                         />
                         <span style={{ color: a?.color }}>{a && accountMark(a)}</span>
                         {a?.name}
@@ -140,13 +152,12 @@ export function SharedConfigDialog({ onClose }: { onClose: () => void }) {
                 >
                   <td className="px-2 py-1.5">
                     <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
+                      <Switch
+                        size="sm"
                         aria-label={item.name}
                         disabled={item.count === null}
                         checked={item.count !== null && !offItems.has(item.name)}
-                        onChange={() => toggle(setOffItems, item.name)}
-                        className="accent-primary"
+                        onCheckedChange={() => toggle(setOffItems, item.name)}
                       />
                       <span className="font-mono">{item.name}</span>
                       <span className="text-faint">
@@ -197,21 +208,18 @@ export function SharedConfigDialog({ onClose }: { onClose: () => void }) {
         <div className="flex items-center gap-2 text-[12px] text-faint">
           {t("shared.backupNote")}
           <div className="ml-auto flex gap-1.5">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-[7px] border border-input bg-muted px-3 py-1 text-foreground"
-            >
+            <Button type="button" onClick={onClose} variant="outline">
               {t(done === null ? "shared.cancel" : "shared.close")}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               disabled={busy || !changes}
               onClick={() => void copy()}
-              className="rounded-[7px] bg-primary px-3 py-1 font-semibold whitespace-nowrap text-primary-foreground disabled:opacity-40"
+              variant="default"
+              className="whitespace-nowrap"
             >
               {t(busy ? "shared.copying" : "shared.copy", { count: targets.length })}
-            </button>
+            </Button>
           </div>
         </div>
       </DialogContent>

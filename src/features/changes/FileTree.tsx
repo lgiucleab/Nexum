@@ -180,7 +180,7 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
           onClick={() => onPick(path)}
           className="flex min-w-0 flex-1 items-center gap-1.5 py-[2px] text-left"
         >
-          <span className="flex-1 truncate">{label}</span>
+          <span className="flex-1 truncate font-mono">{label}</span>
           {codes.get(path) && (
             <span
               className={cn(
@@ -232,7 +232,7 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
                     height={10}
                     className={cn("flex-none text-faint", open.has(n.path) && "rotate-90")}
                   />
-                  <span className="truncate">{n.name}</span>
+                  <span className="truncate font-mono">{n.name}</span>
                 </button>
                 {moreButton(n.path, true)}
               </div>

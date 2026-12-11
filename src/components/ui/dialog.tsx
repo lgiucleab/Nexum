@@ -18,11 +18,11 @@ export function DialogContent({ className, children, ...props }: ComponentProps<
   const { t } = useTranslation();
   return (
     <D.Portal>
-      <D.Overlay className="fixed inset-0 z-40 bg-black/60" />
+      <D.Overlay className="fixed inset-0 z-40 bg-black/60 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
       <D.Content
         className={cn(
           "fixed top-1/2 left-1/2 z-50 w-[420px] max-w-[90vw] -translate-x-1/2 -translate-y-1/2",
-          "rounded-xl border border-input bg-card p-5 shadow-2xl outline-none",
+          "rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-[0_16px_60px_rgba(0,0,0,0.45)] outline-none",
           className,
         )}
         {...props}

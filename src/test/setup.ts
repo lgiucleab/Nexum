@@ -9,3 +9,13 @@ import i18n from "../i18n";
 
 void i18n.changeLanguage("en");
 afterEach(() => cleanup());
+
+// jsdom lacks these browser APIs; Radix (Switch, Select) calls them.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+Element.prototype.hasPointerCapture ??= () => false;
+Element.prototype.releasePointerCapture ??= () => {};
+Element.prototype.scrollIntoView ??= () => {};

@@ -16,7 +16,7 @@ export function Tip({ label, children }: { label: ReactNode; children: ReactNode
       <T.Portal>
         <T.Content
           sideOffset={6}
-          className="z-50 rounded-md border border-input bg-muted px-2 py-1 text-[11.5px] text-foreground shadow-lg"
+          className="z-50 rounded-md border border-border bg-popover px-2 py-1 text-[11.5px] text-popover-foreground shadow-[0_4px_16px_rgba(0,0,0,0.3)]"
         >
           {label}
         </T.Content>

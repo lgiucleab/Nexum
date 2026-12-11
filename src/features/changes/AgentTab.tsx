@@ -26,11 +26,11 @@ function Section(p: { title: string; children: React.ReactNode; last?: boolean }
 }
 
 /** A label and its value on one line. */
-function Row(p: { label: string; value: React.ReactNode }) {
+function Row(p: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
     <div className="flex justify-between gap-3 py-px text-[12.5px]">
       <span className="text-muted-foreground">{p.label}</span>
-      <span className="truncate">{p.value}</span>
+      <span className={cn("truncate", p.mono && "font-mono")}>{p.value}</span>
     </div>
   );
 }
@@ -98,7 +98,7 @@ export function AgentTab() {
           value={session.effort ? option(session.effort) : t("agent.default")}
         />
         <Row label={t("chat.options.mode")} value={option(session.permissionMode ?? "ask")} />
-        <Row label={t("agent.branch")} value={session.branch ?? gitBranch ?? "—"} />
+        <Row label={t("agent.branch")} value={session.branch ?? gitBranch ?? "—"} mono />
       </Section>
       <Section title={t("agent.context")}>
         {used != null && last?.type === "turn_end" && last.context_tokens && last.context_window ? (

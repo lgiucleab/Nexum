@@ -19,6 +19,11 @@
   --color-input: rgba(255, 255, 255, 0.1);
   --color-ring: #8654fb;
   --color-faint: #62666d;
+  /* shadcn hover surfaces: resolve to the muted / input tokens, so the light theme follows. */
+  --color-secondary: var(--color-muted);
+  --color-secondary-foreground: var(--color-foreground);
+  --color-accent: var(--color-input);
+  --color-accent-foreground: var(--color-foreground);
   /* Primary is the violet accent: primary actions, active toggles, "needs you", running, focus rings. */
   --color-primary: #8654fb;
   --color-primary-soft: rgba(134, 84, 251, 0.12);
@@ -45,6 +50,13 @@
 
 :root {
   color-scheme: dark;
+}
+
+/* shadcn base rule: a bare `border` uses the border token, not currentColor. */
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
 }
 
 /* The light theme (picked in Settings; dark stays the default). */

@@ -3,6 +3,9 @@
  * adding, and no account of that provider uses it yet) whether to use the
  * CLI's existing default login.
  */
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -92,12 +95,11 @@ export function AccountDialog({ open, editing, client: preset, onOpenChange, onA
           )}
           <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
             {t("accounts.name")}
-            <input
+            <Input
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t("accounts.namePlaceholder")}
-              className="rounded-md border border-input bg-background px-2 py-1.5 text-[13px] text-foreground outline-none focus:border-primary"
             />
           </label>
           <div className="flex flex-col gap-1 text-[12px] text-muted-foreground">
@@ -149,11 +151,11 @@ export function AccountDialog({ open, editing, client: preset, onOpenChange, onA
           )}
           {!editing && defaultFree && (
             <label className="flex items-start gap-2 text-[12px]">
-              <input
-                type="checkbox"
+              <Switch
+                size="sm"
+                className="mt-0.5"
                 checked={useDefault}
-                onChange={(e) => setUseDefault(e.target.checked)}
-                className="mt-0.5 accent-primary"
+                onCheckedChange={setUseDefault}
               />
               <span>
                 {t("accounts.useDefault")}
@@ -163,13 +165,15 @@ export function AccountDialog({ open, editing, client: preset, onOpenChange, onA
               </span>
             </label>
           )}
-          <button
+          <Button
             type="submit"
             disabled={!name.trim()}
-            className="self-end rounded-[7px] bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
+            variant="default"
+            size="sm"
+            className="self-end"
           >
             {t(editing ? "accounts.save" : "accounts.create")}
-          </button>
+          </Button>
         </form>
       </DialogContent>
     </Dialog>

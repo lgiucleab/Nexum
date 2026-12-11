@@ -2,10 +2,12 @@
  * The one-time recovery key screen after first setup. Sync starts only once
  * the user types the key's last group back, which shows they saved it.
  */
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSync } from "../../stores/sync";
-import { btnGhost, btnPrimary, footer, heading, input } from "./ui";
+import { footer, heading } from "./ui";
 
 /** Shows `recoveryKey` from the store and confirms the last group. */
 export function SetupRecovery() {
@@ -31,22 +33,22 @@ export function SetupRecovery() {
         <span className="text-primary">{last}</span>
       </div>
       <div className="flex items-center gap-2.5">
-        <button
+        <Button
           type="button"
-          className={btnGhost}
+          variant="ghost"
           onClick={() => {
             void navigator.clipboard?.writeText(key);
             setCopied(true);
           }}
         >
           {t(copied ? "sync.copied" : "sync.copy")}
-        </button>
+        </Button>
         <span className="text-[12px] text-faint">{t("sync.recoveryHint")}</span>
       </div>
       <label className="flex flex-col gap-1.5">
         <span>{t("sync.typeLast")}</span>
-        <input
-          className={`${input} w-32 uppercase`}
+        <Input
+          className="w-32 font-mono uppercase"
           value={typed}
           autoComplete="off"
           spellCheck={false}
@@ -62,14 +64,14 @@ export function SetupRecovery() {
         </p>
       )}
       <div className={footer}>
-        <button
+        <Button
           type="button"
-          className={btnPrimary}
+          variant="default"
           disabled={busy || typed.trim().length === 0}
           onClick={() => void confirm()}
         >
           {t("sync.confirm")}
-        </button>
+        </Button>
       </div>
     </div>
   );

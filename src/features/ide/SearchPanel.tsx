@@ -72,7 +72,7 @@ export function SearchPanel({ target, onPick }: Props) {
           groups.map(([path, lines]) => (
             <div key={path} className="mb-1">
               <p className="flex justify-between gap-2 px-3 py-0.5" title={path}>
-                <span className="truncate font-medium">{path}</span>
+                <span className="truncate font-mono font-medium">{path}</span>
                 <span className="text-[11px] text-faint">{lines.length}</span>
               </p>
               {lines.map((m) => (

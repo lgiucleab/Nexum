@@ -4,6 +4,8 @@
  * out, the one-time recovery key, the merge list, first setup or join, and
  * finally the synced view with devices and "Delete synced data".
  */
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
@@ -14,7 +16,7 @@ import { Devices } from "./Devices";
 import { JoinOrRecover } from "./JoinOrRecover";
 import { MergeScreen } from "./MergeScreen";
 import { SetupRecovery } from "./SetupRecovery";
-import { btn, btnDanger, btnGhost, btnPrimary, card, footer, heading, input } from "./ui";
+import { card, footer, heading } from "./ui";
 
 /** The dialog around `SyncSettings`. */
 export function SyncDialog() {
@@ -47,9 +49,9 @@ export function SyncSettings() {
         <h3 className={heading}>{t("sync.title")}</h3>
         <p className="text-muted-foreground">{t("sync.notAllowed")}</p>
         <div className={footer}>
-          <button type="button" className={btnGhost} onClick={() => void s.signOut()}>
+          <Button type="button" variant="ghost" onClick={() => void s.signOut()}>
             {t("sync.signOut")}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -80,9 +82,9 @@ function SignedOut() {
         {busy ? t("sync.signingIn") : t("sync.browserNote")}
       </p>
       <div className={footer}>
-        <button type="button" className={btnPrimary} disabled={busy} onClick={() => void signIn()}>
+        <Button type="button" variant="default" disabled={busy} onClick={() => void signIn()}>
           {t("sync.signIn")}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -99,12 +101,12 @@ function SetupFirst() {
       <h3 className={heading}>{t("sync.setupTitle")}</h3>
       <p className="text-muted-foreground">{t("sync.setupBody")}</p>
       <div className={footer}>
-        <button type="button" className={btnGhost} onClick={() => void signOut()}>
+        <Button type="button" variant="ghost" onClick={() => void signOut()}>
           {t("sync.signOut")}
-        </button>
-        <button type="button" className={btnPrimary} disabled={busy} onClick={() => void setup()}>
+        </Button>
+        <Button type="button" variant="default" disabled={busy} onClick={() => void setup()}>
           {t("sync.setupButton")}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -125,25 +127,25 @@ function Synced() {
         <p className="text-muted-foreground">{t("sync.wipeBody")}</p>
         <label className="flex flex-col gap-1.5">
           <span>{t("sync.wipeType", { word })}</span>
-          <input
-            className={`${input} w-40`}
+          <Input
+            className="w-40 font-mono"
             value={typed}
             autoComplete="off"
             onChange={(e) => setTyped(e.target.value)}
           />
         </label>
         <div className={footer}>
-          <button type="button" className={btnGhost} onClick={() => setWiping(false)}>
+          <Button type="button" variant="ghost" onClick={() => setWiping(false)}>
             {t("sync.cancel")}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className={btnDanger}
+            variant="destructive"
             disabled={s.busy || typed.trim() !== word}
             onClick={() => void s.wipe().then(() => setWiping(false))}
           >
             {t("sync.wipeButton")}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -165,9 +167,9 @@ function Synced() {
               : t("sync.notSyncedYet")}
           </p>
         </div>
-        <button type="button" className={`${btnGhost} ml-auto`} onClick={() => void s.signOut()}>
+        <Button type="button" variant="ghost" className="ml-auto" onClick={() => void s.signOut()}>
           {t("sync.signOut")}
-        </button>
+        </Button>
       </div>
       {s.progress && (
         <div className={card}>
@@ -188,23 +190,24 @@ function Synced() {
       {s.clockSkew && <p className="text-[12px] text-primary">{t("sync.clockSkew")}</p>}
       <Devices />
       <p className="text-[12px] text-faint">{t("sync.removeNote")}</p>
-      <button
+      <Button
         type="button"
-        className={`${btnGhost} self-start`}
+        variant="ghost"
+        className="self-start"
         onClick={() => {
           s.setDialogOpen(false);
           useSetup.getState().show();
         }}
       >
         {t("setup.openFromSettings")}
-      </button>
+      </Button>
       <div className={`${footer} justify-between`}>
-        <button type="button" className={btnDanger} onClick={() => setWiping(true)}>
+        <Button type="button" variant="destructive" onClick={() => setWiping(true)}>
           {t("sync.deleteData")}
-        </button>
-        <button type="button" className={btn} onClick={() => s.setDialogOpen(false)}>
+        </Button>
+        <Button type="button" variant="outline" onClick={() => s.setDialogOpen(false)}>
           {t("sync.done")}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -223,18 +226,18 @@ function Stopped() {
       </p>
       {wiped && <p className="text-[12px] text-faint">{t("sync.startAgainNote")}</p>}
       <div className={footer}>
-        <button type="button" className={btnGhost} onClick={() => void s.signOut()}>
+        <Button type="button" variant="ghost" onClick={() => void s.signOut()}>
           {t("sync.signOut")}
-        </button>
+        </Button>
         {wiped && (
-          <button
+          <Button
             type="button"
-            className={btnPrimary}
+            variant="default"
             disabled={s.busy}
             onClick={() => void s.startAgain()}
           >
             {t("sync.startAgain")}
-          </button>
+          </Button>
         )}
       </div>
     </div>
