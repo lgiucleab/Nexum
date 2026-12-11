@@ -645,7 +645,11 @@ mod tests {
         let page = tokio::spawn(hit(addr, "/callback?error=access_denied"));
         let (_, answer) = rx.await.unwrap();
         answer.send(false).unwrap();
-        assert!(page.await.unwrap().contains("didn't go through"));
+        let page = page.await.unwrap();
+        assert!(page.contains("didn't go through"));
+        // The cross draws itself like the check (inside the motion-ok block).
+        let motion = page.split("no-preference").nth(1).unwrap();
+        assert!(motion.contains(".ic.bad svg"), "cross has the draw rule");
     }
 
     #[tokio::test]
