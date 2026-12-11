@@ -39,6 +39,6 @@ test("account ring shows a green dot when signed in and a faint one when unknown
 
 test("account ring shows the account's icon instead of its initial", () => {
   render(<AccountRing account={{ ...account, icon: "★" }} status="unknown" fiveHourPct={0} />);
-  expect(screen.getByRole("button")).toHaveTextContent("★");
-  expect(screen.getByRole("button")).not.toHaveTextContent("W");
+  expect(screen.getByTestId("account-mark")).toHaveTextContent("★");
+  expect(screen.getByTestId("account-mark")).not.toHaveTextContent("W");
 });
