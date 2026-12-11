@@ -260,7 +260,10 @@ export function Composer(p: ComposerProps) {
   const model = opencode ? offered(p.options.model, p.cliOptions?.models) : p.options.model;
   // OpenCode takes no effort, but its slider still has Ultracode.
   const stops = effortStops(client);
-  const level = liveEffort ?? levelFromStored(client, p.options.effort, p.team?.auto ?? false);
+  const savedLevel = levelFromStored(client, p.options.effort, p.team?.auto ?? false);
+  // The pill follows the drag; the slider gets only the saved level, or it would see the
+  // dragged level as already committed and never report the release.
+  const level = liveEffort ?? savedLevel;
 
   return (
     <div
@@ -421,7 +424,7 @@ export function Composer(p: ComposerProps) {
             model={model}
             onModel={(m) => p.onOptions({ model: m })}
             stops={stops}
-            effort={level}
+            effort={savedLevel}
             onEffortInput={setLiveEffort}
             onEffortCommit={(id) => {
               setLiveEffort(null);

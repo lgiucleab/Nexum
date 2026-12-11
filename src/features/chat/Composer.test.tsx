@@ -325,3 +325,36 @@ test("attachments can be sent without text", async () => {
   await userEvent.type(screen.getByRole("textbox"), "{Enter}");
   expect(p.onSend).toHaveBeenCalledWith("", [{ path: "/staged/shot.png" }]);
 });
+
+/** Drags the open effort slider from the middle to `fraction` of its width and releases it. */
+function dragSlider(fraction: number) {
+  const slider = screen.getByRole("slider");
+  slider.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 200, height: 20, right: 200, bottom: 20, x: 0, y: 0 }) as DOMRect;
+  slider.setPointerCapture = () => {};
+  slider.hasPointerCapture = () => false;
+  slider.releasePointerCapture = () => {};
+  const at = { pointerId: 1, button: 0, clientY: 10 };
+  fireEvent.pointerDown(slider, { ...at, clientX: 100, buttons: 1 });
+  fireEvent.pointerMove(slider, { ...at, clientX: 200 * fraction, buttons: 1 });
+  fireEvent.pointerUp(slider, { ...at, clientX: 200 * fraction, buttons: 0 });
+}
+
+test("dragging the effort slider to a level saves it on release", async () => {
+  const p = props({ options: { model: null, effort: "high", permissionMode: null } });
+  render(<Composer {...p} />);
+  await userEvent.click(screen.getByRole("button", { name: /High/ }));
+  await userEvent.click(screen.getByRole("menuitem", { name: /Effort/ }));
+  dragSlider(0);
+  expect(p.onOptions).toHaveBeenCalledWith({ effort: "low" });
+});
+
+test("dragging the effort slider to Ultracode asks to make a team", async () => {
+  const onUltracode = vi.fn();
+  const p = props({ options: { model: null, effort: "high", permissionMode: null }, onUltracode });
+  render(<Composer {...p} />);
+  await userEvent.click(screen.getByRole("button", { name: /High/ }));
+  await userEvent.click(screen.getByRole("menuitem", { name: /Effort/ }));
+  dragSlider(1);
+  expect(onUltracode).toHaveBeenCalled();
+});
