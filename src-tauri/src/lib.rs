@@ -159,6 +159,7 @@ pub fn run() {
             sync::commands::sync_devices,
             sync::commands::sync_remove_device,
             sync::commands::sync_wipe,
+            sync::commands::sync_delete_account,
             sync::commands::sync_start_again,
             sync::commands::sync_merge_candidates,
             sync::commands::sync_merge,

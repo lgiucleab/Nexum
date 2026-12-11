@@ -3,6 +3,7 @@
 //! turns engine reports into `sync://*` events, and a supervisor task that
 //! runs the engine on signals (start, window focus, live pings, the slow poll).
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -15,17 +16,21 @@ use super::auth::{
     AppAuth, AuthStatus, Provider, REDIRECT_PORTS, ResultTexts, await_callback, clear_if_closed,
     listen_once, pkce, random_state, sign_in_url,
 };
-use super::devices::{DeviceInfo, Devices, JoinState, Pending};
+use super::devices::{DeviceInfo, Devices, JoinState, Pending, bind_account};
 use super::engine::{Engine, KeyHandle, Signal, SyncSink, Warning};
 use super::merge::{self, MergePair};
 use super::realtime::realtime;
 use super::transport::{CloudflareTransport, SyncConfig, SyncTransport, TokenSource};
 use crate::commands::{ApiError, AppState};
+use crate::relay::client::PhoneControl;
 use crate::storage::Db;
 
 /// Everything sync needs at runtime. Built when the database opens; the
 /// engine starts in `start` once the app handle exists.
 pub struct SyncParts {
+    db: Arc<Db>,
+    /// Nexum's data folder (the synced profile picture lives there).
+    data_dir: PathBuf,
     pub auth: Arc<AppAuth>,
     pub devices: Arc<Devices>,
     transport: Arc<dyn SyncTransport>,
@@ -40,16 +45,29 @@ pub struct SyncParts {
 impl SyncParts {
     /// The sync parts for `db`, or `None` when this build has no sync config.
     /// Unusable stored keys never stop the app: sync then shows as not set up.
-    pub fn new(db: Arc<Db>) -> Option<Self> {
+    pub fn new(db: Arc<Db>, data_dir: PathBuf) -> Option<Self> {
         let cfg = SyncConfig::embedded().ok()?;
         let auth = Arc::new(AppAuth::new(cfg, db.clone()).ok()?);
         let transport: Arc<dyn SyncTransport> =
             Arc::new(CloudflareTransport::new(auth.config(), Box::new(auth.clone())).ok()?);
+        Some(Self::build(db, data_dir, auth, transport))
+    }
+
+    /// The sync parts from an account and a transport (`new`, and tests that
+    /// bring their own server).
+    pub fn build(
+        db: Arc<Db>,
+        data_dir: PathBuf,
+        auth: Arc<AppAuth>,
+        transport: Arc<dyn SyncTransport>,
+    ) -> Self {
         let keys = KeyHandle::default();
-        let devices = Arc::new(Devices::new(db, transport.clone(), keys.clone()));
+        let devices = Arc::new(Devices::new(db.clone(), transport.clone(), keys.clone()));
         let _ = devices.load();
         let (signals, receiver) = mpsc::channel(8);
-        Some(Self {
+        Self {
+            db,
+            data_dir,
             auth,
             devices,
             transport,
@@ -57,7 +75,7 @@ impl SyncParts {
             signals,
             receiver: Mutex::new(Some(receiver)),
             sign_in_cancel: Mutex::new(None),
-        })
+        }
     }
 
     /// Asks the engine to sync now (dropped if a sync is already queued).
@@ -125,19 +143,33 @@ pub fn start(app: &AppHandle) {
         }
     });
     parts.signal(Signal::Start);
+    let app = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
             match engine.run(&mut rx).await {
                 Ok(()) => return,
-                // Wiped or removed (already reported): wait until the user
-                // starts again, recovers or rejoins.
-                Err(_) => loop {
-                    match rx.recv().await {
-                        None => return,
-                        Some(Signal::Start) => break,
-                        Some(_) => {}
+                // Wiped or removed (already reported), or the account was
+                // deleted (forgotten here, then reported): wait until the
+                // user starts again, recovers, rejoins or signs in.
+                Err(e) => {
+                    if matches!(e, SyncError::AccountDeleted) {
+                        let state = app.state::<AppState>();
+                        if let Ok(ready) = &state.0
+                            && let Some(p) = &ready.sync
+                            && let Err(err) = forget_account_locally(p).await
+                        {
+                            eprintln!("forgetting the deleted account failed: {err}");
+                        }
+                        TauriSink(app.clone()).error(&e);
                     }
-                },
+                    loop {
+                        match rx.recv().await {
+                            None => return,
+                            Some(Signal::Start) => break,
+                            Some(_) => {}
+                        }
+                    }
+                }
             }
         }
     });
@@ -170,6 +202,41 @@ fn parts<'a>(state: &'a State<'_, AppState>) -> Result<&'a SyncParts, ApiError> 
 /// The device flows.
 fn devices(state: &State<'_, AppState>) -> Result<Arc<Devices>, ApiError> {
     Ok(parts(state)?.devices.clone())
+}
+
+/// Forgets the Nexum account on this computer: the sync keys, queue and
+/// cursor, the account binding, the tokens and the synced profile picture.
+/// Projects, sessions and other local data stay. Used after the account was
+/// deleted, here or from another computer.
+pub async fn forget_account_locally(p: &SyncParts) -> Result<(), SyncError> {
+    // Keys before the binding: a binding that outlives its keys would let
+    // them pass the next sign-in's account check.
+    p.devices.forget()?;
+    p.db.with(|c| c.execute("DELETE FROM sync_state WHERE key = 'account'", []))?;
+    p.auth.sign_out().await?;
+    crate::profile::clear_synced(&p.data_dir);
+    Ok(())
+}
+
+/// Deletes the Nexum account on the server, then forgets it here. A server
+/// error changes nothing locally.
+pub async fn delete_account(p: &SyncParts) -> Result<(), SyncError> {
+    match p.transport.account_delete().await {
+        // Already deleted (from another computer): finish the local part.
+        Ok(()) | Err(SyncError::AccountDeleted) => forget_account_locally(p).await,
+        Err(e) => Err(e),
+    }
+}
+
+/// Passes `r` on; when the server says the account was deleted, forgets it
+/// here first, so the frontend's next status read shows signed out.
+async fn checked<T>(p: &SyncParts, r: Result<T, SyncError>) -> Result<T, ApiError> {
+    if matches!(r, Err(SyncError::AccountDeleted))
+        && let Err(e) = forget_account_locally(p).await
+    {
+        eprintln!("forgetting the deleted account failed: {e}");
+    }
+    Ok(r?)
 }
 
 /// Signs in through the system browser and waits for the redirect (up to
@@ -227,10 +294,17 @@ pub async fn sync_sign_in(
     };
     let _ = answer.send(exchanged.is_ok());
     exchanged?;
-    // Best effort: a picture that can't be fetched never fails sign-in.
-    if let Ok(Some(id)) = auth.identity().await
-        && let Some(url) = id.picture
+    let p = parts(&state)?;
+    let id = auth.identity().await?;
+    // Keys set up under another account must never encrypt into this one.
+    // Tokens without an account id (older servers) skip the check.
+    if let Some(sub) = id.as_ref().and_then(|i| i.sub.as_deref())
+        && bind_account(&p.db, sub)?
     {
+        p.devices.forget()?;
+    }
+    // Best effort: a picture that can't be fetched never fails sign-in.
+    if let Some(url) = id.and_then(|i| i.picture) {
         match crate::profile::fetch_picture(&url).await {
             Ok(bytes) => {
                 let _ = crate::profile::store_synced(&state.ready()?.data_dir, &bytes);
@@ -268,6 +342,19 @@ pub async fn sync_sign_out(state: State<'_, AppState>) -> Result<(), ApiError> {
     Ok(())
 }
 
+/// Deletes the Nexum account (server data and sign-in), then forgets it on
+/// this computer. Phone control is turned off first, while the token still
+/// works, so the relay forgets this device's channel (best effort).
+#[tauri::command]
+pub async fn sync_delete_account(
+    state: State<'_, AppState>,
+    control: State<'_, PhoneControl>,
+) -> Result<(), ApiError> {
+    let p = parts(&state)?;
+    let _ = crate::relay::commands::phone_disable(state.clone(), control).await;
+    Ok(delete_account(p).await?)
+}
+
 /// Whether sync is configured, signed in and set up here.
 #[tauri::command]
 pub async fn sync_status(state: State<'_, AppState>) -> Result<SyncStatus, ApiError> {
@@ -283,10 +370,28 @@ pub async fn sync_status(state: State<'_, AppState>) -> Result<SyncStatus, ApiEr
             account_has_data: None,
         });
     };
+    match status_of(p).await {
+        // Forgotten here, so the second read is signed out (no server call).
+        Err(SyncError::AccountDeleted) => {
+            forget_account_locally(p).await?;
+            Ok(status_of(p).await?)
+        }
+        r => Ok(r?),
+    }
+}
+
+/// The status of a configured build. Whether the account has data is best
+/// effort: offline or a server failure leaves it `None`, so the app starts
+/// without the server; a refusal (signed out, account deleted) is an error.
+pub async fn status_of(p: &SyncParts) -> Result<SyncStatus, SyncError> {
     let auth = p.auth.status().await?;
     let device_ready = p.keys.read().unwrap_or_else(|e| e.into_inner()).is_some();
     let account_has_data = if auth.enabled && !device_ready {
-        Some(p.transport.trust_get().await?.is_some())
+        match p.transport.trust_get().await {
+            Ok(list) => Some(list.is_some()),
+            Err(SyncError::Network(_) | SyncError::Server(_)) => None,
+            Err(e) => return Err(e),
+        }
     } else {
         None
     };
@@ -303,15 +408,17 @@ async fn then_sync<T>(
     state: &State<'_, AppState>,
     f: impl std::future::Future<Output = Result<T, SyncError>>,
 ) -> Result<T, ApiError> {
-    let v = f.await?;
-    parts(state)?.signal(Signal::Start);
+    let p = parts(state)?;
+    let v = checked(p, f.await).await?;
+    p.signal(Signal::Start);
     Ok(v)
 }
 
 /// First device: returns the recovery key text, shown once.
 #[tauri::command]
 pub async fn sync_setup(state: State<'_, AppState>) -> Result<String, ApiError> {
-    Ok(devices(&state)?.setup().await?)
+    let p = parts(&state)?;
+    checked(p, p.devices.setup().await).await
 }
 
 /// The user typed the recovery key's last group back; sync starts.
@@ -328,13 +435,15 @@ pub async fn sync_setup_confirm(
 /// Posts this device as waiting to join.
 #[tauri::command]
 pub async fn sync_join_request(state: State<'_, AppState>) -> Result<(), ApiError> {
-    Ok(devices(&state)?.join_request().await?)
+    let p = parts(&state)?;
+    checked(p, p.devices.join_request().await).await
 }
 
 /// Where the join stands, with the code once an existing device answered.
 #[tauri::command]
 pub async fn sync_join_poll(state: State<'_, AppState>) -> Result<JoinState, ApiError> {
-    Ok(devices(&state)?.join_poll().await?)
+    let p = parts(&state)?;
+    checked(p, p.devices.join_poll().await).await
 }
 
 /// Completes an approved join (the user confirmed the codes matched).
@@ -347,19 +456,22 @@ pub async fn sync_join_finish(state: State<'_, AppState>) -> Result<(), ApiError
 /// Devices waiting for this device's approval.
 #[tauri::command]
 pub async fn sync_pending(state: State<'_, AppState>) -> Result<Vec<Pending>, ApiError> {
-    Ok(devices(&state)?.pending().await?)
+    let p = parts(&state)?;
+    checked(p, p.devices.pending().await).await
 }
 
 /// Approves a waiting device after the user compared the codes.
 #[tauri::command]
 pub async fn sync_approve(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
-    Ok(devices(&state)?.approve(id).await?)
+    let p = parts(&state)?;
+    checked(p, p.devices.approve(id).await).await
 }
 
 /// Rejects a waiting device.
 #[tauri::command]
 pub async fn sync_reject(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
-    Ok(devices(&state)?.reject(id).await?)
+    let p = parts(&state)?;
+    checked(p, p.devices.reject(id).await).await
 }
 
 /// Joins with the recovery key.
@@ -388,7 +500,7 @@ pub async fn queue_claim(state: State<'_, AppState>, id: Uuid) -> Result<bool, A
         .map(|k| k.device_id);
     let on = ready.db.with(super::outbox::is_enabled)?;
     match me {
-        Some(me) if on => Ok(p.transport.queue_claim(id, me).await?),
+        Some(me) if on => checked(p, p.transport.queue_claim(id, me).await).await,
         _ => Ok(local()?),
     }
 }
@@ -396,7 +508,8 @@ pub async fn queue_claim(state: State<'_, AppState>, id: Uuid) -> Result<bool, A
 /// The trusted devices.
 #[tauri::command]
 pub async fn sync_devices(state: State<'_, AppState>) -> Result<Vec<DeviceInfo>, ApiError> {
-    Ok(devices(&state)?.list().await?)
+    let p = parts(&state)?;
+    checked(p, p.devices.list().await).await
 }
 
 /// Removes a device and rotates the sync key.
@@ -409,7 +522,8 @@ pub async fn sync_remove_device(state: State<'_, AppState>, id: Uuid) -> Result<
 /// Deletes all synced data on the server. Local data stays.
 #[tauri::command]
 pub async fn sync_wipe(state: State<'_, AppState>) -> Result<(), ApiError> {
-    Ok(devices(&state)?.wipe().await?)
+    let p = parts(&state)?;
+    checked(p, p.devices.wipe().await).await
 }
 
 /// After a wipe elsewhere: sets up again; returns the new recovery key text.

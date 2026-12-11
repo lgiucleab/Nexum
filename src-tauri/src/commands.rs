@@ -162,6 +162,7 @@ pub const ERROR_CODES: &[&str] = &[
     "sync.server",
     "sync.sign_in_failed",
     "sync.cancelled",
+    "sync.account_deleted",
     "sync.wrong_recovery_key",
     "sync.code_mismatch",
     "command.bad_icon",
@@ -204,7 +205,7 @@ impl AppState {
         let _ = std::fs::remove_dir_all(data_dir.join("attachments").join("staging"));
         let db = Arc::new(open_or_create(&data_dir.join("nexum.db"), &OsKeyStore)?);
         let sessions = SessionService::new(db.clone(), Arc::new(adapter_for));
-        let sync = SyncParts::new(db.clone());
+        let sync = SyncParts::new(db.clone(), data_dir.clone());
         Ok(Ready {
             db,
             data_dir,

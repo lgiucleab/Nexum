@@ -353,10 +353,14 @@ pub struct Tokens {
     pub picture: Option<String>,
     /// Userinfo was read with the `profile` scope (false for tokens stored by older versions).
     pub profile_known: bool,
+    /// The account id (userinfo `sub`); `None` for tokens stored by older versions.
+    pub sub: Option<String>,
 }
 
 /// The signed-in user's profile fields.
 pub struct Identity {
+    /// The account id; `None` for tokens stored by older versions.
+    pub sub: Option<String>,
     pub name: Option<String>,
     pub email: Option<String>,
     pub picture: Option<String>,
@@ -369,7 +373,7 @@ impl Tokens {
         json!({
             "access": self.access, "refresh": self.refresh, "expires_at": self.expires_at,
             "email": self.email, "name": self.name, "picture": self.picture,
-            "profile": self.profile_known,
+            "profile": self.profile_known, "sub": self.sub,
         })
         .to_string()
         .into_bytes()
@@ -387,6 +391,7 @@ impl Tokens {
             picture: v["picture"].as_str().map(String::from),
             // Absent in stores written before the profile scope existed.
             profile_known: v["profile"].as_bool().unwrap_or(false),
+            sub: v["sub"].as_str().map(String::from),
         })
     }
 }
@@ -473,6 +478,7 @@ impl AppAuth {
     /// The signed-in user's name, email and picture URL; `None` when signed out.
     pub async fn identity(&self) -> Result<Option<Identity>, SyncError> {
         Ok(self.load().await?.map(|t| Identity {
+            sub: t.sub,
             name: t.name,
             email: t.email,
             picture: t.picture,
@@ -573,6 +579,7 @@ impl AppAuth {
                 name: None,
                 picture: None,
                 profile_known: false,
+                sub: None,
             }));
         }
         let info: Value = self
@@ -598,6 +605,7 @@ impl AppAuth {
             name: info["name"].as_str().map(String::from),
             picture: info["picture"].as_str().map(String::from),
             profile_known: true,
+            sub: info["sub"].as_str().map(String::from),
         }))
     }
 }
@@ -618,11 +626,12 @@ impl TokenSource for AppAuth {
         };
         let client_id = self.cfg.client_id.clone();
         let resource = self.cfg.resource();
-        let (email, name, picture, profile_known) = (
+        let (email, name, picture, profile_known, sub) = (
             t.email.clone(),
             t.name.clone(),
             t.picture.clone(),
             t.profile_known,
+            t.sub.clone(),
         );
         // No userinfo here: the server has already rotated the refresh token,
         // so nothing may stand between its answer and saving the new tokens.
@@ -648,6 +657,7 @@ impl TokenSource for AppAuth {
         fresh.name = name;
         fresh.picture = picture;
         fresh.profile_known = profile_known;
+        fresh.sub = sub;
         self.save(&fresh)?;
         let access = fresh.access.clone();
         *cache = Some(fresh);
@@ -664,7 +674,7 @@ mod tests {
         let t =
             Tokens::from_bytes(br#"{"access":"a","refresh":null,"expires_at":5,"email":"e@x"}"#)
                 .unwrap();
-        assert!(t.name.is_none() && t.picture.is_none() && !t.profile_known);
+        assert!(t.name.is_none() && t.picture.is_none() && !t.profile_known && t.sub.is_none());
         // A re-save (the hourly refresh) must not make an old store look current.
         let again = Tokens::from_bytes(&t.to_bytes()).unwrap();
         assert!(!again.profile_known);

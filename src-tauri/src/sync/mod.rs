@@ -74,6 +74,10 @@ pub enum SyncError {
     /// the code was refused.
     #[error("sign-in failed: {0}")]
     SignInFailed(String),
+    /// The Nexum account was deleted (here or from another computer): the
+    /// server refuses every call with 401 `account deleted`.
+    #[error("the Nexum account was deleted")]
+    AccountDeleted,
     /// The user cancelled the sign-in from the app.
     #[error("sign-in was cancelled")]
     Cancelled,
@@ -98,6 +102,7 @@ impl SyncError {
             Self::NotConfigured => "sync.disabled",
             Self::SignInFailed(_) => "sync.sign_in_failed",
             Self::Cancelled => "sync.cancelled",
+            Self::AccountDeleted => "sync.account_deleted",
             Self::WrongRecoveryKey => "sync.wrong_recovery_key",
             Self::CodeMismatch => "sync.code_mismatch",
             Self::Invalid(_) | Self::Missing(_) | Self::Server(_) | Self::Conflict(_) => {

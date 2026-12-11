@@ -14,7 +14,8 @@ use nexum_lib::sync::auth::{
     AppAuth, Provider as SignInProvider, ResultTexts, await_callback, clear_if_closed, listen_once,
     pkce, sign_in_url,
 };
-use nexum_lib::sync::transport::{SyncConfig, TokenSource};
+use nexum_lib::sync::commands::{SyncParts, status_of};
+use nexum_lib::sync::transport::{CloudflareTransport, SyncConfig, TokenSource};
 use nexum_lib::sync::{secret_get, secret_put};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -80,7 +81,9 @@ async fn fake_provider(state: Arc<Mutex<Provider>>) -> String {
                                    "expires_in": 3600, "token_type": "bearer"})
                         }
                         ("/api/auth/oauth2/userinfo", _) if c.userinfo_fails => json!("fail"),
-                        ("/api/auth/oauth2/userinfo", _) => json!({"email": "user@example.com"}),
+                        ("/api/auth/oauth2/userinfo", _) => {
+                            json!({"email": "user@example.com", "sub": "user-1"})
+                        }
                         ("/api/auth/oauth2/revoke", _) if c.revoke_fails => json!("fail"),
                         ("/api/auth/oauth2/revoke", _) => {
                             c.revoked
@@ -318,6 +321,12 @@ async fn refresh_does_not_depend_on_userinfo_and_keeps_the_email() {
         again.status().await.unwrap().email.as_deref(),
         Some("user@example.com")
     );
+    let id = again.identity().await.unwrap().unwrap();
+    assert_eq!(
+        id.sub.as_deref(),
+        Some("user-1"),
+        "the account id survives a refresh"
+    );
 }
 
 #[tokio::test]
@@ -463,4 +472,27 @@ fn finished_sign_in_clears_only_its_own_cancel() {
     let mut slot = Some(c_tx);
     clear_if_closed(&mut slot);
     assert!(slot.is_none());
+}
+
+/// Offline (the sync server can't be reached), a signed-in device that isn't
+/// set up still gets its status, with "has data" unknown.
+#[tokio::test]
+async fn status_without_server_is_local() {
+    let closed = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        format!("http://{}", l.local_addr().unwrap())
+    };
+    let (d, db) = db();
+    let tokens = json!({"access": "a", "refresh": null, "expires_at": i64::MAX / 2,
+                        "email": "user@example.com", "sub": "user-1"});
+    secret_put(&db, "session_tokens", tokens.to_string().as_bytes()).unwrap();
+    let auth = Arc::new(AppAuth::new(config(&closed), db.clone()).unwrap());
+    let transport =
+        Arc::new(CloudflareTransport::new(auth.config(), Box::new(auth.clone())).unwrap());
+    let parts = SyncParts::build(db, d.path().to_path_buf(), auth, transport);
+
+    let s = status_of(&parts).await.unwrap();
+    assert!(s.auth.signed_in);
+    assert!(!s.device_ready);
+    assert_eq!(s.account_has_data, None);
 }

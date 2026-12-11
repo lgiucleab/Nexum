@@ -36,6 +36,8 @@ struct UserData {
     recovery: Option<DevicePublic>,
     /// Queued prompt → the device that claimed it.
     claims: HashMap<Uuid, Uuid>,
+    /// The account was deleted: the tombstone refuses every call but `account_delete`.
+    deleted: bool,
 }
 
 /// Everything the server stores.
@@ -120,7 +122,11 @@ impl FakeUser {
         *self.server.calls.lock().unwrap().entry(method).or_default() += 1;
         let mut store = self.server.store.lock().unwrap();
         let Store { users, seq } = &mut *store;
-        f(users.entry(self.user.clone()).or_default(), seq)
+        let u = users.entry(self.user.clone()).or_default();
+        if u.deleted && method != "account_delete" {
+            return Err(SyncError::AccountDeleted);
+        }
+        f(u, seq)
     }
 }
 
@@ -406,6 +412,18 @@ impl SyncTransport for FakeUser {
     async fn queue_claim(&self, item: Uuid, device: Uuid) -> Result<bool, SyncError> {
         self.with("queue_claim", |u, _| {
             Ok(*u.claims.entry(item).or_insert(device) == device)
+        })
+    }
+
+    /// Same rules as the Worker's `account_delete`: every row goes, the
+    /// tombstone stays; idempotent.
+    async fn account_delete(&self) -> Result<(), SyncError> {
+        self.with("account_delete", |u, _| {
+            *u = UserData {
+                deleted: true,
+                ..UserData::default()
+            };
+            Ok(())
         })
     }
 }

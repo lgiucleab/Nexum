@@ -61,6 +61,7 @@
       "removed": "This device was removed from sync.",
       "server": "The sync server couldn't do that. Try again later.",
       "cancelled": "Sign-in was cancelled.",
+      "account_deleted": "Your Nexum account was deleted.",
       "sign_in_failed": "Sign-in didn't finish. Try again.",
       "wrong_recovery_key": "That isn't this account's recovery key. Check it and try again.",
       "code_mismatch": "The codes don't match. Don't approve this device."

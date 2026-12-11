@@ -61,6 +61,7 @@
       "removed": "Este dispositivo se quitó de la sincronización.",
       "server": "El servidor de sincronización no pudo hacerlo. Inténtalo más tarde.",
       "cancelled": "Se canceló el inicio de sesión.",
+      "account_deleted": "Tu cuenta de Nexum fue eliminada.",
       "sign_in_failed": "El inicio de sesión no terminó. Inténtalo de nuevo.",
       "wrong_recovery_key": "Esa no es la clave de recuperación de esta cuenta. Revísala e inténtalo de nuevo.",
       "code_mismatch": "Los códigos no coinciden. No apruebes este dispositivo."

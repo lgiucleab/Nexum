@@ -45,6 +45,7 @@ export const ERROR_CODES = [
   "sync.server",
   "sync.sign_in_failed",
   "sync.cancelled",
+  "sync.account_deleted",
   "sync.wrong_recovery_key",
   "sync.code_mismatch",
   "command.bad_icon",

@@ -788,7 +788,8 @@ impl Devices {
     }
 
     /// Drops the local keys, the queue and the sync cursor; capture stops.
-    fn forget(&self) -> Result<(), SyncError> {
+    /// Public for the account checks in `commands` and their tests.
+    pub fn forget(&self) -> Result<(), SyncError> {
         self.db.tx(|c| {
             for name in KEY_ROWS {
                 c.execute("DELETE FROM sync_secrets WHERE name = ?1", [name])?;
@@ -804,4 +805,26 @@ impl Devices {
         *lock(&self.pending_recovery) = None;
         Ok(())
     }
+}
+
+/// Ties this device's sync keys to Nexum account `sub` (`sync_state` key
+/// `account`). Returns `true` when another account was stored: the caller
+/// must then `forget` the keys, so they never encrypt into the new account.
+/// The first bind only stores `sub`.
+pub fn bind_account(db: &Db, sub: &str) -> Result<bool, SyncError> {
+    Ok(db.tx(|c| {
+        use rusqlite::OptionalExtension;
+        let old: Option<String> = c
+            .query_row(
+                "SELECT value FROM sync_state WHERE key = 'account'",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?;
+        c.execute(
+            "INSERT OR REPLACE INTO sync_state (key, value) VALUES ('account', ?1)",
+            [sub],
+        )?;
+        Ok(old.is_some_and(|o| o != sub))
+    })?)
 }

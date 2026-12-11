@@ -427,3 +427,25 @@ async fn fake_counts_calls_clock_and_bytes() {
     let raw = s.stored_bytes();
     assert!(raw.windows(12).any(|w| w == b"opaque-bytes"));
 }
+
+/// Fake only (a live run would delete the test account): a deleted account
+/// keeps a tombstone that refuses every call, deleting again is fine, and
+/// other users are untouched.
+#[tokio::test]
+async fn fake_account_delete_leaves_a_tombstone() {
+    let s = FakeServer::new();
+    let (a, b) = (s.user("user_a"), s.user("user_b"));
+    fresh(&a).await;
+    fresh(&b).await;
+    a.account_delete().await.unwrap();
+    assert!(matches!(
+        a.trust_get().await,
+        Err(SyncError::AccountDeleted)
+    ));
+    assert!(matches!(
+        push(&a, &[]).await,
+        Err(SyncError::AccountDeleted)
+    ));
+    a.account_delete().await.unwrap();
+    assert!(b.state().await.is_ok());
+}
