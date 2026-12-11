@@ -988,5 +988,21 @@
       "standard": "Standard",
       "ultracode": "Ultracode"
     }
+  },
+  "signin": {
+    "headline": "Every agent, one place",
+    "tagline": "Your AI coding CLIs, side by side, on every computer",
+    "github": "Continue with GitHub",
+    "google": "Continue with Google",
+    "legal": "Sign-in finishes in your browser. By continuing you accept Nexum's <privacy>Privacy Policy</privacy>.",
+    "footer": "Your Claude Code, Codex, Gemini and OpenCode logins stay on this computer and never sync.",
+    "waitTitle": "Finish signing in in your browser",
+    "waitBody": "We opened a page for {{provider}}. Come back here when it says you're done.",
+    "waiting": "Waiting for your browser",
+    "cancel": "Cancel",
+    "providers": {
+      "github": "GitHub",
+      "google": "Google"
+    }
   }
 }

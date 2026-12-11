@@ -691,6 +691,8 @@ export type SyncStatus = {
   deviceReady: boolean;
   /** Not set up here: whether the account already syncs elsewhere. */
   accountHasData: boolean | null;
+  /** The sync server's base URL (its `/privacy` is linked); null when not configured. */
+  syncUrl: string | null;
 };
 /** The joining device's progress (`sync::devices::JoinState`). */
 export type JoinState = {
@@ -710,12 +712,18 @@ export type MergePair = {
 };
 
 export const syncStatus = () => call<SyncStatus>("sync_status");
-export const syncSignIn = (texts: {
+/** Signs in in the browser; `provider` goes straight to GitHub or Google. */
+export const syncSignIn = (args: {
+  provider?: "github" | "google";
   approvedText: string;
   closeText: string;
   refusedText: string;
   retryText: string;
-}) => call<SyncStatus>("sync_sign_in", texts);
+}) => call<SyncStatus>("sync_sign_in", args);
+/** Aborts the sign-in waiting for the browser; it then fails with `sync.cancelled`. */
+export const syncSignInCancel = () => call<void>("sync_sign_in_cancel");
+/** Deletes the Nexum account on the server, then forgets it here. */
+export const syncDeleteAccount = () => call<void>("sync_delete_account");
 export const syncSignOut = () => call<void>("sync_sign_out");
 export const syncSetup = () => call<string>("sync_setup");
 export const syncSetupConfirm = (lastGroup: string) =>

@@ -39,6 +39,7 @@ const synced = {
   enabled: true,
   deviceReady: true,
   accountHasData: null,
+  syncUrl: "https://sync.example.dev",
 };
 
 const base: Profile = {

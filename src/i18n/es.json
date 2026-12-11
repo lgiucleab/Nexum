@@ -988,5 +988,21 @@
       "standard": "Estándar",
       "ultracode": "Ultracode"
     }
+  },
+  "signin": {
+    "headline": "Todos tus agentes, en un solo lugar",
+    "tagline": "Tus CLI de IA para programar, lado a lado, en cada ordenador",
+    "github": "Continuar con GitHub",
+    "google": "Continuar con Google",
+    "legal": "El inicio de sesión termina en tu navegador. Al continuar aceptas la <privacy>Política de privacidad</privacy> de Nexum.",
+    "footer": "Tus inicios de sesión de Claude Code, Codex, Gemini y OpenCode se quedan en este ordenador y nunca se sincronizan.",
+    "waitTitle": "Termina de iniciar sesión en tu navegador",
+    "waitBody": "Abrimos una página de {{provider}}. Vuelve aquí cuando diga que terminaste.",
+    "waiting": "Esperando a tu navegador",
+    "cancel": "Cancelar",
+    "providers": {
+      "github": "GitHub",
+      "google": "Google"
+    }
   }
 }

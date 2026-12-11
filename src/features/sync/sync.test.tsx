@@ -16,6 +16,7 @@ const synced: SyncStatus = {
   enabled: true,
   deviceReady: true,
   accountHasData: null,
+  syncUrl: "https://sync.example.dev",
 };
 
 beforeEach(() => {
