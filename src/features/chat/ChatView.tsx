@@ -276,7 +276,7 @@ export function ChatView({ content, compact }: Props) {
           }
           cliOptions={account ? state.cliOptions[account.id] : undefined}
           reportedModel={reportedModel}
-          targets={switchTargets(accounts, state.status, account?.id ?? "")}
+          targets={switchTargets(accounts, state.status, account?.id ?? "", state.usage)}
           // A saved chat is handed off (not mid-reply: the summary would miss its end);
           // a draft just changes its account.
           onSwitch={

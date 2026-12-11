@@ -336,6 +336,7 @@
     "switchTitle": "Cambiar de cuenta o proveedor",
     "thisChat": "Este chat",
     "chatSoon": "Chat muy pronto",
+    "switchUsed": "{{pct}} % usado",
     "switchHint": "Al elegir una, este chat se traspasa: su CLI escribe un resumen y empieza un chat nuevo allí.",
     "switchRow": "{{provider}} · {{name}}"
   },

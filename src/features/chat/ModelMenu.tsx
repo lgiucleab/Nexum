@@ -187,7 +187,7 @@ function SwitchPane(p: {
             <div className="px-2 pt-1.5 pb-0.5 text-[11px] text-faint">
               {t(`clients.${client}`)}
             </div>
-            {list.map(({ account, state }) => {
+            {list.map(({ account, state, pct }) => {
               const usable = state === "ok" && !!p.onSwitch;
               return (
                 <button
@@ -206,6 +206,16 @@ function SwitchPane(p: {
                     <ClientBadge client={client} size={11} />
                   </span>
                   {t("chat.switchRow", { provider: t(`clients.${client}`), name: account.name })}
+                  {state === "ok" && pct != null && (
+                    <small
+                      className={cn(
+                        "ml-auto font-mono text-[11px]",
+                        pct >= 90 ? "text-warn-text" : "text-faint",
+                      )}
+                    >
+                      {t("chat.switchUsed", { pct: Math.round(pct) })}
+                    </small>
+                  )}
                   {(state === "current" || state === "soon") && (
                     <small className="ml-auto text-[11px] text-faint">
                       {t(state === "current" ? "chat.thisChat" : "chat.chatSoon")}

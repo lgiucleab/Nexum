@@ -336,6 +336,7 @@
     "switchTitle": "Switch account or provider",
     "thisChat": "This chat",
     "chatSoon": "Chat coming soon",
+    "switchUsed": "{{pct}}% used",
     "switchHint": "Picking one hands this chat off: its CLI writes a summary and a new chat starts there.",
     "switchRow": "{{provider}} · {{name}}"
   },

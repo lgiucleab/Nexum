@@ -131,3 +131,23 @@ test("the panes open above the menu on a narrow window", async () => {
   expect(screen.getByText("Switch account or provider").parentElement).toHaveClass("bottom-full");
   act(() => void (window.innerWidth = 1024));
 });
+
+test("available accounts show their 5-hour usage, highlighted from 90 %", async () => {
+  const snap = (pct: number) => ({
+    ts: 1,
+    status: null,
+    costUsd: null,
+    usage: { five_hour_pct: pct } as never,
+  });
+  const targets = switchTargets(accounts, { cw: signedIn, cp: signedIn, ow: "unknown" }, "cw", {
+    cp: snap(93.4),
+    ow: snap(40),
+  });
+  render(<ModelMenu {...props({ targets })} />);
+  await userEvent.click(screen.getByRole("button", { name: "Model" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: /More models/ }));
+  const high = screen.getByText("93% used");
+  expect(screen.getByRole("menuitem", { name: /Claude · Personal/ })).toContainElement(high);
+  expect(high).toHaveClass("text-warn-text");
+  expect(screen.getByText("40% used")).not.toHaveClass("text-warn-text");
+});
