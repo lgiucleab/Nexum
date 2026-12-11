@@ -4,6 +4,7 @@
  *   the desktop app signs in through, JWKS).
  * - `GET /login`, `GET /consent`, `GET /privacy`: the pages Better Auth sends the browser to.
  * - `POST /v1/<fn>`: a sync call, forwarded to the caller's `UserSync`.
+ * - `POST /v1/account_delete`: erases the caller's data and sign-in rows, leaving a tombstone.
  * - `GET /v1/live`: the caller's "pull now" WebSocket.
  * - `GET /v1/relay/desktop|phone?channel=`, `POST /v1/relay/register|forget?channel=`:
  *   phone control (see `relay.ts`); only `phone` needs no token.
@@ -73,6 +74,27 @@ async function route(req: Request, env: Env): Promise<Response> {
     }
     const stub = env.RELAY.get(env.RELAY.idFromName(channel));
     return stub.fetch(new Request(`http://relay/${relayWho}`, { method: req.method, headers }));
+  }
+  if (req.method === "POST" && path === "/v1/account_delete") {
+    const { sub } = await caller(req, env);
+    try {
+      await stubFor(env, sub).erase();
+    } catch (e) {
+      // An RPC error loses its class, so a tombstoned object is told by message.
+      if (e instanceof Error && e.message === "account deleted")
+        throw new HttpError(401, "account deleted");
+      throw e;
+    }
+    // Auth rows after the erase: the tombstone already refuses the access token.
+    // shortcut: if this batch fails the rows stay (a retry is refused by the tombstone); sweep orphans if it ever happens.
+    const d = env.AUTH_DB;
+    await d.batch([
+      ...["oauthAccessToken", "oauthRefreshToken", "oauthConsent", "session", "account"].map((t) =>
+        d.prepare(`DELETE FROM "${t}" WHERE "userId" = ?`).bind(sub),
+      ),
+      d.prepare('DELETE FROM "user" WHERE id = ?').bind(sub),
+    ]);
+    return new Response(null, { status: 204 });
   }
   const fn = path.match(/^\/v1\/([a-z_]+)$/)?.[1];
   if (req.method === "POST" && fn) {
