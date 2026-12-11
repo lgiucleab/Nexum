@@ -497,6 +497,8 @@ async fn status_without_server_is_local() {
     assert!(s.auth.signed_in);
     assert!(!s.device_ready);
     assert_eq!(s.account_has_data, None);
+    // The sign-in screen links to the server's privacy page.
+    assert_eq!(s.sync_url.as_deref(), Some(closed.as_str()));
 }
 
 /// The account check runs with the new account id before the new tokens are

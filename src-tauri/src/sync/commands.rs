@@ -188,6 +188,9 @@ pub struct SyncStatus {
     /// Signed in and not set up here: whether the account already syncs
     /// elsewhere (join or recover) or not (set up as the first device).
     pub account_has_data: Option<bool>,
+    /// The sync server's base URL (the sign-in screen links to its
+    /// `/privacy`); `None` when sync isn't configured.
+    pub sync_url: Option<String>,
 }
 
 /// The sync parts, or `sync.disabled` when this build has no sync config.
@@ -378,6 +381,7 @@ pub async fn sync_status(state: State<'_, AppState>) -> Result<SyncStatus, ApiEr
             },
             device_ready: false,
             account_has_data: None,
+            sync_url: None,
         });
     };
     match status_of(p).await {
@@ -410,6 +414,7 @@ pub async fn status_of(p: &SyncParts) -> Result<SyncStatus, SyncError> {
         auth,
         device_ready,
         account_has_data,
+        sync_url: Some(p.auth.config().base().to_string()),
     })
 }
 
