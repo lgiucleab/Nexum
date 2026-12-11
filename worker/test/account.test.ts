@@ -96,8 +96,17 @@ describe("account_delete", () => {
       headers: { Upgrade: "websocket", authorization: `Bearer ${tok}` },
     });
     expect(live.status).toBe(401);
-    // A second delete with the stale token is refused too, not 204.
-    expect((await v1("account_delete", {}, tok)).status).toBe(401);
+  });
+
+  it("account_delete can be retried", async () => {
+    await seedUser("del-5");
+    const tok = await token({ sub: "del-5" });
+    expect((await v1("account_delete", {}, tok)).status).toBe(204);
+    // Rows that survived a failed first batch: the retry must finish the job.
+    await seedUser("del-5");
+    expect((await v1("account_delete", {}, tok)).status).toBe(204);
+    expect(await rows("del-5")).toBe(0);
+    expect((await push(tok)).status).toBe(401);
   });
 
   it("leaves other users alone", async () => {

@@ -77,16 +77,8 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
   if (req.method === "POST" && path === "/v1/account_delete") {
     const { sub } = await caller(req, env);
-    try {
-      await stubFor(env, sub).erase();
-    } catch (e) {
-      // An RPC error loses its class, so a tombstoned object is told by message.
-      if (e instanceof Error && e.message === "account deleted")
-        throw new HttpError(401, "account deleted");
-      throw e;
-    }
+    await stubFor(env, sub).erase();
     // Auth rows after the erase: the tombstone already refuses the access token.
-    // shortcut: if this batch fails the rows stay (a retry is refused by the tombstone); sweep orphans if it ever happens.
     const d = env.AUTH_DB;
     await d.batch([
       ...["oauthAccessToken", "oauthRefreshToken", "oauthConsent", "session", "account"].map((t) =>

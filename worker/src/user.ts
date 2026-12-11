@@ -177,10 +177,10 @@ export class UserSync extends DurableObject<Env> {
   /**
    * Deletes everything this user stored, leaves a tombstone and closes live
    * sockets with 4401, so tokens that are still valid get 401 (not 410, which
-   * means "wiped"). A second erase is refused like any other request.
+   * means "wiped"). Idempotent: erasing again keeps the tombstone, so a retry
+   * after a failed auth-row cleanup can finish the deletion.
    */
   async erase(): Promise<void> {
-    this.refuseIfDeleted();
     this.ctx.storage.transactionSync(() => {
       for (const t of [
         "records",
@@ -192,7 +192,8 @@ export class UserSync extends DurableObject<Env> {
         "state",
       ])
         this.sql.exec(`DELETE FROM ${t}`);
-      this.sql.exec("INSERT INTO tombstone (deleted_at) VALUES (?)", Date.now());
+      if (!this.deleted())
+        this.sql.exec("INSERT INTO tombstone (deleted_at) VALUES (?)", Date.now());
     });
     for (const ws of this.ctx.getWebSockets()) {
       try {
