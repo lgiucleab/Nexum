@@ -252,7 +252,6 @@ export function Sidebar() {
           query={query}
           search={messagesSearch}
           projectName={(id) => projects.find((p) => p.id === id)?.name ?? ""}
-          colorOf={(id) => accounts.find((a) => a.id === id)?.color ?? "#64646c"}
           onOpen={(id, seq) => void openAt(id, seq)}
         />
       </div>

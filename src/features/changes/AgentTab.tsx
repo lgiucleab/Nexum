@@ -85,7 +85,7 @@ export function AgentTab() {
       <Section title={t("agent.session")}>
         {account && (
           <div className="mb-1 flex items-center gap-2 text-[13px] font-medium">
-            <ClientBadge client={account.client} color={account.color} size={16} />
+            <ClientBadge client={account.client} size={16} />
             {account.name}
           </div>
         )}

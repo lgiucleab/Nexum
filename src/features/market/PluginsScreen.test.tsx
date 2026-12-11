@@ -58,7 +58,7 @@ test("cards render description as text", () => {
   const evil = "<img src=x onerror=alert(1)>";
   show({ items: [item("p1", { description: evil })], total: 1 });
   expect(screen.getByText(evil)).toBeInTheDocument();
-  expect(document.querySelector("img")).toBeNull();
+  expect(document.querySelector("img[src=x]")).toBeNull();
 });
 
 test("hooks flag shown only for items with hooks", () => {

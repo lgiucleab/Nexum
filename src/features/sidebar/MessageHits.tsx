@@ -18,13 +18,12 @@ export type MessageHitsProps = {
   query: string;
   search: (query: string) => Promise<SearchHit[]>;
   projectName: (projectId: string) => string;
-  colorOf: (accountId: string) => string;
   /** Opens the session at the matching message. */
   onOpen: (sessionId: string, seq: number) => void;
 };
 
 /** The "In messages" results for the sidebar's search text. */
-export function MessageHits({ query, search, projectName, colorOf, onOpen }: MessageHitsProps) {
+export function MessageHits({ query, search, projectName, onOpen }: MessageHitsProps) {
   const { t } = useTranslation();
   const q = query.trim();
   // Results remember their query, so stale ones (and "show all") never apply to new text.
@@ -62,7 +61,7 @@ export function MessageHits({ query, search, projectName, colorOf, onOpen }: Mes
           onClick={() => onOpen(h.sessionId, h.seq)}
           className="flex w-full gap-2 rounded-md px-1.5 py-1.5 text-left hover:bg-muted"
         >
-          <ClientBadge client={h.client} color={colorOf(h.accountId)} size={16} />
+          <ClientBadge client={h.client} size={16} />
           <span className="min-w-0 flex-1">
             <span className="block truncate">
               {h.title}

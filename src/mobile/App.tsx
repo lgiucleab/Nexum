@@ -15,8 +15,6 @@ import type { PermissionDecision } from "../lib/api";
 import { cn } from "../lib/cn";
 import type { Connector, DeskMsg, Link, LinkState, SessionRow } from "./link";
 
-/** Badge color for a session whose account has none. */
-const NO_COLOR = "#64646c";
 /** How long an error toast stays. */
 const TOAST_MS = 5000;
 
@@ -203,7 +201,7 @@ function SessionList({
               onClick={() => onOpen(s.id)}
               className="flex w-full items-start gap-2.5 px-4 py-2.5 text-left active:bg-muted"
             >
-              <ClientBadge client={s.client} color={s.color ?? NO_COLOR} size={26} />
+              <ClientBadge client={s.client} size={26} />
               <span className="min-w-0 flex-1">
                 <span className="flex justify-between gap-2 text-[14px]">
                   <span className="truncate">{s.title}</span>

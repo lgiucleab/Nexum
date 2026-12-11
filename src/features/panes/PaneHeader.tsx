@@ -19,7 +19,6 @@ type Props = { index: number; content: NonNullable<PaneContent>; session?: Sessi
 export function PaneHeader({ index, content, session }: Props) {
   const { t } = useTranslation();
   const clearPane = useApp((s) => s.clearPane);
-  const color = useApp((s) => s.accounts.find((a) => a.id === session?.accountId)?.color);
   const command = useApp((s) =>
     content.kind === "command"
       ? Object.values(s.commands)
@@ -56,7 +55,7 @@ export function PaneHeader({ index, content, session }: Props) {
         <GripIcon width="12" height="12" />
       </span>
       {session ? (
-        <ClientBadge client={session.client} color={color ?? "#64646c"} size={16} />
+        <ClientBadge client={session.client} size={16} />
       ) : content.kind !== "draft" ? (
         <span className={cn("h-[7px] w-[7px] rounded-full", running ? "bg-green" : "bg-input")} />
       ) : null}

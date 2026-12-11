@@ -41,15 +41,7 @@ type Props = {
 };
 
 /** The Teams heading and the team rows. */
-export function TeamsSection({
-  teams,
-  sessions,
-  accounts,
-  needs,
-  onNew,
-  onOpenTeam,
-  onOpenAgent,
-}: Props) {
+export function TeamsSection({ teams, sessions, needs, onNew, onOpenTeam, onOpenAgent }: Props) {
   const { t } = useTranslation();
   return (
     <>
@@ -102,7 +94,6 @@ export function TeamsSection({
             </button>
             {team.agents.map((a, i) => {
               const session = sessions.find((s) => s.id === a.sessionId);
-              const account = accounts.find((x) => x.id === session?.accountId);
               const state = states[i];
               return (
                 <button
@@ -111,13 +102,7 @@ export function TeamsSection({
                   onClick={() => onOpenAgent(a.sessionId)}
                   className="flex w-full items-center gap-2 py-0.5 pr-4 pl-7 text-left text-muted-foreground hover:text-foreground"
                 >
-                  {session && (
-                    <ClientBadge
-                      client={session.client}
-                      color={account?.color ?? "#888"}
-                      size={16}
-                    />
-                  )}
+                  {session && <ClientBadge client={session.client} size={16} />}
                   <span className="flex-1 truncate text-foreground">
                     {t(`teams.roles.${a.role}`)}
                   </span>

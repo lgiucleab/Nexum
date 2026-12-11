@@ -24,7 +24,7 @@ type Props = {
 export function ChatHeader({ client, title, account, branch, viewSwitch, actions }: Props) {
   return (
     <header className="flex h-[46px] flex-none items-center gap-2.5 border-b border-border px-3.5 whitespace-nowrap">
-      <ClientBadge client={client} color={account?.color ?? "#64646c"} />
+      <ClientBadge client={client} />
       <b className="truncate font-semibold">{title}</b>
       {account && (
         <span className="flex items-center gap-1.5 rounded-md border border-input px-2 py-px font-mono text-[11.5px] text-muted-foreground">

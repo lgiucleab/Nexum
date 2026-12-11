@@ -1,7 +1,7 @@
 /**
  * An account in the rail: a ring filled to its five-hour usage in the
  * account's color, its icon (or initial) in the middle, a sign-in status dot, and a
- * small badge with its CLI's letter.
+ * small round badge with its CLI's logo.
  */
 import type { ComponentProps } from "react";
 import { ClientBadge } from "../../components/ClientBadge";
@@ -38,8 +38,11 @@ export function AccountRing({ account, status, fiveHourPct, className, ...rest }
       <span className="grid h-7 w-7 place-items-center rounded-full bg-muted text-[10px] font-bold">
         {accountMark(account)}
       </span>
-      <span className="absolute -top-0.5 -left-0.5" data-testid="client-badge">
-        <ClientBadge client={account.client} color={account.color} size={13} />
+      <span
+        className="absolute -top-0.5 -left-0.5 grid place-items-center rounded-full bg-background p-px"
+        data-testid="client-badge"
+      >
+        <ClientBadge client={account.client} size={13} />
       </span>
       <span
         data-testid="status-dot"

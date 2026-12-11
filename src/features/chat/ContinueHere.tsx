@@ -37,7 +37,7 @@ export function ContinueHere({ session }: { session: Session }) {
           <div className="flex items-center gap-2.5">
             <label className="flex items-center gap-2">
               <span className="text-[12px] text-faint">{t("chat.remote.account")}</span>
-              {account && <ClientBadge client={account.client} color={account.color} />}
+              {account && <ClientBadge client={account.client} />}
               <select
                 className="rounded-lg border border-input bg-muted px-2 py-1"
                 value={account?.id}

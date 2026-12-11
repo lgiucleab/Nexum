@@ -15,6 +15,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Keep Rust compiler errors visible in the terminal.
   clearScreen: false,
+  // Logos stay real files (not data: URLs) so <img src> names them.
+  build: { assetsInlineLimit: (file) => (file.endsWith(".svg") ? false : undefined) },
   server: {
     // Tauri's devUrl points at this port; fail instead of silently moving.
     port: 1420,

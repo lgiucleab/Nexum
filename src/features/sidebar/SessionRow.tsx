@@ -53,7 +53,7 @@ export function SessionRow({
         active ? "border-input bg-muted" : "hover:bg-muted/60",
       )}
     >
-      <ClientBadge client={session.client} color={color} />
+      <ClientBadge client={session.client} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center justify-between gap-2">
           <span className="truncate">
