@@ -116,6 +116,19 @@ describe("sign-in", () => {
     expect(loc.searchParams.get("sig")).toBeTruthy();
   });
 
+  it("authorize keeps the provider hint for the login page", async () => {
+    const r = await SELF.fetch(
+      authorize("http://127.0.0.1:53690/callback") + "&provider=github&prompt=login",
+      {
+        redirect: "manual",
+      },
+    );
+    expect(r.status).toBe(302);
+    const loc = new URL(r.headers.get("location")!, BASE);
+    expect(loc.pathname).toBe("/login");
+    expect(loc.searchParams.get("provider")).toBe("github");
+  });
+
   it("the app's client row allows every scope the desktop app asks for", async () => {
     const row = await env.AUTH_DB.prepare('SELECT "scopes" FROM "oauthClient" WHERE "clientId" = ?')
       .bind(env.NEXUM_CLIENT_ID)

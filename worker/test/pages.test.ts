@@ -62,4 +62,20 @@ describe("privacy policy", () => {
     const page = await (await SELF.fetch(`${env.BASE_URL}/login?sig=x`)).text();
     expect(page).toContain('href="/privacy"');
   });
+
+  it("login page auto-starts a known provider", async () => {
+    const page = await html(loginPage("en"));
+    expect(page).toContain('id="opening"');
+    expect(page).toContain('role="status"');
+    expect(page).toContain("Opening GitHub…");
+    expect(page).toContain('get("provider")');
+    expect(await html(loginPage("es"))).toContain("Abriendo Google…");
+  });
+
+  it("login page ignores an unknown provider", async () => {
+    const page = await html(loginPage("en"));
+    // The script only accepts the literal allow-list, and #opening starts hidden.
+    expect(page).toContain('["github", "google"]');
+    expect(page).toMatch(/id="opening"[^>]*hidden|hidden[^>]*id="opening"/);
+  });
 });

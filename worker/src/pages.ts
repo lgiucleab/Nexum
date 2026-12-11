@@ -18,6 +18,8 @@ const TEXT = {
     privacy: "Privacy Policy",
     github: "Continue with GitHub",
     google: "Continue with Google",
+    openingGithub: "Opening GitHub…",
+    openingGoogle: "Opening Google…",
     consentTitle: "Allow Nexum to sync?",
     consentBody: "Nexum on this computer wants to sync with your account.",
     allow: "Allow",
@@ -29,6 +31,8 @@ const TEXT = {
     privacy: "Política de privacidad",
     github: "Continuar con GitHub",
     google: "Continuar con Google",
+    openingGithub: "Abriendo GitHub…",
+    openingGoogle: "Abriendo Google…",
     consentTitle: "¿Permitir que Nexum sincronice?",
     consentBody: "Nexum en este ordenador quiere sincronizar con tu cuenta.",
     allow: "Permitir",
@@ -102,17 +106,29 @@ ${script}
   });
 }
 
-/** The GitHub/Google chooser. */
+/**
+ * The GitHub/Google chooser. When the app opens it with `?provider=github|google`
+ * the script starts that sign-in at once; the buttons stay as a fallback.
+ */
 export function loginPage(lang: Lang): Response {
   const t = TEXT[lang];
   return page(
     lang,
     t.title,
     `<div class="mark" aria-hidden="true">N</div><h1>${t.title}</h1>
+<p id="opening" role="status" aria-live="polite" hidden></p>
 <div class="actions"><button id="gh">${GITHUB_MARK}${t.github}</button><button id="gg">${GOOGLE_MARK}${t.google}</button></div>
 <a class="small" href="/privacy">${t.privacy}</a>`,
     `document.getElementById("gh").onclick = () => post("/api/auth/sign-in/social", { provider: "github" });
-document.getElementById("gg").onclick = () => post("/api/auth/sign-in/social", { provider: "google" });`,
+document.getElementById("gg").onclick = () => post("/api/auth/sign-in/social", { provider: "google" });
+const opening = { github: ${JSON.stringify(t.openingGithub)}, google: ${JSON.stringify(t.openingGoogle)} };
+const provider = new URLSearchParams(location.search).get("provider");
+if (["github", "google"].includes(provider)) {
+  const o = document.getElementById("opening");
+  o.textContent = opening[provider];
+  o.hidden = false;
+  post("/api/auth/sign-in/social", { provider });
+}`,
   );
 }
 
