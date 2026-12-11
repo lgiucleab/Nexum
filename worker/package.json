@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+    "privacy": "bun scripts/privacy.ts",
     "deploy": "cd .. && bun run build:mobile && cd worker && wrangler deploy",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

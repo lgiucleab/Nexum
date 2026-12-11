@@ -1,0 +1,46 @@
+<!-- Borrador: lo revisa el propietario antes de publicarlo; no es asesoramiento legal. -->
+
+# Política de privacidad de Nexum
+
+Versión 2026-12-11
+
+Esta política cubre el servicio de inicio de sesión y sincronización que usa la aplicación de escritorio de Nexum. Nexum se ejecuta en tu ordenador; el servicio solo existe para que puedas iniciar sesión y sincronizar tus dispositivos.
+
+## Quién gestiona el servicio
+
+El proyecto Nexum. Para contactarnos, abre una incidencia en el repositorio: [https://github.com/lgiucleab/Nexum](https://github.com/lgiucleab/Nexum)
+
+## Qué guarda el servidor
+
+- Tu nombre, tu correo electrónico y la URL de tu foto de perfil, tal como los da GitHub o Google al iniciar sesión.
+- Registros de inicio de sesión y tokens.
+- Datos de sincronización cifrados. Se cifran en tu ordenador y el servidor no puede leerlos.
+- Las claves públicas de tus dispositivos y las solicitudes de emparejamiento.
+- Conexiones de retransmisión para el control desde el móvil. Pasan mensajes entre tu ordenador y tu móvil sin guardarlos.
+
+## Qué nunca sale de tu ordenador
+
+- Tus inicios de sesión y credenciales de las CLI (Claude Code, Codex, Gemini, OpenCode). Iniciar sesión en ellas lo hace siempre la CLI oficial en tu ordenador.
+- Las mitades privadas de tus claves.
+
+## Dónde se ejecuta
+
+En Cloudflare: Workers, D1 y Durable Objects.
+
+## Cuánto tiempo se guardan los datos
+
+Tus datos se guardan hasta que elimines tu cuenta. Cerrar sesión no elimina la cuenta. Tras eliminarla, solo queda una marca: el identificador aleatorio de la cuenta y la hora de eliminación. Se conserva para que tus otros ordenadores no puedan volver a escribir en la cuenta eliminada.
+
+## Cómo eliminarlo todo
+
+En la aplicación, ve a Ajustes → Perfil → Eliminar cuenta. Esto borra del servidor tu inicio de sesión, tus datos sincronizados cifrados y tus dispositivos y móviles emparejados. Todo lo que hay en tus ordenadores, y tus inicios de sesión en las CLI, se queda donde está.
+
+## Qué no hace nunca Nexum
+
+- Ni anuncios.
+- Ni venta de datos.
+- Ni analítica.
+
+## Cambios
+
+Los cambios de esta política se publican como versiones con fecha en el repositorio.

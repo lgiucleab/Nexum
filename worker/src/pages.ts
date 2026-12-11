@@ -7,12 +7,15 @@
  * the URL back to it, which resumes the authorize flow.
  */
 
+import { PRIVACY_HTML } from "./privacy";
+
 /** Supported page languages. */
 export type Lang = "en" | "es";
 
 const TEXT = {
   en: {
     title: "Sign in to Nexum",
+    privacy: "Privacy Policy",
     github: "Continue with GitHub",
     google: "Continue with Google",
     consentTitle: "Allow Nexum to sync?",
@@ -23,6 +26,7 @@ const TEXT = {
   },
   es: {
     title: "Inicia sesión en Nexum",
+    privacy: "Política de privacidad",
     github: "Continuar con GitHub",
     google: "Continuar con Google",
     consentTitle: "¿Permitir que Nexum sincronice?",
@@ -54,6 +58,9 @@ h1{margin:0;font-size:18px;font-weight:500}p{margin:0;color:var(--dim)}
 button{display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;padding:8px 12px;border-radius:7px;border:1px solid var(--input);background:var(--muted);color:var(--fg);cursor:pointer}
 button:hover{border-color:var(--dim)}button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 button.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+main:has(.doc){width:min(640px,calc(100% - 32px));margin:24px 0;text-align:left;align-items:stretch}
+.doc h1{font-size:20px}.doc h2{margin:14px 0 0;font-size:15px;font-weight:500}.doc p,.doc li{color:var(--dim)}.doc ul{margin:0;padding-left:20px}.doc a,a.small{color:var(--primary)}
+a.small{font-size:12px}
 svg{width:15px;height:15px;flex:none;fill:currentColor}#err{color:var(--red)}`;
 
 /** The first of en/es in `accept` (an Accept-Language header), else en. */
@@ -102,7 +109,8 @@ export function loginPage(lang: Lang): Response {
     lang,
     t.title,
     `<div class="mark" aria-hidden="true">N</div><h1>${t.title}</h1>
-<div class="actions"><button id="gh">${GITHUB_MARK}${t.github}</button><button id="gg">${GOOGLE_MARK}${t.google}</button></div>`,
+<div class="actions"><button id="gh">${GITHUB_MARK}${t.github}</button><button id="gg">${GOOGLE_MARK}${t.google}</button></div>
+<a class="small" href="/privacy">${t.privacy}</a>`,
     `document.getElementById("gh").onclick = () => post("/api/auth/sign-in/social", { provider: "github" });
 document.getElementById("gg").onclick = () => post("/api/auth/sign-in/social", { provider: "google" });`,
   );
@@ -119,4 +127,9 @@ export function consentPage(lang: Lang): Response {
     `document.getElementById("ok").onclick = () => post("/api/auth/oauth2/consent", { accept: true });
 document.getElementById("no").onclick = () => post("/api/auth/oauth2/consent", { accept: false });`,
   );
+}
+
+/** The privacy policy, bundled from docs/PRIVACY*.md (see scripts/privacy.ts). */
+export function privacyPage(lang: Lang): Response {
+  return page(lang, TEXT[lang].privacy, `<div class="doc">${PRIVACY_HTML[lang]}</div>`, "");
 }

@@ -1,0 +1,46 @@
+<!-- Draft: checked by the owner before publishing; not legal advice. -->
+
+# Nexum Privacy Policy
+
+Version 2026-12-11
+
+This policy covers the sign-in and sync service that the Nexum desktop app uses. Nexum itself runs on your computer; the service only exists so you can sign in and sync between your devices.
+
+## Who runs the service
+
+The Nexum project runs it. To contact us, open an issue in the repository: [https://github.com/lgiucleab/Nexum](https://github.com/lgiucleab/Nexum)
+
+## What the server stores
+
+- Your name, email address and profile picture URL, as given by GitHub or Google when you sign in.
+- Sign-in records and tokens.
+- Encrypted sync data. It is encrypted on your computer and the server cannot read it.
+- Your devices' public keys and pairing requests.
+- Relay connections for phone control. They pass messages between your computer and your phone without keeping them.
+
+## What never leaves your computer
+
+- Your CLI logins and credentials (Claude Code, Codex, Gemini, OpenCode). Signing in to them is always done by the official CLI on your computer.
+- The private halves of your keys.
+
+## Where it runs
+
+On Cloudflare: Workers, D1 and Durable Objects.
+
+## How long data is kept
+
+Your data is kept until you delete your account. Signing out does not delete your account. After you delete it, only a marker stays: the account's random id and the time of deletion. It is kept so that your other computers cannot write to the deleted account again.
+
+## How to delete everything
+
+In the app, go to Settings → Profile → Delete account. This erases your sign-in, your encrypted synced data, and your paired devices and phones from the server. Everything on your computers, and your CLI logins, stays where it is.
+
+## What Nexum never does
+
+- No ads.
+- No selling of data.
+- No analytics.
+
+## Changes
+
+Changes to this policy are published as dated versions in the repository.

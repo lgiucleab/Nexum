@@ -9,7 +9,7 @@ Nexum is an AGPL-3.0 Tauri 2 desktop app that launches the official AI coding CL
 3. Switching accounts is always manual. No automatic account rotation when a limit is reached.
 4. macOS, Windows and Linux from the first commit: paths through `std::path`, nothing that assumes bash, CI that builds on all three.
 5. English and Spanish interface from the first component: no hard-coded strings, everything in `src/i18n/en.json` and `src/i18n/es.json` (ESLint enforces it).
-6. Everything in the repository is in English: code, comments, commits, README, docs, templates. Only `src/i18n/es.json` and `README.es.md` are in Spanish.
+6. Everything in the repository is in English: code, comments, commits, README, docs, templates. Only `src/i18n/es.json`, `README.es.md` and `docs/PRIVACY.es.md` are in Spanish.
 
 ## Stack
 

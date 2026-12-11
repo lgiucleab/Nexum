@@ -3,6 +3,7 @@
  * themed for dark and light, with the provider marks inline, in en and es.
  */
 import { describe, expect, it } from "vitest";
+import { env, SELF } from "cloudflare:test";
 import { consentPage, loginPage } from "../src/pages";
 
 /** The page's HTML. */
@@ -35,5 +36,30 @@ describe("sign-in pages", () => {
       expect(page).toContain("system-ui");
       expect(page).toContain("#8654fb");
     }
+  });
+});
+
+describe("privacy policy", () => {
+  it("privacy page is served in English by default", async () => {
+    const r = await SELF.fetch(`${env.BASE_URL}/privacy`);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toContain("text/html");
+    const page = await r.text();
+    expect(page).toContain('<html lang="en">');
+    expect(page).toContain("Delete account");
+  });
+
+  it("privacy page speaks Spanish when asked", async () => {
+    const r = await SELF.fetch(`${env.BASE_URL}/privacy`, {
+      headers: { "accept-language": "es" },
+    });
+    const page = await r.text();
+    expect(page).toContain('lang="es"');
+    expect(page).toContain("Eliminar cuenta");
+  });
+
+  it("login page links the privacy policy", async () => {
+    const page = await (await SELF.fetch(`${env.BASE_URL}/login?sig=x`)).text();
+    expect(page).toContain('href="/privacy"');
   });
 });
