@@ -9,7 +9,7 @@ const SIZE = 256;
 
 /**
  * Draws `file` cover-cropped on a 256 x 256 canvas and returns it as PNG bytes.
- * Rejects when the file is not an image the webview can decode.
+ * Rejects when the file is not an image the webview can decode, or no canvas can draw it.
  */
 export async function toAvatarPng(file: File): Promise<Uint8Array> {
   const bitmap = await createImageBitmap(file);
@@ -19,7 +19,12 @@ export async function toAvatarPng(file: File): Promise<Uint8Array> {
   const side = Math.min(bitmap.width, bitmap.height);
   const sx = (bitmap.width - side) / 2;
   const sy = (bitmap.height - side) / 2;
-  canvas.getContext("2d")?.drawImage(bitmap, sx, sy, side, side, 0, 0, SIZE, SIZE);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    bitmap.close();
+    throw new Error("could not draw the picture");
+  }
+  ctx.drawImage(bitmap, sx, sy, side, side, 0, 0, SIZE, SIZE);
   bitmap.close();
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("could not encode the picture");

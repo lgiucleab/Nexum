@@ -1,6 +1,7 @@
 /**
  * Settings → Notifications: a switch per kind of native notification and the
  * "only when Nexum isn't in front" rule. Saved on this device as it changes.
+ * The switches are `NotificationsPanel`, which the Settings page also shows.
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -41,31 +42,12 @@ function Row(p: { name: string; hint: string; on: boolean; onToggle: () => void 
 /** The dialog; `onClose` hides it. */
 export function NotificationsDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
-  const [prefs, setPrefs] = useState(loadPrefs);
-
-  /** Flips one setting and saves at once. */
-  const toggle = (key: keyof Prefs) => {
-    const next = { ...prefs, [key]: !prefs[key] };
-    savePrefs(next);
-    setPrefs(next);
-  };
-
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="w-[440px]">
         <DialogTitle>{t("notify.title")}</DialogTitle>
         <DialogDescription>{t("notify.body")}</DialogDescription>
-        <div>
-          {[...KINDS, "onlyUnfocused" as const].map((k) => (
-            <Row
-              key={k}
-              name={t(`notify.${k}`)}
-              hint={t(`notify.${k}Hint`)}
-              on={prefs[k]}
-              onToggle={() => toggle(k)}
-            />
-          ))}
-        </div>
+        <NotificationsPanel />
         <div className="flex items-center justify-between text-[12px] text-faint">
           {t("notify.clickNote")}
           <button
@@ -78,5 +60,32 @@ export function NotificationsDialog({ onClose }: { onClose: () => void }) {
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The switches, saved as they change. */
+export function NotificationsPanel() {
+  const { t } = useTranslation();
+  const [prefs, setPrefs] = useState(loadPrefs);
+
+  /** Flips one setting and saves at once. */
+  const toggle = (key: keyof Prefs) => {
+    const next = { ...prefs, [key]: !prefs[key] };
+    savePrefs(next);
+    setPrefs(next);
+  };
+
+  return (
+    <div>
+      {[...KINDS, "onlyUnfocused" as const].map((k) => (
+        <Row
+          key={k}
+          name={t(`notify.${k}`)}
+          hint={t(`notify.${k}Hint`)}
+          on={prefs[k]}
+          onToggle={() => toggle(k)}
+        />
+      ))}
+    </div>
   );
 }

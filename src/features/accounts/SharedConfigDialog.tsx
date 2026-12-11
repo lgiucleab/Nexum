@@ -2,6 +2,7 @@
  * "Share config": copies one Claude account's own files (CLAUDE.md, settings,
  * skills…) to other Claude accounts. Shows how each account compares, warns
  * about hooks that name the source's folder, and backs up what it replaces.
+ * The body is `SharedConfigPanel`, which Settings → Accounts also shows.
  */
 import {
   Select,
@@ -29,6 +30,20 @@ const STATE_CLASS: Record<ItemState, string> = {
 
 /** The dialog; `onClose` hides it. */
 export function SharedConfigDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="w-[640px]">
+        <DialogTitle>{t("shared.title")}</DialogTitle>
+        <DialogDescription>{t("shared.body")}</DialogDescription>
+        <SharedConfigPanel onClose={onClose} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The source picker, comparison table and copy button; without `onClose` there is no Cancel. */
+export function SharedConfigPanel({ onClose }: { onClose?: () => void }) {
   const { t } = useTranslation();
   const accounts = useApp((s) => s.accounts);
   const claude = accounts.filter((a) => a.client === "claude");
@@ -90,139 +105,137 @@ export function SharedConfigDialog({ onClose }: { onClose: () => void }) {
     });
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="w-[640px]">
-        <DialogTitle>{t("shared.title")}</DialogTitle>
-        <DialogDescription>{t("shared.body")}</DialogDescription>
-        <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
-          {t("shared.from")}
-          <Select
-            value={source}
-            onValueChange={(v) => {
-              setSource(v);
-              // The old table belongs to the old source: no copying from it meanwhile.
-              setStatus(null);
-              setDone(null);
-            }}
-          >
-            <SelectTrigger size="sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {claude.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  {a.configDir === null ? `${a.name} · ${t("shared.defaultLogin")}` : a.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-        {status && status.targets.length === 0 && (
-          <p className="text-[12px] text-primary">{t("shared.noTargets")}</p>
-        )}
-        {status && status.targets.length > 0 && (
-          <table className="w-full border-collapse text-[12.5px]">
-            <thead>
-              <tr className="border-b border-border text-left text-[11px] text-faint">
-                <th className="px-2 py-1.5 font-medium">{t("shared.item")}</th>
+    <>
+      <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+        {t("shared.from")}
+        <Select
+          value={source}
+          onValueChange={(v) => {
+            setSource(v);
+            // The old table belongs to the old source: no copying from it meanwhile.
+            setStatus(null);
+            setDone(null);
+          }}
+        >
+          <SelectTrigger size="sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {claude.map((a) => (
+              <SelectItem key={a.id} value={a.id}>
+                {a.configDir === null ? `${a.name} · ${t("shared.defaultLogin")}` : a.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </label>
+      {status && status.targets.length === 0 && (
+        <p className="text-[12px] text-primary">{t("shared.noTargets")}</p>
+      )}
+      {status && status.targets.length > 0 && (
+        <table className="w-full border-collapse text-[12.5px]">
+          <thead>
+            <tr className="border-b border-border text-left text-[11px] text-faint">
+              <th className="px-2 py-1.5 font-medium">{t("shared.item")}</th>
+              {status.targets.map((x) => {
+                const a = claude.find((c) => c.id === x.accountId);
+                return (
+                  <th key={x.accountId} className="px-2 py-1.5 text-center font-medium">
+                    <label className="inline-flex items-center gap-1.5">
+                      <Switch
+                        size="sm"
+                        aria-label={a?.name}
+                        checked={!offTargets.has(x.accountId)}
+                        onCheckedChange={() => toggle(setOffTargets, x.accountId)}
+                      />
+                      <span style={{ color: a?.color }}>{a && accountMark(a)}</span>
+                      {a?.name}
+                    </label>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {status.items.map((item, i) => (
+              <tr
+                key={item.name}
+                className={cn("border-b border-border", item.count === null && "text-faint")}
+              >
+                <td className="px-2 py-1.5">
+                  <label className="flex items-center gap-2">
+                    <Switch
+                      size="sm"
+                      aria-label={item.name}
+                      disabled={item.count === null}
+                      checked={item.count !== null && !offItems.has(item.name)}
+                      onCheckedChange={() => toggle(setOffItems, item.name)}
+                    />
+                    <span className="font-mono">{item.name}</span>
+                    <span className="text-faint">
+                      {item.count === null
+                        ? t("shared.notInSource", { account: sourceName })
+                        : item.name.includes(".")
+                          ? null
+                          : t("shared.files", { count: item.count })}
+                    </span>
+                  </label>
+                </td>
                 {status.targets.map((x) => {
-                  const a = claude.find((c) => c.id === x.accountId);
+                  const st = x.states[i];
                   return (
-                    <th key={x.accountId} className="px-2 py-1.5 text-center font-medium">
-                      <label className="inline-flex items-center gap-1.5">
-                        <Switch
-                          size="sm"
-                          aria-label={a?.name}
-                          checked={!offTargets.has(x.accountId)}
-                          onCheckedChange={() => toggle(setOffTargets, x.accountId)}
-                        />
-                        <span style={{ color: a?.color }}>{a && accountMark(a)}</span>
-                        {a?.name}
-                      </label>
-                    </th>
+                    <td
+                      key={x.accountId}
+                      className={cn(
+                        "px-2 py-1.5 text-center font-mono text-[11px]",
+                        st && STATE_CLASS[st],
+                      )}
+                    >
+                      {st ? t(`shared.${st}`) : null}
+                    </td>
                   );
                 })}
               </tr>
-            </thead>
-            <tbody>
-              {status.items.map((item, i) => (
-                <tr
-                  key={item.name}
-                  className={cn("border-b border-border", item.count === null && "text-faint")}
-                >
-                  <td className="px-2 py-1.5">
-                    <label className="flex items-center gap-2">
-                      <Switch
-                        size="sm"
-                        aria-label={item.name}
-                        disabled={item.count === null}
-                        checked={item.count !== null && !offItems.has(item.name)}
-                        onCheckedChange={() => toggle(setOffItems, item.name)}
-                      />
-                      <span className="font-mono">{item.name}</span>
-                      <span className="text-faint">
-                        {item.count === null
-                          ? t("shared.notInSource", { account: sourceName })
-                          : item.name.includes(".")
-                            ? null
-                            : t("shared.files", { count: item.count })}
-                      </span>
-                    </label>
-                  </td>
-                  {status.targets.map((x) => {
-                    const st = x.states[i];
-                    return (
-                      <td
-                        key={x.accountId}
-                        className={cn(
-                          "px-2 py-1.5 text-center font-mono text-[11px]",
-                          st && STATE_CLASS[st],
-                        )}
-                      >
-                        {st ? t(`shared.${st}`) : null}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {status && status.hooks.length > 0 && (
-          <div className="rounded-lg border border-primary/35 bg-primary-soft px-3 py-2.5 text-[12px] text-muted-foreground">
-            <b className="text-primary">
-              {t("shared.hooksTitle", { count: status.hooks.length, account: sourceName })}
-            </b>
-            {status.hooks.map((h) => (
-              <div key={`${h.event} ${h.command}`} className="flex gap-2 font-mono text-[11.5px]">
-                <span className="text-faint">{h.event}</span>
-                <span className="text-foreground">{h.command}</span>
-              </div>
             ))}
-            <p className="mt-1">{t("shared.hooksBody", { account: sourceName })}</p>
-          </div>
-        )}
-        {done !== null && (
-          <p className="text-[12px] text-green">{t("shared.done", { count: done })}</p>
-        )}
-        <div className="flex items-center gap-2 text-[12px] text-faint">
-          {t("shared.backupNote")}
-          <div className="ml-auto flex gap-1.5">
+          </tbody>
+        </table>
+      )}
+      {status && status.hooks.length > 0 && (
+        <div className="rounded-lg border border-primary/35 bg-primary-soft px-3 py-2.5 text-[12px] text-muted-foreground">
+          <b className="text-primary">
+            {t("shared.hooksTitle", { count: status.hooks.length, account: sourceName })}
+          </b>
+          {status.hooks.map((h) => (
+            <div key={`${h.event} ${h.command}`} className="flex gap-2 font-mono text-[11.5px]">
+              <span className="text-faint">{h.event}</span>
+              <span className="text-foreground">{h.command}</span>
+            </div>
+          ))}
+          <p className="mt-1">{t("shared.hooksBody", { account: sourceName })}</p>
+        </div>
+      )}
+      {done !== null && (
+        <p className="text-[12px] text-green">{t("shared.done", { count: done })}</p>
+      )}
+      <div className="flex items-center gap-2 text-[12px] text-faint">
+        {t("shared.backupNote")}
+        <div className="ml-auto flex gap-1.5">
+          {onClose && (
             <Button type="button" onClick={onClose} variant="outline">
               {t(done === null ? "shared.cancel" : "shared.close")}
             </Button>
-            <Button
-              type="button"
-              disabled={busy || !changes}
-              onClick={() => void copy()}
-              variant="default"
-              className="whitespace-nowrap"
-            >
-              {t(busy ? "shared.copying" : "shared.copy", { count: targets.length })}
-            </Button>
-          </div>
+          )}
+          <Button
+            type="button"
+            disabled={busy || !changes}
+            onClick={() => void copy()}
+            variant="default"
+            className="whitespace-nowrap"
+          >
+            {t(busy ? "shared.copying" : "shared.copy", { count: targets.length })}
+          </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </>
   );
 }

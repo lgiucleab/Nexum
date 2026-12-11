@@ -144,7 +144,41 @@
     "theme": "Theme",
     "system": "Match system",
     "dark": "Dark",
-    "light": "Light"
+    "light": "Light",
+    "open": "Profile and settings",
+    "sections": {
+      "profile": "Profile",
+      "appearance": "Appearance",
+      "language": "Language",
+      "accounts": "Accounts",
+      "sync": "Sync and devices",
+      "phone": "Phone",
+      "notifications": "Notifications",
+      "updates": "Updates",
+      "about": "About"
+    },
+    "profile": {
+      "noName": "No name yet",
+      "signedOut": "Sign in to sync to show your name and picture here.",
+      "signInAgain": "Sign in again to get your photo",
+      "choosePhoto": "Choose photo",
+      "removePhoto": "Remove photo",
+      "fromSignIn": "Picture from your sign-in"
+    },
+    "accounts": {
+      "setupBody": "Install the CLIs this device is missing and sign each account in."
+    },
+    "updates": {
+      "body": "Nexum looks for a new version shortly after it starts. You can also look now."
+    },
+    "about": {
+      "body": "Nexum is free software under the GNU Affero General Public License 3.0.",
+      "credits": "Credits",
+      "lumesec": "lumesec: MIT licence, Copyright (c) 2026 LumeSec Technologies GmbH. Full text in LICENSES/lumesec.txt.",
+      "lobe": "Lobe Icons: MIT licence, for the AI client logos.",
+      "simpleIcons": "Simple Icons: CC0, for the GitHub and Google marks.",
+      "magicUi": "Magic UI: MIT licence, for the BlurFade motion."
+    }
   },
   "sidebar": {
     "search": "Search",
@@ -471,7 +505,6 @@
     "loading": "Loading…"
   },
   "sync": {
-    "menu": "Sync…",
     "title": "Sync",
     "on": "On",
     "result": {
@@ -716,7 +749,6 @@
     "needTwo": "Needs two signed-in Claude accounts"
   },
   "shared": {
-    "menu": "Share config…",
     "title": "Share config between accounts",
     "body": "Copies your own files from one account to others. Sign-ins, plugins and MCP servers are never copied.",
     "from": "From",
@@ -751,7 +783,6 @@
     "terminalTitle": "Terminal finished · {{project}}",
     "terminalBody": "{{name}} exited with code {{code}}",
     "shell": "Terminal",
-    "menu": "Notifications…",
     "title": "Notifications",
     "body": "Native notifications from this computer. Saved on this device only.",
     "reply": "Reply ready",
@@ -844,7 +875,6 @@
     "failed": "Couldn't install the update"
   },
   "phone": {
-    "menu": "Phone",
     "title": "Phone",
     "body": "See your sessions, answer permission requests and send messages from your phone. Nexum must stay open on this computer.",
     "allow": "Allow phone control",

@@ -1,11 +1,11 @@
 /**
  * The left rail: Nexum's mark, one ring per account (with its menu), add
- * account, the limits and plugins screens, and settings (language, sync,
- * shared config, notifications).
+ * account, the limits and plugins screens, and at the bottom the user's
+ * avatar, which opens the Settings page on Profile.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckIcon, GaugeIcon, GearIcon, PlusIcon, PuzzleIcon } from "../../components/icons";
+import { GaugeIcon, PlusIcon, PuzzleIcon } from "../../components/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,25 +16,19 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Tip } from "../../components/ui/tooltip";
 import type { Account } from "../../lib/api";
-import { setLanguage } from "../../i18n";
-import { setTheme, useThemePref } from "../../lib/theme";
-import { useUpdates } from "../updates/store";
 import { useApp } from "../../stores/app";
-import { useSync } from "../../stores/sync";
 import { ApproveDevice } from "../sync/ApproveDevice";
-import { NotificationsDialog } from "../notifications/NotificationsDialog";
-import { PhoneDialog } from "../phone/PhoneDialog";
 import { SyncDialog } from "../sync/SyncSettings";
 import { AccountDialog } from "./AccountDialog";
 import { AccountRing } from "./AccountRing";
 import { useSetup } from "../../stores/setup";
-import { SharedConfigDialog } from "./SharedConfigDialog";
+import { useSettings } from "../../stores/settings";
+import { UserAvatar } from "../settings/sections/Profile";
 import { SignInDialog } from "./SignInDialog";
 
 /** The rail column. */
 export function Rail() {
-  const { t, i18n } = useTranslation();
-  const theme = useThemePref();
+  const { t } = useTranslation();
   const accounts = useApp((s) => s.accounts);
   const status = useApp((s) => s.status);
   const usage = useApp((s) => s.usage);
@@ -44,16 +38,18 @@ export function Rail() {
   const setScreen = useApp((s) => s.setScreen);
   const [dialog, setDialog] = useState<{ editing: Account | null } | null>(null);
   const [signIn, setSignIn] = useState<Account | null>(null);
-  const [sharing, setSharing] = useState(false);
-  const [phoning, setPhoning] = useState(false);
-  const [notifying, setNotifying] = useState(false);
+  const settingsOpen = useSettings((s) => s.open);
+  const showSettings = useSettings((s) => s.show);
+  const closeSettings = useSettings((s) => s.close);
+  const profile = useSettings((s) => s.profile);
+  const loadProfile = useSettings((s) => s.loadProfile);
+  useEffect(() => void loadProfile(), [loadProfile]);
   /** Signs in, or opens "Set up this device" when the CLI is missing here. */
   const startSignIn = (a: Account) =>
     void useSetup
       .getState()
       .readyToSignIn(a.client)
       .then((ok) => ok && setSignIn(a));
-  const setSyncOpen = useSync((s) => s.setDialogOpen);
 
   /** Whether the account is known to have no login on this device. */
   const signedOut = (a: Account) => {
@@ -132,8 +128,8 @@ export function Rail() {
         <button
           type="button"
           aria-label={t("limits.title")}
-          aria-pressed={screen === "limits"}
-          onClick={() => setScreen(screen === "limits" ? "work" : "limits")}
+          aria-pressed={!settingsOpen && screen === "limits"}
+          onClick={() => setScreen(!settingsOpen && screen === "limits" ? "work" : "limits")}
           className="mt-auto grid h-8 w-8 place-items-center rounded-lg border border-transparent text-muted-foreground hover:text-foreground aria-pressed:border-primary/35 aria-pressed:bg-primary-soft aria-pressed:text-primary"
         >
           <GaugeIcon />
@@ -143,68 +139,24 @@ export function Rail() {
         <button
           type="button"
           aria-label={t("market.title")}
-          aria-pressed={screen === "plugins"}
-          onClick={() => setScreen(screen === "plugins" ? "work" : "plugins")}
+          aria-pressed={!settingsOpen && screen === "plugins"}
+          onClick={() => setScreen(!settingsOpen && screen === "plugins" ? "work" : "plugins")}
           className="grid h-8 w-8 place-items-center rounded-lg border border-transparent text-muted-foreground hover:text-foreground aria-pressed:border-primary/35 aria-pressed:bg-primary-soft aria-pressed:text-primary"
         >
           <PuzzleIcon />
         </button>
       </Tip>
-      <DropdownMenu>
-        <Tip label={t("settings.title")}>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={t("settings.title")}
-              className="grid h-7 w-7 place-items-center rounded-[7px] border border-input text-muted-foreground hover:text-foreground"
-            >
-              <GearIcon />
-            </button>
-          </DropdownMenuTrigger>
-        </Tip>
-        <DropdownMenuContent side="right" align="end">
-          <DropdownMenuLabel>{t("settings.theme")}</DropdownMenuLabel>
-          {(["system", "dark", "light"] as const).map((pref) => (
-            <DropdownMenuItem
-              key={pref}
-              role="menuitemradio"
-              aria-checked={theme === pref}
-              onSelect={() => setTheme(pref)}
-            >
-              <span className="w-3">{theme === pref && <CheckIcon width={11} height={11} />}</span>
-              {t(`settings.${pref}`)}
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuLabel>{t("settings.language")}</DropdownMenuLabel>
-          {(["en", "es"] as const).map((lng) => (
-            <DropdownMenuItem
-              key={lng}
-              role="menuitemradio"
-              aria-checked={i18n.language === lng}
-              onSelect={() => setLanguage(lng)}
-            >
-              <span className="w-3">
-                {i18n.language === lng && <CheckIcon width={11} height={11} />}
-              </span>
-              {t(`settings.${lng}`)}
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => setSyncOpen(true)}>{t("sync.menu")}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setPhoning(true)}>{t("phone.menu")}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setSharing(true)}>{t("shared.menu")}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setNotifying(true)}>
-            {t("notify.menu")}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => void useUpdates.getState().checkNow(true)}>
-            {t("updates.menu")}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => useSetup.getState().show()}>
-            {t("setup.openFromSettings")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <Tip label={t("settings.open")}>
+        <button
+          type="button"
+          aria-label={t("settings.open")}
+          aria-pressed={settingsOpen}
+          onClick={() => (settingsOpen ? closeSettings() : showSettings("profile"))}
+          className="rounded-full ring-1 ring-input hover:ring-muted-foreground aria-pressed:ring-primary"
+        >
+          <UserAvatar profile={profile} className="size-7" />
+        </button>
+      </Tip>
       {dialog && (
         <AccountDialog
           open
@@ -215,9 +167,6 @@ export function Rail() {
         />
       )}
       {signIn && <SignInDialog account={signIn} onClose={() => setSignIn(null)} />}
-      {sharing && <SharedConfigDialog onClose={() => setSharing(false)} />}
-      {notifying && <NotificationsDialog onClose={() => setNotifying(false)} />}
-      {phoning && <PhoneDialog onClose={() => setPhoning(false)} />}
       <SyncDialog />
       <ApproveDevice />
     </nav>

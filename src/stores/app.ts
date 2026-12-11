@@ -37,6 +37,7 @@ import { fromStored, type TimedEvent } from "../features/chat/transcript";
 import { commentsPrompt, type ReviewComment } from "../features/review/prompt";
 import { terminals, type Opener } from "../features/terminals/registry";
 import { limitsReached, send as notify } from "../features/notifications/notify";
+import { useSettings } from "./settings";
 import {
   EMPTY_LAYOUT,
   parseLayout,
@@ -880,6 +881,7 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (!projectId) return;
       // Opening something means showing it, whichever screen is up.
       set({ activeProject: projectId, screen: "work" });
+      useSettings.getState().close();
       const l = get().layouts[projectId] ?? EMPTY_LAYOUT;
       // Already on screen: focus it as it is (a CLI view stays a CLI view).
       const shown = l.panes.findIndex((p) => sameThing(p, content));
@@ -1324,6 +1326,8 @@ export const useApp = create<State & Actions>()((set, get) => {
 
     setScreen(screen) {
       set({ screen });
+      // Picking a screen leaves the Settings page.
+      useSettings.getState().close();
     },
 
     async openReview(target, path) {

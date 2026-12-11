@@ -144,7 +144,41 @@
     "theme": "Tema",
     "system": "Como el sistema",
     "dark": "Oscuro",
-    "light": "Claro"
+    "light": "Claro",
+    "open": "Perfil y ajustes",
+    "sections": {
+      "profile": "Perfil",
+      "appearance": "Apariencia",
+      "language": "Idioma",
+      "accounts": "Cuentas",
+      "sync": "Sincronización y dispositivos",
+      "phone": "Teléfono",
+      "notifications": "Notificaciones",
+      "updates": "Actualizaciones",
+      "about": "Acerca de"
+    },
+    "profile": {
+      "noName": "Aún sin nombre",
+      "signedOut": "Inicia sesión en la sincronización para ver aquí tu nombre y tu foto.",
+      "signInAgain": "Vuelve a iniciar sesión para ver tu foto",
+      "choosePhoto": "Elegir foto",
+      "removePhoto": "Quitar foto",
+      "fromSignIn": "Foto de tu inicio de sesión"
+    },
+    "accounts": {
+      "setupBody": "Instala las CLI que faltan en este dispositivo e inicia sesión en cada cuenta."
+    },
+    "updates": {
+      "body": "Nexum busca una versión nueva poco después de arrancar. También puedes buscarla ahora."
+    },
+    "about": {
+      "body": "Nexum es software libre bajo la GNU Affero General Public License 3.0.",
+      "credits": "Créditos",
+      "lumesec": "lumesec: licencia MIT, Copyright (c) 2026 LumeSec Technologies GmbH. Texto completo en LICENSES/lumesec.txt.",
+      "lobe": "Lobe Icons: licencia MIT, para los logotipos de los clientes de IA.",
+      "simpleIcons": "Simple Icons: CC0, para las marcas de GitHub y Google.",
+      "magicUi": "Magic UI: licencia MIT, para la animación BlurFade."
+    }
   },
   "sidebar": {
     "search": "Buscar",
@@ -471,7 +505,6 @@
     "loading": "Cargando…"
   },
   "sync": {
-    "menu": "Sincronización…",
     "title": "Sincronización",
     "on": "Activa",
     "result": {
@@ -716,7 +749,6 @@
     "needTwo": "Necesita dos cuentas de Claude con sesión iniciada"
   },
   "shared": {
-    "menu": "Compartir configuración…",
     "title": "Compartir configuración entre cuentas",
     "body": "Copia tus propios archivos de una cuenta a otras. Nunca se copian inicios de sesión, plugins ni servidores MCP.",
     "from": "Desde",
@@ -751,7 +783,6 @@
     "terminalTitle": "Terminal terminado · {{project}}",
     "terminalBody": "{{name}} terminó con código {{code}}",
     "shell": "Terminal",
-    "menu": "Notificaciones…",
     "title": "Notificaciones",
     "body": "Notificaciones nativas de este ordenador. Se guardan solo en este dispositivo.",
     "reply": "Respuesta lista",
@@ -844,7 +875,6 @@
     "failed": "No se pudo instalar la actualización"
   },
   "phone": {
-    "menu": "Teléfono",
     "title": "Teléfono",
     "body": "Mira tus sesiones, responde a las solicitudes de permiso y envía mensajes desde tu teléfono. Nexum tiene que seguir abierto en este ordenador.",
     "allow": "Permitir el control desde el teléfono",
