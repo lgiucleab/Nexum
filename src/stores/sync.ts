@@ -18,6 +18,7 @@ import type {
   SyncStatus,
 } from "../lib/api";
 import { useApp } from "./app";
+import { useSettings } from "./settings";
 import { useSetup } from "./setup";
 
 /** How often pending approvals and the join are checked. */
@@ -171,13 +172,20 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
       );
       if (status) {
         set({ status });
+        // The avatar and Profile switch to the synced name, email and photo.
+        await useSettings.getState().loadProfile();
         await get().refresh();
       }
     },
 
     async signOut() {
-      await busy(api.syncSignOut);
+      const done = await busy(async () => {
+        await api.syncSignOut();
+        return true;
+      });
       set({ ...initialSync, dialogOpen: get().dialogOpen, pageOpen: get().pageOpen });
+      // The synced identity must not stay on screen after signing out.
+      if (done) await useSettings.getState().loadProfile();
       await get().refresh();
     },
 
