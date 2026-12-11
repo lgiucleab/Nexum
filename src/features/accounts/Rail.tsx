@@ -19,8 +19,6 @@ import type { Account } from "../../lib/api";
 import { useApp } from "../../stores/app";
 import { useSidebar } from "../../stores/sidebar";
 import { SidebarToggle } from "../sidebar/SidebarToggle";
-import { ApproveDevice } from "../sync/ApproveDevice";
-import { SyncDialog } from "../sync/SyncSettings";
 import { AccountDialog } from "./AccountDialog";
 import { AccountRing } from "./AccountRing";
 import { useSetup } from "../../stores/setup";
@@ -172,8 +170,6 @@ export function Rail() {
         />
       )}
       {signIn && <SignInDialog account={signIn} onClose={() => setSignIn(null)} />}
-      <SyncDialog />
-      <ApproveDevice />
     </nav>
   );
 }

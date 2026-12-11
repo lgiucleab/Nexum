@@ -3,7 +3,9 @@
  * rail, sidebar, the main area with the error bar above whatever `main`
  * shows, and the right panel (hidden on the plugins and limits screens and
  * on Settings, which have no project to show changes for). At phone width
- * the rail and sidebar move into a drawer opened from the title strip.
+ * the rail and sidebar move into a drawer opened from the title strip. The
+ * sync and device-approval dialogs live here, outside the drawer, so they
+ * open at every width.
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,6 +19,8 @@ import { focusedContent, useApp } from "../../stores/app";
 import { useSidebarShortcut } from "../sidebar/SidebarToggle";
 import { useSettings } from "../../stores/settings";
 import { Sidebar } from "../sidebar/Sidebar";
+import { ApproveDevice } from "../sync/ApproveDevice";
+import { SyncDialog } from "../sync/SyncSettings";
 import { ErrorBar } from "./ErrorBar";
 import { Titlebar } from "./Titlebar";
 import { UpdateBanner } from "../updates/UpdateBanner";
@@ -79,6 +83,8 @@ export function Shell({ main }: { main: ReactNode }) {
         {/* Beside the main area it would leave ~75px at phone width. */}
         {work && !phone && <RightPanel />}
       </div>
+      <SyncDialog />
+      <ApproveDevice />
     </div>
   );
 }

@@ -17,11 +17,15 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
 
 const { default: en } = await import("../../i18n/en.json");
 const { useApp, initialState } = await import("../../stores/app");
+const { useSync, initialSync } = await import("../../stores/sync");
 const { TooltipProvider } = await import("../../components/ui/tooltip");
 const { Shell } = await import("./Shell");
 
 const original = window.matchMedia;
-beforeEach(() => useApp.setState({ ...initialState, ready: "ok" }));
+beforeEach(() => {
+  useApp.setState({ ...initialState, ready: "ok" });
+  useSync.setState(initialSync);
+});
 afterEach(() => {
   window.matchMedia = original;
 });
@@ -91,4 +95,25 @@ test("the drawer does not reopen after the window widened and narrowed again", (
   setWidth(375);
   again();
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("phone width with the drawer closed still shows a device approval request", () => {
+  setWidth(375);
+  shell();
+  act(() => useSync.setState({ pending: [{ id: "r1", code: "48102297", tampered: false }] }));
+  expect(screen.getByRole("dialog", { name: en.sync.approveTitle })).toBeInTheDocument();
+});
+
+test("phone width with the drawer closed still shows the sync dialog (the merge)", () => {
+  setWidth(375);
+  shell();
+  act(() => useSync.setState({ dialogOpen: true }));
+  expect(screen.getByRole("dialog", { name: en.sync.title })).toBeInTheDocument();
+});
+
+test("desktop width shows an approval request once", () => {
+  setWidth(1400);
+  shell();
+  act(() => useSync.setState({ pending: [{ id: "r1", code: "48102297", tampered: false }] }));
+  expect(screen.getAllByRole("dialog", { name: en.sync.approveTitle })).toHaveLength(1);
 });
