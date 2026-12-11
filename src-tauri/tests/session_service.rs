@@ -1097,6 +1097,8 @@ fn team_request(new: &NewSession) -> nexum_lib::teams::service::NewTeam {
             .collect(),
         auto: false,
         max_rounds: 3,
+        effort: None,
+        brief_from: None,
     }
 }
 
@@ -1105,9 +1107,15 @@ async fn a_team_shares_one_worktree_and_bad_requests_leave_nothing() {
     use nexum_lib::teams::{self, Role, service};
     let e = env(&[]);
     let req = e.worktree_request(false);
-    let team = service::create(&e.svc, &e.db, e._dir.path(), team_request(&req))
-        .await
-        .unwrap();
+    let team = service::create(
+        &e.svc,
+        &e.db,
+        e._dir.path(),
+        |_| collector().0,
+        team_request(&req),
+    )
+    .await
+    .unwrap();
     let sessions: Vec<_> = Role::ALL
         .iter()
         .map(|r| {
@@ -1129,7 +1137,7 @@ async fn a_team_shares_one_worktree_and_bad_requests_leave_nothing() {
     let mut bad = team_request(&req);
     bad.agents[1].account_id = uuid::Uuid::now_v7();
     assert!(
-        service::create(&e.svc, &e.db, e._dir.path(), bad)
+        service::create(&e.svc, &e.db, e._dir.path(), |_| collector().0, bad)
             .await
             .is_err()
     );
@@ -1150,9 +1158,15 @@ async fn a_builders_handover_carries_the_diff_only_when_there_is_one() {
     use nexum_lib::teams::{self, HandOver, Role, service};
     let e = env(&["multi_turn.jsonl"]);
     let req = e.worktree_request(false);
-    let team = service::create(&e.svc, &e.db, e._dir.path(), team_request(&req))
-        .await
-        .unwrap();
+    let team = service::create(
+        &e.svc,
+        &e.db,
+        e._dir.path(),
+        |_| collector().0,
+        team_request(&req),
+    )
+    .await
+    .unwrap();
     let (sink, got) = collector();
     let sinks = move |_id: uuid::Uuid| sink.clone();
     let hand = |text: &str| HandOver {
@@ -1213,9 +1227,15 @@ async fn a_team_agent_hands_over_only_once_its_queued_turns_are_done() {
     use nexum_lib::teams::{self, Role, service};
     let e = env(&["multi_turn.jsonl"]);
     let req = e.worktree_request(false);
-    let team = service::create(&e.svc, &e.db, e._dir.path(), team_request(&req))
-        .await
-        .unwrap();
+    let team = service::create(
+        &e.svc,
+        &e.db,
+        e._dir.path(),
+        |_| collector().0,
+        team_request(&req),
+    )
+    .await
+    .unwrap();
     let planner = team.agent(Role::Planner).unwrap();
     let say = |text: &str| AgentEvent::TextDelta { text: text.into() };
     messages::append(&e.db, planner, "assistant", &say("Plan: step 1")).unwrap();
@@ -1254,9 +1274,15 @@ async fn a_builder_turn_with_no_reply_and_no_changes_makes_no_card() {
     use nexum_lib::teams::{self, Role, service};
     let e = env(&["multi_turn.jsonl"]);
     let req = e.worktree_request(false);
-    let team = service::create(&e.svc, &e.db, e._dir.path(), team_request(&req))
-        .await
-        .unwrap();
+    let team = service::create(
+        &e.svc,
+        &e.db,
+        e._dir.path(),
+        |_| collector().0,
+        team_request(&req),
+    )
+    .await
+    .unwrap();
     let (sink, _) = collector();
     let sinks = move |_id: uuid::Uuid| sink.clone();
     let builder = team.agent(Role::Builder).unwrap();
@@ -1278,9 +1304,15 @@ async fn the_brief_still_goes_first_when_the_first_start_had_failed() {
     use nexum_lib::teams::Role;
     let e = env(&["multi_turn.jsonl"]);
     let req = e.worktree_request(false);
-    let team = nexum_lib::teams::service::create(&e.svc, &e.db, e._dir.path(), team_request(&req))
-        .await
-        .unwrap();
+    let team = nexum_lib::teams::service::create(
+        &e.svc,
+        &e.db,
+        e._dir.path(),
+        |_| collector().0,
+        team_request(&req),
+    )
+    .await
+    .unwrap();
     let reviewer = team.agent(Role::Reviewer).unwrap();
     // What a failed first start leaves: the message stored, no CLI conversation.
     let lost = AgentEvent::UserMessage {
@@ -1308,9 +1340,15 @@ async fn a_handover_sent_twice_at_once_goes_out_once() {
     use nexum_lib::teams::{self, HandOver, Role, service};
     let e = env(&["multi_turn.jsonl", "multi_turn.jsonl"]);
     let req = e.worktree_request(false);
-    let team = service::create(&e.svc, &e.db, e._dir.path(), team_request(&req))
-        .await
-        .unwrap();
+    let team = service::create(
+        &e.svc,
+        &e.db,
+        e._dir.path(),
+        |_| collector().0,
+        team_request(&req),
+    )
+    .await
+    .unwrap();
     let (sink, _) = collector();
     let sinks = move |_id: uuid::Uuid| sink.clone();
     let h = HandOver {
@@ -1328,4 +1366,84 @@ async fn a_handover_sent_twice_at_once_goes_out_once() {
     );
     assert_eq!([a.is_ok(), b.is_ok()].iter().filter(|ok| **ok).count(), 1);
     assert_eq!(teams::list(&e.db, req.project_id).unwrap()[0].reviews, 1);
+}
+
+#[test]
+fn team_set_auto_flips_auto() {
+    use nexum_lib::teams::{self, Team};
+    let e = env(&[]);
+    let s = e.session();
+    let id = uuid::Uuid::now_v7();
+    teams::insert(
+        &e.db,
+        &Team {
+            id,
+            project_id: s.project_id,
+            name: "t".into(),
+            auto: false,
+            max_rounds: 3,
+            reviews: 0,
+            created_at: 0,
+            agents: vec![],
+            handovers: vec![],
+        },
+    )
+    .unwrap();
+    assert!(teams::set_auto(&e.db, id, true).unwrap());
+    assert!(teams::list(&e.db, s.project_id).unwrap()[0].auto);
+    assert!(!teams::set_auto(&e.db, uuid::Uuid::now_v7(), true).unwrap());
+}
+
+#[test]
+fn transcript_brief_keeps_newest() {
+    let e = env(&[]);
+    let s = e.session();
+    for i in 1..=50 {
+        let ev = AgentEvent::UserMessage {
+            text: format!("m{i:02}{}", "x".repeat(997)),
+            attachments: vec![],
+            from: None,
+        };
+        messages::append(&e.db, s.id, "user", &ev).unwrap();
+    }
+    let b = nexum_lib::teams::transcript_brief(&e.db, s.id, 20_000).unwrap();
+    assert!(b.starts_with("Conversation so far, from another chat:\n\n"));
+    assert!(b.chars().count() <= 20_000);
+    assert!(b.contains("User: m50") && !b.contains("m01"));
+}
+
+#[tokio::test]
+async fn team_from_chat_briefs_planner() {
+    use nexum_lib::teams::{Role, service};
+    let e = env(&["multi_turn.jsonl"]);
+    let req = e.worktree_request(false);
+    let chat = e.session();
+    let ev = AgentEvent::UserMessage {
+        text: "Add voice input".into(),
+        attachments: vec![],
+        from: None,
+    };
+    messages::append(&e.db, chat.id, "user", &ev).unwrap();
+    let mut new = team_request(&req);
+    new.effort = Some("max".into());
+    new.brief_from = Some(chat.id);
+    let team = service::create(&e.svc, &e.db, e._dir.path(), |_| collector().0, new)
+        .await
+        .unwrap();
+    for r in Role::ALL {
+        let s = sessions::get(&e.db, team.agent(r).unwrap())
+            .unwrap()
+            .unwrap();
+        assert_eq!(s.effort.as_deref(), Some("max"));
+    }
+    let planner = team.agent(Role::Planner).unwrap();
+    let first = messages::list(&e.db, planner)
+        .unwrap()
+        .into_iter()
+        .find_map(|m| match m.event {
+            AgentEvent::UserMessage { text, .. } => Some(text),
+            _ => None,
+        })
+        .unwrap();
+    assert!(first.starts_with("Conversation so far"), "{first}");
 }

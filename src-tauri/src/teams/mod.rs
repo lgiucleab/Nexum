@@ -254,6 +254,61 @@ pub fn delete_handover(db: &Db, id: Uuid) -> Result<bool, StorageError> {
     })
 }
 
+/// Turns automatic mode on or off; false when there is no such team.
+pub fn set_auto(db: &Db, team_id: Uuid, auto: bool) -> Result<bool, StorageError> {
+    db.with(|c| {
+        c.execute(
+            "UPDATE teams SET auto = ?2 WHERE id = ?1",
+            params![team_id.to_string(), auto],
+        )
+        .map(|n| n > 0)
+    })
+}
+
+/// Most characters a transcript brief may have.
+pub const MAX_BRIEF_CHARS: usize = 20_000;
+
+/// A chat's conversation as plain text, for briefing a team's Planner. The
+/// oldest messages are dropped first so the result fits `max_chars`.
+pub fn transcript_brief(
+    db: &Db,
+    session_id: Uuid,
+    max_chars: usize,
+) -> Result<String, StorageError> {
+    use crate::events::AgentEvent;
+    let head = "Conversation so far, from another chat:\n\n";
+    // The CLI's reply arrives as many deltas: one assistant message is a run of them.
+    let mut parts: Vec<(&str, String)> = Vec::new();
+    for m in crate::sessions::messages::list(db, session_id)? {
+        match m.event {
+            AgentEvent::UserMessage { text, .. } => parts.push(("User", text)),
+            AgentEvent::TextDelta { text } => match parts.last_mut() {
+                Some(("Assistant", t)) => t.push_str(&text),
+                _ => parts.push(("Assistant", text)),
+            },
+            _ => {}
+        }
+    }
+    let mut budget = max_chars.saturating_sub(head.chars().count());
+    let mut kept = Vec::new();
+    for (who, t) in parts.iter().rev() {
+        let line = format!("{who}: {}", t.trim());
+        // Separator counts too; the newest message is cut rather than dropped.
+        let need = line.chars().count() + if kept.is_empty() { 0 } else { 2 };
+        if need > budget {
+            if kept.is_empty() {
+                let tail: Vec<char> = line.chars().rev().take(budget).collect();
+                kept.push(tail.into_iter().rev().collect::<String>());
+            }
+            break;
+        }
+        budget -= need;
+        kept.push(line);
+    }
+    kept.reverse();
+    Ok(format!("{head}{}", kept.join("\n\n")))
+}
+
 /// Counts one more review round.
 pub fn count_review(db: &Db, team_id: Uuid) -> Result<(), StorageError> {
     db.with(|c| {

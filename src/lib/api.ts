@@ -766,6 +766,10 @@ export type NewTeam = {
   }[];
   auto: boolean;
   maxRounds: number;
+  /** A CLI effort value for all three agents, or null for the CLI's default. */
+  effort?: string | null;
+  /** A chat whose conversation briefs the Planner. */
+  briefFrom?: string | null;
 };
 
 /** A project's active teams. */
@@ -777,3 +781,7 @@ export const teamSendHandover = (id: string, to: TeamRole | null, text: string |
   call<void>("team_send_handover", { id, to, text });
 /** Drops a pending hand-over. */
 export const teamDismissHandover = (id: string) => call<void>("team_dismiss_handover", { id });
+
+/** Turns a team's automatic mode on or off. */
+export const teamSetAuto = (teamId: string, auto: boolean) =>
+  call<void>("team_set_auto", { teamId, auto });

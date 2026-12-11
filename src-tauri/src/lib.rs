@@ -89,6 +89,7 @@ pub fn run() {
             relay::commands::phone_status,
             teams::commands::teams_list,
             teams::commands::team_create,
+            teams::commands::team_set_auto,
             teams::commands::team_send_handover,
             teams::commands::team_dismiss_handover,
             relay::commands::phone_enable,

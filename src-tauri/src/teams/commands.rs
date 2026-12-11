@@ -7,6 +7,7 @@ use super::{Role, Team};
 use crate::commands::{ApiError, AppState};
 use crate::events::AgentEvent;
 use crate::relay::client::remote_sink;
+use crate::sessions::service::ServiceError;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::broadcast::error::RecvError;
 use uuid::Uuid;
@@ -39,9 +40,25 @@ pub async fn team_create(
     new: NewTeam,
 ) -> Result<Team, ApiError> {
     let r = state.ready()?;
-    let team = service::create(&r.sessions, &r.db, &r.data_dir, new).await?;
+    let sink = |sid: Uuid| remote_sink(app.clone(), sid);
+    let team = service::create(&r.sessions, &r.db, &r.data_dir, sink, new).await?;
     changed(&app);
     Ok(team)
+}
+
+/// Turns a team's automatic mode on or off.
+#[tauri::command]
+pub fn team_set_auto(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    team_id: Uuid,
+    auto: bool,
+) -> Result<(), ApiError> {
+    if !super::set_auto(&state.ready()?.db, team_id, auto)? {
+        return Err(ServiceError::NotFound(team_id).into());
+    }
+    changed(&app);
+    Ok(())
 }
 
 /// Sends a pending hand-over, optionally to another agent or with edited text.
