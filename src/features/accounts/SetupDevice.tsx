@@ -109,7 +109,7 @@ function Row({ row }: { row: SetupRow }) {
         </div>
         {action}
       </div>
-      {failed && <p className="text-[12px] text-primary">{t("setup.installFailed")}</p>}
+      {failed && <p className="text-[12px] text-caution">{t("setup.installFailed")}</p>}
       {open === "consent" && check.method && (
         <ConsentDialog
           consent={{ kind: "install", command: check.method.command }}

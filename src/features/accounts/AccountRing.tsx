@@ -24,7 +24,7 @@ export function AccountRing({ account, status, fiveHourPct, className, ...rest }
       ? "bg-faint"
       : status.signedIn
         ? "bg-green"
-        : "bg-primary";
+        : "bg-caution";
   return (
     <button
       type="button"

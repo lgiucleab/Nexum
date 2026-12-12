@@ -64,7 +64,7 @@ function Entry({ item, client, onAnswer }: { item: Item } & Omit<Props, "items">
     case "turn":
       return <TurnFooter item={item} />;
     case "notice":
-      return <div className="text-[12px] text-primary select-text">{item.text}</div>;
+      return <div className="text-[12px] text-caution select-text">{item.text}</div>;
     case "resumed":
       return (
         <div className="flex items-center gap-2.5 text-[12px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">

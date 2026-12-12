@@ -100,7 +100,7 @@ export function CompareDialog({ projectId, accountId, onClose }: Props) {
             {picker(t("compare.a"), a, setA)}
             {picker(t("compare.b"), b, setB)}
           </div>
-          {same && <p className="text-[12px] text-primary">{t("compare.same")}</p>}
+          {same && <p className="text-[12px] text-caution">{t("compare.same")}</p>}
           <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
             {t("compare.prompt")}
             <textarea

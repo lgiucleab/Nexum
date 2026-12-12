@@ -85,7 +85,7 @@ function WorktreeNotice({ projectId }: { projectId: string }) {
       </div>
     );
   if (worktreeOn(state, projectId) || !anotherActive(state, projectId)) return null;
-  return <p className="mx-[18px] mb-2 text-[11.5px] text-primary">{t("chat.sharedWarning")}</p>;
+  return <p className="mx-[18px] mb-2 text-[11.5px] text-caution">{t("chat.sharedWarning")}</p>;
 }
 
 /** Props: the session or draft to show, and whether it sits in a smaller pane. */

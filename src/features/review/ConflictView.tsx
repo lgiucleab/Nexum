@@ -93,9 +93,9 @@ export function ConflictView({ conflict, ours, theirs, busy, onResolve }: Props)
           [theirs, s.theirs, "bg-green/10"],
         ];
         return (
-          <section key={i} className="overflow-hidden rounded-[9px] border border-primary/40">
+          <section key={i} className="overflow-hidden rounded-[9px] border border-caution/40">
             <div className="flex items-center gap-2 border-b border-border bg-muted px-3 py-1 font-sans">
-              <span className="text-[11.5px] text-primary">{t("review.conflict")}</span>
+              <span className="text-[11.5px] text-caution">{t("review.conflict")}</span>
               {choices(n)}
             </div>
             <div

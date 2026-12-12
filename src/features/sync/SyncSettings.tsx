@@ -197,7 +197,7 @@ function Synced({ onClose }: { onClose?: () => void }) {
           </div>
         </div>
       )}
-      {s.clockSkew && <p className="text-[12px] text-primary">{t("sync.clockSkew")}</p>}
+      {s.clockSkew && <p className="text-[12px] text-caution">{t("sync.clockSkew")}</p>}
       <Devices />
       <p className="text-[12px] text-faint">{t("sync.removeNote")}</p>
       <Button
@@ -233,7 +233,7 @@ function Stopped() {
   return (
     <div className="flex flex-col gap-3">
       <h3 className={heading}>{t("sync.stoppedTitle")}</h3>
-      <p className="rounded-[10px] border border-primary/30 bg-primary-soft px-3 py-2.5 text-[12px] text-primary">
+      <p className="rounded-[10px] border border-warn-line bg-warn-bg px-3 py-2.5 text-[12px] text-warn-text">
         {t(wiped ? "sync.wiped" : "sync.removed")}
       </p>
       {wiped && <p className="text-[12px] text-faint">{t("sync.startAgainNote")}</p>}

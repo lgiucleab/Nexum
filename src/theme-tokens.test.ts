@@ -130,6 +130,8 @@ test("contrast meets AA", () => {
     ["attention", "background", 3],
     ["green", "background", 3],
     ["red", "background", 3],
+    ["caution", "background", 4.5],
+    ["warn-text", "warn-bg", 4.5],
   ];
   const fails: string[] = [];
   for (const [theme, decl] of Object.entries(themes)) {

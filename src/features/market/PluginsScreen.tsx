@@ -43,7 +43,7 @@ function SourceLine({ catalog, onRefresh }: { catalog: CatalogInfo; onRefresh: (
     ? t("market.source", { source: catalog.source, when: ago(catalog.fetchedAt, i18n.language) })
     : t("market.sourceNever", { source: catalog.source });
   return (
-    <span className={cn("ml-auto text-[11.5px]", catalog.stale ? "text-primary" : "text-faint")}>
+    <span className={cn("ml-auto text-[11.5px]", catalog.stale ? "text-caution" : "text-faint")}>
       {text}
       {catalog.stale && ` · ${t("market.stale")}`}
       {catalog.stale && catalog.error && ` (${catalog.error})`}
@@ -210,7 +210,7 @@ export function PluginsScreen() {
                 </div>
               )}
               {m.page?.cliMissing && (
-                <p className="mx-6 mb-3 rounded-[10px] border border-primary/45 bg-primary-soft px-3 py-2 text-[12px]">
+                <p className="mx-6 mb-3 rounded-[10px] border border-warn-line bg-warn-bg px-3 py-2 text-[12px] text-warn-text">
                   {t("market.cliMissing", { client: clientName })}
                 </p>
               )}

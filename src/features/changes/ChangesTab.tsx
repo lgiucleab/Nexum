@@ -105,8 +105,8 @@ function Changes({ target }: { target: GitTarget }) {
         <span className="truncate">{st.branch ?? t("changes.detached")}</span>
       </div>
       {st.merging && (
-        <div className="mx-3 my-1.5 flex flex-col gap-2 rounded-[10px] border border-primary/40 bg-primary/10 p-2.5 text-[12px]">
-          <b className="text-primary">
+        <div className="mx-3 my-1.5 flex flex-col gap-2 rounded-[10px] border border-warn-line bg-warn-bg p-2.5 text-[12px]">
+          <b className="text-warn-text">
             {t("changes.merging", {
               from: st.merging,
               into: st.branch ?? t("changes.detached"),

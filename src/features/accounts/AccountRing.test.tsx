@@ -21,11 +21,11 @@ test("account ring fill follows five-hour usage", () => {
   expect(screen.getByRole("button").getAttribute("style")).toContain("31%");
 });
 
-test("account ring shows amber dot when signed out", () => {
+test("account ring shows the caution dot when signed out", () => {
   render(
     <AccountRing account={account} status={{ signedIn: false, method: null }} fiveHourPct={null} />,
   );
-  expect(screen.getByTestId("status-dot")).toHaveClass("bg-primary");
+  expect(screen.getByTestId("status-dot")).toHaveClass("bg-caution");
 });
 
 test("account ring shows a green dot when signed in and a faint one when unknown", () => {

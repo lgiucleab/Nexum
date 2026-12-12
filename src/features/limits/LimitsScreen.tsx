@@ -71,7 +71,7 @@ function WindowBar({ k, s, now }: { k: WindowKey; s: WindowState; now: number })
   else if (s.runsOutAt != null)
     note = {
       text: t("limits.runsOut", { in: duration(t, s.runsOutAt - now) }),
-      tone: "text-primary",
+      tone: "text-caution",
     };
   else if (s.safe) note = { text: t("limits.safe") };
   else if (pct >= 90) note = { text: t("limits.nearly"), tone: "text-red" };

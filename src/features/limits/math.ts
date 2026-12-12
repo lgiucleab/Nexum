@@ -71,10 +71,10 @@ export function windowState(snaps: UsageSnapshot[], key: WindowKey, now: number)
     : { ...base, ...none, safe: true };
 }
 
-/** The bar colour for a percent: grey, amber from 60, red from 90. */
+/** The bar colour for a percent: grey, caution from 60, red from 90. */
 export function barColor(used: number): string {
   if (used >= 90) return "bg-red";
-  if (used >= 60) return "bg-primary";
+  if (used >= 60) return "bg-caution";
   return "bg-muted-foreground";
 }
 

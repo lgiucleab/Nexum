@@ -31,11 +31,11 @@ export function ConsentDialog({
     <div
       role="alertdialog"
       aria-label={t(command ? "market.consentTitle" : "market.warnTitle")}
-      className="flex flex-col gap-2 rounded-[10px] border border-primary/45 bg-primary-soft px-3 py-3 text-[12px]"
+      className="flex flex-col gap-2 rounded-[10px] border border-warn-line bg-warn-bg px-3 py-3 text-[12px]"
     >
       <b>{t(command ? "market.consentTitle" : "market.warnTitle")}</b>
       {consent.kind === "command" && consent.changed && (
-        <span className="text-primary">{t("errors.market.command_changed")}</span>
+        <span className="text-warn-text">{t("errors.market.command_changed")}</span>
       )}
       {consent.kind === "install" ? (
         <>
