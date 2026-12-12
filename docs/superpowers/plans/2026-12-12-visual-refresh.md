@@ -41,6 +41,7 @@
 ### Task 1: Delete the built-in code editor
 
 **Files:**
+
 - Delete: `src/features/ide/` (whole folder, its tests included)
 - Modify: `src/features/chat/ChatView.tsx` (drop `IdeView` import and the `ide` branch), `src/features/panes/ViewSwitch.tsx`, `src/features/panes/ViewSwitch.test.tsx`, `src/stores/app.ts`, `src/stores/app.test.ts`, `src/stores/layout.ts`, `src/features/sidebar/SidebarToggle.tsx`, `src/lib/api.ts` (drop `readProjectFile`, `writeProjectFile`, `createProjectFile`, `renameProjectFile`, `trashProjectFile`, `ptyOpenSessionShell`; keep `openProjectFile` and `pty_open_shell`)
 - Modify: `src-tauri/src/commands.rs` and `src-tauri/src/lib.rs` (drop `read_project_file`, `write_project_file`, `create_project_file`, `rename_project_file`, `trash_project_file` and their tests; keep `open_project_file` and the `project_file` helper it uses)
@@ -48,6 +49,7 @@
 - Modify docs: `CLAUDE.md` line 3, `README.md`, `README.es.md`, `docs/DESIGN.md`: "a chat, an IDE or a terminal" → "a chat or a terminal" (Spanish README: "un chat o una terminal").
 
 **Interfaces:**
+
 - Produces: view type `"chat" | "cli"` everywhere (`stores/layout.ts` `PaneContent`, `stores/app.ts` `showView(sessionId, view: "chat")`).
 
 - [ ] **Step 1: Write the failing tests**
@@ -92,11 +94,13 @@ git commit -m "refactor: remove the built-in code editor"
 ### Task 2: Editor detection and opening (backend)
 
 **Files:**
+
 - Create: `src-tauri/src/editors.rs`
 - Modify: `src-tauri/src/lib.rs` (module + two commands registered), `src-tauri/src/commands.rs`, `src/lib/api.ts`
 - Test: unit tests inside `editors.rs`
 
 **Interfaces:**
+
 - Consumes: `adapters::discovery::find_in` (the PATH search the CLI discovery uses).
 - Produces:
   - Rust `pub struct Editor { pub id: &'static str, pub name: &'static str, launch: Launch }`, with `enum Launch { MacApp(PathBuf), Command(PathBuf) }`.
@@ -139,11 +143,13 @@ git commit -m "feat(editors): detect installed code editors and open a project i
 ### Task 3: Editor choice in Settings and the project right-click menu
 
 **Files:**
+
 - Create: `src/lib/editor.ts` (device preference), `src/features/settings/sections/Editor.tsx`, `src/components/ui/context-menu.tsx` (shadcn ContextMenu; adds `@radix-ui/react-context-menu`), `src/features/sidebar/OpenInEditor.tsx`
 - Modify: `src/stores/settings.ts` (`SECTIONS` gains `"editor"` after `"appearance"`), `src/features/settings/SettingsPage.tsx`, `src/features/sidebar/ProjectGroup.tsx`, i18n
 - Test: `src/lib/editor.test.ts`, `src/features/settings/settings.test.tsx`, `src/features/sidebar/ProjectGroup.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `listEditors`, `openInEditor` (Task 2).
 - Produces:
   - `editorPref(): string | null` and `setEditorPref(id: string): void` (localStorage `nexum.editor`).
@@ -167,13 +173,13 @@ Expected: FAIL.
 
 Add the shadcn ContextMenu wrapper in Nexum's token style. Wrap the project heading in it. The Editor section is a single Select of the found editors, with a lucide `CodeIcon`. New strings:
 
-| Key | en | es |
-|---|---|---|
-| `sidebar.openIn` | "Open in {{name}}" | "Abrir en {{name}}" |
-| `sidebar.noEditor` | "No code editor found" | "No se encontró ningún editor de código" |
-| `settings.editor.title` | "Editor" | "Editor" |
-| `settings.editor.body` | "The code editor that \"Open in…\" uses. Saved on this device only." | "El editor de código que usa «Abrir en…». Se guarda solo en este dispositivo." |
-| `settings.editor.none` | "No code editor found on this computer." | "No se encontró ningún editor de código en este equipo." |
+| Key                     | en                                                                   | es                                                                             |
+| ----------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `sidebar.openIn`        | "Open in {{name}}"                                                   | "Abrir en {{name}}"                                                            |
+| `sidebar.noEditor`      | "No code editor found"                                               | "No se encontró ningún editor de código"                                       |
+| `settings.editor.title` | "Editor"                                                             | "Editor"                                                                       |
+| `settings.editor.body`  | "The code editor that \"Open in…\" uses. Saved on this device only." | "El editor de código que usa «Abrir en…». Se guarda solo en este dispositivo." |
+| `settings.editor.none`  | "No code editor found on this computer."                             | "No se encontró ningún editor de código en este equipo."                       |
 
 - [ ] **Step 4: Run the tests to see them pass**
 
@@ -192,10 +198,12 @@ git commit -m "feat(sidebar): Open in editor from a project's right-click menu"
 ### Task 4: Blend tokens, attention split and sans-serif
 
 **Files:**
+
 - Modify: `src/index.css`, `src/theme-tokens.test.ts`, `src/components/ui/effort-slider.tsx:674`, `src/features/signin/SignInScreen.tsx` (remove the `serif` style), and every `src/**/*.tsx` that uses `primary` for a "needs you / running / focus" meaning
 - Test: `src/theme-tokens.test.ts`
 
 **Interfaces:**
+
 - Produces: Tailwind classes `bg-attention`, `bg-attention-soft`, `text-attention`, `text-attention-text`, `border-attention`, `ring-attention`, and `--color-secondary` = secondary button colour. Tasks 6–11 use these.
 
 - [ ] **Step 1: Write the failing tests** in `theme-tokens.test.ts`
@@ -239,9 +247,11 @@ git commit -m "feat(theme): Blend palette with a clay attention colour, sans-ser
 ### Task 5: Worker pages and the sync result page
 
 **Files:**
+
 - Modify: `worker/src/pages.ts` (`STYLE` dark and light values), `worker/test/pages.test.ts:37`, `src-tauri/src/sync/result_page.html` (`--acc` and neutrals) and its Rust test, if it pins the hex
 
 **Interfaces:**
+
 - Consumes: the Global Constraints values. The pages' `--primary` becomes the monochrome foreground; clay becomes `--focus`.
 
 - [ ] **Step 1: Write the failing test**
@@ -274,11 +284,13 @@ git commit -m "feat(worker): Blend colours on the sign-in, privacy and phone pag
 ### Task 6: Session cards, last activity and the Settled pile
 
 **Files:**
+
 - Modify: `src-tauri/src/sessions/mod.rs` (the `list` query adds `last_activity_at`), the `Session` struct and serializer, `src/lib/api.ts` `Session` (adds `lastActivityAt: number | null`), `src/features/sidebar/SessionRow.tsx`, `src/features/sidebar/ProjectGroup.tsx`, `src/features/sidebar/Sidebar.tsx`, i18n
 - Create: `src/features/sidebar/settled.ts`
 - Test: `src-tauri/src/sessions/mod.rs` tests, `src/features/sidebar/settled.test.ts`, `SessionRow.test.tsx`, `ProjectGroup.test.tsx`
 
 **Interfaces:**
+
 - Consumes: attention tokens (Task 4); `GitStatus.branch` for the project (already loaded for the heading's diff counts).
 - Produces:
   - `lastActivityAt` = `(SELECT MAX(created_at) FROM messages WHERE session_id = sessions.id)`, as Unix ms in the API.
@@ -311,6 +323,7 @@ Expected: FAIL.
 - [ ] **Step 3: Implement**
 
 The card follows the mockup:
+
 - line 1: title, with the state on the right ("Approval" in `text-attention-text`; the running dot is `bg-attention` with a soft ring; "Done" in `text-green`; otherwise the age);
 - line 2: branch, then agent, in `text-faint` mono.
 
@@ -333,10 +346,12 @@ git commit -m "feat(sidebar): two-line session cards and a Settled pile per proj
 ### Task 7: Breadcrumb header
 
 **Files:**
+
 - Modify: `src/features/chat/ChatHeader.tsx` and its call sites, `src/features/panes/ViewSwitch.tsx` (smaller segmented style)
 - Test: `src/features/chat/ChatHeader.test.tsx` (create if missing)
 
 **Interfaces:**
+
 - Consumes: project name (from the app store), session title.
 - Produces: `ChatHeader` prop `projectName: string`.
 
@@ -370,11 +385,13 @@ git commit -m "feat(chat): project / session breadcrumb header"
 ### Task 8: "Worked for" fold, plain answers and the changed-files card
 
 **Files:**
+
 - Modify: `src/features/chat/transcript.ts` (new item kinds), `ChatTranscript.tsx`, `ToolRow.tsx`, i18n
 - Create: `src/features/chat/WorkedFold.tsx`, `src/features/chat/ChangedFiles.tsx`
 - Test: `src/features/chat/transcript.test.ts`, `ChatTranscript.test.tsx`
 
 **Interfaces:**
+
 - Consumes: transcript `Item`s (`tools`, `diff`, `turn` with `durationMs`), `TimedEvent.at`.
 - Produces, in `buildTranscript` output (after a turn's items):
   - `{ kind: "worked"; key: string; durationMs: number | null; running: boolean; tools: ToolEntry[] }` replaces that turn's `tools` items, placed where the first one was;
@@ -391,6 +408,7 @@ git commit -m "feat(chat): project / session breadcrumb header"
 - `diffCounts ignores headers`.
 
 In `ChatTranscript.test.tsx`:
+
 - `fold is closed when the turn ended and opens on click`;
 - `answer has no bubble, user message has one` (class check against the bubble token).
 
@@ -403,13 +421,13 @@ Expected: FAIL.
 
 New strings:
 
-| Key | en | es |
-|---|---|---|
-| `chat.workedFor` | "Worked for {{duration}}" | "Trabajó {{duration}}" |
-| `chat.worked` | "Worked" | "Trabajó" |
-| `chat.changedFiles_one` | "{{count}} changed file" | "{{count}} archivo cambiado" |
+| Key                       | en                        | es                             |
+| ------------------------- | ------------------------- | ------------------------------ |
+| `chat.workedFor`          | "Worked for {{duration}}" | "Trabajó {{duration}}"         |
+| `chat.worked`             | "Worked"                  | "Trabajó"                      |
+| `chat.changedFiles_one`   | "{{count}} changed file"  | "{{count}} archivo cambiado"   |
 | `chat.changedFiles_other` | "{{count}} changed files" | "{{count}} archivos cambiados" |
-| `chat.openDiff` | "Open diff" | "Ver cambios" |
+| `chat.openDiff`           | "Open diff"               | "Ver cambios"                  |
 
 Durations use "2m 14s" style, through the existing formatter in `format.ts` if it has one; otherwise add one there, with a test.
 
@@ -430,15 +448,18 @@ git commit -m "feat(chat): fold a turn's tools, plain answers, changed-files car
 ### Task 9: Roomier composer
 
 **Files:**
+
 - Modify: `src/features/chat/Composer.tsx`, i18n (`chat.placeholder` changes)
 - Test: `src/features/chat/Composer.test.tsx`
 
 **Interfaces:**
+
 - Consumes: primary token (Task 4).
 
 - [ ] **Step 1: Write the failing test**
 
 `composer shows the new placeholder and a round send button`:
+
 - the placeholder is "Ask anything. @ files, / commands" (es: "Pregunta lo que sea. @ archivos, / comandos");
 - the send button has the `rounded-full` class;
 - no mic button renders.
@@ -453,6 +474,7 @@ Expected: FAIL.
 - [ ] **Step 3: Implement**
 
 The composer:
+
 - has a two-line minimum height, `rounded-[14px]` and the panel background;
 - keeps attach and ＋ on the left;
 - puts the model chip, then a 26px round primary send button, on the right.
@@ -474,10 +496,12 @@ git commit -m "feat(chat): roomier composer with a round send button"
 ### Task 10: Git actions card
 
 **Files:**
+
 - Create: `src/features/chat/GitCard.tsx`, `src/features/chat/GitCard.test.tsx`
 - Modify: `src/features/chat/ChatView.tsx` (renders it at the top right of the chat), i18n
 
 **Interfaces:**
+
 - Consumes:
   - `useEditor()` (Task 3);
   - the project's `GitStatus` and its diff counts (as used by `ProjectGroup`);
@@ -501,12 +525,12 @@ Expected: FAIL.
 
 New strings:
 
-| Key | en | es |
-|---|---|---|
-| `git.changesVs` | "Changes vs {{base}}" | "Cambios frente a {{base}}" |
-| `git.uncommitted` | "Uncommitted changes" | "Cambios sin confirmar" |
-| `git.noChanges` | "No changes" | "Sin cambios" |
-| `git.openPr` | "Open pull request" | "Abrir pull request" |
+| Key               | en                    | es                          |
+| ----------------- | --------------------- | --------------------------- |
+| `git.changesVs`   | "Changes vs {{base}}" | "Cambios frente a {{base}}" |
+| `git.uncommitted` | "Uncommitted changes" | "Cambios sin confirmar"     |
+| `git.noChanges`   | "No changes"          | "Sin cambios"               |
+| `git.openPr`      | "Open pull request"   | "Abrir pull request"        |
 
 Reuse `sidebar.openIn` and `sidebar.noEditor`.
 
@@ -527,11 +551,13 @@ git commit -m "feat(chat): Git actions card with Open in editor and pull request
 ### Task 11: Minimal approval card
 
 **Files:**
+
 - Modify: `src/features/chat/PermissionCard.tsx`, `src/features/chat/ChatView.tsx` (keyboard shortcuts), i18n
 - Create: `src/features/chat/permissionText.ts`
 - Test: `src/features/chat/permissionText.test.ts`, `PermissionCard.test.tsx`
 
 **Interfaces:**
+
 - Consumes: the `permission` item (`tool`, `input`, `state`), `onAnswer(requestId, "allow" | "always_allow" | "deny")`, the `client` display name.
 - Produces: `describePermission(client: string, tool: string, input: unknown): { kind: "command" | "edit" | "web" | "other"; subject: string; detail: string | null; reason: string | null; added?: number; removed?: number }`.
   - The command comes from `input.command`.
@@ -544,6 +570,7 @@ git commit -m "feat(chat): Git actions card with Open in editor and pull request
 - [ ] **Step 1: Write the failing tests**
 
 `permissionText.test.ts`:
+
 - `Bash command with description`;
 - `edit counts lines`: old "a\nb", new "a\nc\nd" gives +2 −1;
 - `web url shows host and path`;
@@ -553,11 +580,13 @@ git commit -m "feat(chat): Git actions card with Open in editor and pull request
 - `missing description gives reason null`.
 
 `PermissionCard.test.tsx`:
+
 - `open card shows paragraph, question and two buttons`: for `bun run test`, it shows "Claude wants to run", inline code `bun run test`, "Allow Claude to run this command?", and the "Allow" and "Deny" buttons, with no visible keycap text;
 - `Allow menu offers always allow`: opening ⌄ and choosing it calls `onAnswer(id, "always_allow")`;
 - `answered card is one line` ("You allowed: bun run test").
 
 ChatView tests:
+
 - `Cmd+Enter allows the newest open card` (Ctrl+Enter when `isMac()` is false);
 - `Esc denies the newest open card`;
 - `Esc does nothing while a menu or dialog is open`;
@@ -571,6 +600,7 @@ Expected: FAIL.
 - [ ] **Step 3: Implement**
 
 **Card style.**
+
 - The card is `bg-card` with a border, `rounded-[14px]` and `px-4 py-3.5`.
 - The paragraph is `text-muted-foreground`; code is inline in `bg-muted font-mono text-foreground`, and an edit's counts are in green/red mono.
 - The question is `text-foreground`.
@@ -583,16 +613,16 @@ Expected: FAIL.
 
 **New strings** (es in Spanish):
 
-| Key | en |
-|---|---|
-| `permission.run` | "{{client}} wants to run" |
-| `permission.edit` | "{{client}} wants to edit" |
-| `permission.open` | "{{client}} wants to open" |
-| `permission.use` | "{{client}} wants to use {{tool}}" |
-| `permission.askRun` | "Allow {{client}} to run this command?" |
-| `permission.askEdit` | "Allow {{client}} to make this edit?" |
-| `permission.askOpen` | "Allow {{client}} to open this page?" |
-| `permission.askUse` | "Allow {{client}} to use {{tool}}?" |
+| Key                  | en                                      |
+| -------------------- | --------------------------------------- |
+| `permission.run`     | "{{client}} wants to run"               |
+| `permission.edit`    | "{{client}} wants to edit"              |
+| `permission.open`    | "{{client}} wants to open"              |
+| `permission.use`     | "{{client}} wants to use {{tool}}"      |
+| `permission.askRun`  | "Allow {{client}} to run this command?" |
+| `permission.askEdit` | "Allow {{client}} to make this edit?"   |
+| `permission.askOpen` | "Allow {{client}} to open this page?"   |
+| `permission.askUse`  | "Allow {{client}} to use {{tool}}?"     |
 
 Today's `permission.allow`, `always` and `deny` are kept.
 

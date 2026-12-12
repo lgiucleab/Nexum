@@ -61,22 +61,22 @@ Each of today's ~150 `primary` uses gets sorted into one of the two by what it m
 
 Values from the approved mockup:
 
-| Token | Dark | Light |
-|---|---|---|
-| background | #141413 | #fbfaf7 |
-| card / panel | #191918 (cards #1c1c1b) | #f4f3ee (cards #ffffff) |
-| foreground | #f2f1ec | #1a1a19 |
-| muted-foreground | #a6a49b | #66655f |
-| faint | #706e67 | #9e9c94 |
-| border | rgba(255,250,235,.07) | #e7e5de |
-| input | rgba(255,250,235,.12) | #d9d6cc |
-| hover | rgba(255,250,235,.055) | #ecebe4 |
-| secondary button | #3a3a38 | #e7e5de |
-| attention (clay) | #d97757 | #c6613f |
-| attention-soft | rgba(217,119,87,.13) | rgba(198,97,63,.10) |
-| attention-text | #e8a088 | #a64d2f |
-| green / red | #7fbf8a / #e07a6e | #3f8a52 / #c2463a |
-| bubble | #1f1f1d | #f1f0ea |
+| Token            | Dark                    | Light                   |
+| ---------------- | ----------------------- | ----------------------- |
+| background       | #141413                 | #fbfaf7                 |
+| card / panel     | #191918 (cards #1c1c1b) | #f4f3ee (cards #ffffff) |
+| foreground       | #f2f1ec                 | #1a1a19                 |
+| muted-foreground | #a6a49b                 | #66655f                 |
+| faint            | #706e67                 | #9e9c94                 |
+| border           | rgba(255,250,235,.07)   | #e7e5de                 |
+| input            | rgba(255,250,235,.12)   | #d9d6cc                 |
+| hover            | rgba(255,250,235,.055)  | #ecebe4                 |
+| secondary button | #3a3a38                 | #e7e5de                 |
+| attention (clay) | #d97757                 | #c6613f                 |
+| attention-soft   | rgba(217,119,87,.13)    | rgba(198,97,63,.10)     |
+| attention-text   | #e8a088                 | #a64d2f                 |
+| green / red      | #7fbf8a / #e07a6e       | #3f8a52 / #c2463a       |
+| bubble           | #1f1f1d                 | #f1f0ea                 |
 
 The other existing tokens (code, warn, caution, glint) are re-tinted to sit on the warm neutrals. Every text/background pair must meet WCAG AA (4.5:1 for body text, 3:1 for large text and UI). The token test checks this.
 
@@ -113,6 +113,7 @@ A changed-files card follows when the turn changed files. It shows the count, +/
 ### Composer (`Composer.tsx`)
 
 Composer changes:
+
 - minimum height of two lines and a 14px radius;
 - the placeholder text from goal 10;
 - the model chip on the right of the bottom bar, then the send button;
@@ -123,6 +124,7 @@ Attachments and the ＋ menu stay on the left. The mic slot is not rendered in t
 ### Git actions card (new, `features/chat/GitCard.tsx`)
 
 A floating card at the top right, shown only when the project is a Git repository:
+
 - **Open in {editor}:** the same action as the project's right-click menu.
 - **The branch.**
 - **"Open pull request":** reuses `git/pr.rs`; shown only when the session has a worktree branch.
@@ -153,6 +155,7 @@ Shortcuts: ⌘↵ / Ctrl+Enter = Allow and Esc = Deny. They act on the newest op
 ### Removing the code editor
 
 Everything that exists only for the IDE view goes:
+
 - the `src/features/ide/` folder;
 - the IDE button in `ViewSwitch`;
 - `"ide"` in the view types (`stores/app.ts`, `stores/layout.ts`);
@@ -165,6 +168,7 @@ A layout or pane saved with the `ide` view opens as `chat`. Docs that describe t
 ### Open in editor (owner: detect, with a Settings choice)
 
 **Detection.** The backend looks for known code editors and returns those it finds, in this order:
+
 1. VS Code
 2. Cursor
 3. Zed
@@ -174,6 +178,7 @@ A layout or pane saved with the `ide` view opens as `chat`. Docs that describe t
 7. WebStorm
 
 Where it looks depends on the platform:
+
 - **macOS:** the app bundle in `/Applications` or `~/Applications`, launched with `open -a <App> <folder>`.
 - **Windows and Linux:** the editor's command on PATH (`code`, `cursor`, `zed`, `windsurf`, `subl`, `idea`, `webstorm`), found with the same PATH search the CLI discovery uses and launched with the folder as its argument.
 
@@ -197,6 +202,7 @@ These pages get the same values: dark Blend background, monochrome primary butto
 ## Open questions
 
 None. My calls to check while reading:
+
 - the Settled and Done thresholds are 24 hours;
 - last activity comes from the newest stored message;
 - turn diff counts are summed from the turn's `Diff` events;
