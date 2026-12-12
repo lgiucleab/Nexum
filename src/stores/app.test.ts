@@ -1025,23 +1025,13 @@ test("a permission request whose turn ended before the delay doesn't notify", as
   expect(calls.notify).toBeUndefined();
 });
 
-test("showView switches a session to the IDE and back; from the CLI view it closes the CLI", async () => {
+test("showView closes the CLI view and shows the chat", async () => {
   await useApp.getState().load();
   await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
-  await useApp.getState().showView("s1", "ide");
-  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "ide" });
-  await useApp.getState().showView("s1", "chat");
-  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "chat" });
   await useApp.getState().openCli("s1");
-  await useApp.getState().showView("s1", "ide");
+  await useApp.getState().showView("s1", "chat");
   expect(term.killed).toContain("cli:s1");
-  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "ide" });
-});
-
-test("deleting a worktree stops the session's IDE shell, which would hold the folder open", async () => {
-  await useApp.getState().load();
-  await useApp.getState().deleteWorktree("s1");
-  expect(term.killed).toContain("ide:s1");
+  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "chat" });
 });
 
 test("opening a session from the sidebar leaves the Limits or Plugins screen", async () => {

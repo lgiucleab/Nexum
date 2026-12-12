@@ -469,14 +469,6 @@ export const ptyOpenShell = (
   onOutput: Channel<PtyMessage>,
 ) => call<string>("pty_open_shell", { projectId, cols, rows, onOutput });
 
-/** Opens the user's shell in a session's folder (its worktree, if any); returns the PTY id. */
-export const ptyOpenSessionShell = (
-  sessionId: string,
-  cols: number,
-  rows: number,
-  onOutput: Channel<PtyMessage>,
-) => call<string>("pty_open_shell", { sessionId, cols, rows, onOutput });
-
 /** Opens the session in the CLI view (the interactive CLI in a PTY); returns the PTY id. */
 export const sessionsOpenCli = (
   id: string,
@@ -594,32 +586,6 @@ export const conflictRestart = (target: GitTarget, path: string) =>
   call<void>("conflict_restart", { ...target, path });
 /** Opens an https link in the browser. */
 export const openLink = (url: string) => call<void>("open_link", { url });
-/** A project file's text (`path` relative to the target's folder). */
-export const readProjectFile = (
-  target: { sessionId: string } | { projectId: string },
-  path: string,
-) => call<string>("read_project_file", { ...target, path });
-/** Saves text over an existing project file. */
-/** Creates an empty file, or a folder, at `path` (never over an existing one). */
-export const createProjectFile = (
-  target: { sessionId: string } | { projectId: string },
-  path: string,
-  folder: boolean,
-) => call<void>("create_project_file", { ...target, path, folder });
-
-/** Renames or moves a file or folder inside the project. */
-export const renameProjectFile = (
-  target: { sessionId: string } | { projectId: string },
-  from: string,
-  to: string,
-) => call<void>("rename_project_file", { ...target, from, to });
-
-/** Moves a file or folder to the system Trash / Recycle Bin. */
-export const trashProjectFile = (
-  target: { sessionId: string } | { projectId: string },
-  path: string,
-) => call<void>("trash_project_file", { ...target, path });
-
 /** One line a search matched. */
 export type SearchMatch = { path: string; line: number; text: string };
 
@@ -629,11 +595,6 @@ export const searchProject = (
   query: string,
 ) => call<SearchMatch[] | null>("search_project", { ...target, query });
 
-export const writeProjectFile = (
-  target: { sessionId: string } | { projectId: string },
-  path: string,
-  text: string,
-) => call<void>("write_project_file", { ...target, path, text });
 /** Opens a file of the target's folder (`path` relative to it) in the default app. */
 export const openProjectFile = (
   target: { sessionId: string } | { projectId: string },

@@ -4,7 +4,7 @@ Status: approved (2026-12-06); updated after phase 0 with the owner-approved des
 
 ## 1. Intent
 
-Nexum is an open source (AGPL-3.0) desktop app for coding with several AI coding clients and several accounts at once, from one interface. It does not talk to any model provider itself: it launches the official CLIs the user already has installed (Claude Code, Codex CLI, Gemini CLI, OpenCode) as child processes and presents them as a chat, an IDE or a terminal.
+Nexum is an open source (AGPL-3.0) desktop app for coding with several AI coding clients and several accounts at once, from one interface. It does not talk to any model provider itself: it launches the official CLIs the user already has installed (Claude Code, Codex CLI, Gemini CLI, OpenCode) as child processes and presents them as a chat or a terminal.
 
 The why: people who pay for more than one plan or more than one account today juggle terminals, config folders and sign-ins by hand. Nexum makes "two accounts, two projects, at the same time, without signing out" a normal thing, and does it without ever handling a credential.
 
@@ -27,7 +27,7 @@ The why: people who pay for more than one plan or more than one account today ju
 
 **Non-goals for now**
 
-- Phases 2–5 (IDE mode, limits dashboard, review, cross-account, queue). Only their extension points are left ready.
+- Phases 2–5 (limits dashboard, review, cross-account, queue). Only their extension points are left ready.
 - Ollama / local models. **Decided:** not implemented now. Noted for later as a "local backend" attached to an OpenCode/Codex/Claude account.
 - Paid features (mobile relay, cloud sync, advanced history).
 - Agents messaging each other on their own (a lead agent choosing whom to message). **Decided:** not now; teams with owner-approved hand-overs are built (see §9).
@@ -144,7 +144,7 @@ Split in two after phase 0 (all operations kept):
 ### Repository layout
 
 - `src-tauri/src/`: accounts/, projects/, sessions/, adapters/ (mod.rs, claude.rs, codex.rs, gemini.rs, opencode.rs, pty.rs, discovery.rs), layouts/, git/, usage/, storage/, events.rs
-- `src/`: features/ (accounts, sessions, chat, ide, usage, review, queue), components/, stores/, i18n/en.json, i18n/es.json
+- `src/`: features/ (accounts, sessions, chat, usage, review, queue), components/, stores/, i18n/en.json, i18n/es.json
 - `docs/DESIGN.md`, `docs/SPIKES.md`, `docs/adr/`
 - `CLAUDE.md`, `LICENSE` (AGPL-3.0), `README.md`, `README.es.md`, `CONTRIBUTING.md` (with CLA), `.github/` (issue and PR templates, workflows)
 

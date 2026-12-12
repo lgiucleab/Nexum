@@ -70,3 +70,12 @@ test("toStored saves cli as chat and drops terminals", () => {
     panes: [s("s1"), null, { kind: "draft", projectId: "p" }, null],
   });
 });
+
+test("a pane stored with the removed ide view opens as chat", () => {
+  const raw = {
+    projectId: "p",
+    kind: "single",
+    panes: [{ kind: "session", id: "s1", view: "ide" }],
+  };
+  expect(parseLayout(raw, known).panes).toEqual([{ kind: "session", id: "s1", view: "chat" }]);
+});

@@ -1,4 +1,4 @@
-/** Tests for the Chat · CLI · IDE switch. */
+/** Tests for the Chat · CLI switch. */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import "../../i18n";
@@ -20,28 +20,30 @@ beforeEach(() => {
     ...initialState,
     openCli: async (id) => void calls.push(["cli", id]),
     closeCli: async (id) => void calls.push(["closeCli", id]),
-    showView: async (id, view) => void calls.push(["show", id, view]),
   });
 });
 
-const show = (view: "chat" | "cli" | "ide") =>
+const show = (view: "chat" | "cli") =>
   render(
     <TooltipProvider>
       <ViewSwitch session={session} view={view} />
     </TooltipProvider>,
   );
 
-test("IDE opens the IDE view; Chat goes back from it", () => {
+test("the switch has Chat and CLI buttons only, no IDE", () => {
+  show("chat");
+  expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Chat", "CLI"]);
+  expect(screen.queryByRole("button", { name: "IDE" })).toBeNull();
+});
+
+test("CLI opens the CLI view; Chat goes back from it", () => {
   const { unmount } = show("chat");
-  fireEvent.click(screen.getByRole("button", { name: "IDE" }));
-  unmount();
-  show("ide");
-  expect(screen.getByRole("button", { name: "IDE" })).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(screen.getByRole("button", { name: "Chat" }));
   fireEvent.click(screen.getByRole("button", { name: "CLI" }));
+  unmount();
+  show("cli");
+  fireEvent.click(screen.getByRole("button", { name: "Chat" }));
   expect(calls).toEqual([
-    ["show", "s1", "ide"],
-    ["show", "s1", "chat"],
     ["cli", "s1"],
+    ["closeCli", "s1"],
   ]);
 });

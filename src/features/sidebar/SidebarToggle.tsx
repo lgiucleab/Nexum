@@ -29,12 +29,12 @@ export function SidebarToggle({ show }: { show?: boolean }) {
   );
 }
 
-/** Toggles the sidebar on ⌘B / Ctrl+B, unless focus is in a terminal or the code editor (they use the key). */
+/** Toggles the sidebar on ⌘B / Ctrl+B, unless focus is in a terminal (it uses the key). */
 export function useSidebarShortcut() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!modHeld(e) || e.key.toLowerCase() !== "b") return;
-      if ((e.target as Element | null)?.closest?.(".xterm, .monaco-editor")) return;
+      if ((e.target as Element | null)?.closest?.(".xterm")) return;
       e.preventDefault();
       useSidebar.getState().toggle();
     };

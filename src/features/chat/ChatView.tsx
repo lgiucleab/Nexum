@@ -17,7 +17,6 @@ import {
   useApp,
   worktreeDefault,
 } from "../../stores/app";
-import { IdeView } from "../ide/IdeView";
 import { ViewSwitch } from "../panes/ViewSwitch";
 import { dueItems } from "../queue/due";
 import { QueuedCard } from "../queue/QueuedCard";
@@ -92,8 +91,7 @@ function WorktreeNotice({ projectId }: { projectId: string }) {
 /** Props: the session or draft to show, and whether it sits in a smaller pane. */
 type Props = {
   content:
-    | { kind: "session"; id: string; view: "chat" | "cli" | "ide" }
-    | { kind: "draft"; projectId: string };
+    { kind: "session"; id: string; view: "chat" | "cli" } | { kind: "draft"; projectId: string };
   /** In a split pane: no full header (the pane has its own header and footer). */
   compact: boolean;
 };
@@ -129,9 +127,8 @@ export function ChatView({ content, compact }: Props) {
   if (content.kind === "session" && !session) return <Empty text={t("chat.emptyPick")} />;
 
   const isDraft = content.kind === "draft";
-  const ide = content.kind === "session" && content.view === "ide";
-  // The CLI and IDE views replace the transcript and the composer alike.
-  const cli = (content.kind === "session" && content.view === "cli") || ide;
+  // The CLI view replaces the transcript and the composer alike.
+  const cli = content.kind === "session" && content.view === "cli";
   const account = accounts.find((a) => a.id === (session ? session.accountId : draft.accountId));
   const running = session?.status === "running";
   const handingOff = !!session && state.continuing === session.id;
@@ -187,9 +184,7 @@ export function ChatView({ content, compact }: Props) {
           }
         />
       )}
-      {ide && session ? (
-        <IdeView session={session} />
-      ) : cli ? (
+      {cli ? (
         <TerminalView termKey={`cli:${content.id}`} />
       ) : isDraft ? (
         <Empty text={t("chat.emptyDraft")} />

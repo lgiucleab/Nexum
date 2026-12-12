@@ -1335,58 +1335,6 @@ fn project_folder(
     Ok((dir, extra))
 }
 
-/// Root-level paths can't be renamed or trashed: that would be the folder itself.
-fn not_root(path: &str) -> Result<(), ApiError> {
-    if path.trim_matches(['/', '\\', '.']).is_empty() {
-        return Err(files::FileError::Outside.into());
-    }
-    Ok(())
-}
-
-/// Creates an empty file, or a folder, in a session's or project's folder.
-#[tauri::command]
-pub fn create_project_file(
-    state: State<'_, AppState>,
-    session_id: Option<Uuid>,
-    project_id: Option<Uuid>,
-    path: String,
-    folder: bool,
-) -> Result<(), ApiError> {
-    let (dir, extra) = project_folder(state.ready()?, session_id, project_id)?;
-    let to = files::new_path(&dir, &path, &home_dir(), &extra)?;
-    Ok(files::create(&to, folder)?)
-}
-
-/// Renames (or moves) a file or folder within a session's or project's folder.
-#[tauri::command]
-pub fn rename_project_file(
-    state: State<'_, AppState>,
-    session_id: Option<Uuid>,
-    project_id: Option<Uuid>,
-    from: String,
-    to: String,
-) -> Result<(), ApiError> {
-    not_root(&from)?;
-    let (dir, extra) = project_folder(state.ready()?, session_id, project_id)?;
-    let home = home_dir();
-    let from = files::resolve(&dir, &from, &home, &extra)?;
-    let to = files::rename_target(&dir, &to, &from, &home, &extra)?;
-    Ok(files::rename(&from, &to)?)
-}
-
-/// Moves a project file or folder to the system Trash / Recycle Bin.
-#[tauri::command(async)]
-pub fn trash_project_file(
-    state: State<'_, AppState>,
-    session_id: Option<Uuid>,
-    project_id: Option<Uuid>,
-    path: String,
-) -> Result<(), ApiError> {
-    not_root(&path)?;
-    let file = project_file(state.ready()?, session_id, project_id, &path)?;
-    Ok(files::trash(&file)?)
-}
-
 /// Lines containing `query` in a session's or project's files (not in private
 /// ones); None when the folder isn't a repository.
 #[tauri::command]
@@ -1436,31 +1384,6 @@ pub fn open_project_file(
     app.opener()
         .open_path(file.to_string_lossy(), None::<&str>)
         .map_err(|e| ApiError::new("unknown", e.to_string()))
-}
-
-/// A project file's text, for the IDE view's editor.
-#[tauri::command(async)]
-pub fn read_project_file(
-    state: State<'_, AppState>,
-    session_id: Option<Uuid>,
-    project_id: Option<Uuid>,
-    path: String,
-) -> Result<String, ApiError> {
-    let file = project_file(state.ready()?, session_id, project_id, &path)?;
-    Ok(files::read_text(&file)?)
-}
-
-/// Saves the IDE view's text over an existing project file.
-#[tauri::command(async)]
-pub fn write_project_file(
-    state: State<'_, AppState>,
-    session_id: Option<Uuid>,
-    project_id: Option<Uuid>,
-    path: String,
-    text: String,
-) -> Result<(), ApiError> {
-    let file = project_file(state.ready()?, session_id, project_id, &path)?;
-    Ok(files::write_text(&file, &text)?)
 }
 
 /// Marks a conflicted file resolved as it is now.
@@ -1604,14 +1527,6 @@ pub fn usage_history(
 mod tests {
     use super::*;
     use crate::storage::test_db;
-
-    #[test]
-    fn the_folder_itself_is_never_renamed_or_trashed() {
-        for p in ["", "/", ".", "./", "\\"] {
-            assert!(not_root(p).is_err(), "{p:?}");
-        }
-        assert!(not_root("src/a.ts").is_ok());
-    }
 
     #[test]
     fn links_open_for_https_and_local_dev_servers_only() {

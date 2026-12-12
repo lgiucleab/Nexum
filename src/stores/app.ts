@@ -175,7 +175,7 @@ export type Actions = {
   /** Ends the CLI view and goes back to the chat. */
   closeCli(sessionId: string): Promise<void>;
   /** Shows a session as its chat or its IDE view, closing its CLI view first if it has one. */
-  showView(sessionId: string, view: "chat" | "ide"): Promise<void>;
+  showView(sessionId: string, view: "chat"): Promise<void>;
   /** Sends a message (creating the session from the draft first). False when it failed. */
   send(target: SendTarget, text: string, attachments?: api.AttachmentSource[]): Promise<boolean>;
   answer(sessionId: string, requestId: string, decision: PermissionDecision): Promise<void>;
@@ -471,7 +471,7 @@ export const useApp = create<State & Actions>()((set, get) => {
   }
 
   /** Sets which view the panes showing a session use. */
-  function setView(sessionId: string, view: "chat" | "cli" | "ide") {
+  function setView(sessionId: string, view: "chat" | "cli") {
     mapPanes((p) =>
       p?.kind === "session" && p.id === sessionId && p.view !== view ? { ...p, view } : p,
     );
@@ -1309,8 +1309,6 @@ export const useApp = create<State & Actions>()((set, get) => {
       const sharers = (session ? (get().sessions[session.projectId] ?? []) : []).filter(
         (x) => x.id === sessionId || (!!x.worktreePath && x.worktreePath === session?.worktreePath),
       );
-      // An IDE shell in the folder would keep it open (Windows refuses to remove it then).
-      await Promise.all(sharers.map((x) => terminals.kill(`ide:${x.id}`)));
       const done = await attempt(() => api.sessionsDeleteWorktree(sessionId).then(() => true));
       if (!done || !session) return;
       // A team ends with its worktree.

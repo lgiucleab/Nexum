@@ -1,6 +1,6 @@
 # Nexum: instructions for Claude
 
-Nexum is an AGPL-3.0 Tauri 2 desktop app that launches the official AI coding CLIs (Claude Code, Codex CLI, Gemini CLI, OpenCode) as child processes and shows them as a chat, an IDE or a terminal, with several accounts at once. Full design: `docs/DESIGN.md`. Spike results: `docs/SPIKES.md`. Current plan: `docs/superpowers/plans/`.
+Nexum is an AGPL-3.0 Tauri 2 desktop app that launches the official AI coding CLIs (Claude Code, Codex CLI, Gemini CLI, OpenCode) as child processes and shows them as a chat or a terminal, with several accounts at once. Full design: `docs/DESIGN.md`. Spike results: `docs/SPIKES.md`. Current plan: `docs/superpowers/plans/`.
 
 ## Rules that are never broken
 
