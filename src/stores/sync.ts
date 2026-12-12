@@ -302,7 +302,9 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
       try {
         set({ pending: await api.syncPending() });
       } catch (e) {
-        fail(e);
+        // Signed out by a refused refresh: the gate shows, not the error bar.
+        if ((e as ApiError).code === "sync.signed_out") void get().refresh();
+        else fail(e);
       }
     },
 
@@ -385,9 +387,11 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
         ),
         listen("sync://warning", () => set({ clockSkew: true })),
         listen<ApiError>("sync://error", (e) => {
-          // Not signed in is shown by the dialog's own state, not the error bar.
-          if (e.payload.code === "sync.signed_out") return;
-          fail(e.payload);
+          // A refused refresh signed this computer out: re-read the status so
+          // the gate shows the sign-in screen. Not the error bar. The engine
+          // emits at most once per cycle, so this doesn't loop.
+          if (e.payload.code === "sync.signed_out") void get().refresh();
+          else fail(e.payload);
         }),
         listen("sync://changed", () => void useApp.getState().load()),
         listen("sync://synced", () => void get().synced()),

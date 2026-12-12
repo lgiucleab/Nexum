@@ -14,7 +14,7 @@ use nexum_lib::sync::auth::{
     AppAuth, Provider as SignInProvider, ResultTexts, await_callback, clear_if_closed, listen_once,
     pkce, sign_in_url,
 };
-use nexum_lib::sync::commands::{SyncParts, status_of};
+use nexum_lib::sync::commands::{SyncParts, status_of, sync_status_of};
 use nexum_lib::sync::transport::{CloudflareTransport, SyncConfig, TokenSource};
 use nexum_lib::sync::{secret_get, secret_put};
 use serde_json::{Value, json};
@@ -535,3 +535,32 @@ async fn bind_runs_before_tokens_are_visible() {
     assert!(ran);
     assert!(auth.status().await.unwrap().signed_in);
 }
+
+/// Parts for a signed-in device that isn't set up, with `tokens` stored and
+/// both the provider and the sync API at `base`.
+fn parts_with(base: &str, tokens: Value) -> (tempfile::TempDir, SyncParts) {
+    let (d, db) = db();
+    secret_put(&db, "session_tokens", tokens.to_string().as_bytes()).unwrap();
+    let auth = Arc::new(AppAuth::new(config(base), db.clone()).unwrap());
+    let transport =
+        Arc::new(CloudflareTransport::new(auth.config(), Box::new(auth.clone())).unwrap());
+    let parts = SyncParts::build(db, d.path().to_path_buf(), auth, transport);
+    (d, parts)
+}
+
+/// A refused refresh (the account was deleted elsewhere, or the refresh token
+/// expired) makes the status signed out, so the sign-in screen shows.
+#[tokio::test]
+async fn sync_status_after_a_refused_refresh_is_signed_out() {
+    let base = fake_provider(Arc::new(Mutex::new(Provider::default()))).await;
+    // Expired access token; the provider refuses this refresh token.
+    let tokens = json!({"access": "a", "refresh": "refused", "expires_at": 0,
+                        "email": "user@example.com", "sub": "user-1"});
+    let (_d, parts) = parts_with(&base, tokens);
+
+    let s = sync_status_of(&parts).await.unwrap();
+    assert!(!s.auth.signed_in);
+    assert!(!s.auth.enabled);
+    assert_eq!(s.account_has_data, None);
+}
+

@@ -384,13 +384,21 @@ pub async fn sync_status(state: State<'_, AppState>) -> Result<SyncStatus, ApiEr
             sync_url: None,
         });
     };
+    Ok(sync_status_of(p).await?)
+}
+
+/// The status, after acting on a refusal: a deleted account is forgotten
+/// here, and a refused refresh has already dropped the tokens (the keys stay:
+/// it is a sign-out, not a deletion). Either way the second read is signed
+/// out, with no server call, so the sign-in screen shows.
+pub async fn sync_status_of(p: &SyncParts) -> Result<SyncStatus, SyncError> {
     match status_of(p).await {
-        // Forgotten here, so the second read is signed out (no server call).
         Err(SyncError::AccountDeleted) => {
             forget_account_locally(p).await?;
-            Ok(status_of(p).await?)
+            status_of(p).await
         }
-        r => Ok(r?),
+        Err(SyncError::Unauthorized) => status_of(p).await,
+        r => r,
     }
 }
 
