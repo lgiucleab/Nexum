@@ -41,23 +41,21 @@ const KNOWN: &[(&str, &str, &[&str], &str)] = &[
     ("webstorm", "WebStorm", &["WebStorm.app"], "webstorm"),
 ];
 
-/// The installed editors, in the fixed list order. On macOS an editor counts
-/// if its bundle is in `/Applications` or `<home>/Applications`; elsewhere if
-/// its command is on `path`.
-pub fn detect(home: Option<&Path>, path: Option<&OsStr>) -> Vec<Editor> {
-    let mut roots = vec![PathBuf::from("/Applications")];
-    roots.extend(home.map(|h| h.join("Applications")));
+/// The installed editors, in the fixed list order. If `app_dirs` is not
+/// empty (macOS) an editor counts when its bundle is in one of them;
+/// otherwise when its command is on `path`.
+pub fn detect(app_dirs: &[PathBuf], path: Option<&OsStr>) -> Vec<Editor> {
     KNOWN
         .iter()
         .filter_map(|&(id, name, bundles, cmd)| {
-            let launch = if cfg!(target_os = "macos") {
-                roots
+            let launch = if app_dirs.is_empty() {
+                find_in(cmd, None, path.map(OsString::from), &[]).map(Launch::Command)
+            } else {
+                app_dirs
                     .iter()
                     .flat_map(|r| bundles.iter().map(move |b| r.join(b)))
                     .find(|p| p.is_dir())
                     .map(Launch::MacApp)
-            } else {
-                find_in(cmd, None, path.map(OsString::from), &[]).map(Launch::Command)
             }?;
             Some(Editor { id, name, launch })
         })
@@ -78,11 +76,15 @@ pub fn launch_args(editor: &Editor, folder: &Path) -> (PathBuf, Vec<OsString>) {
 
 /// The editors installed on this machine right now.
 pub fn detect_here() -> Vec<Editor> {
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
-    detect(
-        home.as_deref().map(Path::new),
-        std::env::var_os("PATH").as_deref(),
-    )
+    let mut app_dirs = Vec::new();
+    if cfg!(target_os = "macos") {
+        app_dirs.push(PathBuf::from("/Applications"));
+        if let Some(h) = std::env::var_os("HOME") {
+            app_dirs.push(Path::new(&h).join("Applications"));
+        }
+    }
+    // Read PATH now, not at startup: `adopt_login_shell_path` rewrites it after launch.
+    detect(&app_dirs, std::env::var_os("PATH").as_deref())
 }
 
 /// Starts editor `id` on `folder`; `editor.not_found` if it isn't installed.
@@ -108,10 +110,13 @@ fn open_with(editors: Vec<Editor>, id: &str, folder: &Path) -> Result<(), ApiErr
 mod tests {
     use super::*;
 
-    #[cfg(not(target_os = "macos"))]
     /// Makes an empty executable-looking file called `name` in `dir`.
     fn fake_exe(dir: &Path, name: &str) {
-        let p = dir.join(name);
+        let p = dir.join(if cfg!(windows) {
+            format!("{name}.exe")
+        } else {
+            name.into()
+        });
         std::fs::write(&p, "").unwrap();
         #[cfg(unix)]
         {
@@ -120,37 +125,35 @@ mod tests {
         }
     }
 
-    #[cfg(not(target_os = "macos"))]
+    fn ids(editors: &[Editor]) -> Vec<&'static str> {
+        editors.iter().map(|e| e.id).collect()
+    }
+
     #[test]
     fn detect_orders_by_the_fixed_list() {
         let dir = tempfile::tempdir().unwrap();
-        fake_exe(dir.path(), if cfg!(windows) { "zed.exe" } else { "zed" });
-        fake_exe(dir.path(), if cfg!(windows) { "code.exe" } else { "code" });
-        let ids: Vec<_> = detect(None, Some(dir.path().as_os_str()))
-            .iter()
-            .map(|e| e.id)
-            .collect();
-        assert_eq!(ids, ["vscode", "zed"]);
+        fake_exe(dir.path(), "zed");
+        fake_exe(dir.path(), "code");
+        assert_eq!(
+            ids(&detect(&[], Some(dir.path().as_os_str()))),
+            ["vscode", "zed"]
+        );
     }
 
-    #[cfg(target_os = "macos")]
     #[test]
     fn detect_finds_mac_bundles() {
-        let home = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(home.path().join("Applications/Cursor.app")).unwrap();
-        let found = detect(Some(home.path()), None);
-        // /Applications of the dev machine may hold others; ours must be present and ordered.
-        assert!(found.iter().any(|e| e.id == "cursor"));
+        let apps = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(apps.path().join("Cursor.app")).unwrap();
+        std::fs::create_dir_all(apps.path().join("IntelliJ IDEA CE.app")).unwrap();
+        let found = detect(&[apps.path().to_path_buf()], None);
+        assert_eq!(ids(&found), ["cursor", "idea"]);
     }
 
     #[test]
     fn detect_finds_nothing() {
         let empty = tempfile::tempdir().unwrap();
-        let found = detect(Some(empty.path()), Some(empty.path().as_os_str()));
-        // On macOS the shared /Applications can't be emptied, so only assert elsewhere.
-        if !cfg!(target_os = "macos") {
-            assert!(found.is_empty());
-        }
+        assert!(detect(&[], Some(empty.path().as_os_str())).is_empty());
+        assert!(detect(&[empty.path().to_path_buf()], None).is_empty());
     }
 
     #[test]
