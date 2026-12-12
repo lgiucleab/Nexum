@@ -164,6 +164,7 @@ export function ChatView({ content, compact }: Props) {
       {!compact && (
         <ChatHeader
           client={account?.client ?? "claude"}
+          projectName={state.projects.find((p) => p.id === projectId)?.name ?? ""}
           title={session?.title ?? t("chat.newSession")}
           account={account}
           branch={session?.branch ?? null}

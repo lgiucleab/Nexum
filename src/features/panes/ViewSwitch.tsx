@@ -21,11 +21,9 @@ export function ViewSwitch({ session, view, mini = false }: Props) {
   const blocked = view !== "cli" && session.status === "running";
   const item = (on: boolean) =>
     cn(
-      mini ? "rounded px-2 py-px text-[11px]" : "rounded-md px-3 py-0.5 text-[12px]",
+      "rounded px-2 py-px text-[11px]",
       on
-        ? mini
-          ? "bg-primary-soft text-primary"
-          : "text-foreground shadow-[inset_0_0_0_1.5px_var(--color-primary)]"
+        ? "bg-muted text-foreground"
         : "text-muted-foreground enabled:hover:text-foreground disabled:text-faint",
     );
   const cli = (
@@ -43,7 +41,7 @@ export function ViewSwitch({ session, view, mini = false }: Props) {
     <div
       role="group"
       aria-label={t("panes.viewSwitch")}
-      className={cn("flex border border-input", mini ? "rounded-md p-px" : "rounded-lg p-0.5")}
+      className={cn("flex border border-border", mini ? "rounded-md p-px" : "rounded-md p-0.5")}
     >
       <button
         type="button"
