@@ -3,10 +3,14 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, expect, test, vi } from "vitest";
 
 let editors: { id: string; name: string }[] = [];
+let editorsGate: Promise<void> = Promise.resolve();
 const openInEditor = vi.fn<(id: string, editor: string) => Promise<void>>();
 vi.mock("../../lib/api", async (orig) => ({
   ...(await orig<object>()),
-  listEditors: async () => editors,
+  listEditors: async () => {
+    await editorsGate;
+    return editors;
+  },
   openInEditor: (id: string, editor: string) => openInEditor(id, editor),
 }));
 vi.mock("../terminals/registry", () => ({
@@ -14,6 +18,7 @@ vi.mock("../terminals/registry", () => ({
 }));
 const { useApp, initialState } = await import("../../stores/app");
 const { ProjectGroup } = await import("./ProjectGroup");
+const { forgetEditors } = await import("./OpenInEditor");
 
 const project = { id: "p1", name: "nexum", path: "/p", createdAt: 1 };
 const group = () => (
@@ -24,8 +29,10 @@ const group = () => (
 
 beforeEach(() => {
   useApp.setState(initialState);
+  forgetEditors();
   localStorage.clear();
   editors = [];
+  editorsGate = Promise.resolve();
   openInEditor.mockReset();
   openInEditor.mockResolvedValue(undefined);
 });
@@ -95,4 +102,16 @@ test("open failure reaches the error bar", async () => {
   rightClick();
   fireEvent.click(await screen.findByText("Open in Cursor"));
   await waitFor(() => expect(useApp.getState().error).toEqual(error));
+});
+
+test("the menu never says no editor before the list has loaded", async () => {
+  editors = [{ id: "cursor", name: "Cursor" }];
+  let release = () => {};
+  editorsGate = new Promise<void>((r) => (release = r));
+  render(group());
+  rightClick();
+  await screen.findByRole("menu");
+  expect(screen.queryByText("No code editor found")).toBeNull();
+  release();
+  expect(await screen.findByText("Open in Cursor")).toBeInTheDocument();
 });

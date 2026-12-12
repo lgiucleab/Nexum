@@ -2,14 +2,14 @@
  * One project in the sidebar: a collapsible heading with the folder's diff
  * counts, "New session", and the project's session rows.
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuTrigger,
 } from "../../components/ui/context-menu";
-import { OpenInEditorItem } from "./OpenInEditor";
+import { loadEditors, OpenInEditorItem } from "./OpenInEditor";
 import { ChevronIcon, PlusIcon } from "../../components/icons";
 import type { Project } from "../../lib/api";
 import { cn } from "../../lib/cn";
@@ -23,6 +23,8 @@ export function ProjectGroup({ project, drafting, onNewSession, children }: Prop
   const { t } = useTranslation();
   const [open, setOpen] = useState(true);
   const chooseFolder = useApp((s) => s.chooseFolder);
+  // Warm the editor list so the right-click menu already has it when it opens.
+  useEffect(() => void loadEditors(), []);
   return (
     <section>
       <ContextMenu>

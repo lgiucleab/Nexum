@@ -22,6 +22,7 @@ vi.mock("../terminals/registry", () => ({
   terminals: { subscribe: () => () => {}, isRunning: () => false, attach() {}, detach() {} },
 }));
 const { default: en } = await import("../../i18n/en.json");
+const { forgetEditors } = await import("../sidebar/OpenInEditor");
 const { useSettings } = await import("../../stores/settings");
 const { useApp, initialState } = await import("../../stores/app");
 const { useUpdates } = await import("../updates/store");
@@ -54,6 +55,7 @@ const base: Profile = {
 
 beforeEach(() => {
   profile = { ...base };
+  forgetEditors();
   useApp.setState({ ...initialState });
   useSettings.setState({ open: true, section: "profile", profile: null });
 });

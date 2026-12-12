@@ -14,7 +14,7 @@ import { useEditor } from "../../sidebar/OpenInEditor";
 /** The Editor section. */
 export function EditorSection() {
   const { t } = useTranslation();
-  const { editors, current } = useEditor();
+  const { editors, current, loaded } = useEditor();
   return (
     <div className={`${card} flex flex-col gap-3`}>
       <p className="text-[13px] text-muted-foreground">{t("settings.editor.body")}</p>
@@ -31,9 +31,9 @@ export function EditorSection() {
             ))}
           </SelectContent>
         </Select>
-      ) : (
+      ) : loaded ? (
         <p className="text-[13px] text-faint">{t("settings.editor.none")}</p>
-      )}
+      ) : null}
     </div>
   );
 }
