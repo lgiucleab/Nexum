@@ -10,6 +10,9 @@ import { useSidebar } from "../../stores/sidebar";
 import { SidebarToggle } from "../sidebar/SidebarToggle";
 import { accountMark } from "../accounts/mark";
 
+/** Breadcrumb separator: punctuation, not a translatable string. */
+const SEP = "/";
+
 /** Props: what the header shows. */
 type Props = {
   client: ClientKind;
@@ -42,7 +45,7 @@ export function ChatHeader({
       {projectName && (
         <>
           <span className="min-w-0 max-w-[30%] truncate text-muted-foreground">{projectName}</span>
-          <span className="text-faint">/</span>
+          <span className="text-faint">{SEP}</span>
         </>
       )}
       <b className="min-w-0 truncate font-medium text-foreground">{title}</b>
