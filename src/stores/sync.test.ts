@@ -86,6 +86,20 @@ test("a sync.signed_out event refreshes and shows the gate", async () => {
   stop();
 });
 
+test("cancel after the browser answered re-reads the sign-in state", async () => {
+  // The exchange finished just before the cancel reached the backend.
+  backendSignedIn = true;
+  useSync.setState({
+    checked: true,
+    signingIn: "github",
+    busy: true,
+    status: { configured: true, signedIn: false, enabled: false, deviceReady: false } as SyncStatus,
+  });
+  await useSync.getState().cancelSignIn();
+  expect(useSync.getState().status?.signedIn).toBe(true);
+  expect(useSync.getState().signingIn).toBeNull();
+});
+
 test("a refused pending check shows the gate, not the error bar", async () => {
   useApp.setState({ error: null });
   useSync.setState({

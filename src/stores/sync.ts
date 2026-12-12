@@ -67,7 +67,7 @@ export type SyncActions = {
   refresh(): Promise<void>;
   /** Signs in in the browser; `provider` skips the server's provider choice. */
   signIn(provider?: "github" | "google"): Promise<void>;
-  /** Stops waiting for the browser; the pending sign-in then ends as cancelled. */
+  /** Stops waiting for the browser, then re-reads the status (the exchange may have won). */
   cancelSignIn(): Promise<void>;
   signOut(): Promise<void>;
   /** Deletes the account on the server; the backend has already signed out here. Throws on failure. */
@@ -232,6 +232,9 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
       attempt++;
       set({ busy: false, signingIn: null });
       await api.syncSignInCancel().catch(fail);
+      // A cancel that came after the browser answered may lose to the
+      // exchange, whose late result is dropped: show the backend's real state.
+      await get().refresh();
     },
 
     async signOut() {
