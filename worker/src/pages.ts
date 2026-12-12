@@ -1,10 +1,12 @@
 /**
- * The two small pages the browser shows during sign-in, in English or
- * Spanish (from Accept-Language): the GitHub/Google chooser (Better Auth's
- * `loginPage`) and the consent step (`consentPage`). Plain HTML in Nexum's
- * palette (dark or light, following the system) with everything inline, so
- * nothing loads from another site, and one inline script each; the script posts the signed query Better Auth put in
- * the URL back to it, which resumes the authorize flow.
+ * The three small pages the Worker serves, in English or Spanish (from
+ * Accept-Language): the two the browser shows during sign-in, the
+ * GitHub/Google chooser (Better Auth's `loginPage`) and the consent step
+ * (`consentPage`), plus the privacy policy (`privacyPage`). Plain HTML in
+ * Nexum's palette (dark or light, following the system) with everything
+ * inline, so nothing loads from another site. The two sign-in pages have one
+ * inline script each; it posts the signed query Better Auth put in the URL
+ * back to it, which resumes the authorize flow.
  */
 
 import { PRIVACY_HTML } from "./privacy";
