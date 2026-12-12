@@ -564,3 +564,30 @@ async fn sync_status_after_a_refused_refresh_is_signed_out() {
     assert_eq!(s.account_has_data, None);
 }
 
+/// A sync server that accepts but never answers doesn't hold the status (and
+/// the window, which waits for it) for long: "has data" is then unknown.
+#[tokio::test]
+async fn status_with_a_hanging_server_returns_soon() {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", l.local_addr().unwrap());
+    tokio::spawn(async move {
+        let mut held = Vec::new();
+        loop {
+            let (s, _) = l.accept().await.unwrap();
+            held.push(s);
+        }
+    });
+    let tokens = json!({"access": "a", "refresh": null, "expires_at": i64::MAX / 2,
+                        "email": "user@example.com", "sub": "user-1"});
+    let (_d, parts) = parts_with(&base, tokens);
+
+    let started = std::time::Instant::now();
+    let s = status_of(&parts).await.unwrap();
+    assert!(
+        started.elapsed() < Duration::from_secs(6),
+        "{:?}",
+        started.elapsed()
+    );
+    assert!(s.auth.signed_in);
+    assert_eq!(s.account_has_data, None);
+}

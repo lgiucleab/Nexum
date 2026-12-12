@@ -402,17 +402,22 @@ pub async fn sync_status_of(p: &SyncParts) -> Result<SyncStatus, SyncError> {
     }
 }
 
+/// How long the status waits to learn whether the account has data.
+const STATUS_CHECK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+
 /// The status of a configured build. Whether the account has data is best
-/// effort: offline or a server failure leaves it `None`, so the app starts
+/// effort: offline, slow or a server failure leaves it `None`, so the app starts
 /// without the server; a refusal (signed out, account deleted) is an error.
 pub async fn status_of(p: &SyncParts) -> Result<SyncStatus, SyncError> {
     let auth = p.auth.status().await?;
     let device_ready = p.keys.read().unwrap_or_else(|e| e.into_inner()).is_some();
     let account_has_data = if auth.enabled && !device_ready {
-        match p.transport.trust_get().await {
-            Ok(list) => Some(list.is_some()),
-            Err(SyncError::Network(_) | SyncError::Server(_)) => None,
-            Err(e) => return Err(e),
+        // Bounded: the window waits for this answer, and a hanging network
+        // would otherwise hold it for the refresh's and the call's timeouts.
+        match tokio::time::timeout(STATUS_CHECK_TIMEOUT, p.transport.trust_get()).await {
+            Ok(Ok(list)) => Some(list.is_some()),
+            Err(_) | Ok(Err(SyncError::Network(_) | SyncError::Server(_))) => None,
+            Ok(Err(e)) => return Err(e),
         }
     } else {
         None
