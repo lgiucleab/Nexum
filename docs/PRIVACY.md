@@ -29,7 +29,7 @@ On Cloudflare: Workers, D1 and Durable Objects.
 
 ## How long data is kept
 
-Your data is kept until you delete your account. Signing out does not delete your account. After you delete it, only a marker stays: the account's random id and the time of deletion. It is kept so that your other computers cannot write to the deleted account again.
+Your data is kept until you delete your account. Signing out does not delete your account. After you delete it, only a marker stays: the account's random id and the time of deletion. It is kept so that your other computers cannot write to the deleted account again. Two other things can stay for a short time: sign-in verification records, which expire within minutes, and the phone-control relay channels of your other computers, until phone control is turned off on each of them.
 
 ## How to delete everything
 

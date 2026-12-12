@@ -29,7 +29,7 @@ En Cloudflare: Workers, D1 y Durable Objects.
 
 ## Cuánto tiempo se guardan los datos
 
-Tus datos se guardan hasta que elimines tu cuenta. Cerrar sesión no elimina la cuenta. Tras eliminarla, solo queda una marca: el identificador aleatorio de la cuenta y la hora de eliminación. Se conserva para que tus otros ordenadores no puedan volver a escribir en la cuenta eliminada.
+Tus datos se guardan hasta que elimines tu cuenta. Cerrar sesión no elimina la cuenta. Tras eliminarla, solo queda una marca: el identificador aleatorio de la cuenta y la hora de eliminación. Se conserva para que tus otros ordenadores no puedan volver a escribir en la cuenta eliminada. Otras dos cosas pueden quedar durante poco tiempo: los registros de verificación del inicio de sesión, que caducan en pocos minutos, y los canales de retransmisión del control desde el móvil de tus otros ordenadores, hasta que se desactive el control desde el móvil en cada uno de ellos.
 
 ## Cómo eliminarlo todo
 
