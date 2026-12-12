@@ -223,13 +223,13 @@ export function Sidebar() {
     <aside
       inert={collapsed}
       className={cn(
-        "flex-none overflow-hidden border-r border-border bg-card transition-[width] duration-[250ms] motion-reduce:transition-none max-sm:min-w-0 max-sm:flex-1 max-sm:border-r-0",
+        "flex-none overflow-hidden border-r border-border bg-panel transition-[width] duration-[250ms] motion-reduce:transition-none max-sm:min-w-0 max-sm:flex-1 max-sm:border-r-0",
         collapsed ? "w-0 border-r-0" : "w-[268px] max-lg:w-[200px] max-sm:w-auto",
       )}
     >
       <div className="flex h-full w-[268px] flex-col max-lg:w-[200px] max-sm:w-full">
         <div className="flex items-center gap-1 pr-2.5">
-          <label className="my-2.5 ml-2.5 flex min-w-0 flex-1 items-center gap-2 rounded-[7px] border border-input px-2.5 py-1.5 text-faint focus-within:border-primary">
+          <label className="my-2.5 ml-2.5 flex min-w-0 flex-1 items-center gap-2 rounded-[7px] border border-input px-2.5 py-1.5 text-faint focus-within:border-attention">
             <SearchIcon />
             <input
               ref={search}

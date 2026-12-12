@@ -144,7 +144,7 @@ function Changes({ target }: { target: GitTarget }) {
         value={message}
         onChange={(e) => setMessage(e.target.value)}
         rows={3}
-        className="mx-3 my-1.5 resize-none rounded-lg border border-input bg-transparent px-2.5 py-2 text-[12.5px] text-foreground outline-none placeholder:text-faint focus:border-primary"
+        className="mx-3 my-1.5 resize-none rounded-lg border border-input bg-transparent px-2.5 py-2 text-[12.5px] text-foreground outline-none placeholder:text-faint focus:border-attention"
       />
       <div className="mx-3 my-1.5 flex gap-1.5">
         <button

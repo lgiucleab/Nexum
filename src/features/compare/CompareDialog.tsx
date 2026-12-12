@@ -109,7 +109,7 @@ export function CompareDialog({ projectId, accountId, onClose }: Props) {
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={t("compare.placeholder")}
-              className="resize-none rounded-md border border-input bg-background px-2 py-1.5 text-[13px] text-foreground outline-none focus:border-primary"
+              className="resize-none rounded-md border border-input bg-background px-2 py-1.5 text-[13px] text-foreground outline-none focus:border-attention"
             />
           </label>
           <button

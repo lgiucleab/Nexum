@@ -21,7 +21,7 @@ export function PermissionCard({ item, client, onAnswer }: Props) {
   const detail = permissionDetail(item.input);
   if (item.state === "open") {
     return (
-      <div className="max-w-[78%] rounded-xl border border-primary/45 bg-primary-soft px-3.5 py-3">
+      <div className="max-w-[78%] rounded-xl border border-attention/45 bg-attention-soft px-3.5 py-3">
         <div className="font-semibold">
           {t("chat.permission.title", { client: t(`clients.${client}`), tool: item.tool })}
         </div>

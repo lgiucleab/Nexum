@@ -33,7 +33,7 @@ const session: Session = {
   handedTo: null,
 };
 
-test("session row shows amber line when a permission is pending", () => {
+test("session row shows the attention line when a permission is pending", () => {
   render(
     <SessionRow
       session={session}
@@ -45,7 +45,7 @@ test("session row shows amber line when a permission is pending", () => {
     />,
   );
   const line = screen.getByText(i18n.t("sidebar.wantsToUse", { tool: "Edit" }));
-  expect(line).toHaveClass("text-primary");
+  expect(line).toHaveClass("text-attention-text");
 });
 
 test("session row shows the last reply line otherwise", () => {

@@ -13,9 +13,6 @@ import { useSync } from "../../stores/sync";
 const optionClass =
   "mb-2.5 flex h-[42px] w-full items-center justify-center gap-2.5 rounded-[10px] border border-border bg-muted text-[14px] font-medium text-foreground outline-none hover:bg-input focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
-/** The system serif for the headline and tagline; no font file is shipped. */
-const serif = { fontFamily: 'ui-serif, "New York", Georgia, serif' };
-
 /** The full-window sign-in screen. */
 export function SignInScreen() {
   const { t, i18n } = useTranslation();
@@ -33,26 +30,21 @@ export function SignInScreen() {
       <div data-tauri-drag-region className="absolute inset-x-0 top-0 h-10" />
       <div
         aria-hidden
-        className="mb-[26px] grid h-10 w-10 place-items-center rounded-[11px] bg-[linear-gradient(135deg,#8654fb,#d9467a)] text-[17px] font-bold text-white"
+        className="mb-[26px] grid h-10 w-10 place-items-center rounded-[11px] bg-primary text-[17px] font-bold text-primary-foreground"
       >
         {t("app.title").charAt(0)}
       </div>
-      <h1
-        style={serif}
-        className="mb-3.5 text-center text-[40px] leading-[1.05] font-normal tracking-[-0.02em] sm:text-[60px]"
-      >
+      <h1 className="mb-3.5 text-center text-[40px] leading-[1.05] font-semibold tracking-[-0.02em] sm:text-[60px]">
         {t("signin.headline")}
       </h1>
-      <p style={serif} className="mb-[34px] text-center text-[19px] text-foreground/80">
-        {t("signin.tagline")}
-      </p>
+      <p className="mb-[34px] text-center text-[19px] text-foreground/80">{t("signin.tagline")}</p>
       <div className="w-[440px] max-w-[calc(100%-32px)] rounded-[20px] border border-border bg-card px-7 pt-[26px] pb-5">
         {signingIn ? (
           <div className="flex flex-col items-center gap-3 pt-[18px] pb-2 text-center text-muted-foreground">
             <span
               role="status"
               aria-label={t("signin.waiting")}
-              className="h-[22px] w-[22px] animate-spin rounded-full border-2 border-input border-t-primary"
+              className="h-[22px] w-[22px] animate-spin rounded-full border-2 border-input border-t-attention"
             />
             <b className="text-[14px] font-medium text-foreground">{t("signin.waitTitle")}</b>
             <span>{t("signin.waitBody", { provider: t(`signin.providers.${signingIn}`) })}</span>

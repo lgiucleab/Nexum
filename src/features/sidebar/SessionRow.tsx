@@ -80,7 +80,7 @@ export function SessionRow({
           {shortcut !== null && <Kbd>{modLabel + shortcut}</Kbd>}
         </span>
         {line?.kind === "needs" && (
-          <span className="block pr-3 text-[11.5px] text-primary">
+          <span className="block pr-3 text-[11.5px] text-attention-text">
             {t("sidebar.wantsToUse", { tool: line.tool })}
           </span>
         )}

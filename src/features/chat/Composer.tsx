@@ -290,7 +290,7 @@ export function Composer(p: ComposerProps) {
           onPick={(v) => pick(menu, v)}
         />
       )}
-      <div className="rounded-[10px] border border-input bg-card px-2 py-1.5 shadow-sm">
+      <div className="rounded-[10px] border border-input bg-panel px-2 py-1.5 shadow-sm">
         <PendingChips items={pending} onRemove={unattach} />
         {attachError && <p className="pb-1.5 text-[12px] text-red">{attachError}</p>}
         <div className="flex items-end gap-1.5">

@@ -83,7 +83,7 @@ export function TeamsSection({ teams, sessions, needs, onNew, onOpenTeam, onOpen
                 className={cn(
                   "text-[11px] font-normal",
                   summary === "waitingForYou"
-                    ? "text-primary"
+                    ? "text-attention-text"
                     : summary === "working"
                       ? "text-green"
                       : "text-faint",
@@ -110,7 +110,7 @@ export function TeamsSection({ teams, sessions, needs, onNew, onOpenTeam, onOpen
                     className={cn(
                       "text-[11px]",
                       state === "handOver" || state === "waiting"
-                        ? "text-primary"
+                        ? "text-attention-text"
                         : state === "working"
                           ? "text-green"
                           : "text-faint",

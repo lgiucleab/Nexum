@@ -377,7 +377,7 @@ function NameBox({ depth, initial, label, onDone }: NameBoxProps) {
           if (e.key === "Escape") end(null);
         }}
         onBlur={() => end(null)}
-        className="w-full rounded-[4px] border border-primary bg-background px-1.5 text-[12.5px] outline-none"
+        className="w-full rounded-[4px] border border-attention bg-background px-1.5 text-[12.5px] outline-none"
       />
     </div>
   );

@@ -223,7 +223,7 @@ function SessionList({
                   className={cn(
                     "block truncate text-[12.5px]",
                     s.state === "waiting"
-                      ? "text-primary"
+                      ? "text-attention-text"
                       : s.state === "working"
                         ? "text-green"
                         : "text-muted-foreground",
@@ -261,7 +261,7 @@ function Composer(p: { disabled: boolean; placeholder: string; onSend: (text: st
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={p.placeholder}
-        className="max-h-32 min-h-[38px] flex-1 resize-none rounded-[19px] border border-input bg-transparent px-3.5 py-2 text-[15px] outline-none placeholder:text-faint focus:border-primary"
+        className="max-h-32 min-h-[38px] flex-1 resize-none rounded-[19px] border border-input bg-transparent px-3.5 py-2 text-[15px] outline-none placeholder:text-faint focus:border-attention"
       />
       <button
         type="button"
