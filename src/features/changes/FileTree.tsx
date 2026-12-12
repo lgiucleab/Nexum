@@ -127,7 +127,7 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
       key={key}
       depth={depth}
       initial={initial}
-      label={t("ide.name")}
+      label={t("files.name")}
       onDone={(n) => void finish(n)}
     />
   );
@@ -145,7 +145,7 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
     actions && (
       <button
         type="button"
-        aria-label={t("ide.more", { name: path.split("/").pop() })}
+        aria-label={t("files.more", { name: path.split("/").pop() })}
         onClick={(e) => openMenu(e, path, folder)}
         className="text-faint opacity-0 group-hover:opacity-100 hover:text-foreground focus:opacity-100"
       >
@@ -263,17 +263,17 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
         {actions && (
           <DropdownMenu>
             <DropdownMenuTrigger
-              aria-label={t("ide.new")}
+              aria-label={t("files.new")}
               className="rounded-[6px] p-1 text-faint hover:bg-muted hover:text-foreground"
             >
               <PlusIcon width={13} height={13} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
               <DropdownMenuItem onSelect={() => startNew("file", "")}>
-                {t("ide.newFile")}
+                {t("files.newFile")}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => startNew("folder", "")}>
-                {t("ide.newFolder")}
+                {t("files.newFolder")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -302,26 +302,26 @@ export function FileTree({ target, onPick, active, note, actions }: Props) {
             <DropdownMenuItem
               onSelect={() => startNew("file", menu.folder ? menu.path : parentOf(menu.path))}
             >
-              {t("ide.newFile")}
+              {t("files.newFile")}
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => startNew("folder", menu.folder ? menu.path : parentOf(menu.path))}
             >
-              {t("ide.newFolder")}
+              {t("files.newFolder")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => setEditing({ kind: "rename", path: menu.path })}>
-              {t("ide.rename")}
+              {t("files.rename")}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(menu.path)}>
-              {t("ide.copyPath")}
+              {t("files.copyPath")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={() => void trash(menu.path, menu.folder)}
               className="text-red"
             >
-              {t("ide.trash", { context: isWindows ? "win" : undefined })}
+              {t("files.trash", { context: isWindows ? "win" : undefined })}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

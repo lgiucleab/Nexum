@@ -838,7 +838,7 @@
     "tools": "Tools used",
     "noTools": "No tools used yet."
   },
-  "ide": {
+  "files": {
     "new": "New file or folder",
     "newFile": "New file…",
     "newFolder": "New folder…",

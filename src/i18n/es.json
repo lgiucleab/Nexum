@@ -838,7 +838,7 @@
     "tools": "Herramientas usadas",
     "noTools": "Aún no se han usado herramientas."
   },
-  "ide": {
+  "files": {
     "new": "Nuevo archivo o carpeta",
     "newFile": "Nuevo archivo…",
     "newFolder": "Nueva carpeta…",
