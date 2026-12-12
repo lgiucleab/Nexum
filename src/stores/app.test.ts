@@ -162,6 +162,7 @@ const session = (id: string, extra: Partial<Session> = {}): Session => ({
   permissionMode: null,
   originDevice: null,
   handedTo: null,
+  lastActivityAt: null,
   ...extra,
 });
 const delta = (text: string): AgentEvent => ({ type: "text_delta", text });
@@ -586,6 +587,7 @@ const queued = (sessionId: string) => ({
   window: "five_hour" as const,
   originDevice: null,
   handedTo: null,
+  lastActivityAt: null,
   createdAt: 0,
 });
 

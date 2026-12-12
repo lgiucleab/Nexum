@@ -31,6 +31,7 @@ const session: Session = {
   permissionMode: null,
   originDevice: null,
   handedTo: null,
+  lastActivityAt: null,
 };
 
 test("session row shows the attention line when a permission is pending", () => {
@@ -101,4 +102,38 @@ test("session row shows a clock badge with the earliest send time", () => {
     />,
   );
   expect(screen.getByLabelText(/^Queued, sends at (14|2):05/)).toBeInTheDocument();
+});
+
+test("card shows title, state, branch and agent on two lines", () => {
+  const now = 100 * 3_600_000;
+  render(
+    <SessionRow
+      session={{ ...session, branch: "nexum/fix", lastActivityAt: now - 3_600_000 }}
+      account={account}
+      line={null}
+      shortcut={null}
+      active={false}
+      onSelect={() => {}}
+      lastTurnEndedAt={now - 3_600_000}
+      now={now}
+    />,
+  );
+  expect(screen.getByText("Fix PATH on Finder launch")).toBeInTheDocument();
+  expect(screen.getByText("Done")).toHaveClass("text-green");
+  expect(screen.getByText("nexum/fix · Claude")).toHaveClass("text-faint");
+});
+
+test("main-checkout session shows the project branch", () => {
+  render(
+    <SessionRow
+      session={session}
+      account={account}
+      line={null}
+      shortcut={null}
+      active={false}
+      onSelect={() => {}}
+      projectBranch="main"
+    />,
+  );
+  expect(screen.getByText("main · Claude")).toBeInTheDocument();
 });

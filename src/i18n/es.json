@@ -210,6 +210,9 @@
     "grid": "Cuadrícula 2 × 2"
   },
   "sidebar": {
+    "approval": "Por aprobar",
+    "done": "Listo",
+    "settled": "Inactivas {{count}} ›",
     "hide": "Ocultar barra lateral",
     "show": "Mostrar barra lateral",
     "search": "Buscar",

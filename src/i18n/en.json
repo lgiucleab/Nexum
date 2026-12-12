@@ -210,6 +210,9 @@
     "grid": "2 × 2 grid"
   },
   "sidebar": {
+    "approval": "Approval",
+    "done": "Done",
+    "settled": "Settled {{count}} ›",
     "hide": "Hide sidebar",
     "show": "Show sidebar",
     "search": "Search",

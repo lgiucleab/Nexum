@@ -11,6 +11,7 @@ const session = (over: Partial<Session> = {}) =>
     status: "idle",
     originDevice: null,
     handedTo: null,
+    lastActivityAt: null,
     ...over,
   }) as Session;
 const item = (over: Partial<QueueItem> = {}): QueueItem => ({

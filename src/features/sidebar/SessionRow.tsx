@@ -1,11 +1,11 @@
 /**
- * One session in the sidebar: CLI badge, title, account dot, and a status
- * line (amber when the session is waiting for a permission answer), and a
- * clock badge with the earliest send time when a prompt is queued.
+ * One session card in the sidebar. Line 1: title, account dot, queued-prompt
+ * clock, ⌘n number and the state slot (Approval, running dot, Done or age).
+ * Then the status line (clay when waiting for a permission answer), and a
+ * last line with the branch and the agent in faint mono.
  */
 import type { DragEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ClientBadge } from "../../components/ClientBadge";
 import { ClockIcon } from "../../components/icons";
 import { Kbd } from "../../components/Kbd";
 import type { Account, Session } from "../../lib/api";
@@ -13,6 +13,7 @@ import { cn } from "../../lib/cn";
 import { modLabel } from "../../lib/platform";
 import { clock } from "../chat/format";
 import type { sessionLine } from "../chat/transcript";
+import { cardState, formatAge, useNow } from "./settled";
 
 /** Props: the session, its account, its status line and its ⌘n number (1–9) if any. */
 type Props = {
@@ -26,6 +27,12 @@ type Props = {
   onDragStart?: (e: DragEvent) => void;
   /** The earliest queued prompt's send time (Unix ms), if any. */
   queuedAt?: number | null;
+  /** The project's current branch, shown for a session in the main checkout. */
+  projectBranch?: string | null;
+  /** When the session's last turn ended (Unix ms), if known. */
+  lastTurnEndedAt?: number | null;
+  /** The clock, injectable for tests. */
+  now?: number;
 };
 
 /** A clickable session row. */
@@ -38,10 +45,15 @@ export function SessionRow({
   onSelect,
   onDragStart,
   queuedAt,
+  projectBranch = null,
+  lastTurnEndedAt = null,
+  now,
 }: Props) {
+  const clockNow = useNow();
   const { t, i18n } = useTranslation();
   const color = account?.color ?? "#64646c";
-  const branch = session.worktreePath && session.branch ? session.branch : null;
+  const branch = session.branch ?? projectBranch;
+  const state = cardState(session, line, lastTurnEndedAt, now ?? clockNow);
   return (
     <button
       type="button"
@@ -49,11 +61,10 @@ export function SessionRow({
       draggable={onDragStart !== undefined}
       onDragStart={onDragStart}
       className={cn(
-        "mx-2 my-px flex w-[calc(100%-16px)] items-start gap-2.5 rounded-[7px] border border-transparent px-2 py-1.5 text-left",
+        "mx-2 my-px flex w-[calc(100%-16px)] items-start gap-2.5 rounded-[7px] border border-transparent px-2.5 py-1.5 text-left",
         active ? "border-input bg-muted" : "hover:bg-muted/60",
       )}
     >
-      <ClientBadge client={session.client} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center justify-between gap-2">
           <span className="truncate">
@@ -78,6 +89,26 @@ export function SessionRow({
             </span>
           )}
           {shortcut !== null && <Kbd>{modLabel + shortcut}</Kbd>}
+          {state.kind === "approval" && (
+            <span className="flex-none text-[11px] text-attention-text">
+              {t("sidebar.approval")}
+            </span>
+          )}
+          {state.kind === "running" && (
+            <span
+              role="img"
+              aria-label={t("sidebar.running")}
+              className="h-[7px] w-[7px] flex-none rounded-full bg-attention ring-[3px] ring-attention-soft"
+            />
+          )}
+          {state.kind === "done" && (
+            <span className="flex-none text-[11px] text-green">{t("sidebar.done")}</span>
+          )}
+          {state.kind === "age" && (
+            <span className="flex-none font-mono text-[11px] text-faint">
+              {formatAge(state.ms)}
+            </span>
+          )}
         </span>
         {line?.kind === "needs" && (
           <span className="block pr-3 text-[11.5px] text-attention-text">
@@ -89,11 +120,9 @@ export function SessionRow({
             {line.text}
           </span>
         )}
-        {!line && branch && (
-          <span className="block truncate font-mono text-[11px] text-muted-foreground">
-            {branch}
-          </span>
-        )}
+        <span className="block truncate font-mono text-[11px] text-faint">
+          {[branch, t(`clients.${session.client}`)].filter(Boolean).join(" · ")}
+        </span>
       </span>
     </button>
   );

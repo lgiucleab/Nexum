@@ -7,6 +7,7 @@ let editorsGate: Promise<void> = Promise.resolve();
 const openInEditor = vi.fn<(id: string, editor: string) => Promise<void>>();
 vi.mock("../../lib/api", async (orig) => ({
   ...(await orig<object>()),
+  gitStatus: async () => null,
   listEditors: async () => {
     await editorsGate;
     return editors;
@@ -17,7 +18,9 @@ vi.mock("../terminals/registry", () => ({
   terminals: { subscribe: () => () => {}, isRunning: () => false },
 }));
 const { useApp, initialState } = await import("../../stores/app");
-const { ProjectGroup } = await import("./ProjectGroup");
+const { ProjectGroup, SettledFold } = await import("./ProjectGroup");
+const { Sidebar } = await import("./Sidebar");
+const { TooltipProvider } = await import("../../components/ui/tooltip");
 const { forgetEditors } = await import("./OpenInEditor");
 
 const project = { id: "p1", name: "nexum", path: "/p", createdAt: 1 };
@@ -114,4 +117,86 @@ test("the menu never says no editor before the list has loaded", async () => {
   expect(screen.queryByText("No code editor found")).toBeNull();
   release();
   expect(await screen.findByText("Open in Cursor")).toBeInTheDocument();
+});
+
+const texts = { fresh: "fresh card", a: "old a", b: "old b" };
+
+test("settled sessions fold into one row", () => {
+  render(
+    <ProjectGroup project={project} drafting={false} onNewSession={() => {}}>
+      <div>{texts.fresh}</div>
+      <SettledFold rows={[<div key="a">{texts.a}</div>, <div key="b">{texts.b}</div>]} />
+    </ProjectGroup>,
+  );
+  expect(screen.getByText("fresh card")).toBeInTheDocument();
+  expect(screen.queryByText("old a")).toBeNull();
+  fireEvent.click(screen.getByText("Settled 2 ›"));
+  expect(screen.getByText("old a")).toBeInTheDocument();
+  expect(screen.getByText("old b")).toBeInTheDocument();
+});
+
+/** A store with three sessions: one fresh, two a week old. */
+function seedSidebar(selectedId?: string) {
+  const old = Date.now() - 7 * 86_400_000;
+  const mk = (id: string, title: string, at: number) => ({
+    id,
+    projectId: "p1",
+    accountId: "a1",
+    client: "claude" as const,
+    title,
+    model: null,
+    mode: "chat" as const,
+    worktreePath: null,
+    branch: null,
+    cliSessionId: null,
+    status: "idle" as const,
+    createdAt: at,
+    effort: null,
+    permissionMode: null,
+    originDevice: null,
+    handedTo: null,
+    lastActivityAt: at,
+  });
+  useApp.setState({
+    projects: [project],
+    sessions: {
+      p1: [mk("s1", "fresh one", Date.now()), mk("s2", "old two", old), mk("s3", "old three", old)],
+    },
+    ...(selectedId
+      ? {
+          activeProject: "p1",
+          layouts: {
+            p1: { panes: [{ kind: "session", id: selectedId, view: "chat" }], focus: 0 },
+          },
+        }
+      : {}),
+  } as never);
+  render(
+    <TooltipProvider>
+      <Sidebar />
+    </TooltipProvider>,
+  );
+}
+
+test("sidebar folds old sessions and the click shows all three", () => {
+  seedSidebar();
+  expect(screen.getByText("fresh one")).toBeInTheDocument();
+  expect(screen.queryByText("old two")).toBeNull();
+  fireEvent.click(screen.getByText("Settled 2 ›"));
+  expect(screen.getByText("old two")).toBeInTheDocument();
+  expect(screen.getByText("old three")).toBeInTheDocument();
+});
+
+test("search shows settled matches", () => {
+  seedSidebar();
+  fireEvent.change(screen.getByLabelText("Search"), { target: { value: "old" } });
+  expect(screen.getByText("old two")).toBeInTheDocument();
+  expect(screen.queryByText(/^Settled/)).toBeNull();
+});
+
+test("the selected session never folds", () => {
+  seedSidebar("s2");
+  expect(screen.getByText("old two")).toBeInTheDocument();
+  expect(screen.queryByText("old three")).toBeNull();
+  expect(screen.getByText("Settled 1 ›")).toBeInTheDocument();
 });

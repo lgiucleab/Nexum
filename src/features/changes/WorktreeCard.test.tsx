@@ -28,6 +28,7 @@ const session = (extra: Partial<Session>): Session => ({
   permissionMode: null,
   originDevice: null,
   handedTo: null,
+  lastActivityAt: null,
   ...extra,
 });
 let deleted: string[] = [];

@@ -106,6 +106,8 @@ export type Session = {
   originDevice: string | null;
   /** The session this one was handed off to, if any. */
   handedTo: string | null;
+  /** When the newest stored message was written (Unix ms); null = none yet. */
+  lastActivityAt: number | null;
 };
 
 /** What a new session needs. */

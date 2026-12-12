@@ -97,3 +97,26 @@ function Counts({ projectId }: { projectId: string }) {
     </span>
   );
 }
+
+/**
+ * The "Settled N ›" row that folds a project's old sessions. Clicking it
+ * shows them; they stay open until clicked again.
+ */
+export function SettledFold({ rows }: { rows: ReactNode[] }) {
+  const { t } = useTranslation();
+  const [shown, setShown] = useState(false);
+  if (rows.length === 0) return null;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setShown(!shown)}
+        aria-expanded={shown}
+        className="mx-2 my-px flex w-[calc(100%-16px)] items-center rounded-[7px] px-2.5 py-1 text-left text-[11.5px] text-faint hover:bg-muted/60"
+      >
+        {t("sidebar.settled", { count: rows.length })}
+      </button>
+      {shown && rows}
+    </>
+  );
+}

@@ -29,5 +29,6 @@ export const session = (id: string, extra: Partial<Session> = {}): Session => ({
   permissionMode: null,
   originDevice: null,
   handedTo: null,
+  lastActivityAt: null,
   ...extra,
 });
