@@ -6,6 +6,7 @@ pub mod accounts;
 pub mod adapters;
 pub mod attachments;
 pub mod commands;
+pub mod editors;
 pub mod events;
 pub mod files;
 pub mod git;
@@ -77,6 +78,8 @@ pub fn run() {
             commands::projects_list,
             commands::projects_add,
             commands::projects_remove,
+            commands::editors_list,
+            commands::editor_open,
             commands::queue_list,
             commands::queue_add,
             commands::queue_remove,

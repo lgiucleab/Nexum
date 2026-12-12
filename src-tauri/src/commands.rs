@@ -176,6 +176,8 @@ pub const ERROR_CODES: &[&str] = &[
     "shared.same_folder",
     "shared.copy_failed",
     "profile.invalid_photo",
+    "editor.not_found",
+    "editor.failed",
 ];
 
 /// What the commands work with once the database is open.
@@ -698,6 +700,37 @@ pub fn projects_add(state: State<'_, AppState>, path: PathBuf) -> Result<Project
         ));
     }
     Ok(projects::add(&state.ready()?.db, &path)?)
+}
+
+/// A code editor installed on this machine, as the UI lists it.
+#[derive(Serialize)]
+pub struct EditorInfo {
+    pub id: &'static str,
+    pub name: &'static str,
+}
+
+/// The code editors installed on this machine.
+#[tauri::command]
+pub fn editors_list() -> Vec<EditorInfo> {
+    crate::editors::detect_here()
+        .iter()
+        .map(|e| EditorInfo {
+            id: e.id,
+            name: e.name,
+        })
+        .collect()
+}
+
+/// Opens a project's folder in a code editor. The folder comes from storage,
+/// never from the frontend.
+#[tauri::command]
+pub fn editor_open(
+    state: State<'_, AppState>,
+    project_id: Uuid,
+    editor_id: String,
+) -> Result<(), ApiError> {
+    let dir = project_dir(state.ready()?, project_id)?;
+    crate::editors::open(&editor_id, &dir)
 }
 
 /// Forgets a project (the folder is untouched).

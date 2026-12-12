@@ -54,6 +54,8 @@ export const ERROR_CODES = [
   "file.too_big",
   "file.not_text",
   "file.failed",
+  "editor.not_found",
+  "editor.failed",
   "file.exists",
   "shared.not_claude",
   "shared.same_folder",
@@ -332,6 +334,13 @@ export const accountsLogin = (
 
 export const projectsList = () => call<Project[]>("projects_list");
 export const projectsAdd = (path: string) => call<Project>("projects_add", { path });
+/** The code editors installed on this machine. */
+export const listEditors = () => call<{ id: string; name: string }[]>("editors_list");
+
+/** Opens a project's folder in the editor `editorId`. */
+export const openInEditor = (projectId: string, editorId: string) =>
+  call<void>("editor_open", { projectId, editorId });
+
 export const projectsRemove = (id: string) => call<void>("projects_remove", { id });
 
 export const sessionsList = (projectId: string) => call<Session[]>("sessions_list", { projectId });

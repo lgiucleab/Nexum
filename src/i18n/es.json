@@ -80,6 +80,10 @@
       "same_folder": "Esas dos cuentas usan la misma carpeta.",
       "copy_failed": "No se pudo copiar la configuración."
     },
+    "editor": {
+      "not_found": "Ese editor de código ya no está instalado.",
+      "failed": "No se pudo abrir el editor de código."
+    },
     "file": {
       "private": "Nexum no abre archivos de la carpeta de ajustes de una CLI.",
       "too_big": "Este archivo es demasiado grande para abrirlo aquí (más de 2 MB).",
