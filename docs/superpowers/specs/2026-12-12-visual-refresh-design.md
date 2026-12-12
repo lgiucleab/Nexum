@@ -15,17 +15,19 @@ The owner wants Nexum to stop looking like a generic violet app and to look like
 4. **Project panel stays a project panel** (owner, 2026-12-12). Each project heading keeps its diff counts and "＋" for a new session, then its sessions, teams, terminals and commands. "Add project" stays at the bottom.
 5. **Session cards.** Each session row becomes two lines: title with state on the right ("Approval" in clay, "Done" in green, otherwise the age such as "24m"), then branch and agent in faint text.
 6. **Settled pile.** Inside each project, settled sessions fold into one "Settled N ›" row that expands in place.
-7. **Breadcrumb header.** The chat header reads "project / session" with the Chat / IDE / Terminal switch on the right.
+7. **Breadcrumb header.** The chat header reads "project / session" with the Chat / Terminal switch on the right.
 8. **"Worked for" fold.** All tool rows of one turn collapse into one line, "Worked for 2m 14s ›", which opens to show them. The agent's answer is plain text without a bubble; only the user's messages keep a bubble.
 9. **Changed-files card** after a turn that changed files: "3 changed files +71 −2" and "Open diff", which opens the existing Changes view.
 10. **Roomier composer.** Taller box, rounded 14px, placeholder "Ask anything. @ files, / commands", the model chip, a round send button. The outline mic (rounded capsule on a stand, the owner's chosen icon) is drawn only once voice input exists.
-11. **Git actions card** at the top right of the chat: the branch, Changes vs the base branch with counts, and the PR action.
+11. **Git actions card** at the top right of the chat: Open in {editor}, the branch, Changes vs the base branch with counts, and the PR action.
 12. **Minimal approval card**, modelled exactly on the Claude app's next-step box (owner's screenshot): one muted paragraph that says what the agent wants and why, with the exact command, file path or address in inline code; one question in normal text; two small buttons, **Allow** (light, primary, with a small ⌄ for "Always allow in this project") and **Deny** (dark). No keycaps drawn; ⌘↵ allows and Esc denies (Ctrl+Enter on Windows and Linux). After an answer it shrinks to one dim line ("You allowed: bun run test").
+13. **The built-in code editor (IDE view) is deleted** (owner, 2026-12-12). The view switch becomes Chat / Terminal.
+14. **"Open in {editor}"** appears when you right-click a project heading. It opens the project folder in the user's code editor, named in the menu (for example "Open in Cursor").
 
 ## Non-goals
 
 - New features. Voice input, the commit step of "Commit, push & PR", other Git hosts, and new agents are later projects. Their UI slots stay hidden until they exist.
-- Layout changes beyond the list above (rail, Settings, IDE and Terminal views keep their structure and get only the new tokens).
+- Layout changes beyond the list above (rail, Settings and Terminal views keep their structure and get only the new tokens).
 - Native mobile apps.
 
 ## Anti-goals
@@ -34,7 +36,7 @@ The owner wants Nexum to stop looking like a generic violet app and to look like
 - Any serif font.
 - Clay used as decoration: it only ever means "needs you", "running" or focus.
 - An approval the user can't understand without opening something else: the card must name the exact command, file or address.
-- Losing a behaviour or a test of today's screens (search, ⌘1–9, collapse, teams, terminals, compare, hand-off, permissions answered from the phone).
+- Losing a behaviour or a test of today's screens, other than the removed code editor (search, ⌘1–9, collapse, teams, terminals, compare, hand-off, permissions answered from the phone).
 
 ## Constraints
 
@@ -84,7 +86,7 @@ Inter and JetBrains Mono as today. The serif style in `SignInScreen.tsx` is remo
 
 ### Session cards and Settled (`features/sidebar/SessionRow.tsx`, `ProjectGroup.tsx`)
 
-The two-line card replaces the one-line row. The ⌘n number, rename and context menu stay.
+The two-line card replaces the one-line row. The ⌘n number and rename stay.
 
 - **Second line:** the session's branch, or the project's current branch (from the git status Nexum already reads for the diff counts) for a session in the main checkout. Then the agent.
 - **Last activity:** the time of the session's newest stored message (`created_at`), read by the backend. There is no schema change and no "opened" tracking (my call).
@@ -100,7 +102,7 @@ A session is **settled** when it is not running, has no open question, and its l
 
 ### Header (`features/chat/ChatHeader.tsx`)
 
-The left side becomes "project / session title". The account chip and the CLI badge stay, but smaller. The Chat / IDE / Terminal switch and the actions (Compare) move to the right.
+The left side becomes "project / session title". The account chip and the CLI badge stay, but smaller. The Chat / Terminal switch and the actions (Compare) move to the right.
 
 ### Transcript (`ChatTranscript.tsx`, `ToolRow.tsx`, `TurnFooter.tsx`)
 
@@ -121,7 +123,7 @@ Attachments and the ＋ menu stay on the left. The mic slot is not rendered in t
 ### Git actions card (new, `features/chat/GitCard.tsx`)
 
 A floating card at the top right, shown only when the project is a Git repository:
-- **Open in editor:** not built today. The row is left out until a later project adds the action.
+- **Open in {editor}:** the same action as the project's right-click menu.
 - **The branch.**
 - **"Open pull request":** reuses `git/pr.rs`; shown only when the session has a worktree branch.
 - **Changes, which open the Changes view:**
@@ -147,6 +149,39 @@ It never invents a reason. The question is "Allow {Agent} to run this command?" 
 **"Always allow in this project" moves into a small "⌄" menu attached to Allow** (owner, 2026-12-12). Allow and its ⌄ form one split button. The menu has one item, "Always allow in this project", which answers `always_allow` exactly as today's button does. Saved rules in `sessions/rules.rs` are unchanged. There is still no Settings section for rules (not asked for).
 
 Shortcuts: ⌘↵ / Ctrl+Enter = Allow and Esc = Deny. They act on the newest open card, and only while focus is not in a text field other than the composer. Phone and notification answers keep working.
+
+### Removing the code editor
+
+Everything that exists only for the IDE view goes:
+- the `src/features/ide/` folder;
+- the IDE button in `ViewSwitch`;
+- `"ide"` in the view types (`stores/app.ts`, `stores/layout.ts`);
+- the backend commands only it calls (project file read, write, create, rename and trash, and its shell panel), after checking that nothing else calls them;
+- the `monaco-editor` dependency;
+- the `ide.*` strings in both languages.
+
+A layout or pane saved with the `ide` view opens as `chat`. Docs that describe the app as "a chat, an IDE or a terminal" change to "a chat or a terminal": `CLAUDE.md`, `README.md`, `README.es.md` and `docs/DESIGN.md`. The Changes view and its diffs are not part of the IDE and stay.
+
+### Open in editor (owner: detect, with a Settings choice)
+
+**Detection.** The backend looks for known code editors and returns those it finds, in this order:
+1. VS Code
+2. Cursor
+3. Zed
+4. Windsurf
+5. Sublime Text
+6. IntelliJ IDEA
+7. WebStorm
+
+Where it looks depends on the platform:
+- **macOS:** the app bundle in `/Applications` or `~/Applications`, launched with `open -a <App> <folder>`.
+- **Windows and Linux:** the editor's command on PATH (`code`, `cursor`, `zed`, `windsurf`, `subl`, `idea`, `webstorm`), found with the same PATH search the CLI discovery uses and launched with the folder as its argument.
+
+Arguments are always passed as a list, never through a shell.
+
+**Choice.** A new **Editor** section in Settings lists the editors found. The selected one is saved on this device. By default it is the first found.
+
+**Menu.** Right-clicking a project heading opens a small menu whose first item is "Open in {name}". With no editor found, the item reads "No code editor found" and is disabled. The Git card's row does the same.
 
 ### Worker and sync pages (`worker/src/pages.ts`, `src-tauri/src/sync/result_page.html`)
 
