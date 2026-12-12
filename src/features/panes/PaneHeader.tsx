@@ -57,9 +57,7 @@ export function PaneHeader({ index, content, session }: Props) {
       {session ? (
         <ClientBadge client={session.client} size={16} />
       ) : content.kind !== "draft" ? (
-        <span
-          className={cn("h-[7px] w-[7px] rounded-full", running ? "bg-attention" : "bg-input")}
-        />
+        <span className={cn("h-[7px] w-[7px] rounded-full", running ? "bg-green" : "bg-input")} />
       ) : null}
       <span className="truncate">{title}</span>
       <button
