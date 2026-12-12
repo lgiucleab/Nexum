@@ -389,8 +389,9 @@ pub async fn sync_status(state: State<'_, AppState>) -> Result<SyncStatus, ApiEr
 
 /// The status, after acting on a refusal: a deleted account is forgotten
 /// here, and a refused refresh has already dropped the tokens (the keys stay:
-/// it is a sign-out, not a deletion). Either way the second read is signed
-/// out, with no server call, so the sign-in screen shows.
+/// it is a sign-out, not a deletion). In both cases the second read is local
+/// and signed out, so the sign-in screen shows. A server 401 with the tokens
+/// still stored re-asks the server, and its error is passed on.
 pub async fn sync_status_of(p: &SyncParts) -> Result<SyncStatus, SyncError> {
     match status_of(p).await {
         Err(SyncError::AccountDeleted) => {
@@ -414,10 +415,15 @@ pub async fn status_of(p: &SyncParts) -> Result<SyncStatus, SyncError> {
     let account_has_data = if auth.enabled && !device_ready {
         // Bounded: the window waits for this answer, and a hanging network
         // would otherwise hold it for the refresh's and the call's timeouts.
-        match tokio::time::timeout(STATUS_CHECK_TIMEOUT, p.transport.trust_get()).await {
-            Ok(Ok(list)) => Some(list.is_some()),
-            Err(_) | Ok(Err(SyncError::Network(_) | SyncError::Server(_))) => None,
-            Ok(Err(e)) => return Err(e),
+        // Spawned, so the deadline only stops the waiting: a token refresh in
+        // flight must still save the rotated tokens, or the next refresh is
+        // refused. A late answer is dropped.
+        let transport = p.transport.clone();
+        let call = tokio::spawn(async move { transport.trust_get().await });
+        match tokio::time::timeout(STATUS_CHECK_TIMEOUT, call).await {
+            Ok(Ok(Ok(list))) => Some(list.is_some()),
+            Err(_) | Ok(Err(_)) | Ok(Ok(Err(SyncError::Network(_) | SyncError::Server(_)))) => None,
+            Ok(Ok(Err(e))) => return Err(e),
         }
     } else {
         None

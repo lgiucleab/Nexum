@@ -36,6 +36,8 @@ struct Provider {
     revoke_fails: bool,
     /// Answer userinfo with 500.
     userinfo_fails: bool,
+    /// How long the refresh-token grant waits before answering.
+    refresh_delay: Duration,
 }
 
 /// Starts a fake provider (Better Auth's token, userinfo and revoke paths) and returns its base URL.
@@ -58,6 +60,12 @@ async fn fake_provider(state: Arc<Mutex<Provider>>) -> String {
                         .query_pairs()
                         .into_owned()
                         .collect();
+                let delay = state.lock().unwrap().refresh_delay;
+                if path == "/api/auth/oauth2/token"
+                    && form.get("grant_type").map(String::as_str) == Some("refresh_token")
+                {
+                    tokio::time::sleep(delay).await;
+                }
                 let reply = {
                     let mut c = state.lock().unwrap();
                     // Token grants must name the sync API as their resource.
@@ -538,14 +546,14 @@ async fn bind_runs_before_tokens_are_visible() {
 
 /// Parts for a signed-in device that isn't set up, with `tokens` stored and
 /// both the provider and the sync API at `base`.
-fn parts_with(base: &str, tokens: Value) -> (tempfile::TempDir, SyncParts) {
+fn parts_with(base: &str, tokens: Value) -> (tempfile::TempDir, Arc<Db>, SyncParts) {
     let (d, db) = db();
     secret_put(&db, "session_tokens", tokens.to_string().as_bytes()).unwrap();
     let auth = Arc::new(AppAuth::new(config(base), db.clone()).unwrap());
     let transport =
         Arc::new(CloudflareTransport::new(auth.config(), Box::new(auth.clone())).unwrap());
-    let parts = SyncParts::build(db, d.path().to_path_buf(), auth, transport);
-    (d, parts)
+    let parts = SyncParts::build(db.clone(), d.path().to_path_buf(), auth, transport);
+    (d, db, parts)
 }
 
 /// A refused refresh (the account was deleted elsewhere, or the refresh token
@@ -556,7 +564,7 @@ async fn sync_status_after_a_refused_refresh_is_signed_out() {
     // Expired access token; the provider refuses this refresh token.
     let tokens = json!({"access": "a", "refresh": "refused", "expires_at": 0,
                         "email": "user@example.com", "sub": "user-1"});
-    let (_d, parts) = parts_with(&base, tokens);
+    let (_d, _db, parts) = parts_with(&base, tokens);
 
     let s = sync_status_of(&parts).await.unwrap();
     assert!(!s.auth.signed_in);
@@ -579,7 +587,7 @@ async fn status_with_a_hanging_server_returns_soon() {
     });
     let tokens = json!({"access": "a", "refresh": null, "expires_at": i64::MAX / 2,
                         "email": "user@example.com", "sub": "user-1"});
-    let (_d, parts) = parts_with(&base, tokens);
+    let (_d, _db, parts) = parts_with(&base, tokens);
 
     let started = std::time::Instant::now();
     let s = status_of(&parts).await.unwrap();
@@ -590,4 +598,36 @@ async fn status_with_a_hanging_server_returns_soon() {
     );
     assert!(s.auth.signed_in);
     assert_eq!(s.account_has_data, None);
+}
+
+/// A refresh that answers after the status stopped waiting still saves the
+/// rotated tokens: the server has already replaced the old refresh token, so
+/// dropping the answer would sign the user out at the next refresh.
+#[tokio::test]
+async fn status_timeout_never_interrupts_a_token_refresh() {
+    let state = Arc::new(Mutex::new(Provider {
+        refresh_delay: Duration::from_secs(4),
+        ..Default::default()
+    }));
+    let base = fake_provider(state.clone()).await;
+    // Expired access token, so the account check refreshes first.
+    let tokens = json!({"access": "a", "refresh": "r1", "expires_at": 0,
+                        "email": "user@example.com", "sub": "user-1"});
+    let (_d, db, parts) = parts_with(&base, tokens);
+
+    let started = std::time::Instant::now();
+    let s = status_of(&parts).await.unwrap();
+    assert!(
+        started.elapsed() < Duration::from_secs(4),
+        "{:?}",
+        started.elapsed()
+    );
+    assert_eq!(s.account_has_data, None);
+
+    // The refresh finishes after the deadline and is saved.
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert_eq!(state.lock().unwrap().refreshes, 1);
+    let stored: Value =
+        serde_json::from_slice(&secret_get(&db, "session_tokens").unwrap().unwrap()).unwrap();
+    assert_eq!(stored["refresh"], "r2", "{stored}");
 }
