@@ -156,6 +156,7 @@
     "sections": {
       "profile": "Perfil",
       "appearance": "Apariencia",
+      "editor": "Editor",
       "language": "Idioma",
       "accounts": "Cuentas",
       "sync": "Sincronización y dispositivos",
@@ -163,6 +164,10 @@
       "notifications": "Notificaciones",
       "updates": "Actualizaciones",
       "about": "Acerca de"
+    },
+    "editor": {
+      "body": "El editor de código que usa «Abrir en…». Se guarda solo en este dispositivo.",
+      "none": "No se encontró ningún editor de código en este equipo."
     },
     "profile": {
       "noName": "Aún sin nombre",
@@ -209,6 +214,8 @@
     "show": "Mostrar barra lateral",
     "search": "Buscar",
     "sessions": "Sesiones",
+    "openIn": "Abrir en {{name}}",
+    "noEditor": "No se encontró ningún editor de código",
     "newSession": "Nueva sesión",
     "addProject": "Añadir proyecto",
     "wantsToUse": "● Quiere usar {{tool}}",

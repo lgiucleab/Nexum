@@ -156,6 +156,7 @@
     "sections": {
       "profile": "Profile",
       "appearance": "Appearance",
+      "editor": "Editor",
       "language": "Language",
       "accounts": "Accounts",
       "sync": "Sync and devices",
@@ -163,6 +164,10 @@
       "notifications": "Notifications",
       "updates": "Updates",
       "about": "About"
+    },
+    "editor": {
+      "body": "The code editor that \"Open in…\" uses. Saved on this device only.",
+      "none": "No code editor found on this computer."
     },
     "profile": {
       "noName": "No name yet",
@@ -209,6 +214,8 @@
     "show": "Show sidebar",
     "search": "Search",
     "sessions": "Sessions",
+    "openIn": "Open in {{name}}",
+    "noEditor": "No code editor found",
     "newSession": "New session",
     "addProject": "Add project",
     "wantsToUse": "● Wants to use {{tool}}",

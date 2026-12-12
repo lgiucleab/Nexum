@@ -1,7 +1,14 @@
 /** Tests for the project heading's diff counts. */
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
+let editors: { id: string; name: string }[] = [];
+const openInEditor = vi.fn<(id: string, editor: string) => Promise<void>>();
+vi.mock("../../lib/api", async (orig) => ({
+  ...(await orig<object>()),
+  listEditors: async () => editors,
+  openInEditor: (id: string, editor: string) => openInEditor(id, editor),
+}));
 vi.mock("../terminals/registry", () => ({
   terminals: { subscribe: () => () => {}, isRunning: () => false },
 }));
@@ -15,7 +22,13 @@ const group = () => (
   </ProjectGroup>
 );
 
-beforeEach(() => useApp.setState(initialState));
+beforeEach(() => {
+  useApp.setState(initialState);
+  localStorage.clear();
+  editors = [];
+  openInEditor.mockReset();
+  openInEditor.mockResolvedValue(undefined);
+});
 
 test("project heading shows diff counts or clean", () => {
   useApp.setState({ counts: { p1: { added: 42, removed: 7, untracked: 1 } } });
@@ -46,4 +59,40 @@ test("project_without_path_shows_choose_folder", () => {
   expect(screen.queryByRole("button", { name: /New session/ })).toBeNull();
   screen.getByRole("button", { name: "Choose folder…" }).click();
   expect(chooseFolder).toHaveBeenCalledWith("p1");
+});
+
+/** Right-clicks the project heading. */
+const rightClick = () => fireEvent.contextMenu(screen.getByText("nexum"));
+
+test("right-click shows Open in Cursor", async () => {
+  editors = [
+    { id: "cursor", name: "Cursor" },
+    { id: "zed", name: "Zed" },
+  ];
+  render(group());
+  // Let the editor list load before the menu opens.
+  await screen.findByTitle("/p");
+  await act(async () => {});
+  rightClick();
+  fireEvent.click(await screen.findByText("Open in Cursor"));
+  expect(openInEditor).toHaveBeenCalledWith("p1", "cursor");
+});
+
+test("no editor shows a disabled item", async () => {
+  render(group());
+  await act(async () => {});
+  rightClick();
+  const item = await screen.findByText("No code editor found");
+  expect(item).toHaveAttribute("data-disabled");
+});
+
+test("open failure reaches the error bar", async () => {
+  editors = [{ id: "cursor", name: "Cursor" }];
+  const error = { code: "editor.failed", message: "x" };
+  openInEditor.mockRejectedValue(error);
+  render(group());
+  await act(async () => {});
+  rightClick();
+  fireEvent.click(await screen.findByText("Open in Cursor"));
+  await waitFor(() => expect(useApp.getState().error).toEqual(error));
 });

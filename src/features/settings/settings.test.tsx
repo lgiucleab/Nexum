@@ -9,9 +9,11 @@ import type { Profile } from "../../lib/api";
 import type { SectionId } from "../../stores/settings";
 
 let profile: Profile;
+let editors: { id: string; name: string }[] = [];
 vi.mock("../../lib/api", async (orig) => ({
   ...(await orig<object>()),
   profileGet: async () => profile,
+  listEditors: async () => editors,
   sharedConfigStatus: async () => ({ items: [], targets: [], hooks: [] }),
   syncMergeCandidates: async () => [{ kind: "project", local: "l", remote: "r", name: "nexum" }],
 }));
@@ -279,4 +281,21 @@ test("no delete row when signed out", async () => {
   page("profile");
   await screen.findByText(en.settings.profile.noName);
   expect(screen.queryByRole("button", { name: en.settings.deleteAccount.button })).toBeNull();
+});
+
+test("editor section lists editors and saves the choice", async () => {
+  editors = [
+    { id: "cursor", name: "Cursor" },
+    { id: "zed", name: "Zed" },
+  ];
+  page("editor");
+  fireEvent.click(await screen.findByRole("combobox"));
+  fireEvent.click(await screen.findByRole("option", { name: "Zed" }));
+  expect(localStorage.getItem("nexum.editor")).toBe("zed");
+});
+
+test("editor section says when no editor is found", async () => {
+  editors = [];
+  page("editor");
+  expect(await screen.findByText("No code editor found on this computer.")).toBeInTheDocument();
 });

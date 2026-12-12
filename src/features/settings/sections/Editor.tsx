@@ -1,0 +1,39 @@
+/** Settings → Editor: which installed code editor "Open in…" uses, kept on this device. */
+import { useTranslation } from "react-i18next";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { setEditorPref } from "../../../lib/editor";
+import { card } from "../../sync/ui";
+import { useEditor } from "../../sidebar/OpenInEditor";
+
+/** The Editor section. */
+export function EditorSection() {
+  const { t } = useTranslation();
+  const { editors, current } = useEditor();
+  return (
+    <div className={`${card} flex flex-col gap-3`}>
+      <p className="text-[13px] text-muted-foreground">{t("settings.editor.body")}</p>
+      {current ? (
+        <Select value={current.id} onValueChange={setEditorPref}>
+          <SelectTrigger size="sm" aria-label={t("settings.sections.editor")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {editors.map((e) => (
+              <SelectItem key={e.id} value={e.id}>
+                {e.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <p className="text-[13px] text-faint">{t("settings.editor.none")}</p>
+      )}
+    </div>
+  );
+}
