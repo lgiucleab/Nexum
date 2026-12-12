@@ -136,7 +136,7 @@ test("settled sessions fold into one row", () => {
 });
 
 /** A store with three sessions: one fresh, two a week old. */
-function seedSidebar(selectedId?: string) {
+function seedSidebar(selectedId?: string, extra: Record<string, unknown> = {}) {
   const old = Date.now() - 7 * 86_400_000;
   const mk = (id: string, title: string, at: number) => ({
     id,
@@ -157,11 +157,20 @@ function seedSidebar(selectedId?: string) {
     handedTo: null,
     lastActivityAt: at,
   });
+  const stopped = extra.stoppedS1
+    ? { status: "stopped" as const, lastActivityAt: Date.now() - 3_600_000 }
+    : {};
+  delete extra.stoppedS1;
   useApp.setState({
     projects: [project],
     sessions: {
-      p1: [mk("s1", "fresh one", Date.now()), mk("s2", "old two", old), mk("s3", "old three", old)],
+      p1: [
+        { ...mk("s1", "fresh one", Date.now()), ...stopped },
+        mk("s2", "old two", old),
+        mk("s3", "old three", old),
+      ],
     },
+    ...extra,
     ...(selectedId
       ? {
           activeProject: "p1",
@@ -199,4 +208,44 @@ test("the selected session never folds", () => {
   expect(screen.getByText("old two")).toBeInTheDocument();
   expect(screen.queryByText("old three")).toBeNull();
   expect(screen.getByText("Settled 1 ›")).toBeInTheDocument();
+});
+
+test("a stopped session with no loaded history shows Done", () => {
+  seedSidebar(undefined, { stoppedS1: true });
+  expect(screen.getByText("Done")).toBeInTheDocument();
+});
+
+test("a session open in an unfocused pane never folds", () => {
+  seedSidebar(undefined, {
+    activeProject: "p1",
+    layouts: {
+      p1: {
+        panes: [
+          { kind: "session", id: "s1", view: "chat" },
+          { kind: "session", id: "s2", view: "chat" },
+        ],
+        focus: 0,
+      },
+    },
+  });
+  expect(screen.getByText("old two")).toBeInTheDocument();
+  expect(screen.queryByText("old three")).toBeNull();
+});
+
+test("a session with a queued prompt never folds", () => {
+  seedSidebar(undefined, {
+    queue: [
+      {
+        id: "q1",
+        sessionId: "s2",
+        prompt: "x",
+        runAfter: 1,
+        window: "any",
+        originDevice: null,
+        createdAt: 1,
+      },
+    ],
+  });
+  expect(screen.getByText("old two")).toBeInTheDocument();
+  expect(screen.queryByText("old three")).toBeNull();
 });

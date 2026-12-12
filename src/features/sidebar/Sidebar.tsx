@@ -77,7 +77,7 @@ function Row(props: { session: Session; shortcut: number | null }) {
   // No loaded history: an idle session's last activity is the best end time we have.
   const endedAt =
     lastTurnEnd(sessionEvents) ??
-    (props.session.status === "idle" ? props.session.lastActivityAt : null);
+    (props.session.status !== "running" ? props.session.lastActivityAt : null);
   return (
     <SessionRow
       session={props.session}
@@ -197,7 +197,16 @@ export function Sidebar() {
   const collapsed = useSidebar((s) => s.collapsed) && !phone;
 
   const now = useNow();
-  const selectedId = selected?.kind === "session" ? selected.id : null;
+  // Sessions that must stay visible: open in any pane (focused or not) or with a queued prompt
+  // (folding would hide its clock).
+  const pinned = useApp(
+    useShallow((s) => [
+      ...Object.values(s.layouts).flatMap((l) =>
+        l.panes.flatMap((c) => (c?.kind === "session" ? [c.id] : [])),
+      ),
+      ...s.queue.map((q) => q.sessionId),
+    ]),
+  );
   // Idle sessions over 24 h old; only these need an open-question check before folding.
   const stale = useMemo(
     () =>
@@ -224,7 +233,7 @@ export function Sidebar() {
         (s) => !inTeams.has(s.id) && (!q || s.title.toLowerCase().includes(q)),
       );
       const folds = (s: Session) =>
-        !q && s.id !== selectedId && isSettled(s, askingIds.includes(s.id), now);
+        !q && !pinned.includes(s.id) && isSettled(s, askingIds.includes(s.id), now);
       return {
         project: p,
         rows: all.filter((s) => !folds(s)),
@@ -233,7 +242,7 @@ export function Sidebar() {
         terminals: q ? [] : (terminals[p.id] ?? []),
       };
     });
-  }, [projects, sessions, commands, terminals, teams, query, selectedId, askingIds, now]);
+  }, [projects, sessions, commands, terminals, teams, query, pinned, askingIds, now]);
   // ⌘1–9: every session shown first, then terminals and commands.
   const firstNine = useMemo<Target[]>(
     () =>
