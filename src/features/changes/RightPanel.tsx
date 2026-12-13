@@ -5,7 +5,7 @@
  * hides the panel.
  */
 import { BotIcon, FileDiffIcon, FolderIcon, type LucideIcon } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { PanelIcon, TerminalIcon } from "../../components/icons";
@@ -45,6 +45,9 @@ const PLUS = "+";
 const MINUS = "−";
 
 /** The menu items, top to bottom, with their icons. */
+/** How long the closing slide lasts before the content leaves (the 250ms transition, plus slack). */
+const SLIDE_MS = 300;
+
 const ITEMS: [Tab, LucideIcon | typeof TerminalIcon][] = [
   ["changes", FileDiffIcon],
   ["files", FolderIcon],
@@ -62,7 +65,14 @@ export function RightPanel() {
   const target = useApp(useShallow(panelTarget));
   const counts = useTargetCounts(target);
   usePanelShortcuts();
-  if (!open) return null;
+  // The content stays while the panel slides shut, then leaves (so no hidden terminal runs).
+  const [shown, setShown] = useState(open);
+  if (open && !shown) setShown(true);
+  useEffect(() => {
+    if (open) return;
+    const id = setTimeout(() => setShown(false), SLIDE_MS);
+    return () => clearTimeout(id);
+  }, [open]);
 
   /** The extra info at the right of an item's label. */
   const info = (k: Tab): ReactNode =>
@@ -74,48 +84,61 @@ export function RightPanel() {
     ) : null;
 
   return (
-    <aside className="flex w-[300px] flex-none flex-col border-l border-border bg-card">
-      <nav className="flex flex-col gap-px border-b border-border p-1.5">
-        {ITEMS.map(([k, Icon]) => {
-          const on = tab === k && !preview;
-          return (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={on}
-              onClick={() => setTab(k)}
-              className={cn(
-                "flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px]",
-                on
-                  ? "bg-muted text-foreground"
-                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-              )}
-            >
-              <Icon aria-hidden width={14} height={14} className="flex-none" />
-              <span>{t(`changes.${k}`)}</span>
-              {info(k)}
-              {shortcutLabel(k) && (
-                <span className="ml-auto font-mono text-[11px] text-faint">{shortcutLabel(k)}</span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
-      {preview ? (
-        // Keyed, so another file starts from "loading" instead of the last one's text.
-        <FilePreview
-          key={`${targetKey(preview.target)}:${preview.path}`}
-          target={preview.target}
-          path={preview.path}
-        />
-      ) : tab === "agent" ? (
-        <AgentTab />
-      ) : tab === "changes" ? (
-        <ChangesTab />
-      ) : tab === "terminal" ? (
-        <PanelTerminal />
-      ) : (
-        <FilesTab />
+    // Slides like the left sidebar: the width animates, the 300px content inside does not reflow.
+    <aside
+      inert={!open}
+      className={cn(
+        "flex-none overflow-hidden border-l border-border bg-card transition-[width] duration-[250ms] motion-reduce:transition-none",
+        open ? "w-[300px]" : "w-0 border-l-0",
+      )}
+    >
+      {shown && (
+        <div className="flex h-full w-[300px] flex-col">
+          <nav className="flex flex-col gap-px border-b border-border p-1.5">
+            {ITEMS.map(([k, Icon]) => {
+              const on = tab === k && !preview;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setTab(k)}
+                  className={cn(
+                    "flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px]",
+                    on
+                      ? "bg-muted text-foreground"
+                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                  )}
+                >
+                  <Icon aria-hidden width={14} height={14} className="flex-none" />
+                  <span>{t(`changes.${k}`)}</span>
+                  {info(k)}
+                  {shortcutLabel(k) && (
+                    <span className="ml-auto font-mono text-[11px] text-faint">
+                      {shortcutLabel(k)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+          {preview ? (
+            // Keyed, so another file starts from "loading" instead of the last one's text.
+            <FilePreview
+              key={`${targetKey(preview.target)}:${preview.path}`}
+              target={preview.target}
+              path={preview.path}
+            />
+          ) : tab === "agent" ? (
+            <AgentTab />
+          ) : tab === "changes" ? (
+            <ChangesTab />
+          ) : tab === "terminal" ? (
+            <PanelTerminal />
+          ) : (
+            <FilesTab />
+          )}
+        </div>
       )}
     </aside>
   );

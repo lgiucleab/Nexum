@@ -51,12 +51,12 @@ test.each([
   "the %s shortcut opens its item, and closes the panel there",
   (key, shift, tab, body) => {
     useApp.setState({ rightPanel: false, rightTab: "agent" });
-    render(<RightPanel />);
+    const { container } = render(<RightPanel />);
     press(key, shift);
     expect(useApp.getState().rightTab).toBe(tab);
     expect(screen.getByTestId(body)).toBeInTheDocument();
     press(key, shift);
-    expect(screen.queryByTestId(body)).toBeNull();
+    expect(container.querySelector("aside")).toHaveAttribute("inert");
     expect(useApp.getState().rightPanel).toBe(false);
   },
 );
@@ -85,4 +85,22 @@ test("the panel toggle uses the foreground color when open, never the accent", a
   expect(button).toHaveAttribute("aria-pressed", "true");
   expect(button.className).toContain("text-foreground");
   expect(button.className).not.toMatch(/text-(primary|attention)/);
+});
+
+test("closing slides the panel shut and keeps its content until the slide ends", () => {
+  vi.useFakeTimers();
+  const { container } = render(<RightPanel />);
+  const aside = container.querySelector("aside")!;
+  expect(aside).toHaveClass("w-[300px]", "transition-[width]");
+  act(() => useApp.setState({ rightPanel: false }));
+  // Still drawn while it narrows, but out of reach.
+  expect(aside).toHaveClass("w-0");
+  expect(aside).toHaveAttribute("inert");
+  expect(screen.getByTestId("changes")).toBeInTheDocument();
+  act(() => vi.advanceTimersByTime(300));
+  expect(screen.queryByTestId("changes")).toBeNull();
+  act(() => useApp.setState({ rightPanel: true }));
+  expect(aside).toHaveClass("w-[300px]");
+  expect(screen.getByTestId("changes")).toBeInTheDocument();
+  vi.useRealTimers();
 });
