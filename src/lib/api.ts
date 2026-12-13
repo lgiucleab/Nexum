@@ -606,13 +606,17 @@ export const openLink = (url: string) => call<void>("open_link", { url });
 /** Where the Browser's webview sits: the panel's content area, in CSS pixels of the window. */
 export type BrowserRect = { x: number; y: number; width: number; height: number };
 /**
- * Loads `url` in the Browser's webview for `project`, creating it over `rect`
- * the first time. The page's address reports carry `project` back.
+ * Loads `url` in the Browser's webview for `project`'s panel tab `tab`,
+ * creating it over `rect` the first time. The page's reports carry both back.
  */
-export const browserOpen = (url: string, rect: BrowserRect, project: string) =>
-  call<void>("browser_open", { url, rect, project });
-/** The page's address as the webview reports it, with the project its load was for. */
-export type BrowserReport = { url: string; project: string };
+export const browserOpen = (url: string, rect: BrowserRect, project: string, tab: string) =>
+  call<void>("browser_open", { url, rect, project, tab });
+/** The project and panel tab a Browser load was started for, as its reports carry them. */
+export type BrowserTag = { project: string; tab: string };
+/** The page's address as the webview reports it (`browser://url`). */
+export type BrowserReport = BrowserTag & { url: string };
+/** The page's title as the webview reports it (`browser://title`). */
+export type BrowserTitle = BrowserTag & { title: string };
 /** Moves the Browser's webview over `rect` and shows it. */
 export const browserBounds = (rect: BrowserRect) => call<void>("browser_bounds", { rect });
 /** Hides the Browser's webview. */

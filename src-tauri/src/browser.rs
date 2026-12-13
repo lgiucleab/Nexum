@@ -59,17 +59,35 @@ fn user_agent(os: &str, arch: &str) -> Option<String> {
 
 /// The event that tells the main webview the page's current address.
 const URL_EVENT: &str = "browser://url";
+/// The event that tells the main webview the page's title (it names the tab).
+const TITLE_EVENT: &str = "browser://title";
 
-/// The project the Browser's current load was started for. A report is
-/// tagged with it when it is sent, so one still in flight after the focused
-/// project changed is recognised (and dropped) by the frontend.
+/// The project and right panel tab a load was started for.
+#[derive(Debug, Clone, Default, Serialize)]
+struct Tag {
+    project: String,
+    tab: String,
+}
+
+/// The project and tab the Browser's current load was started for. A report
+/// is tagged with them when it is sent, so one still in flight after the
+/// focused project or the shown browser tab changed is recognised (and
+/// dropped) by the frontend: the one webview serves every browser tab.
 #[derive(Default)]
-pub struct LoadTag(Mutex<String>);
+pub struct LoadTag(Mutex<Tag>);
 
 impl LoadTag {
-    /// Marks the loads from now on as `project`'s.
-    fn set(&self, project: &str) {
-        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = project.to_string();
+    /// Marks the loads from now on as `project`'s tab `tab`'s.
+    fn set(&self, project: &str, tab: &str) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Tag {
+            project: project.to_string(),
+            tab: tab.to_string(),
+        };
+    }
+
+    /// The current tag.
+    fn get(&self) -> Tag {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 }
 
@@ -77,7 +95,16 @@ impl LoadTag {
 #[derive(Debug, Clone, Serialize)]
 struct Report {
     url: String,
-    project: String,
+    #[serde(flatten)]
+    tag: Tag,
+}
+
+/// The page's title as the main webview receives it.
+#[derive(Debug, Clone, Serialize)]
+struct TitleReport {
+    title: String,
+    #[serde(flatten)]
+    tag: Tag,
 }
 
 /// The report for a page that started loading at `url`; none for a page's
@@ -85,8 +112,16 @@ struct Report {
 fn report(url: &Url, tag: &LoadTag) -> Option<Report> {
     matches!(url.scheme(), "http" | "https").then(|| Report {
         url: url.to_string(),
-        project: tag.0.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+        tag: tag.get(),
     })
+}
+
+/// The report for the page's new title.
+fn title_report(title: &str, tag: &LoadTag) -> TitleReport {
+    TitleReport {
+        title: title.to_string(),
+        tag: tag.get(),
+    }
 }
 
 /// Where the webview goes: the panel's content area in CSS pixels of the main
@@ -117,8 +152,8 @@ fn checked(app: &AppHandle, url: &str) -> Result<Url, ApiError> {
         .ok_or_else(|| ApiError::new("browser.refused", "only http and https pages open here"))
 }
 
-/// Loads `url` in the Browser for `project`, creating its webview over `rect`
-/// the first time.
+/// Loads `url` in the Browser for `project`'s right panel tab `tab`, creating
+/// its webview over `rect` the first time.
 // Async: creating a webview from a command running on the main thread deadlocks on Windows.
 #[tauri::command]
 pub async fn browser_open(
@@ -126,9 +161,10 @@ pub async fn browser_open(
     url: String,
     rect: Rect,
     project: String,
+    tab: String,
 ) -> Result<(), ApiError> {
     let url = checked(&app, &url)?;
-    app.state::<LoadTag>().set(&project);
+    app.state::<LoadTag>().set(&project, &tab);
     if let Some(view) = app.get_webview(LABEL) {
         return view.navigate(url).map_err(failed);
     }
@@ -160,6 +196,10 @@ pub async fn browser_open(
             if let Some(r) = report(payload.url(), &view.state::<LoadTag>()) {
                 let _ = view.emit_to("main", URL_EVENT, r);
             }
+        })
+        .on_document_title_changed(|view, title| {
+            let r = title_report(&title, &view.state::<LoadTag>());
+            let _ = view.emit_to("main", TITLE_EVENT, r);
         });
     window
         .add_child(
@@ -285,18 +325,31 @@ mod tests {
     }
 
     #[test]
-    fn a_report_carries_the_project_its_load_was_started_for() {
+    fn a_report_carries_the_project_and_tab_its_load_was_started_for() {
         let tag = LoadTag::default();
-        tag.set("p1");
+        tag.set("p1", "b1");
         let page = Url::parse("http://localhost:5173/pricing").unwrap();
         let r = report(&page, &tag).unwrap();
         assert_eq!(
             serde_json::to_value(&r).unwrap(),
-            serde_json::json!({ "url": "http://localhost:5173/pricing", "project": "p1" })
+            serde_json::json!({ "url": "http://localhost:5173/pricing", "project": "p1", "tab": "b1" })
         );
-        tag.set("p2");
-        assert_eq!(report(&page, &tag).unwrap().project, "p2");
+        // Another tab of the same project takes the webview: its loads are told apart.
+        tag.set("p1", "b2");
+        assert_eq!(report(&page, &tag).unwrap().tag.tab, "b2");
+        tag.set("p2", "b3");
+        assert_eq!(report(&page, &tag).unwrap().tag.project, "p2");
         // A page's own `about:blank` never reaches the field.
         assert!(report(&Url::parse("about:blank").unwrap(), &tag).is_none());
+    }
+
+    #[test]
+    fn a_title_report_carries_the_same_tag() {
+        let tag = LoadTag::default();
+        tag.set("p1", "b1");
+        assert_eq!(
+            serde_json::to_value(title_report("Pricing", &tag)).unwrap(),
+            serde_json::json!({ "title": "Pricing", "project": "p1", "tab": "b1" })
+        );
     }
 }

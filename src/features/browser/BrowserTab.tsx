@@ -1,6 +1,7 @@
 /**
- * The right panel's Browser item: any web page, in a native webview that
- * Nexum lays over the panel's content area (see `src-tauri/src/browser.rs`),
+ * A right panel Browser tab: any web page, in the one native webview that
+ * Nexum lays over the panel's content area (see `src-tauri/src/browser.rs`)
+ * for whichever browser tab is shown,
  * with a toolbar (back, forward, reload, the address, open in the system
  * browser), a chip per local address the project's terminals printed, and,
  * while there is nothing to show, a Run button for its saved commands.
@@ -24,11 +25,14 @@ import {
   openLink,
   type ApiError,
   type BrowserReport,
+  type BrowserTag,
+  type BrowserTitle,
   type SavedCommand,
 } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { shownAddress, useApp } from "../../stores/app";
 import { usePanel } from "../../stores/panel";
+import type { PanelTab } from "../../stores/tabs";
 import { AddCommandDialog } from "../sidebar/AddCommandDialog";
 import { browsable } from "./urls";
 
@@ -40,6 +44,9 @@ const SETTLE_MS = 300;
 const MODALS = '[role="dialog"], [role="alertdialog"]';
 const POPPERS = "[data-radix-popper-content-wrapper]";
 const NONE: never[] = [];
+
+/** A browser tab. */
+type Page = Extract<PanelTab, { kind: "browser" }>;
 
 /** A failed Browser or open-link call reaches the error bar. */
 function reported(p: Promise<void>) {
@@ -66,8 +73,8 @@ function rectOf(el: HTMLElement) {
 }
 
 /**
- * Keeps the native webview over `area` showing `src`: loaded when `src`
- * changes (unless the page itself just reported it), moved on every resize,
+ * Keeps the native webview over `area` showing `src` for tab `tabId`: loaded
+ * when either changes (unless the page itself just reported it), moved on every resize,
  * hidden while the panel is closed or sliding, while something covers it, and
  * once the tab goes away.
  */
@@ -75,13 +82,14 @@ function useWebview(
   area: React.RefObject<HTMLDivElement | null>,
   src: string | null,
   projectId: string,
+  tabId: string,
 ) {
   const open = useApp((s) => s.rightPanel);
   const [settled, setSettled] = useState(false);
   const [hidden, setHidden] = useState(false);
   /** The address the webview has (loaded by us, or reported by the page). */
   const loaded = useRef<string | null>(null);
-  /** The project the webview's current load was started for (its reports are tagged with it). */
+  /** The project and tab the webview's current load was started for (its reports are tagged with them). */
   const loadedFor = useRef<string | null>(null);
 
   useEffect(() => {
@@ -110,10 +118,11 @@ function useWebview(
   useEffect(() => {
     const el = area.current;
     if (!visible || !el || !src) return void reported(browserHide());
-    if (src !== loaded.current || projectId !== loadedFor.current) {
+    const tag = `${projectId}\n${tabId}`;
+    if (src !== loaded.current || tag !== loadedFor.current) {
       loaded.current = src;
-      loadedFor.current = projectId;
-      reported(browserOpen(src, rectOf(el), projectId));
+      loadedFor.current = tag;
+      reported(browserOpen(src, rectOf(el), projectId, tabId));
     }
     reported(browserBounds(rectOf(el)));
     const place = () => reported(browserBounds(rectOf(el)));
@@ -124,7 +133,7 @@ function useWebview(
       observer.disconnect();
       window.removeEventListener("resize", place);
     };
-  }, [visible, src, area, projectId]);
+  }, [visible, src, area, projectId, tabId]);
 
   // While the panel's edge is dragged the area moves every frame, faster than a ResizeObserver
   // reports (and a move alone isn't reported at all): follow it frame by frame.
@@ -151,31 +160,41 @@ function useWebview(
   return loaded;
 }
 
-/** The Browser of the active project (the right panel only shows with one). */
-export function BrowserTab() {
+/** Browser tab `tab` of the active project (the right panel only shows with one). */
+export function BrowserTab({ tab }: { tab: Page }) {
   const { t } = useTranslation();
   const projectId = useApp((s) => s.activeProject ?? "");
   const addresses = useApp((s) => s.addresses[projectId] ?? NONE);
-  // Checked again here, so nothing that skipped the guard (a stale pick) is ever loaded.
+  // Checked again here, so nothing that skipped the guard (a stale or restored address) is ever loaded.
   const src = useApp((s) => {
-    const url = shownAddress(s, projectId);
+    const url = shownAddress(s, projectId, tab.url);
     return url && browsable(url);
   });
-  const pick = useApp((s) => s.pickAddress);
+  const setPage = useApp((s) => s.setBrowserPage);
+  const tabId = tab.id;
+  /** Shows `url` in this tab (its old title goes with the old page). */
+  const pick = (url: string) => setPage(projectId, tabId, { url, title: null });
   const [refused, setRefused] = useState(false);
   const area = useRef<HTMLDivElement>(null);
-  const loaded = useWebview(area, src, projectId);
+  const loaded = useWebview(area, src, projectId, tabId);
 
-  // The page reports each address it lands on (links, redirects): that is the project's address now.
+  // The page reports each address it lands on (links, redirects) and its title: this tab's now.
   useEffect(() => {
-    const off = listen<BrowserReport>("browser://url", (e) => {
-      // A load started for another project (still reporting after a switch) is not this one's.
-      if (e.payload.project !== projectId) return;
+    // A load started for another project or tab (still reporting after a switch) is not this one's.
+    const mine = (r: BrowserTag) => r.project === projectId && r.tab === tabId;
+    const offUrl = listen<BrowserReport>("browser://url", (e) => {
+      if (!mine(e.payload)) return;
       loaded.current = e.payload.url;
-      pick(projectId, e.payload.url);
+      setPage(projectId, tabId, { url: e.payload.url, title: null });
     });
-    return () => void off.then((f) => f());
-  }, [pick, loaded, projectId]);
+    const offTitle = listen<BrowserTitle>("browser://title", (e) => {
+      if (mine(e.payload)) setPage(projectId, tabId, { title: e.payload.title || null });
+    });
+    return () => {
+      void offUrl.then((f) => f());
+      void offTitle.then((f) => f());
+    };
+  }, [setPage, loaded, projectId, tabId]);
 
   const icon =
     "grid h-6 w-6 flex-none place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40";
@@ -184,7 +203,7 @@ export function BrowserTab() {
   function go(text: string) {
     const url = browsable(text);
     setRefused(!url);
-    if (url) pick(projectId, url);
+    if (url) pick(url);
   }
 
   /** A toolbar button. */
@@ -221,7 +240,7 @@ export function BrowserTab() {
                 aria-pressed={on}
                 onClick={() => {
                   setRefused(false);
-                  pick(projectId, a.url);
+                  pick(a.url);
                 }}
                 className={cn(
                   "max-w-full truncate rounded-md border border-border px-2 py-0.5 font-mono text-[11px]",

@@ -1,5 +1,6 @@
-/** Tests for the right panel: its menu, the shortcuts, and the file preview. */
+/** Tests for the right panel: its tabs, the menu, the shortcuts, and the file preview. */
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import "../../i18n";
 import en from "../../i18n/en.json";
@@ -7,13 +8,26 @@ import en from "../../i18n/en.json";
 vi.mock("./AgentTab", () => ({ AgentTab: () => <p data-testid="agent" /> }));
 vi.mock("./ChangesTab", () => ({ ChangesTab: () => <p data-testid="changes" /> }));
 vi.mock("./FilesTab", () => ({ FilesTab: () => <p data-testid="files" /> }));
-vi.mock("./PanelTerminal", () => ({ PanelTerminal: () => <p data-testid="terminal" /> }));
+vi.mock("./PanelTerminal", () => ({
+  PanelTerminal: ({ tabId }: { tabId: string }) => <p data-testid="terminal" data-tab={tabId} />,
+}));
 vi.mock("../browser/BrowserTab", () => ({ BrowserTab: () => <p data-testid="browser" /> }));
 vi.mock("./FilePreview", () => ({ FilePreview: () => <p data-testid="preview" /> }));
-const { useApp, initialState } = await import("../../stores/app");
+const { useApp, initialState, activeTab } = await import("../../stores/app");
 const { RightPanel } = await import("./RightPanel");
 const { usePanel } = await import("../../stores/panel");
 const { TooltipProvider } = await import("../../components/ui/tooltip");
+
+/** A project's tabs: one menu tab, or the given ones (the first shown). */
+const tabs = (...kinds: string[]) => {
+  const list = (kinds.length ? kinds : ["menu"]).map((kind, i) => ({ id: `t${i}`, kind }));
+  return { p1: { tabs: list, active: "t0" } } as never;
+};
+/** A tab's × button. */
+const closeButton = (name: string) =>
+  screen.getByRole("button", { name: en.changes.closeTab.replace("{{name}}", name) });
+/** The tab row's tabs by their labels. */
+const tabLabels = () => screen.getAllByRole("tab").map((t) => t.textContent);
 
 /** A menu row by its label (the row's name also holds its info and shortcut). */
 const row = (label: string) => screen.getByRole("button", { name: new RegExp(`^${label}`) });
@@ -31,7 +45,7 @@ const press = (key: string, shift = false) =>
 beforeEach(() => {
   localStorage.clear();
   usePanel.setState({ width: 300, resizing: false });
-  useApp.setState({ ...initialState, activeProject: "p1", rightPanel: true, rightTab: "changes" });
+  useApp.setState({ ...initialState, activeProject: "p1", rightPanel: true, panelTabs: tabs() });
 });
 
 test("the menu lists Changes with the target's +/− counts, Files, Terminal and Agent", () => {
@@ -43,9 +57,74 @@ test("the menu lists Changes with the target's +/− counts, Files, Terminal and
   expect(row(en.changes.files)).toHaveTextContent("Ctrl+Shift+F");
   expect(row(en.changes.terminal)).toHaveTextContent("Ctrl+J");
   expect(row(en.changes.agent)).toBeInTheDocument();
-  expect(row(en.changes.changes)).toHaveAttribute("aria-pressed", "true");
+  // Picking an item fills the new tab.
   fireEvent.click(row(en.changes.agent));
   expect(screen.getByTestId("agent")).toBeInTheDocument();
+  expect(tabLabels()).toEqual([en.changes.agent]);
+});
+
+test("+ opens a card of the items, a pick adds that tab, and the row switches tabs", async () => {
+  useApp.setState({ panelTabs: tabs("changes", "files") });
+  render(<RightPanel />);
+  expect(screen.getByTestId("changes")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: en.changes.files }));
+  expect(screen.getByTestId("files")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: en.changes.newTab }));
+  // The card, not a new tab: the row is unchanged until an item is picked.
+  expect(screen.getByRole("menu")).toBeInTheDocument();
+  expect(screen.getAllByRole("tab", { hidden: true })).toHaveLength(2);
+  await userEvent.click(
+    screen.getByRole("menuitem", { name: new RegExp(`^${en.changes.browser}`) }),
+  );
+  expect(tabLabels()).toEqual([en.changes.changes, en.changes.files, en.changes.browser]);
+  expect(screen.getByTestId("browser")).toBeInTheDocument();
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+});
+
+test("× and a middle click close tabs; the last one leaves a menu tab", () => {
+  useApp.setState({ panelTabs: tabs("changes", "files", "agent") });
+  render(<RightPanel />);
+  fireEvent.click(closeButton(en.changes.changes));
+  // The active tab moves to its neighbour.
+  expect(screen.getByTestId("files")).toBeInTheDocument();
+  fireEvent(
+    screen.getByRole("tab", { name: en.changes.agent }),
+    new MouseEvent("auxclick", { bubbles: true, button: 1 }),
+  );
+  expect(tabLabels()).toEqual([en.changes.files]);
+  fireEvent.click(closeButton(en.changes.files));
+  expect(tabLabels()).toEqual([en.changes.newTab]);
+  expect(row(en.changes.changes)).toBeInTheDocument();
+});
+
+test("a long label is shortened and shows the full name on hover", () => {
+  useApp.setState({
+    panelTabs: {
+      p1: {
+        tabs: [
+          { id: "t0", kind: "preview", target: { projectId: "p1" }, path: "src/a-long-name.ts" },
+          { id: "t1", kind: "browser", url: "http://localhost:5173/x", title: null },
+        ],
+        active: "t0",
+      },
+    },
+  });
+  render(<RightPanel />);
+  const label = screen.getByText("a-long-name.ts");
+  expect(label).toHaveClass("truncate");
+  expect(label).toHaveAttribute("title", "src/a-long-name.ts");
+  // A page shows its host and port until its title comes.
+  expect(screen.getByRole("tab", { name: "localhost:5173" })).toBeInTheDocument();
+  act(() => useApp.getState().setBrowserPage("p1", "t1", { title: "Pricing" }));
+  expect(screen.getByRole("tab", { name: "Pricing" })).toBeInTheDocument();
+});
+
+test("each Terminal tab shows its own shell", () => {
+  useApp.setState({ panelTabs: tabs("terminal", "terminal") });
+  render(<RightPanel />);
+  expect(screen.getByTestId("terminal")).toHaveAttribute("data-tab", "t0");
+  fireEvent.click(screen.getAllByRole("tab")[1]);
+  expect(screen.getByTestId("terminal")).toHaveAttribute("data-tab", "t1");
 });
 
 test.each([
@@ -56,10 +135,10 @@ test.each([
 ] as const)(
   "the %s shortcut opens its item, and closes the panel there",
   (key, shift, tab, body) => {
-    useApp.setState({ rightPanel: false, rightTab: "agent" });
+    useApp.setState({ rightPanel: false, panelTabs: tabs("agent") });
     const { container } = render(<RightPanel />);
     press(key, shift);
-    expect(useApp.getState().rightTab).toBe(tab);
+    expect(activeTab(useApp.getState()).kind).toBe(tab);
     expect(screen.getByTestId(body)).toBeInTheDocument();
     press(key, shift);
     expect(container.querySelector("aside")).toHaveAttribute("inert");
@@ -78,20 +157,20 @@ test("Browser sits between Changes and Files with Ctrl+Shift+B", () => {
   expect(screen.getByTestId("browser")).toBeInTheDocument();
 });
 
-test("showChanges selects Changes even when the panel is open on another item", () => {
+test("showChanges switches to Changes even when the panel is open on another tab", () => {
+  useApp.setState({ panelTabs: tabs("files", "changes") });
   render(<RightPanel />);
-  fireEvent.click(row(en.changes.files));
-  expect(row(en.changes.files)).toHaveAttribute("aria-pressed", "true");
   act(() => useApp.getState().showChanges());
-  expect(row(en.changes.changes)).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByTestId("changes")).toBeInTheDocument();
 });
 
-test("a preview replaces the item's content without leaving the work screen", () => {
+test("a preview opens in its own tab without leaving the work screen", () => {
+  useApp.setState({ panelTabs: tabs("files") });
   render(<RightPanel />);
-  fireEvent.click(row(en.changes.files));
   act(() => useApp.getState().openPreview({ projectId: "p1" }, "src/a.ts"));
   expect(screen.getByTestId("preview")).toBeInTheDocument();
   expect(screen.queryByTestId("files")).toBeNull();
+  expect(tabLabels()).toEqual([en.changes.files, "a.ts"]);
   expect(useApp.getState().screen).toBe("work");
 });
 
@@ -110,6 +189,7 @@ test("the panel toggle uses the foreground color when open, never the accent", a
 
 test("closing slides the panel shut and keeps its content until the slide ends", () => {
   vi.useFakeTimers();
+  useApp.setState({ panelTabs: tabs("changes") });
   const { container } = render(<RightPanel />);
   const aside = container.querySelector("aside")!;
   expect(aside).toHaveClass("transition-[width]");
