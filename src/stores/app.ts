@@ -602,6 +602,8 @@ export const useApp = create<State & Actions>()((set, get) => {
   let remoteListening = false;
   /** Whether `load` already listens for team changes. */
   let teamsListening = false;
+  /** Whether `load` already listens for background limits readings. */
+  let usageListening = false;
 
   /** Stores one live event for its own session, whichever session is on screen. */
   function onEvent(sessionId: string, event: AgentEvent) {
@@ -779,6 +781,11 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (!teamsListening) {
         teamsListening = true;
         void listen("team://changed", () => void get().refreshTeams());
+      }
+      // The backend read an account's limits in the background.
+      if (!usageListening) {
+        usageListening = true;
+        void listen<string>("usage://updated", (e) => void get().refreshAccount(e.payload));
       }
       // Turns the phone starts stream here, so an open chat shows them live.
       if (!remoteListening) {

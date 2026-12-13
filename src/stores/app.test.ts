@@ -1104,3 +1104,10 @@ test("a team change from the backend reloads the teams", async () => {
   listeners.get("team://changed")?.({ payload: null });
   await vi.waitFor(() => expect(useApp.getState().teams["p1"]?.[0]?.reviews).toBe(1));
 });
+
+test("a background limits reading reloads that account's usage", async () => {
+  await useApp.getState().load();
+  impl.usageLatest = () => ({ ts: 2, status: "probe", usage: { fiveHourPct: 55 }, costUsd: null });
+  listeners.get("usage://updated")?.({ payload: "a1" });
+  await vi.waitFor(() => expect(useApp.getState().usage.a1?.status).toBe("probe"));
+});
