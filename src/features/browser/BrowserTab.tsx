@@ -28,6 +28,7 @@ import {
 } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { shownAddress, useApp } from "../../stores/app";
+import { usePanel } from "../../stores/panel";
 import { AddCommandDialog } from "../sidebar/AddCommandDialog";
 import { browsable } from "./urls";
 
@@ -125,6 +126,25 @@ function useWebview(
     };
   }, [visible, src, area, projectId]);
 
+  // While the panel's edge is dragged the area moves every frame, faster than a ResizeObserver
+  // reports (and a move alone isn't reported at all): follow it frame by frame.
+  const resizing = usePanel((s) => s.resizing);
+  useEffect(() => {
+    const el = area.current;
+    if (!visible || !resizing || !el) return;
+    let sent = "";
+    let frame = requestAnimationFrame(function follow() {
+      const rect = rectOf(el);
+      const key = `${rect.x},${rect.y},${rect.width},${rect.height}`;
+      if (key !== sent) {
+        sent = key;
+        reported(browserBounds(rect));
+      }
+      frame = requestAnimationFrame(follow);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [visible, resizing, area]);
+
   // Gone with the tab (another item, a file preview, Settings): the webview must not linger on top.
   useEffect(() => () => reported(browserHide()), []);
 
@@ -218,7 +238,7 @@ export function BrowserTab() {
         </div>
       )}
       {/* The native webview is laid over this area; it stays empty in the DOM. */}
-      <div ref={area} className="flex min-h-0 flex-1 flex-col">
+      <div ref={area} data-webview-area className="flex min-h-0 flex-1 flex-col">
         {!src && <Empty projectId={projectId} />}
       </div>
     </div>

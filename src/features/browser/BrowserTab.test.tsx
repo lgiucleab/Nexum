@@ -22,13 +22,14 @@ vi.mock("../../lib/api", async (real) => ({
   openLink: async (url: string) => void calls.push(["openLink", url]),
   browserOpen: async (url: string, _rect: unknown, project: string) =>
     void calls.push(["open", `${project} ${url}`]),
-  browserBounds: async () => void calls.push(["bounds", null]),
+  browserBounds: async (rect: unknown) => void calls.push(["bounds", rect]),
   browserHide: async () => void calls.push(["hide", null]),
   browserGo: async (action: string) => void calls.push(["go", action]),
 }));
 const { useApp, initialState } = await import("../../stores/app");
 const { BrowserTab: Tab } = await import("./BrowserTab");
 const { TooltipProvider } = await import("../../components/ui/tooltip");
+const { usePanel } = await import("../../stores/panel");
 
 /** The Browser with the tooltip context the app gives it. */
 const BrowserTab = () => (
@@ -117,6 +118,28 @@ test("a page report that was loaded for another project is dropped", async () =>
   await waitFor(() => expect(calls).toContainEqual(["open", "p2 http://localhost:4000/"]));
   act(() => reported({ payload: { url: "http://localhost:4000/next", project: "p2" } }));
   expect(useApp.getState().browserPick.p2).toBe("http://localhost:4000/next");
+});
+
+test("while the panel's edge is dragged, the webview follows on every frame", async () => {
+  useApp.setState({ browserPick: { p1: "https://example.com/" } });
+  const { container, unmount } = render(<BrowserTab />);
+  await waitFor(() => expect(opened()).toHaveLength(1));
+  const area = container.querySelector<HTMLElement>("[data-webview-area]")!;
+  let left = 700;
+  area.getBoundingClientRect = () =>
+    ({ left, top: 80, width: 1024 - left, height: 600 }) as DOMRect;
+  act(() => usePanel.setState({ resizing: true }));
+  const bounds = () => calls.filter(([n]) => n === "bounds").map(([, r]) => (r as { x: number }).x);
+  await waitFor(() => expect(bounds()).toContain(700));
+  left = 600;
+  // No resize event or observer callback: only the per-frame check sees the move.
+  await waitFor(() => expect(bounds()).toContain(600));
+  const count = bounds().length;
+  await new Promise((r) => setTimeout(r, 60));
+  // An unchanged rectangle is not sent again.
+  expect(bounds().length).toBe(count);
+  act(() => usePanel.setState({ resizing: false }));
+  unmount();
 });
 
 test("the webview hides while a dialog is open and when the tab goes away", async () => {
