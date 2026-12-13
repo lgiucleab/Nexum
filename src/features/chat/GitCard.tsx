@@ -1,6 +1,5 @@
 /**
- * The Git actions card at the top right of a chat: "Open in {editor}", the
- * branch, the change summary and, for a worktree session, "Open pull
+ * The Git actions card at the top right of a chat: the branch, the change summary and, for a worktree session, "Open pull
  * request". It sits in its own column so it never covers the transcript;
  * on narrow windows and split panes it folds into an icon button.
  */
@@ -13,7 +12,6 @@ import { useBreakpoint } from "../../lib/breakpoint";
 import { findSession, useApp } from "../../stores/app";
 import { errorText } from "../changes/ChangesTab";
 import { useLanding } from "../changes/WorktreeCard";
-import { useEditor } from "../sidebar/OpenInEditor";
 import { diffCounts } from "./transcript";
 
 /** Props: the session, and whether it sits in a split pane (always folded there). */
@@ -71,7 +69,6 @@ function Rows({ sessionId }: { sessionId: string }) {
   const error = useApp((s) => s.gitOutput[`s:${sessionId}`]);
   const openPr = useApp((s) => s.openPr);
   const { busy, dirty, pending, land } = useLanding(sessionId);
-  const editor = useEditor();
   const worktree = !!session?.worktreePath;
   // Main checkout: undefined = not read yet, null = unreadable; neither is "No changes".
   const c = useTargetCounts({ sessionId });
@@ -84,21 +81,6 @@ function Rows({ sessionId }: { sessionId: string }) {
   const action = `${row} text-foreground hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent`;
   return (
     <>
-      {editor.loaded && (
-        <button
-          type="button"
-          disabled={!editor.current}
-          onClick={() =>
-            void editor.open(worktree ? { sessionId } : { projectId: session.projectId })
-          }
-          className={action}
-        >
-          {editor.current
-            ? t("sidebar.openIn", { name: editor.current.name })
-            : t("sidebar.noEditor")}
-        </button>
-      )}
-      <hr className="mx-0 my-1 border-border" />
       {branch && (
         <div className={`${row} font-mono text-[12px] text-muted-foreground`}>
           <span className="truncate">{branch}</span>

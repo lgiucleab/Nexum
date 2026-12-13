@@ -1,5 +1,5 @@
 /** Tests for the Git actions card at the top right of the chat. */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { GitStatus, Session } from "../../lib/api";
 import { setWidth } from "../../test/width";
@@ -66,16 +66,15 @@ afterEach(() => {
   window.matchMedia = original;
 });
 
-test("shows open in editor, branch and uncommitted counts for a main-checkout session", async () => {
+test("shows branch and uncommitted counts, and no editor button (that is the project's right-click menu)", async () => {
   useApp.setState({
     sessions: { p1: [session()] },
     git: { "p:p1": status({ branch: "dev" }) },
     counts: { p1: { added: 42, removed: 7, untracked: 0 } },
   });
   render(<GitCard sessionId="s1" compact={false} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Open in Cursor" }));
-  await waitFor(() => expect(openInEditor).toHaveBeenCalledWith({ projectId: "p1" }, "cursor"));
-  expect(screen.getByText("dev")).toBeInTheDocument();
+  expect(await screen.findByText("dev")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Open in Cursor" })).toBeNull();
   expect(screen.getByText("Uncommitted changes")).toBeInTheDocument();
   expect(screen.getByText("+42")).toHaveClass("text-green");
   expect(screen.getByText("−7")).toHaveClass("text-red");
@@ -127,7 +126,6 @@ test("below the tablet breakpoint it collapses to an icon button that opens the 
   expect(screen.queryByText("Uncommitted changes")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Git actions" }));
   expect(await screen.findByText("Uncommitted changes")).toBeInTheDocument();
-  expect(await screen.findByRole("button", { name: "Open in Cursor" })).toBeInTheDocument();
 });
 
 test("counts still loading or unreadable show no summary, not No changes", () => {
@@ -140,7 +138,7 @@ test("counts still loading or unreadable show no summary, not No changes", () =>
   expect(screen.queryByText("No changes")).toBeNull();
 });
 
-test("a worktree session opens its worktree in the editor and reads its status on mount", async () => {
+test("a worktree session reads its status on mount", async () => {
   const refreshGit = vi.fn(async () => {});
   useApp.setState({
     sessions: { p1: [session({ worktreePath: "/w", branch: "nexum/fix" })] },
@@ -149,8 +147,6 @@ test("a worktree session opens its worktree in the editor and reads its status o
   });
   render(<GitCard sessionId="s1" compact={false} />);
   expect(refreshGit).toHaveBeenCalledWith({ sessionId: "s1" });
-  fireEvent.click(await screen.findByRole("button", { name: "Open in Cursor" }));
-  await waitFor(() => expect(openInEditor).toHaveBeenCalledWith({ sessionId: "s1" }, "cursor"));
 });
 
 test("a failed pull request shows git's message in the card", () => {
