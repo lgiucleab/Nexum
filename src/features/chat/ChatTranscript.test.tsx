@@ -120,3 +120,53 @@ test("a jump waits until the history holding that event has loaded", () => {
   );
   expect(onJumped).not.toHaveBeenCalled();
 });
+
+/** A finished turn that used a tool and answered. */
+const workedTurn = () =>
+  buildTranscript(
+    (
+      [
+        { type: "user_message", text: "question" },
+        { type: "tool_call", id: "t1", name: "Read", input: { file_path: "/p/a.rs" } },
+        { type: "tool_result", id: "t1", output: "fn a()", is_error: false },
+        { type: "text_delta", text: "answer" },
+        { type: "turn_end", cost_usd: null, is_error: false, duration_ms: 134000 },
+      ] as AgentEvent[]
+    ).map((event, at) => ({ event, at })),
+  );
+
+test("fold is closed when the turn ended and opens on click", async () => {
+  render(<ChatTranscript items={workedTurn()} client="claude" onAnswer={() => {}} />);
+  const fold = screen.getByRole("button", { name: /Worked for 2m 14s/ });
+  expect(fold).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByText("a.rs")).toBeNull();
+  await userEvent.click(fold);
+  expect(fold).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByText("a.rs")).toBeInTheDocument();
+});
+
+test("answer has no bubble, user message has one", () => {
+  render(<ChatTranscript items={workedTurn()} client="claude" onAnswer={() => {}} />);
+  expect(screen.getByText("question").closest(".bg-bubble")).not.toBeNull();
+  expect(screen.getByText("answer").closest(".bg-bubble")).toBeNull();
+});
+
+test("the changed-files card sums the turn and opens the diff", async () => {
+  const onOpenDiff = vi.fn();
+  const events: AgentEvent[] = [
+    { type: "diff", path: "a.rs", unified: "@@ -1 +1,2 @@\n+a\n+b\n-c" },
+    { type: "text_delta", text: "done" },
+    { type: "turn_end", cost_usd: null, is_error: false },
+  ];
+  render(
+    <ChatTranscript
+      items={buildTranscript(events.map((event, at) => ({ event, at })))}
+      client="claude"
+      onAnswer={() => {}}
+      onOpenDiff={onOpenDiff}
+    />,
+  );
+  expect(screen.getByText("1 changed file")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: en.chat.openDiff }));
+  expect(onOpenDiff).toHaveBeenCalled();
+});
