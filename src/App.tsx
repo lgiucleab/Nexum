@@ -17,6 +17,7 @@ import { cn } from "./lib/cn";
 import { LimitsScreen } from "./features/limits/LimitsScreen";
 import { ReviewScreen } from "./features/review/ReviewScreen";
 import { useQueueRunner } from "./features/queue/useQueueRunner";
+import { watchAddresses } from "./features/browser/addresses";
 import { useApp } from "./stores/app";
 import { useSync } from "./stores/sync";
 import { useSettings } from "./stores/settings";
@@ -34,6 +35,8 @@ export default function App() {
   // Decided locally (no server call), so an offline start still opens the app.
   const signInGate = useSync((s) => !!s.status?.configured && !s.status.signedIn);
   useEffect(() => void load(), [load]);
+  // Dev-server addresses are collected from the start, so the Browser has them when opened.
+  useEffect(() => watchAddresses(), []);
   // Sync events and polling run once the backend is up.
   useEffect(() => (ready === "ok" ? useSync.getState().init() : undefined), [ready]);
   // Queued prompts wait while the app itself isn't shown.
