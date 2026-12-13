@@ -1,16 +1,29 @@
-/** Tests for the right panel's Browser: chips, the frame and its guard, the address field and Run. */
-import { act, fireEvent, render, screen } from "@testing-library/react";
+/** Tests for the right panel's Browser: the native webview's placement, the address field, chips and Run. */
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import "../../i18n";
 import en from "../../i18n/en.json";
 
-const opened: string[] = [];
+/** Browser API calls the tab made, in order: [name, first argument]. */
+const calls: [string, unknown][] = [];
+/** The page-address listener the tab registered. */
+let reported: (e: { payload: string }) => void = () => {};
 vi.mock("../terminals/registry", () => ({
   terminals: { subscribe: () => () => {}, isRunning: () => false },
 }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: async (_name: string, fn: typeof reported) => {
+    reported = fn;
+    return () => {};
+  },
+}));
 vi.mock("../../lib/api", async (real) => ({
   ...(await real<object>()),
-  openLink: async (url: string) => void opened.push(url),
+  openLink: async (url: string) => void calls.push(["openLink", url]),
+  browserOpen: async (url: string) => void calls.push(["open", url]),
+  browserBounds: async () => void calls.push(["bounds", null]),
+  browserHide: async () => void calls.push(["hide", null]),
+  browserGo: async (action: string) => void calls.push(["go", action]),
 }));
 const { useApp, initialState } = await import("../../stores/app");
 const { BrowserTab: Tab } = await import("./BrowserTab");
@@ -28,12 +41,13 @@ const book = { id: "c2", projectId: "p1", command: "bun run storybook", createdA
 const runCommand = vi.fn(async () => {});
 
 beforeEach(() => {
-  opened.length = 0;
+  calls.length = 0;
   runCommand.mockClear();
-  useApp.setState({ ...initialState, activeProject: "p1", runCommand });
+  useApp.setState({ ...initialState, activeProject: "p1", rightPanel: true, runCommand });
 });
 
-const frame = () => document.querySelector("iframe");
+const opened = () => calls.filter(([n]) => n === "open").map(([, u]) => u);
+const last = () => calls[calls.length - 1]?.[0];
 const address = () => screen.getByRole("textbox", { name: en.browser.address });
 /** Types `text` in the address field and presses Enter. */
 const go = (text: string) => {
@@ -41,7 +55,7 @@ const go = (text: string) => {
   fireEvent.submit(address());
 };
 
-test("shows the newest address in a sandboxed frame, and a chip click shows another", () => {
+test("loads the newest address once the panel has settled, and a chip click loads another", async () => {
   useApp.setState({
     addresses: {
       p1: [
@@ -51,58 +65,80 @@ test("shows the newest address in a sandboxed frame, and a chip click shows anot
     },
   });
   render(<BrowserTab />);
-  expect(frame()).toHaveAttribute("src", "http://localhost:6006/");
-  // Exactly these tokens: no top navigation, no popups escaping the sandbox.
-  expect(frame()!.getAttribute("sandbox")!.split(" ").sort()).toEqual([
-    "allow-forms",
-    "allow-popups",
-    "allow-same-origin",
-    "allow-scripts",
-  ]);
+  // Not while the panel may still be sliding.
+  expect(opened()).toEqual([]);
+  await waitFor(() => expect(opened()).toEqual(["http://localhost:6006/"]));
   fireEvent.click(screen.getByRole("button", { name: /localhost:5173/ }));
-  expect(frame()).toHaveAttribute("src", "http://localhost:5173/");
+  await waitFor(() =>
+    expect(opened()).toEqual(["http://localhost:6006/", "http://localhost:5173/"]),
+  );
   expect(screen.getByRole("button", { name: /localhost:5173/ })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
 });
 
-test("a typed local address is shown; anything else opens in the system browser instead", () => {
+test("a typed address gets its scheme; other schemes and the app's own address are refused", async () => {
   render(<BrowserTab />);
+  go("example.com");
+  await waitFor(() => expect(opened()).toEqual(["https://example.com/"]));
   go("localhost:3001");
-  expect(frame()).toHaveAttribute("src", "http://localhost:3001/");
-  for (const bad of [
-    "https://example.com",
-    "http://example.com:8080",
-    "javascript:alert(1)",
-    "file:///etc/passwd",
-    // jsdom serves this test page from here: the app's own origin.
-    `${window.location.origin}/`,
-  ]) {
+  await waitFor(() => expect(opened()).toContain("http://localhost:3001/"));
+  for (const bad of ["javascript:alert(1)", "file:///etc/passwd", `${window.location.origin}/`]) {
     go(bad);
-    expect(frame()).toHaveAttribute("src", "http://localhost:3001/");
-    expect(opened[opened.length - 1]).toBe(bad);
+    expect(screen.getByText(en.browser.refused)).toBeInTheDocument();
   }
-  expect(screen.getByText(en.browser.refused)).toBeInTheDocument();
+  expect(opened()).toEqual(["https://example.com/", "http://localhost:3001/"]);
+  expect(calls.some(([n]) => n === "openLink")).toBe(false);
 });
 
-test("a stored address that fails the guard never reaches the frame", () => {
-  useApp.setState({ browserPick: { p1: `${window.location.origin}/` } });
-  render(<BrowserTab />);
-  expect(frame()).toBeNull();
-});
-
-test("↗ opens the shown address in the system browser", () => {
+test("the field shows the page's real address, without loading it again", async () => {
   useApp.setState({ browserPick: { p1: "http://localhost:5173/" } });
   render(<BrowserTab />);
+  await waitFor(() => expect(opened()).toHaveLength(1));
+  act(() => reported({ payload: "http://localhost:5173/pricing" }));
+  expect(address()).toHaveValue("http://localhost:5173/pricing");
+  expect(useApp.getState().browserPick.p1).toBe("http://localhost:5173/pricing");
+  await new Promise((r) => setTimeout(r, 50));
+  expect(opened()).toHaveLength(1);
+});
+
+test("the webview hides while a dialog is open and when the tab goes away", async () => {
+  useApp.setState({ browserPick: { p1: "https://example.com/" } });
+  const { unmount } = render(<BrowserTab />);
+  await waitFor(() => expect(opened()).toHaveLength(1));
+  const dialog = document.createElement("div");
+  dialog.setAttribute("role", "dialog");
+  document.body.appendChild(dialog);
+  await waitFor(() => expect(last()).toBe("hide"));
+  dialog.remove();
+  await waitFor(() => expect(last()).toBe("bounds"));
+  act(() => useApp.setState({ rightPanel: false }));
+  await waitFor(() => expect(last()).toBe("hide"));
+  act(() => useApp.setState({ rightPanel: true }));
+  await waitFor(() => expect(last()).toBe("bounds"));
+  unmount();
+  expect(last()).toBe("hide");
+});
+
+test("back, forward, reload and ↗ act on the page", async () => {
+  useApp.setState({ browserPick: { p1: "https://example.com/" } });
+  render(<BrowserTab />);
+  fireEvent.click(screen.getByRole("button", { name: en.browser.back }));
+  fireEvent.click(screen.getByRole("button", { name: en.browser.forward }));
+  fireEvent.click(screen.getByRole("button", { name: en.browser.reload }));
   fireEvent.click(screen.getByRole("button", { name: en.browser.openExternal }));
-  expect(opened).toEqual(["http://localhost:5173/"]);
+  expect(calls.filter(([n]) => n === "go" || n === "openLink")).toEqual([
+    ["go", "back"],
+    ["go", "forward"],
+    ["go", "reload"],
+    ["openLink", "https://example.com/"],
+  ]);
 });
 
 test("with no address, Run starts the only saved command", () => {
   useApp.setState({ commands: { p1: [dev] } });
   render(<BrowserTab />);
-  expect(frame()).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: en.browser.run }));
   expect(runCommand).toHaveBeenCalledWith("c1");
 });

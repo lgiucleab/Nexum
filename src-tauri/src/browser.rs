@@ -23,7 +23,7 @@ pub fn allowed(url: &Url, app: Option<&Url>) -> bool {
 }
 
 /// The event that tells the main webview the page's current address.
-const URL_EVENT: &str = "browser-url";
+const URL_EVENT: &str = "browser://url";
 
 /// Where the webview goes: the panel's content area in CSS pixels of the main
 /// window, which are Tauri's logical pixels (the scale factor is applied for us).

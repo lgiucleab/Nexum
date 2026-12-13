@@ -1,37 +1,35 @@
-/** Tests for the Browser panel's address rules: what it frames and what it finds in terminal output. */
+/** Tests for the Browser panel's address rules: what it loads and what it finds in terminal output. */
 import { expect, test } from "vitest";
-import { addAddress, frameable, localUrls } from "./urls";
+import { addAddress, browsable, localUrls } from "./urls";
 
 const APP = "http://localhost:1420";
 
-test("frames only http on localhost, 127.0.0.1 or [::1] with a port", () => {
-  expect(frameable("http://localhost:5173/pricing", APP)).toBe("http://localhost:5173/pricing");
-  expect(frameable("http://127.0.0.1:3000", APP)).toBe("http://127.0.0.1:3000/");
-  expect(frameable("http://[::1]:8080/", APP)).toBe("http://[::1]:8080/");
-  // Typed without a scheme, as dev servers' addresses often are.
-  expect(frameable("localhost:5173", APP)).toBe("http://localhost:5173/");
+test("loads any http or https address, completing a missing scheme", () => {
+  expect(browsable("https://example.com/a?b=1", APP)).toBe("https://example.com/a?b=1");
+  expect(browsable("http://example.com", APP)).toBe("http://example.com/");
+  expect(browsable("example.com", APP)).toBe("https://example.com/");
+  expect(browsable("example.com:8443/x", APP)).toBe("https://example.com:8443/x");
+  expect(browsable("localhost:5173", APP)).toBe("http://localhost:5173/");
+  expect(browsable("127.0.0.1:3000/a", APP)).toBe("http://127.0.0.1:3000/a");
+  expect(browsable("[::1]:6006", APP)).toBe("http://[::1]:6006/");
+  expect(browsable("http://localhost:5173/pricing", APP)).toBe("http://localhost:5173/pricing");
 });
 
-test("refuses other schemes, hosts, a missing port and the app's own origin", () => {
+test("refuses other schemes, Tauri's own hosts and the app's own origin", () => {
   for (const bad of [
-    "https://localhost:5173",
-    "https://example.com",
-    "http://example.com:80/",
-    "http://localhost.evil.com:5173",
-    "http://localhost",
-    "http://localhost/api",
     "javascript:alert(1)",
     "file:///etc/passwd",
     "data:text/html,hi",
+    "tauri://localhost/",
+    "mailto:a@b.c",
+    "http://tauri.localhost/",
+    "http://ipc.localhost/cmd",
     "",
+    "   ",
     APP,
     `${APP}/settings`,
   ])
-    expect(frameable(bad, APP), bad).toBeNull();
-  // On Windows the app is served from http://tauri.localhost; another origin is not refused for it.
-  expect(frameable("http://localhost:1420", "http://tauri.localhost")).toBe(
-    "http://localhost:1420/",
-  );
+    expect(browsable(bad, APP), bad).toBeNull();
 });
 
 test("finds every local address in recorded terminal output, ignoring colours", () => {

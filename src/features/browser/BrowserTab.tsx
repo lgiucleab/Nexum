@@ -1,11 +1,13 @@
 /**
- * The right panel's Browser item: the project's local dev server in a
- * sandboxed frame, with a toolbar (back, forward, reload, the address, open
- * in the system browser), a chip per address its terminals printed, and,
+ * The right panel's Browser item: any web page, in a native webview that
+ * Nexum lays over the panel's content area (see `src-tauri/src/browser.rs`),
+ * with a toolbar (back, forward, reload, the address, open in the system
+ * browser), a chip per local address the project's terminals printed, and,
  * while there is nothing to show, a Run button for its saved commands.
  */
+import { listen } from "@tauri-apps/api/event";
 import { ArrowLeftIcon, ArrowRightIcon, ExternalLinkIcon, RotateCwIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   DropdownMenu,
@@ -14,21 +16,111 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Tip } from "../../components/ui/tooltip";
-import { openLink, type ApiError, type SavedCommand } from "../../lib/api";
+import {
+  browserBounds,
+  browserGo,
+  browserHide,
+  browserOpen,
+  openLink,
+  type ApiError,
+  type SavedCommand,
+} from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { shownAddress, useApp } from "../../stores/app";
 import { AddCommandDialog } from "../sidebar/AddCommandDialog";
-import { frameable } from "./urls";
+import { browsable } from "./urls";
 
 /** Between a chip's address and the command that printed it: punctuation, not a string. */
 const DOT = " · ";
-/** No popups escaping the sandbox and no top navigation; popups reach the system browser (Rust). */
-const SANDBOX = "allow-scripts allow-forms allow-same-origin allow-popups";
+/** The right panel's 250ms slide, plus slack: the webview waits it out (it can't slide). */
+const SETTLE_MS = 300;
+/** What a native webview can't draw under: modal dialogs, and menus or popovers (checked for overlap). */
+const MODALS = '[role="dialog"], [role="alertdialog"]';
+const POPPERS = "[data-radix-popper-content-wrapper]";
 const NONE: never[] = [];
 
-/** Opens `url` in the system browser; a refusal (a `javascript:` link) reaches the error bar. */
-function openOutside(url: string) {
-  openLink(url).catch((e: ApiError) => useApp.setState({ error: e }));
+/** A failed Browser or open-link call reaches the error bar. */
+function reported(p: Promise<void>) {
+  p.catch((e: ApiError) => useApp.setState({ error: e }));
+}
+
+/** Whether two rectangles overlap. */
+function overlaps(a: DOMRect, b: DOMRect): boolean {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+/** Whether anything Nexum draws would sit over `area` (the webview would hide it). */
+function covered(area: DOMRect): boolean {
+  if (document.querySelector(MODALS)) return true;
+  return [...document.querySelectorAll(POPPERS)].some((el) =>
+    overlaps(el.getBoundingClientRect(), area),
+  );
+}
+
+/** The element's rectangle as the backend takes it (CSS pixels are Tauri's logical pixels). */
+function rectOf(el: HTMLElement) {
+  const r = el.getBoundingClientRect();
+  return { x: r.left, y: r.top, width: r.width, height: r.height };
+}
+
+/**
+ * Keeps the native webview over `area` showing `src`: loaded when `src`
+ * changes (unless the page itself just reported it), moved on every resize,
+ * hidden while the panel is closed or sliding, while something covers it, and
+ * once the tab goes away.
+ */
+function useWebview(area: React.RefObject<HTMLDivElement | null>, src: string | null) {
+  const open = useApp((s) => s.rightPanel);
+  const [settled, setSettled] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  /** The address the webview has (loaded by us, or reported by the page). */
+  const loaded = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const id = setTimeout(() => setSettled(true), SETTLE_MS);
+    return () => {
+      clearTimeout(id);
+      setSettled(false);
+    };
+  }, [open]);
+
+  // Radix mounts dialogs, menus and popovers in portals under <body>.
+  useEffect(() => {
+    const check = () => setHidden(!!area.current && covered(area.current.getBoundingClientRect()));
+    // A popper is placed a frame or two after it mounts: look again once it has moved.
+    const observer = new MutationObserver(() => {
+      check();
+      requestAnimationFrame(() => requestAnimationFrame(check));
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    check();
+    return () => observer.disconnect();
+  }, [area]);
+
+  const visible = open && settled && !hidden && src !== null;
+  useEffect(() => {
+    const el = area.current;
+    if (!visible || !el || !src) return void reported(browserHide());
+    if (src !== loaded.current) {
+      loaded.current = src;
+      reported(browserOpen(src, rectOf(el)));
+    }
+    reported(browserBounds(rectOf(el)));
+    const place = () => reported(browserBounds(rectOf(el)));
+    const observer = new ResizeObserver(place);
+    observer.observe(el);
+    window.addEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [visible, src, area]);
+
+  // Gone with the tab (another item, a file preview, Settings): the webview must not linger on top.
+  useEffect(() => () => reported(browserHide()), []);
+
+  return loaded;
 }
 
 /** The Browser of the active project (the right panel only shows with one). */
@@ -36,75 +128,52 @@ export function BrowserTab() {
   const { t } = useTranslation();
   const projectId = useApp((s) => s.activeProject ?? "");
   const addresses = useApp((s) => s.addresses[projectId] ?? NONE);
-  // Checked again here, so nothing that skipped the guard (a stale pick) is ever framed.
+  // Checked again here, so nothing that skipped the guard (a stale pick) is ever loaded.
   const src = useApp((s) => {
     const url = shownAddress(s, projectId);
-    return url && frameable(url);
+    return url && browsable(url);
   });
   const pick = useApp((s) => s.pickAddress);
-  const [reloads, setReloads] = useState(0);
   const [refused, setRefused] = useState(false);
+  const area = useRef<HTMLDivElement>(null);
+  const loaded = useWebview(area, src);
+
+  // The page reports each address it lands on (links, redirects): that is the project's address now.
+  useEffect(() => {
+    const off = listen<string>("browser://url", (e) => {
+      loaded.current = e.payload;
+      pick(projectId, e.payload);
+    });
+    return () => void off.then((f) => f());
+  }, [pick, loaded, projectId]);
 
   const icon =
     "grid h-6 w-6 flex-none place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40";
 
-  /** Shows a typed local address, or sends anything else to the system browser. */
+  /** Loads a typed address, or says why it can't. */
   function go(text: string) {
-    const url = frameable(text);
+    const url = browsable(text);
     setRefused(!url);
     if (url) pick(projectId, url);
-    else openOutside(text.trim());
   }
+
+  /** A toolbar button. */
+  const tool = (label: string, Icon: typeof ArrowLeftIcon, onClick: () => void) => (
+    <Tip label={label}>
+      <button type="button" aria-label={label} disabled={!src} onClick={onClick} className={icon}>
+        <Icon aria-hidden size={14} />
+      </button>
+    </Tip>
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-1 border-b border-border px-2 py-1.5">
-        {/* The frame is another origin: its history is only reachable through the window's. */}
-        <Tip label={t("browser.back")}>
-          <button
-            type="button"
-            aria-label={t("browser.back")}
-            disabled={!src}
-            onClick={() => history.back()}
-            className={icon}
-          >
-            <ArrowLeftIcon aria-hidden size={14} />
-          </button>
-        </Tip>
-        <Tip label={t("browser.forward")}>
-          <button
-            type="button"
-            aria-label={t("browser.forward")}
-            disabled={!src}
-            onClick={() => history.forward()}
-            className={icon}
-          >
-            <ArrowRightIcon aria-hidden size={14} />
-          </button>
-        </Tip>
-        <Tip label={t("browser.reload")}>
-          <button
-            type="button"
-            aria-label={t("browser.reload")}
-            disabled={!src}
-            onClick={() => setReloads((n) => n + 1)}
-            className={icon}
-          >
-            <RotateCwIcon aria-hidden size={14} />
-          </button>
-        </Tip>
+        {tool(t("browser.back"), ArrowLeftIcon, () => reported(browserGo("back")))}
+        {tool(t("browser.forward"), ArrowRightIcon, () => reported(browserGo("forward")))}
+        {tool(t("browser.reload"), RotateCwIcon, () => reported(browserGo("reload")))}
         <AddressField key={src ?? ""} value={src ?? ""} onGo={go} />
-        <Tip label={t("browser.openExternal")}>
-          <button
-            type="button"
-            aria-label={t("browser.openExternal")}
-            disabled={!src}
-            onClick={() => src && openOutside(src)}
-            className={icon}
-          >
-            <ExternalLinkIcon aria-hidden size={14} />
-          </button>
-        </Tip>
+        {tool(t("browser.openExternal"), ExternalLinkIcon, () => src && reported(openLink(src)))}
       </div>
       {refused && (
         <p className="border-b border-border px-3 py-1.5 text-[11.5px] text-muted-foreground">
@@ -138,18 +207,10 @@ export function BrowserTab() {
           })}
         </div>
       )}
-      {src ? (
-        // Keyed, so Reload loads the address afresh.
-        <iframe
-          key={`${src}#${reloads}`}
-          src={src}
-          sandbox={SANDBOX}
-          title={t("browser.frame")}
-          className="min-h-0 w-full flex-1 border-0 bg-white"
-        />
-      ) : (
-        <Empty projectId={projectId} />
-      )}
+      {/* The native webview is laid over this area; it stays empty in the DOM. */}
+      <div ref={area} className="flex min-h-0 flex-1 flex-col">
+        {!src && <Empty projectId={projectId} />}
+      </div>
     </div>
   );
 }

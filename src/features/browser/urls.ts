@@ -1,18 +1,18 @@
 /**
- * The Browser panel's address rules: which addresses may be framed (local
- * dev servers only, never the app itself), finding them in terminal output,
- * and the per-project list of found addresses.
+ * The Browser panel's address rules: which addresses it may load (any http
+ * or https page, never the app itself), finding local dev-server addresses in
+ * terminal output, and the per-project list of found addresses.
  */
 
 // Color and cursor codes, which dev servers put even inside the URL.
 // eslint-disable-next-line no-control-regex
 const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g;
-// A port is required (dev servers print one) and only http: the CSP frames nothing else.
+// A port is required and only http: what dev servers print.
 const LOCAL = /http:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d+(?:\/[^\s,'")]*)?/g;
-/** The hosts a frame may show (`URL.hostname` keeps the IPv6 brackets). */
-const HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
-/** A local address typed without its scheme ("localhost:5173"). */
-const BARE = /^(?:localhost|127\.0\.0\.1|\[::1\]):\d/;
+/** A local address typed without its scheme ("localhost:5173"): dev servers speak http. */
+const BARE_LOCAL = /^(?:localhost|127\.0\.0\.1|\[::1\]):\d/;
+/** Starts with a scheme ("https:", "javascript:"), not a host and port ("example.com:8443"). */
+const SCHEME = /^[a-z][a-z\d+.-]*:(?!\d)/i;
 
 /** A found address and the saved command that printed it (null for a shell). */
 export type Address = { url: string; source: string | null };
@@ -26,21 +26,24 @@ export function localUrls(text: string): string[] {
 }
 
 /**
- * `input` as the address the frame may load, or null when it must not be
- * framed: anything but http on a local host with an explicit port, and the
- * app's own origin (a frame on it could reach the app's IPC bridge).
+ * `input` as the address the Browser may load, or null when it must not:
+ * http and https only (a missing scheme is https, or http for a local
+ * `host:port`), never a host Tauri serves its own protocols on
+ * (`*.localhost`) nor the app's own origin, where a page could call Nexum's
+ * commands. The backend checks again (`browser::allowed`).
  */
-export function frameable(input: string, appOrigin = window.location.origin): string | null {
+export function browsable(input: string, appOrigin = window.location.origin): string | null {
   const text = input.trim();
+  if (!text) return null;
+  const full = SCHEME.test(text) ? text : `${BARE_LOCAL.test(text) ? "http" : "https"}://${text}`;
   let url: URL;
   try {
-    url = new URL(BARE.test(text) ? `http://${text}` : text);
+    url = new URL(full);
   } catch {
     return null;
   }
-  // `port` is empty when none was given (or it was the default, 80).
-  if (url.protocol !== "http:" || !HOSTS.has(url.hostname) || !url.port) return null;
-  if (url.origin === appOrigin) return null;
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  if (url.hostname.endsWith(".localhost") || url.origin === appOrigin) return null;
   return url.href;
 }
 

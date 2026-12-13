@@ -603,6 +603,18 @@ export const conflictRestart = (target: GitTarget, path: string) =>
   call<void>("conflict_restart", { ...target, path });
 /** Opens an https link in the browser. */
 export const openLink = (url: string) => call<void>("open_link", { url });
+/** Where the Browser's webview sits: the panel's content area, in CSS pixels of the window. */
+export type BrowserRect = { x: number; y: number; width: number; height: number };
+/** Loads `url` in the Browser's webview, creating it over `rect` the first time. */
+export const browserOpen = (url: string, rect: BrowserRect) =>
+  call<void>("browser_open", { url, rect });
+/** Moves the Browser's webview over `rect` and shows it. */
+export const browserBounds = (rect: BrowserRect) => call<void>("browser_bounds", { rect });
+/** Hides the Browser's webview. */
+export const browserHide = () => call<void>("browser_hide");
+/** Back, forward or reload in the Browser's page. */
+export const browserGo = (action: "back" | "forward" | "reload") =>
+  call<void>("browser_go", { action });
 /** One line a search matched. */
 export type SearchMatch = { path: string; line: number; text: string };
 

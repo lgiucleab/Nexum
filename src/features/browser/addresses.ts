@@ -5,7 +5,7 @@
  */
 import { useApp, type State } from "../../stores/app";
 import { terminals } from "../terminals/registry";
-import { addAddress, frameable, localUrls } from "./urls";
+import { addAddress, browsable, localUrls } from "./urls";
 
 /** The project a registry key's terminal belongs to, and the saved command it runs (if one). */
 function ownerOf(s: State, key: string): { projectId: string; source: string | null } | null {
@@ -37,7 +37,7 @@ function ownerOf(s: State, key: string): { projectId: string; source: string | n
 export function watchAddresses(): () => void {
   return terminals.watch((key, text) => {
     const urls = localUrls(text)
-      .map((u) => frameable(u))
+      .map((u) => browsable(u))
       .filter((u): u is string => u !== null);
     if (urls.length === 0) return;
     const s = useApp.getState();
