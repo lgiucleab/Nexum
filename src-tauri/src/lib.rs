@@ -132,6 +132,7 @@ pub fn run() {
             commands::git_status,
             commands::git_files,
             commands::git_counts,
+            commands::git_worktree_counts,
             commands::git_commit,
             commands::git_pull,
             commands::git_push,

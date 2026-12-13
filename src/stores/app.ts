@@ -92,7 +92,8 @@ export type State = {
   git: Record<string, GitStatus | null | "loading">;
   /** The last failed git action per target, shown in the Changes panel. */
   gitOutput: Record<string, ApiError>;
-  /** Lines changed in each project's own folder; null = not a repository. */
+  /** Lines changed in each project's own folder (by project id), and in each worktree
+   * session's worktree against its base (by `targetKey`, `s:<id>`); null = not a repository. */
   counts: Record<string, DiffCounts | null>;
   /** Whether the right (Changes) panel is open. */
   rightPanel: boolean;
@@ -1294,6 +1295,11 @@ export const useApp = create<State & Actions>()((set, get) => {
           if (stale) delete gitOutput[key];
           return { git: { ...s.git, [key]: st }, gitOutput };
         });
+        // A worktree's right-panel counts are its own vs base, read whenever its status is.
+        if ("sessionId" in target && findSession(get(), target.sessionId)?.worktreePath) {
+          const c = await api.gitWorktreeCounts(target.sessionId).catch(() => null);
+          set((s) => ({ counts: { ...s.counts, [key]: c ?? null } }));
+        }
       } catch (e) {
         statusErrors.add(key);
         // Unknown, not "not a repository": null would offer `git init` for a missing git.

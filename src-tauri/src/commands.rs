@@ -1099,7 +1099,26 @@ pub async fn git_counts(
     project_id: Uuid,
 ) -> Result<Option<git::DiffCounts>, ApiError> {
     let dir = project_dir(state.ready()?, project_id)?;
-    Ok(git::diff_counts(&dir).await?)
+    Ok(git::diff_counts(&dir, None).await?)
+}
+
+/// Lines changed in a session's worktree since it left the project folder's
+/// branch: its commits, uncommitted edits and untracked files.
+#[tauri::command]
+pub async fn git_worktree_counts(
+    state: State<'_, AppState>,
+    session_id: Uuid,
+) -> Result<Option<git::DiffCounts>, ApiError> {
+    let ready = state.ready()?;
+    let session =
+        sessions::get(&ready.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+    let dir = ready.sessions.work_dir(&session)?;
+    // The base is the project folder's branch, as for Open PR and Merge. Detached (no branch):
+    // the worktree's own HEAD counts instead, so only uncommitted work shows.
+    let base = git::status(&project_dir(ready, session.project_id)?)
+        .await?
+        .and_then(|s| s.branch);
+    Ok(git::diff_counts(&dir, base.as_deref()).await?)
 }
 
 /// Commits every change in the target folder.

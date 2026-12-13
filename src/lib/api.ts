@@ -551,6 +551,9 @@ export const filesRead = (target: GitTarget, path: string) =>
 export const gitFiles = (target: GitTarget) => call<string[] | null>("git_files", target);
 export const gitCounts = (projectId: string) =>
   call<DiffCounts | null>("git_counts", { projectId });
+/** Lines a worktree session changed since it left the project folder's branch. */
+export const gitWorktreeCounts = (sessionId: string) =>
+  call<DiffCounts | null>("git_worktree_counts", { sessionId });
 /** Commits the kept changes if any, else every change (untracked files included). */
 export const gitCommit = (target: GitTarget, message: string) =>
   call<void>("git_commit", { ...target, message });

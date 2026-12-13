@@ -289,7 +289,9 @@ fn add_numstat(out: &str, c: &mut DiffCounts) {
 }
 
 /// Lines changed against HEAD plus untracked files; None for a non-repository.
-pub async fn diff_counts(dir: &Path) -> Result<Option<DiffCounts>, GitError> {
+/// With `base` (a worktree's base branch) the lines count from where HEAD left
+/// it (`git merge-base`), so the branch's commits count and the base's later ones don't.
+pub async fn diff_counts(dir: &Path, base: Option<&str>) -> Result<Option<DiffCounts>, GitError> {
     let Some(st) = status(dir).await? else {
         return Ok(None);
     };
@@ -298,8 +300,15 @@ pub async fn diff_counts(dir: &Path) -> Result<Option<DiffCounts>, GitError> {
         ..Default::default()
     };
     if st.has_commits {
+        let from = match base {
+            Some(b) => run(dir, &["merge-base", b, "HEAD"], READ_TIMEOUT)
+                .await?
+                .trim()
+                .to_string(),
+            None => "HEAD".into(),
+        };
         add_numstat(
-            &run(dir, &["diff", "--numstat", "-z", "HEAD"], READ_TIMEOUT).await?,
+            &run(dir, &["diff", "--numstat", "-z", &from], READ_TIMEOUT).await?,
             &mut c,
         );
     } else {
@@ -509,7 +518,7 @@ mod tests {
     async fn not_a_repo_is_none() {
         let d = tempfile::tempdir().unwrap();
         assert_eq!(status(d.path()).await.unwrap(), None);
-        assert_eq!(diff_counts(d.path()).await.unwrap(), None);
+        assert_eq!(diff_counts(d.path(), None).await.unwrap(), None);
         assert!(!is_repo(d.path()).await.unwrap());
     }
 
@@ -542,7 +551,7 @@ mod tests {
         let d = repo_with_commit();
         std::fs::write(d.path().join("a.txt"), "a\nc\nd\n").unwrap();
         std::fs::write(d.path().join("new.txt"), "n\n").unwrap();
-        let c = diff_counts(d.path()).await.unwrap().unwrap();
+        let c = diff_counts(d.path(), None).await.unwrap().unwrap();
         assert_eq!(
             c,
             DiffCounts {
@@ -555,7 +564,35 @@ mod tests {
         let u = repo();
         std::fs::write(u.path().join("x.txt"), "1\n").unwrap();
         git(u.path(), &["add", "x.txt"]);
-        assert_eq!(diff_counts(u.path()).await.unwrap().unwrap().added, 1);
+        assert_eq!(diff_counts(u.path(), None).await.unwrap().unwrap().added, 1);
+    }
+
+    #[tokio::test]
+    async fn counts_a_branch_against_where_it_left_its_base() {
+        let d = repo_with_commit();
+        git(d.path(), &["checkout", "-q", "-b", "work"]);
+        // The same line rewritten twice before the commit counts once.
+        std::fs::write(d.path().join("a.txt"), "a\nB1\n").unwrap();
+        std::fs::write(d.path().join("a.txt"), "a\nB2\n").unwrap();
+        git(d.path(), &["commit", "-q", "-am", "edit"]);
+        // The base moves on: its new commit is not the branch's change.
+        git(d.path(), &["checkout", "-q", "main"]);
+        std::fs::write(d.path().join("z.txt"), "z\n").unwrap();
+        git(d.path(), &["add", "z.txt"]);
+        git(d.path(), &["commit", "-q", "-m", "base moves"]);
+        git(d.path(), &["checkout", "-q", "work"]);
+        // Uncommitted and untracked work count too.
+        std::fs::write(d.path().join("a.txt"), "a\nB2\nc\n").unwrap();
+        std::fs::write(d.path().join("new.txt"), "n\n").unwrap();
+        let c = diff_counts(d.path(), Some("main")).await.unwrap().unwrap();
+        assert_eq!(
+            c,
+            DiffCounts {
+                added: 2,
+                removed: 1,
+                untracked: 1
+            }
+        );
     }
 
     #[tokio::test]

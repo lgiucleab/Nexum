@@ -54,6 +54,7 @@ const NAMES = [
   "reviewFile",
   "gitMergeWorktree",
   "gitOpenPr",
+  "gitWorktreeCounts",
   "gitPullMerge",
   "gitMergeEnd",
   "conflictFile",
@@ -533,6 +534,21 @@ test("a status error is not shown as not a repository", async () => {
   impl.gitStatus = () => status();
   await useApp.getState().refreshGit({ projectId: "p1" });
   expect(useApp.getState().gitOutput["p:p1"]).toBeUndefined();
+});
+
+test("refreshing a worktree session's git also reads its counts vs base", async () => {
+  impl.sessionsList = () => [
+    session("s1", { worktreePath: "/w/s1", branch: "nexum/x" }),
+    session("s2"),
+  ];
+  impl.gitStatus = () => status();
+  impl.gitWorktreeCounts = () => ({ added: 4, removed: 1, untracked: 2 });
+  await useApp.getState().load();
+  await useApp.getState().refreshGit({ sessionId: "s1" });
+  expect(useApp.getState().counts["s:s1"]).toEqual({ added: 4, removed: 1, untracked: 2 });
+  // A session in the project folder has no counts of its own.
+  await useApp.getState().refreshGit({ sessionId: "s2" });
+  expect(calls.gitWorktreeCounts).toEqual([["s1"]]);
 });
 
 test("refreshAccount maps a null status to unknown and does not ask usage for a gemini account", async () => {
