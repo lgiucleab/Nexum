@@ -80,6 +80,9 @@
       "same_folder": "Esas dos cuentas usan la misma carpeta.",
       "copy_failed": "No se pudo copiar la configuración."
     },
+    "task": {
+      "stopped": "Detenido."
+    },
     "editor": {
       "not_found": "Ese editor de código ya no está instalado.",
       "failed": "No se pudo abrir el editor de código."

@@ -54,6 +54,7 @@ export const ERROR_CODES = [
   "file.failed",
   "editor.not_found",
   "editor.failed",
+  "task.stopped",
   "shared.not_claude",
   "shared.same_folder",
   "shared.copy_failed",

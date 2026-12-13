@@ -55,9 +55,15 @@ pub fn run() {
         .manage(relay::client::PhoneControl::default())
         .manage(browser::LoadTag::default())
         .setup(|app| {
-            use tauri::Manager;
+            use tauri::{Emitter, Manager};
             let data_dir = app.path().app_data_dir()?;
             app.manage(commands::AppState::open(data_dir));
+            if let Ok(r) = &app.state::<commands::AppState>().0 {
+                let handle = app.handle().clone();
+                r.sessions.tasks.set_listener(Box::new(move |list| {
+                    let _ = handle.emit("tasks://changed", list);
+                }));
+            }
             sync::commands::start(app.handle());
             relay::client::start_saved(app.handle());
             teams::commands::start_watcher(app.handle());
@@ -78,6 +84,9 @@ pub fn run() {
             commands::pty_write,
             commands::pty_resize,
             commands::pty_kill,
+            commands::tasks_list,
+            commands::tasks_stop,
+            commands::tasks_dismiss,
             commands::accounts_list,
             commands::accounts_add,
             commands::accounts_update,

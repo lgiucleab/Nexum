@@ -173,6 +173,7 @@ pub const ERROR_CODES: &[&str] = &[
     "profile.invalid_photo",
     "editor.not_found",
     "editor.failed",
+    "task.stopped",
 ];
 
 /// What the commands work with once the database is open.
@@ -1191,6 +1192,26 @@ pub async fn git_write_message(
         .sessions
         .write_commit_message(session_id)
         .await?)
+}
+
+/// The background tasks the frontend can't see itself (one-shots, limits readings).
+#[tauri::command]
+pub fn tasks_list(state: State<'_, AppState>) -> Result<Vec<crate::tasks::Task>, ApiError> {
+    Ok(state.ready()?.sessions.tasks.list())
+}
+
+/// Stops a running one-shot (its CLI's process tree is killed).
+#[tauri::command]
+pub fn tasks_stop(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
+    state.ready()?.sessions.tasks.stop(id);
+    Ok(())
+}
+
+/// Removes a finished task's row.
+#[tauri::command]
+pub fn tasks_dismiss(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
+    state.ready()?.sessions.tasks.dismiss(id);
+    Ok(())
 }
 
 /// One changed file's chunks in the target folder, for the Review screen.

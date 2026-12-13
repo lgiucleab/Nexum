@@ -80,6 +80,9 @@
       "same_folder": "Those two accounts use the same folder.",
       "copy_failed": "Copying the config failed."
     },
+    "task": {
+      "stopped": "Stopped."
+    },
     "editor": {
       "not_found": "That code editor is no longer installed.",
       "failed": "The code editor couldn't be opened."
