@@ -51,7 +51,7 @@ is rough on Linux.
   - Several: Run opens a small menu of them.
   - None: Run is replaced by "Add a command", which opens the project's saved
     commands.
-  Once the command prints an address, it appears and is shown.
+    Once the command prints an address, it appears and is shown.
 - **State:** the chosen address per project lives in the store while the app
   runs; nothing is saved across restarts.
 
