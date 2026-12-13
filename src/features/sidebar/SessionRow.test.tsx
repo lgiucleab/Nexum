@@ -1,6 +1,6 @@
 /** Tests for a session row in the sidebar. */
-import { render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
 import i18n from "../../i18n";
 import type { Account, Session } from "../../lib/api";
 import { SessionRow } from "./SessionRow";
@@ -33,6 +33,27 @@ const session: Session = {
   handedTo: null,
   lastActivityAt: null,
 };
+
+afterEach(() => act(() => void i18n.changeLanguage("en")));
+
+test("the age slot is localised", async () => {
+  await act(() => i18n.changeLanguage("es"));
+  const row = (now: number) => (
+    <SessionRow
+      session={{ ...session, lastActivityAt: 1 }}
+      now={now}
+      account={account}
+      line={null}
+      shortcut={null}
+      active={false}
+      onSelect={() => {}}
+    />
+  );
+  const { rerender } = render(row(1));
+  expect(screen.getByText("ahora")).toBeInTheDocument();
+  rerender(row(1 + 5 * 60_000));
+  expect(screen.getByText("5 min")).toBeInTheDocument();
+});
 
 test("session row shows the attention line when a permission is pending", () => {
   render(

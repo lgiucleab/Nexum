@@ -93,7 +93,9 @@ pub struct NewSession {
 const COLUMNS: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode, origin_device, handed_to";
 
 /// `COLUMNS` plus the computed last-activity time, for reads (not for INSERT).
-const SELECT: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode, origin_device, handed_to, (SELECT MAX(created_at) FROM messages WHERE session_id = sessions.id)";
+/// The newest message by `seq` walks the UNIQUE(session_id, seq) index instead
+/// of scanning every message of the session.
+const SELECT: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode, origin_device, handed_to, (SELECT created_at FROM messages WHERE session_id = sessions.id ORDER BY seq DESC LIMIT 1)";
 
 /// Maps a row of `SELECT {SELECT}`.
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Session> {

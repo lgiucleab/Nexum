@@ -247,7 +247,13 @@
     "chooseFolder": "Choose folder…",
     "fromOther": "From another device",
     "inMessages": "In messages",
-    "showMore": "Show {{count}} more"
+    "showMore": "Show {{count}} more",
+    "age": {
+      "now": "now",
+      "m": "{{n}}m",
+      "h": "{{n}}h",
+      "d": "{{n}}d"
+    }
   },
   "shell": {
     "startupFailed": "Nexum could not start",

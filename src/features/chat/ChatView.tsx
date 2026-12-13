@@ -7,6 +7,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as api from "../../lib/api";
+import { useSettings } from "../../stores/settings";
+import { useBreakpoint } from "../../lib/breakpoint";
 import { modHeld } from "../../lib/platform";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import {
@@ -121,6 +123,7 @@ export function ChatView({ content, compact }: Props) {
   const [comparing, setComparing] = useState(false);
   // Ultracode picked outside a team: the dialog that turns this chat into one.
   const [teaming, setTeaming] = useState(false);
+  const phone = useBreakpoint() === "phone";
   const draftProject = content.kind === "draft" ? content.projectId : null;
   const refreshGit = state.refreshGit;
   // The worktree choice depends on the project's git state; read it now.
@@ -154,6 +157,8 @@ export function ChatView({ content, compact }: Props) {
     const onKey = (e: KeyboardEvent) => {
       const allow = e.key === "Enter" && modHeld(e) && !e.shiftKey;
       if ((!allow && e.key !== "Escape") || e.isComposing || e.repeat) return;
+      // Settings or another screen hides the chat (it stays mounted): its card is out of sight.
+      if (useApp.getState().screen !== "work" || useSettings.getState().open) return;
       // An open Radix menu or dialog owns these keys (Esc closes it).
       if (document.querySelector('[role="menu"],[role="dialog"]')) return;
       const el = e.target instanceof Element ? e.target : null;
@@ -252,7 +257,8 @@ export function ChatView({ content, compact }: Props) {
             onJumped={clearJump}
             client={session?.client ?? "claude"}
             onAnswer={(id, d) => session && void answer(session.id, id, d)}
-            onOpenDiff={() => useApp.getState().showChanges()}
+            // The right panel the diff opens in is not drawn at phone width.
+            onOpenDiff={phone ? undefined : () => useApp.getState().showChanges()}
           />
           {!remote && <GitCard sessionId={content.id} compact={compact} />}
         </div>

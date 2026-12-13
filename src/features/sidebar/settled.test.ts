@@ -58,5 +58,10 @@ test("isSettled", () => {
 });
 
 test("formatAge", () => {
-  expect([0, 5 * 60_000, 3 * H, 50 * H].map(formatAge)).toEqual(["now", "5m", "3h", "2d"]);
+  expect([0, 5 * 60_000, 3 * H, 50 * H].map(formatAge)).toEqual([
+    { unit: "now", n: 0 },
+    { unit: "m", n: 5 },
+    { unit: "h", n: 3 },
+    { unit: "d", n: 2 },
+  ]);
 });

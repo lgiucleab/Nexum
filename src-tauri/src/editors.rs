@@ -83,7 +83,8 @@ pub fn detect_here() -> Vec<Editor> {
             app_dirs.push(Path::new(&h).join("Applications"));
         }
     }
-    // Read PATH now, not at startup: `adopt_login_shell_path` rewrites it after launch.
+    // Read PATH on each call: `adopt_login_shell_path` rewrites it first thing in `run()`,
+    // so a copy taken earlier would be the launcher's bare PATH.
     detect(&app_dirs, std::env::var_os("PATH").as_deref())
 }
 
@@ -99,9 +100,14 @@ fn open_with(editors: Vec<Editor>, id: &str, folder: &Path) -> Result<(), ApiErr
         .find(|e| e.id == id)
         .ok_or_else(|| ApiError::new("editor.not_found", format!("editor {id} not installed")))?;
     let (program, args) = launch_args(editor, folder);
-    std::process::Command::new(program)
-        .args(args)
-        .spawn()
+    let mut cmd = std::process::Command::new(program);
+    cmd.args(args);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: `.cmd` shims flash no console
+    }
+    cmd.spawn()
         .map(|_| ())
         .map_err(|e| ApiError::new("editor.failed", e))
 }

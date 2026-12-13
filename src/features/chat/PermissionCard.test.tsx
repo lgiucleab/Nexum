@@ -38,6 +38,20 @@ test("open card shows paragraph, question and two buttons", async () => {
   ]);
 });
 
+test("open card shows a 1000-character command whole, in a bounded scroll box", () => {
+  const command = "a".repeat(990) + "TAIL-12345";
+  render(
+    <PermissionCard
+      item={{ ...item("open"), input: { command } }}
+      client="claude"
+      onAnswer={() => {}}
+    />,
+  );
+  const code = screen.getByText(command);
+  expect(code.tagName).toBe("CODE");
+  expect(code).toHaveClass("max-h-40", "overflow-auto");
+});
+
 test("Allow menu offers always allow", async () => {
   const onAnswer = vi.fn();
   render(<PermissionCard item={item("open")} client="claude" onAnswer={onAnswer} />);

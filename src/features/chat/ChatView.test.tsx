@@ -1,6 +1,6 @@
 /** Tests for the chat's approval shortcuts: ⌘↵ / Ctrl+Enter allows, Esc denies. */
 import { act, fireEvent, render as rtlRender, screen } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AgentEvent } from "../../lib/api";
 
 vi.mock("../terminals/registry", () => ({
@@ -10,7 +10,10 @@ const { useApp, initialState } = await import("../../stores/app");
 const { isMac } = await import("../../lib/platform");
 const { TooltipProvider } = await import("../../components/ui/tooltip");
 const { ChatView } = await import("./ChatView");
+const { useSettings } = await import("../../stores/settings");
 const { account, project, session } = await import("../panes/testing");
+const { setWidth } = await import("../../test/width");
+const en = (await import("../../i18n/en.json")).default;
 
 const render = (ui: React.ReactElement) => rtlRender(<TooltipProvider>{ui}</TooltipProvider>);
 const view = <ChatView content={{ kind: "session", id: "s1", view: "chat" }} compact={false} />;
@@ -24,7 +27,11 @@ const request = (id: string): { event: AgentEvent; at: number } => ({
 /** The shortcut modifier for this OS. */
 const mod = { metaKey: isMac, ctrlKey: !isMac };
 
+const matchMedia = window.matchMedia;
+afterEach(() => void (window.matchMedia = matchMedia));
+
 beforeEach(() => {
+  useSettings.setState({ open: false });
   answer.mockClear();
   send.mockClear();
   useApp.setState({
@@ -62,6 +69,38 @@ test("Esc does nothing while a menu or dialog is open", () => {
   fireEvent.keyDown(document.body, { key: "Enter", ...mod });
   menu.remove();
   expect(answer).not.toHaveBeenCalled();
+});
+
+test("the shortcuts answer nothing while Settings or another screen covers the chat", () => {
+  render(view);
+  act(() => useSettings.setState({ open: true }));
+  fireEvent.keyDown(document.body, { key: "Enter", ...mod });
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  act(() => {
+    useSettings.setState({ open: false });
+    useApp.setState({ screen: "limits" });
+  });
+  fireEvent.keyDown(document.body, { key: "Enter", ...mod });
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  expect(answer).not.toHaveBeenCalled();
+});
+
+test("the changed-files card offers Open diff only where the right panel shows", () => {
+  useApp.setState({
+    events: {
+      s1: [
+        { event: { type: "diff", path: "a.rs", unified: "@@ -1 +1 @@\n+a\n-b" }, at: 1 },
+        { event: { type: "turn_end", cost_usd: null, is_error: false }, at: 2 },
+      ],
+    },
+  });
+  setWidth(1400);
+  const { unmount } = render(view);
+  expect(screen.getByRole("button", { name: en.chat.openDiff })).toBeInTheDocument();
+  unmount();
+  setWidth(500);
+  render(view);
+  expect(screen.queryByRole("button", { name: en.chat.openDiff })).toBeNull();
 });
 
 test("Cmd+Enter in the composer sends when no card is open", () => {

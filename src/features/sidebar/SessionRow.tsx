@@ -54,6 +54,7 @@ export function SessionRow({
   const color = account?.color ?? "#64646c";
   const branch = session.branch ?? projectBranch;
   const state = cardState(session, line, lastTurnEndedAt, now ?? clockNow);
+  const age = state.kind === "age" ? formatAge(state.ms) : null;
   return (
     <button
       type="button"
@@ -104,9 +105,9 @@ export function SessionRow({
           {state.kind === "done" && (
             <span className="flex-none text-[11px] text-green">{t("sidebar.done")}</span>
           )}
-          {state.kind === "age" && (
+          {age && (
             <span className="flex-none font-mono text-[11px] text-faint">
-              {formatAge(state.ms)}
+              {t(`sidebar.age.${age.unit}`, { n: age.n })}
             </span>
           )}
         </span>

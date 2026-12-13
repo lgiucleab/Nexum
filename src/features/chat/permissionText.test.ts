@@ -50,12 +50,9 @@ test("non-object input gives the tool name only", () => {
   });
 });
 
-test("huge command is capped at 200 characters", () => {
+test("huge command is kept whole", () => {
   const d = describePermission("Claude", "Bash", { command: "x".repeat(500) });
-  expect(d.subject).toHaveLength(200);
-  expect(d.subject.endsWith("…")).toBe(true);
-  // The full text stays available for the tooltip.
-  expect(d.detail).toBe("x".repeat(500));
+  expect(d).toMatchObject({ subject: "x".repeat(500), detail: null });
 });
 
 test("missing description gives reason null", () => {

@@ -7,9 +7,9 @@
 /** What the approval card shows for one request. */
 export type PermissionText = {
   kind: "command" | "edit" | "web" | "other";
-  /** The command, path, host and path, or telling field (capped); the tool name when there is none. */
+  /** The command, path, host and path, or telling field, whole; the tool name when there is none. */
   subject: string;
-  /** The full text when `subject` was capped or shortened (for a tooltip), else null. */
+  /** The full address when `subject` shortened a URL (for a tooltip), else null. */
   detail: string | null;
   /** The agent's own description of why, or null: a reason is never invented. */
   reason: string | null;
@@ -17,19 +17,6 @@ export type PermissionText = {
   added?: number;
   removed?: number;
 };
-
-const MAX = 200;
-
-/** `text` capped at 200 characters, the last one "…". */
-function cap(text: string): string {
-  return text.length > MAX ? text.slice(0, MAX - 1) + "…" : text;
-}
-
-/** The subject (capped) and, when it differs, the full text. */
-function shown(full: string): Pick<PermissionText, "subject" | "detail"> {
-  const subject = cap(full);
-  return { subject, detail: subject === full ? null : full };
-}
 
 /** Lines added and removed between `before` and `after`: the lines left once
  * the common first and last lines are dropped.
@@ -60,7 +47,7 @@ export function describePermission(_client: string, tool: string, input: unknown
   const reason = description ? description : null;
 
   const command = str("command");
-  if (command !== null) return { kind: "command", ...shown(command), reason };
+  if (command !== null) return { kind: "command", subject: command, detail: null, reason };
 
   const path = str("file_path") ?? str("path") ?? str("filePath");
   // Claude and Codex send snake_case, OpenCode camelCase.
@@ -74,7 +61,7 @@ export function describePermission(_client: string, tool: string, input: unknown
         : content !== null
           ? { added: content.split("\n").length, removed: 0 }
           : {};
-    return { kind: "edit", ...shown(path), reason, ...counts };
+    return { kind: "edit", subject: path, detail: null, reason, ...counts };
   }
 
   const url = str("url");
@@ -86,8 +73,7 @@ export function describePermission(_client: string, tool: string, input: unknown
     } catch {
       // Not a full URL: show it as sent.
     }
-    const { subject } = shown(place);
-    return { kind: "web", subject, detail: subject === url ? null : url, reason };
+    return { kind: "web", subject: place, detail: place === url ? null : url, reason };
   }
 
   const first = Object.entries(i).find(
@@ -95,5 +81,5 @@ export function describePermission(_client: string, tool: string, input: unknown
   )?.[1];
   return first === undefined
     ? { kind: "other", subject: tool, detail: null, reason }
-    : { kind: "other", ...shown(first), reason };
+    : { kind: "other", subject: first, detail: null, reason };
 }

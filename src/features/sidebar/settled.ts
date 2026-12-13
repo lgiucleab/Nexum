@@ -35,13 +35,13 @@ export function isSettled(s: Session, open: boolean, now: number): boolean {
   return !open && s.status !== "running" && now - (s.lastActivityAt ?? s.createdAt) > DAY_MS;
 }
 
-/** A compact age: "now", "5m", "3h" or "2d". */
-export function formatAge(ms: number): string {
+/** A compact age: the count `n` of whole minutes, hours or days, or "now" under a minute. */
+export function formatAge(ms: number): { unit: "now" | "m" | "h" | "d"; n: number } {
   const m = Math.floor(ms / 60_000);
-  if (m < 1) return "now";
-  if (m < 60) return `${m}m`;
+  if (m < 1) return { unit: "now", n: 0 };
+  if (m < 60) return { unit: "m", n: m };
   const h = Math.floor(m / 60);
-  return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
+  return h < 24 ? { unit: "h", n: h } : { unit: "d", n: Math.floor(h / 24) };
 }
 
 /** The current time in Unix ms, refreshed every minute so ages and folds stay current. */

@@ -58,7 +58,9 @@ export function PermissionCard({ item, client, onAnswer }: Props) {
           {showSubject && (
             <code
               title={d.detail ?? undefined}
-              className="rounded-[5px] bg-muted px-1.5 py-0.5 font-mono text-[12.5px] break-all text-foreground"
+              // Shown whole (an approval must not hide part of what it approves), but
+              // a huge command scrolls inside its own box instead of stretching the card.
+              className="inline-block max-h-40 max-w-full overflow-auto rounded-[5px] bg-muted px-1.5 py-0.5 align-bottom font-mono text-[12.5px] break-all whitespace-pre-wrap text-foreground"
             >
               {d.subject}
             </code>
@@ -137,7 +139,7 @@ export function PermissionCard({ item, client, onAnswer }: Props) {
       )}
       <span className="min-w-0 truncate">
         {t("chat.permission.answered", { decision: t(label) })}{" "}
-        <code title={d.detail ?? undefined} className="font-mono text-foreground">
+        <code title={d.detail ?? what} className="font-mono text-foreground">
           {what}
         </code>
       </span>
