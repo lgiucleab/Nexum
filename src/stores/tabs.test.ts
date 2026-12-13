@@ -63,3 +63,8 @@ test("a Side chat tab is saved and read back like the others", () => {
   expect(parseTabs(JSON.stringify({ p1: p }))).toEqual({ p1: p });
   expect(fill(DEFAULT_TABS, { id: "x", kind: "sidechat" }).active).toBe("x");
 });
+
+test("a Background tasks tab is saved and read back", () => {
+  const p: ProjectTabs = { tabs: [{ id: "b", kind: "tasks" }], active: "b" };
+  expect(parseTabs(JSON.stringify({ p1: p }))).toEqual({ p1: p });
+});
