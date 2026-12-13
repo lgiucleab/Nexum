@@ -86,10 +86,7 @@
     },
     "file": {
       "private": "Nexum doesn't open files from a CLI's own settings folder.",
-      "too_big": "This file is too big to open here (over 2 MB).",
-      "not_text": "This file isn't text, so it can't be opened in the editor.",
-      "failed": "The file couldn't be read or saved.",
-      "exists": "A file or folder with that name already exists."
+      "failed": "The file couldn't be read or saved."
     },
     "update": {
       "failed": "Couldn't check for or install the update."
@@ -870,17 +867,6 @@
     "noLimits": "No limit reading for this account yet.",
     "tools": "Tools used",
     "noTools": "No tools used yet."
-  },
-  "files": {
-    "new": "New file or folder",
-    "newFile": "New file…",
-    "newFolder": "New folder…",
-    "rename": "Rename…",
-    "copyPath": "Copy path",
-    "trash": "Move to Trash",
-    "trash_win": "Move to Recycle Bin",
-    "more": "More actions for {{name}}",
-    "name": "Name"
   },
   "git": {
     "actions": "Git actions",

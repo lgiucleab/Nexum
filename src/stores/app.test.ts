@@ -1027,15 +1027,6 @@ test("a permission request whose turn ended before the delay doesn't notify", as
   expect(calls.notify).toBeUndefined();
 });
 
-test("showView closes the CLI view and shows the chat", async () => {
-  await useApp.getState().load();
-  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
-  await useApp.getState().openCli("s1");
-  await useApp.getState().showView("s1", "chat");
-  expect(term.killed).toContain("cli:s1");
-  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "chat" });
-});
-
 test("opening a session from the sidebar leaves the Limits or Plugins screen", async () => {
   await useApp.getState().load();
   useApp.getState().setScreen("limits");

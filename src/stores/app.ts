@@ -176,8 +176,6 @@ export type Actions = {
   openCli(sessionId: string): Promise<void>;
   /** Ends the CLI view and goes back to the chat. */
   closeCli(sessionId: string): Promise<void>;
-  /** Shows a session as its chat or its IDE view, closing its CLI view first if it has one. */
-  showView(sessionId: string, view: "chat"): Promise<void>;
   /** Sends a message (creating the session from the draft first). False when it failed. */
   send(target: SendTarget, text: string, attachments?: api.AttachmentSource[]): Promise<boolean>;
   answer(sessionId: string, requestId: string, decision: PermissionDecision): Promise<void>;
@@ -1026,11 +1024,6 @@ export const useApp = create<State & Actions>()((set, get) => {
       await attempt(() => api.sessionsCloseCli(sessionId));
       const session = findSession(get(), sessionId);
       if (session) await refreshSessions(session.projectId);
-    },
-
-    async showView(sessionId, view) {
-      if (terminals.isRunning(`cli:${sessionId}`)) await get().closeCli(sessionId);
-      setView(sessionId, view);
     },
 
     async send(target, text, attachments = []) {

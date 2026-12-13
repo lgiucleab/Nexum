@@ -12,12 +12,6 @@ pub enum FileError {
     Outside,
     #[error("this file belongs to a CLI's own settings")]
     Private,
-    #[error("the file is too big to open here")]
-    TooBig,
-    #[error("the file isn't text")]
-    NotText,
-    #[error("a file or folder with that name already exists")]
-    Exists,
     #[error(transparent)]
     Io(#[from] io::Error),
 }

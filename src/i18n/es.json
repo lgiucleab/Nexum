@@ -86,10 +86,7 @@
     },
     "file": {
       "private": "Nexum no abre archivos de la carpeta de ajustes de una CLI.",
-      "too_big": "Este archivo es demasiado grande para abrirlo aquí (más de 2 MB).",
-      "not_text": "Este archivo no es texto, así que no se puede abrir en el editor.",
-      "failed": "No se pudo leer ni guardar el archivo.",
-      "exists": "Ya existe un archivo o carpeta con ese nombre."
+      "failed": "No se pudo leer ni guardar el archivo."
     },
     "update": {
       "failed": "No se pudo buscar o instalar la actualización."
@@ -870,17 +867,6 @@
     "noLimits": "Aún no hay lectura de límites para esta cuenta.",
     "tools": "Herramientas usadas",
     "noTools": "Aún no se han usado herramientas."
-  },
-  "files": {
-    "new": "Nuevo archivo o carpeta",
-    "newFile": "Nuevo archivo…",
-    "newFolder": "Nueva carpeta…",
-    "rename": "Renombrar…",
-    "copyPath": "Copiar ruta",
-    "trash": "Mover a la Papelera",
-    "trash_win": "Mover a la Papelera de reciclaje",
-    "more": "Más acciones para {{name}}",
-    "name": "Nombre"
   },
   "git": {
     "actions": "Acciones de Git",

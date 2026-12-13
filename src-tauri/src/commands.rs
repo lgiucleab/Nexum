@@ -79,9 +79,6 @@ impl From<files::FileError> for ApiError {
         let code = match e {
             files::FileError::Outside => "command.bad_path",
             files::FileError::Private => "file.private",
-            files::FileError::TooBig => "file.too_big",
-            files::FileError::NotText => "file.not_text",
-            files::FileError::Exists => "file.exists",
             files::FileError::Io(_) => "file.failed",
         };
         Self::new(code, e)
@@ -168,10 +165,7 @@ pub const ERROR_CODES: &[&str] = &[
     "command.bad_icon",
     "command.bad_path",
     "file.private",
-    "file.too_big",
-    "file.not_text",
     "file.failed",
-    "file.exists",
     "shared.not_claude",
     "shared.same_folder",
     "shared.copy_failed",
@@ -328,23 +322,19 @@ fn project_dir(ready: &Ready, id: Uuid) -> Result<PathBuf, ApiError> {
         .ok_or(ServiceError::NotFound(id))?)
 }
 
-/// Opens the user's shell in a PTY: in a session's folder (its worktree, if
-/// any), else the project's folder, else the home folder.
+/// Opens the user's shell in a PTY: in the project's folder, else the home folder.
 #[tauri::command]
 pub fn pty_open_shell(
     state: State<'_, AppState>,
     pty: State<'_, PtyService>,
     project_id: Option<Uuid>,
-    session_id: Option<Uuid>,
     cols: u16,
     rows: u16,
     on_output: Channel<PtyMessage>,
 ) -> Result<String, ApiError> {
-    // A session's shell (IDE view) runs in its worktree, if it has one.
-    let cwd = match (session_id, project_id) {
-        (Some(_), _) => git_dir(state.ready()?, session_id, None)?,
-        (None, Some(id)) => project_dir(state.ready()?, id)?,
-        (None, None) => home_dir(),
+    let cwd = match project_id {
+        Some(id) => project_dir(state.ready()?, id)?,
+        None => home_dir(),
     };
     open_pty(
         &pty,
@@ -1326,7 +1316,7 @@ fn link_allowed(url: &str) -> bool {
         .any(|p| url.starts_with(p))
 }
 
-/// Opens a web link (a PR, or the IDE view's preview) in the default browser.
+/// Opens a web link (a pull request, or a release page) in the default browser.
 #[tauri::command]
 pub fn open_link(app: tauri::AppHandle, url: String) -> Result<(), ApiError> {
     use tauri_plugin_opener::OpenerExt;
