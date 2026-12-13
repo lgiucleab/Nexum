@@ -1,9 +1,10 @@
 /**
  * The right panel beside the pane grid, resizable by its left edge: a row of
  * tabs (each a menu item, a browser page or a file preview, kept per
- * project), the active tab below it (a new tab shows the menu: Changes,
- * Browser, Files, Terminal, Agent, with each item's info and shortcut), the
- * item shortcuts, and the button that shows or hides the panel.
+ * project) with + (a small card of the items: Changes, Browser, Files,
+ * Terminal, Agent, with each item's info and shortcut), the active tab below
+ * it (the same items when the last tab was closed), the item shortcuts, and
+ * the button that shows or hides the panel.
  */
 import {
   BotIcon,
@@ -23,11 +24,16 @@ import {
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
-  type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { TerminalIcon } from "../../components/icons";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { Tip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
 import { isMac, modHeld, modLabel } from "../../lib/platform";
@@ -160,7 +166,6 @@ function ResizeHandle({ width, max }: { width: number; max: number }) {
 
 /** The panel at its chosen width; nothing while it is closed or no project is open. */
 export function RightPanel() {
-  const { t } = useTranslation();
   const open = useApp((s) => s.rightPanel && s.activeProject !== null);
   const tab = useApp(activeTab);
   const openItem = useApp((s) => s.openPanelItem);
@@ -182,15 +187,6 @@ export function RightPanel() {
     return () => clearTimeout(id);
   }, [open]);
 
-  /** The extra info at the right of an item's label. */
-  const info = (k: Tab): ReactNode =>
-    k === "changes" && counts && counts.added + counts.removed > 0 ? (
-      <span className="font-mono text-[11.5px]">
-        <span className="text-green">{PLUS + counts.added}</span>{" "}
-        <span className="text-red">{MINUS + counts.removed}</span>
-      </span>
-    ) : null;
-
   return (
     // Slides like the left sidebar: the width animates, the content inside keeps its width
     // (no reflow). While the edge is dragged there is no transition: the edge follows the pointer.
@@ -209,26 +205,16 @@ export function RightPanel() {
           <TabRow />
           {tab.kind === "menu" ? (
             <nav className="flex flex-col gap-px border-b border-border p-1.5">
-              {ITEMS.map((k) => {
-                const Icon = ICONS[k];
-                return (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => openItem(k)}
-                    className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                  >
-                    <Icon aria-hidden width={14} height={14} className="flex-none" />
-                    <span>{t(`changes.${k}`)}</span>
-                    {info(k)}
-                    {shortcutLabel(k) && (
-                      <span className="ml-auto font-mono text-[11px] text-faint">
-                        {shortcutLabel(k)}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+              {ITEMS.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => openItem(k)}
+                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                >
+                  <ItemRow kind={k} counts={counts} size={14} />
+                </button>
+              ))}
             </nav>
           ) : tab.kind === "preview" ? (
             // Keyed, so another file starts from "loading" instead of the last one's text.
@@ -252,6 +238,36 @@ export function RightPanel() {
         </div>
       )}
     </aside>
+  );
+}
+
+/** One menu item's insides: its icon, name, extra info (Changes' line counts) and shortcut. */
+function ItemRow({
+  kind,
+  counts,
+  size,
+}: {
+  kind: Tab;
+  counts: ReturnType<typeof useTargetCounts>;
+  size: number;
+}) {
+  const { t } = useTranslation();
+  const Icon = ICONS[kind];
+  const shortcut = shortcutLabel(kind);
+  return (
+    <>
+      <Icon aria-hidden width={size} height={size} className="flex-none" />
+      <span>{t(`changes.${kind}`)}</span>
+      {kind === "changes" && counts && counts.added + counts.removed > 0 && (
+        <span className="font-mono text-[11.5px]">
+          <span className="text-green">{PLUS + counts.added}</span>{" "}
+          <span className="text-red">{MINUS + counts.removed}</span>
+        </span>
+      )}
+      {shortcut && (
+        <span className="ml-auto pl-4 font-mono text-[11px] text-faint">{shortcut}</span>
+      )}
+    </>
   );
 }
 
@@ -324,7 +340,8 @@ function TabButton({ tab, active }: { tab: PanelTab; active: boolean }) {
 function TabRow() {
   const { t } = useTranslation();
   const { tabs, active } = useApp((s) => tabsOf(s, s.activeProject));
-  const addPanelTab = useApp((s) => s.addPanelTab);
+  const openItem = useApp((s) => s.openPanelItem);
+  const counts = useTargetCounts(useApp(useShallow(panelTarget)));
   return (
     <div className="flex items-center gap-px border-b border-border p-1.5">
       <div
@@ -336,16 +353,31 @@ function TabRow() {
           <TabButton key={tab.id} tab={tab} active={tab.id === active} />
         ))}
       </div>
-      {/* A title, not a Tip: a tooltip over the Browser's webview would hide the page. */}
-      <button
-        type="button"
-        aria-label={t("changes.newTab")}
-        title={t("changes.newTab")}
-        onClick={addPanelTab}
-        className="grid h-7 w-7 flex-none place-items-center rounded-[7px] text-faint hover:bg-muted hover:text-foreground"
-      >
-        <PlusIcon aria-hidden size={14} />
-      </button>
+      {/* The small card of items; a pick opens it in a new tab. (A title, not a Tip: a
+          tooltip over the Browser's webview would hide the page; the menu hides the webview.) */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={t("changes.newTab")}
+            title={t("changes.newTab")}
+            className="grid h-7 w-7 flex-none place-items-center rounded-[7px] text-faint hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground"
+          >
+            <PlusIcon aria-hidden size={14} />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-[232px] rounded-xl p-1.5">
+          {ITEMS.map((k) => (
+            <DropdownMenuItem
+              key={k}
+              onSelect={() => openItem(k)}
+              className="gap-2.5 rounded-lg px-2.5 py-[7px] text-[13px]"
+            >
+              <ItemRow kind={k} counts={counts} size={15} />
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

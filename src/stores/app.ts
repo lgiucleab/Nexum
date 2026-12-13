@@ -40,7 +40,6 @@ import type { Address } from "../features/browser/urls";
 import { limitsReached, send as notify } from "../features/notifications/notify";
 import { useSettings } from "./settings";
 import {
-  addMenu,
   close,
   DEFAULT_TABS,
   fill,
@@ -240,8 +239,6 @@ export type Actions = {
   toggleRightPanel(): void;
   /** Opens a menu item: in the active tab when it is a menu, else in a new tab. */
   openPanelItem(kind: ItemKind): void;
-  /** The + button: a new tab on the menu. */
-  addPanelTab(): void;
   selectPanelTab(id: string): void;
   /** Closes a tab of the active project (and a Terminal tab's shells). */
   closePanelTab(id: string): void;
@@ -1441,10 +1438,6 @@ export const useApp = create<State & Actions>()((set, get) => {
 
     openPanelItem(kind) {
       editTabs((p) => fill(p, newTab(kind)));
-    },
-
-    addPanelTab() {
-      editTabs(addMenu);
     },
 
     selectPanelTab(id) {

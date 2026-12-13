@@ -1183,8 +1183,11 @@ test("a shortcut switches to an open tab of its kind, else opens one; a repeat c
   expect(tabKinds()).toEqual(["changes", "files"]);
   useApp.getState().panelShortcut("changes");
   expect(useApp.getState().rightPanel).toBe(false);
-  // From a menu tab, the shortcut fills it.
-  useApp.getState().addPanelTab();
+  // From a menu tab (all closed but one menu), the shortcut fills it.
+  const p1 = useApp.getState().panelTabs.p1;
+  useApp.setState({
+    panelTabs: { p1: { tabs: [...p1.tabs, { id: "m", kind: "menu" }], active: "m" } },
+  });
   useApp.getState().panelShortcut("terminal");
   expect(tabKinds()).toEqual(["changes", "files", "terminal"]);
   expect(useApp.getState().rightPanel).toBe(true);

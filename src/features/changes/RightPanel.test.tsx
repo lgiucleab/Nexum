@@ -1,5 +1,6 @@
 /** Tests for the right panel: its tabs, the menu, the shortcuts, and the file preview. */
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import "../../i18n";
 import en from "../../i18n/en.json";
@@ -62,19 +63,22 @@ test("the menu lists Changes with the target's +/− counts, Files, Terminal and
   expect(tabLabels()).toEqual([en.changes.agent]);
 });
 
-test("+ adds a tab on the menu, and the tab row switches between tabs", () => {
+test("+ opens a card of the items, a pick adds that tab, and the row switches tabs", async () => {
   useApp.setState({ panelTabs: tabs("changes", "files") });
   render(<RightPanel />);
   expect(screen.getByTestId("changes")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("tab", { name: en.changes.files }));
   expect(screen.getByTestId("files")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: en.changes.newTab }));
-  expect(tabLabels()).toEqual([en.changes.changes, en.changes.files, en.changes.newTab]);
-  expect(screen.getByRole("tab", { name: en.changes.newTab })).toHaveAttribute(
-    "aria-selected",
-    "true",
+  await userEvent.click(screen.getByRole("button", { name: en.changes.newTab }));
+  // The card, not a new tab: the row is unchanged until an item is picked.
+  expect(screen.getByRole("menu")).toBeInTheDocument();
+  expect(screen.getAllByRole("tab", { hidden: true })).toHaveLength(2);
+  await userEvent.click(
+    screen.getByRole("menuitem", { name: new RegExp(`^${en.changes.browser}`) }),
   );
-  expect(row(en.changes.browser)).toBeInTheDocument();
+  expect(tabLabels()).toEqual([en.changes.changes, en.changes.files, en.changes.browser]);
+  expect(screen.getByTestId("browser")).toBeInTheDocument();
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 });
 
 test("× and a middle click close tabs; the last one leaves a menu tab", () => {
