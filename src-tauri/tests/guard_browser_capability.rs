@@ -27,7 +27,11 @@ fn matches(pattern: &str, label: &str) -> bool {
 fn labels(cap: &serde_json::Value, key: &str) -> Vec<String> {
     cap[key]
         .as_array()
-        .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect()
+        })
         .unwrap_or_default()
 }
 

@@ -5,6 +5,7 @@
 pub mod accounts;
 pub mod adapters;
 pub mod attachments;
+pub mod browser;
 pub mod commands;
 pub mod editors;
 pub mod events;
@@ -150,6 +151,10 @@ pub fn run() {
             commands::conflict_restart,
             commands::conflict_mark_resolved,
             commands::open_link,
+            browser::browser_open,
+            browser::browser_bounds,
+            browser::browser_hide,
+            browser::browser_go,
             commands::open_project_file,
             commands::files_read,
             commands::search_project,

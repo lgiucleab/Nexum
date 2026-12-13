@@ -28,7 +28,7 @@
     },
     "command": {
       "empty": "El comando está vacío.",
-      "bad_link": "Solo se pueden abrir enlaces https y localhost.",
+      "bad_link": "Solo se pueden abrir enlaces http y https.",
       "bad_icon": "El icono de una cuenta debe ser un solo símbolo.",
       "bad_path": "Ese archivo no está en este proyecto."
     },
@@ -106,6 +106,10 @@
     },
     "teams": {
       "invalid": "Un equipo necesita un nombre, una cuenta por rol y de 1 a 10 rondas."
+    },
+    "browser": {
+      "refused": "En el Navegador solo se abren páginas http y https.",
+      "failed": "El Navegador no pudo hacerlo."
     }
   },
   "clients": {
