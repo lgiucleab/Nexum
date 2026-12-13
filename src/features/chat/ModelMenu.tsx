@@ -46,9 +46,9 @@ export function ModelMenu(p: ModelMenuProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [pane, setPane] = useState<"effort" | "switch" | null>(null);
-  // Narrow windows have no room beside the menu.
+  // The chip sits at the composer's right edge: panes open to its left, or above on narrow windows.
   const narrow = window.innerWidth < 640;
-  const paneAt = narrow ? "bottom-full left-0 mb-1.5" : "left-full bottom-0 ml-1.5";
+  const paneAt = narrow ? "bottom-full right-0 mb-1.5" : "right-full bottom-0 mr-1.5";
 
   /** Opens or closes the menu; a closed menu forgets its open pane. */
   const show = (on: boolean) => {
