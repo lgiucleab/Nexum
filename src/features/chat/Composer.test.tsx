@@ -381,3 +381,8 @@ test.each([
   const slider = document.querySelector<HTMLElement>('[data-slot="effort-slider"]');
   expect(slider?.style.getPropertyValue("--color-primary")).toBe(color);
 });
+
+test("the composer lines up with the centred message column", () => {
+  const { container } = render(<Composer {...props()} />);
+  expect(container.firstElementChild).toHaveClass("mx-auto", "max-w-[760px]");
+});

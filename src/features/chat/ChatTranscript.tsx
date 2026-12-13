@@ -119,7 +119,8 @@ export function ChatTranscript({ items, client, onAnswer, jumpTo, onJumped, onOp
         <div
           key={item.key}
           data-key={item.key}
-          className="flex flex-col rounded-xl transition-shadow data-jumped:ring-2 data-jumped:ring-primary/60"
+          // Capped and centred so a full-screen chat reads like a column, not a wall.
+          className="mx-auto flex w-full max-w-[760px] flex-col rounded-xl transition-shadow data-jumped:ring-2 data-jumped:ring-primary/60"
         >
           <Entry item={item} client={client} onAnswer={onAnswer} onOpenDiff={onOpenDiff} />
         </div>

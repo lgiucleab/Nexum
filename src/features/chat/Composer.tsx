@@ -268,7 +268,8 @@ export function Composer(p: ComposerProps) {
 
   return (
     <div
-      className="relative mx-[18px] mb-3.5"
+      // Same 760px column as the transcript; 18px side margins on narrow panes.
+      className="relative mx-auto mb-3.5 w-[calc(100%-36px)] max-w-[760px]"
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) e.preventDefault();
       }}

@@ -170,3 +170,11 @@ test("the changed-files card sums the turn and opens the diff", async () => {
   await userEvent.click(screen.getByRole("button", { name: en.chat.openDiff }));
   expect(onOpenDiff).toHaveBeenCalled();
 });
+
+test("on a wide window the messages sit in a centred column", () => {
+  const { container } = render(
+    <ChatTranscript items={items("hello")} client="claude" onAnswer={() => {}} />,
+  );
+  const entry = container.querySelector("[data-key]");
+  expect(entry).toHaveClass("mx-auto", "w-full", "max-w-[760px]");
+});
