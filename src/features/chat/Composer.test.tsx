@@ -365,3 +365,19 @@ test("composer shows the new placeholder and a round send button", () => {
   expect(screen.getByRole("button", { name: en.chat.send })).toHaveClass("rounded-full");
   expect(screen.queryByRole("button", { name: /mic|voice|micr/i })).toBeNull();
 });
+
+test.each([
+  ["claude", "#d97757"],
+  ["codex", "#7a9dff"],
+  ["gemini", "#3186ff"],
+] as const)("the effort slider's Ultracode glow takes the %s colour", async (client, color) => {
+  render(
+    <Composer
+      {...props({ account: { ...account, client }, accounts: [{ ...account, client }] })}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: /Default/ }));
+  await userEvent.click(screen.getByRole("menuitem", { name: /Effort/ }));
+  const slider = document.querySelector<HTMLElement>('[data-slot="effort-slider"]');
+  expect(slider?.style.getPropertyValue("--color-primary")).toBe(color);
+});

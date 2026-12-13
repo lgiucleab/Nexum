@@ -8,6 +8,7 @@
  * Ultracode, asks to turn the chat into a team, or in a team agent's chat
  * turns the team's automatic hand-over on.
  */
+import { CLIENT_ACCENT } from "../../components/ClientBadge";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUpIcon, BranchIcon, ClipIcon, ClockIcon, StopIcon } from "../../components/icons";
@@ -366,6 +367,7 @@ export function Composer(p: ComposerProps) {
           )}
           <span className="ml-auto flex items-center gap-1.5">
             <ModelMenu
+              accent={CLIENT_ACCENT[client]}
               label={
                 p.handingOff ? (
                   t("chat.handOff.working")

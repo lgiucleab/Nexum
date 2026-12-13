@@ -50,6 +50,8 @@ export interface EffortSliderProps extends Omit<React.ComponentProps<"div">, "de
   onValueInput?: (value: EffortLevel) => void;
   /** The stops, from fastest to smartest. The last one gets the Ultracode effects. */
   levels: readonly EffortLevelInfo[];
+  /** The Ultracode glow's colour (any CSS colour); defaults to the theme's `primary`. */
+  accent?: string;
   /** The level that gets the taller tick and the "Recommended" caption. */
   recommended?: EffortLevel;
   /** Dims the slider and blocks pointer and keyboard changes. The track and the help button leave the tab order. */
@@ -73,7 +75,9 @@ export function EffortSlider({
   levels,
   recommended,
   disabled = false,
+  accent,
   className,
+  style,
   ...props
 }: EffortSliderProps) {
   const { t } = useTranslation();
@@ -361,6 +365,8 @@ export function EffortSlider({
         "inline-block w-[248px] max-w-full [-webkit-tap-highlight-color:transparent] data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className,
       )}
+      // Every Ultracode effect (CSS and canvas) reads `--color-primary`, so one override recolours them all.
+      style={accent ? ({ ...style, "--color-primary": accent } as React.CSSProperties) : style}
       {...props}
     >
       <div
