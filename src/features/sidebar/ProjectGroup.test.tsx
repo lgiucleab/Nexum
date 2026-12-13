@@ -249,3 +249,49 @@ test("a session with a queued prompt never folds", () => {
   expect(screen.getByText("old two")).toBeInTheDocument();
   expect(screen.queryByText("old three")).toBeNull();
 });
+
+test("side chats get no row and no place in Settled; their main chat shows the mark; search finds them", () => {
+  const old = Date.now() - 7 * 86_400_000;
+  const session = (id: string, title: string, at: number, parent?: string) => ({
+    id,
+    projectId: "p1",
+    accountId: "a1",
+    client: "claude" as const,
+    title,
+    model: null,
+    mode: "chat" as const,
+    worktreePath: null,
+    branch: null,
+    cliSessionId: null,
+    status: "idle" as const,
+    createdAt: at,
+    effort: null,
+    permissionMode: "plan",
+    originDevice: null,
+    handedTo: null,
+    lastActivityAt: at,
+    parentSessionId: parent ?? null,
+  });
+  useApp.setState({
+    projects: [project],
+    sessions: {
+      p1: [
+        session("s1", "main one", Date.now()),
+        session("s2", "old two", old),
+        session("x1", "side question", Date.now(), "s1"),
+        session("x2", "old side", old, "s1"),
+      ],
+    },
+  });
+  render(
+    <TooltipProvider>
+      <Sidebar />
+    </TooltipProvider>,
+  );
+  expect(screen.queryByText("side question")).toBeNull();
+  expect(screen.getByRole("img", { name: "2 side chats" })).toBeInTheDocument();
+  expect(screen.getByText("Settled 1 ›")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Search"), { target: { value: "side" } });
+  expect(screen.getByText("side question")).toBeInTheDocument();
+  expect(screen.getByText("old side")).toBeInTheDocument();
+});

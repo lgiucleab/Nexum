@@ -444,7 +444,8 @@ function AskToResolve({ merging, into }: { merging: string; into: string }) {
   const session = useApp((s) =>
     Object.values(s.sessions)
       .flat()
-      .find((x) => x.branch === merging && x.projectId === projectId),
+      // A side chat shares its main chat's branch; the main chat is the one to ask.
+      .find((x) => x.branch === merging && x.projectId === projectId && !x.parentSessionId),
   );
   const folder = useApp((s) => s.projects.find((p) => p.id === projectId)?.path);
   const files = useApp((s) => {

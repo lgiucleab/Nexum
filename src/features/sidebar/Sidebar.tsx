@@ -1,5 +1,6 @@
 /**
- * The sidebar: search (⌘K), projects with their teams, sessions, terminals and
+ * The sidebar: search (⌘K), projects with their teams, sessions (side chats
+ * only while searching; their main chat's row counts them), terminals and
  * saved commands (⌘1–9 jumps to the first nine: sessions first, then
  * terminals and commands), and "Add project". Diff counts come in plan 1d.
  */
@@ -56,8 +57,8 @@ function lastTurnEnd(events: TimedEvent[] | undefined): number | null {
   return null;
 }
 
-/** A row with its own memoized status line. */
-function Row(props: { session: Session; shortcut: number | null }) {
+/** A row with its own memoized status line, and how many side chats its session has. */
+function Row(props: { session: Session; shortcut: number | null; sideChats?: number }) {
   // Narrow selectors: a row re-renders only when its own session's events change.
   const sessionEvents = useApp((s) => s.events[props.session.id]);
   const account = useApp((s) => s.accounts.find((a) => a.id === props.session.accountId));
@@ -87,6 +88,7 @@ function Row(props: { session: Session; shortcut: number | null }) {
       queuedAt={queuedAt}
       projectBranch={projectBranch}
       lastTurnEndedAt={endedAt}
+      sideChats={props.sideChats}
       active={active}
       onSelect={() => void open({ kind: "session", id: props.session.id, view: "chat" })}
       onDragStart={(e) => dragContent(e, { kind: "session", id: props.session.id, view: "chat" })}
@@ -229,8 +231,16 @@ export function Sidebar() {
     return projects.map((p) => {
       // Team agents show under their team, not again as plain sessions.
       const inTeams = teamSessionIds(teams[p.id] ?? []);
-      const all = (sessions[p.id] ?? []).filter(
-        (s) => !inTeams.has(s.id) && (!q || s.title.toLowerCase().includes(q)),
+      const list = sessions[p.id] ?? [];
+      // Side chats show in their main chat's panel; only a search lists them (one whose main
+      // chat isn't here yet, say mid-sync, keeps its row).
+      const ids = new Set(list.map((s) => s.id));
+      const side = (s: Session) => !!s.parentSessionId && ids.has(s.parentSessionId);
+      const sideCount = new Map<string, number>();
+      for (const s of list.filter(side))
+        sideCount.set(s.parentSessionId!, (sideCount.get(s.parentSessionId!) ?? 0) + 1);
+      const all = list.filter(
+        (s) => !inTeams.has(s.id) && (q ? s.title.toLowerCase().includes(q) : !side(s)),
       );
       const folds = (s: Session) =>
         !q && !pinned.includes(s.id) && isSettled(s, askingIds.includes(s.id), now);
@@ -238,6 +248,7 @@ export function Sidebar() {
         project: p,
         rows: all.filter((s) => !folds(s)),
         settled: all.filter(folds),
+        sideCount,
         commands: (commands[p.id] ?? []).filter((c) => !q || c.command.toLowerCase().includes(q)),
         terminals: q ? [] : (terminals[p.id] ?? []),
       };
@@ -306,34 +317,41 @@ export function Sidebar() {
           <SidebarToggle />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-          {shown.map(({ project, rows, settled, commands: saved, terminals: shells }) => (
-            <ProjectGroup
-              key={project.id}
-              project={project}
-              drafting={selected?.kind === "draft" && selected.projectId === project.id}
-              onNewSession={() => void open({ kind: "draft", projectId: project.id })}
-            >
-              {project.path && !query.trim() && (
-                <ProjectTeams projectId={project.id} onNew={() => setTeaming(project.id)} />
-              )}
-              {rows.map((s) => (
-                <Row key={s.id} session={s} shortcut={shortcut("session", s.id)} />
-              ))}
-              <SettledFold
-                rows={settled.map((s) => (
-                  <Row key={s.id} session={s} shortcut={null} />
+          {shown.map(
+            ({ project, rows, settled, sideCount, commands: saved, terminals: shells }) => (
+              <ProjectGroup
+                key={project.id}
+                project={project}
+                drafting={selected?.kind === "draft" && selected.projectId === project.id}
+                onNewSession={() => void open({ kind: "draft", projectId: project.id })}
+              >
+                {project.path && !query.trim() && (
+                  <ProjectTeams projectId={project.id} onNew={() => setTeaming(project.id)} />
+                )}
+                {rows.map((s) => (
+                  <Row
+                    key={s.id}
+                    session={s}
+                    shortcut={shortcut("session", s.id)}
+                    sideChats={sideCount.get(s.id)}
+                  />
                 ))}
-              />
-              <TermsSection
-                commands={saved}
-                terminals={shells}
-                allTerminals={terminals[project.id] ?? []}
-                shortcut={shortcut}
-                onAddTerminal={() => void openTerminal(project.id)}
-                onAddCommand={() => setAdding(project.id)}
-              />
-            </ProjectGroup>
-          ))}
+                <SettledFold
+                  rows={settled.map((s) => (
+                    <Row key={s.id} session={s} shortcut={null} sideChats={sideCount.get(s.id)} />
+                  ))}
+                />
+                <TermsSection
+                  commands={saved}
+                  terminals={shells}
+                  allTerminals={terminals[project.id] ?? []}
+                  shortcut={shortcut}
+                  onAddTerminal={() => void openTerminal(project.id)}
+                  onAddCommand={() => setAdding(project.id)}
+                />
+              </ProjectGroup>
+            ),
+          )}
           <MessageHits
             query={query}
             search={messagesSearch}
