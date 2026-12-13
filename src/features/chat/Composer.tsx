@@ -290,10 +290,63 @@ export function Composer(p: ComposerProps) {
           onPick={(v) => pick(menu, v)}
         />
       )}
-      <div className="rounded-[10px] border border-input bg-panel px-2 py-1.5 shadow-sm">
+      <div className="rounded-[14px] border border-input bg-panel px-3 py-2.5 shadow-sm">
         <PendingChips items={pending} onRemove={unattach} />
         {attachError && <p className="pb-1.5 text-[12px] text-red">{attachError}</p>}
-        <div className="flex items-end gap-1.5">
+        <textarea
+          ref={box}
+          onPaste={(e) => {
+            const files = e.clipboardData?.files;
+            if (!files || files.length === 0) return;
+            e.preventDefault();
+            void attach(Array.from(files, stagedFrom));
+          }}
+          value={text}
+          rows={Math.max(2, Math.min(8, text.split("\n").length))}
+          aria-controls={menu ? listId : undefined}
+          aria-activedescendant={menu && rows.length > 0 ? `${listId}-${current}` : undefined}
+          onChange={(e) => edit(e.target.value, e.target.selectionStart)}
+          onSelect={(e) => follow(e.currentTarget.value, e.currentTarget.selectionStart)}
+          onFocus={(e) => {
+            setFocused(true);
+            follow(e.currentTarget.value, e.currentTarget.selectionStart);
+          }}
+          onBlur={() => setFocused(false)}
+          onKeyDown={(e) => {
+            // Keys inside an IME composition belong to the IME (picking a candidate).
+            if (e.nativeEvent.isComposing) return;
+            if (menu && e.key === "Escape") {
+              e.preventDefault();
+              setDismissed(true);
+              return;
+            }
+            if (menu && rows.length > 0) {
+              const move = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+              if (move) {
+                e.preventDefault();
+                setSelected((current + move + rows.length) % rows.length);
+                return;
+              }
+              if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
+                e.preventDefault();
+                pick(menu, rows[current]);
+                return;
+              }
+            }
+            // A half-typed `@path` must not be sent while the list is still coming.
+            if (loading && (e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
+              e.preventDefault();
+              return;
+            }
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              void send();
+            }
+          }}
+          placeholder={t("chat.placeholder")}
+          className="min-h-[3.25rem] w-full resize-none bg-transparent px-0.5 py-1 outline-none placeholder:text-faint"
+        />
+        <div className="flex items-center gap-1.5">
           {p.pickFiles && (
             <button
               type="button"
@@ -309,79 +362,59 @@ export function Composer(p: ComposerProps) {
               <ClipIcon />
             </button>
           )}
-          <textarea
-            ref={box}
-            onPaste={(e) => {
-              const files = e.clipboardData?.files;
-              if (!files || files.length === 0) return;
-              e.preventDefault();
-              void attach(Array.from(files, stagedFrom));
-            }}
-            value={text}
-            rows={Math.min(8, text.split("\n").length)}
-            aria-controls={menu ? listId : undefined}
-            aria-activedescendant={menu && rows.length > 0 ? `${listId}-${current}` : undefined}
-            onChange={(e) => edit(e.target.value, e.target.selectionStart)}
-            onSelect={(e) => follow(e.currentTarget.value, e.currentTarget.selectionStart)}
-            onFocus={(e) => {
-              setFocused(true);
-              follow(e.currentTarget.value, e.currentTarget.selectionStart);
-            }}
-            onBlur={() => setFocused(false)}
-            onKeyDown={(e) => {
-              // Keys inside an IME composition belong to the IME (picking a candidate).
-              if (e.nativeEvent.isComposing) return;
-              if (menu && e.key === "Escape") {
-                e.preventDefault();
-                setDismissed(true);
-                return;
+          <span className="ml-auto flex items-center gap-1.5">
+            <ModelMenu
+              label={
+                p.handingOff ? (
+                  t("chat.handOff.working")
+                ) : (
+                  <>
+                    {displayModel(model, p.reportedModel)}
+                    {!opencode && (
+                      <span className="text-muted-foreground">{t(`effort.levels.${level}`)}</span>
+                    )}
+                  </>
+                )
               }
-              if (menu && rows.length > 0) {
-                const move = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-                if (move) {
-                  e.preventDefault();
-                  setSelected((current + move + rows.length) % rows.length);
-                  return;
-                }
-                if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
-                  e.preventDefault();
-                  pick(menu, rows[current]);
-                  return;
-                }
-              }
-              // A half-typed `@path` must not be sent while the list is still coming.
-              if (loading && (e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
-                e.preventDefault();
-                return;
-              }
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void send();
-              }
-            }}
-            placeholder={t("chat.placeholder")}
-            className="min-w-0 flex-1 resize-none bg-transparent px-0.5 py-1 outline-none placeholder:text-faint"
-          />
-          {p.running ? (
-            <button
-              type="button"
-              onClick={p.onStop}
-              aria-label={t("chat.stop")}
-              className="grid h-7 w-7 flex-none place-items-center rounded-[7px] bg-muted text-foreground"
-            >
-              <StopIcon />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void send()}
-              disabled={!canSend}
-              aria-label={t("chat.send")}
-              className="grid h-7 w-7 flex-none place-items-center rounded-[7px] bg-primary text-primary-foreground disabled:opacity-40"
-            >
-              <ArrowUpIcon />
-            </button>
-          )}
+              disabled={p.handingOff}
+              models={opencode ? [null, ...(p.cliOptions?.models ?? [])] : [...MODELS]}
+              model={model}
+              onModel={(m) => p.onOptions({ model: m })}
+              stops={stops}
+              effort={savedLevel}
+              onEffortInput={setLiveEffort}
+              onEffortCommit={(id) => {
+                setLiveEffort(null);
+                const ultracode = id === "ultracode";
+                if (ultracode && p.onUltracode) return p.onUltracode();
+                if (p.team && p.team.auto !== ultracode) p.team.setAuto(ultracode);
+                const effort = effortToCli(client, id);
+                if (effort !== null) p.onOptions({ effort });
+              }}
+              targets={p.targets ?? []}
+              onSwitch={p.onSwitch}
+            />
+            {p.running ? (
+              <button
+                type="button"
+                onClick={p.onStop}
+                aria-label={t("chat.stop")}
+                className="grid h-[26px] w-[26px] flex-none place-items-center rounded-full bg-muted text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <StopIcon />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void send()}
+                disabled={!canSend}
+                aria-label={t("chat.send")}
+                className="grid h-[26px] w-[26px] flex-none place-items-center rounded-full bg-primary text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-40"
+              >
+                <ArrowUpIcon />
+              </button>
+            )}
+          </span>
         </div>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 px-1">
@@ -406,37 +439,6 @@ export function Composer(p: ComposerProps) {
           />
         )}
         <span className="ml-auto flex items-center gap-1.5">
-          <ModelMenu
-            label={
-              p.handingOff ? (
-                t("chat.handOff.working")
-              ) : (
-                <>
-                  {displayModel(model, p.reportedModel)}
-                  {!opencode && (
-                    <span className="text-muted-foreground">{t(`effort.levels.${level}`)}</span>
-                  )}
-                </>
-              )
-            }
-            disabled={p.handingOff}
-            models={opencode ? [null, ...(p.cliOptions?.models ?? [])] : [...MODELS]}
-            model={model}
-            onModel={(m) => p.onOptions({ model: m })}
-            stops={stops}
-            effort={savedLevel}
-            onEffortInput={setLiveEffort}
-            onEffortCommit={(id) => {
-              setLiveEffort(null);
-              const ultracode = id === "ultracode";
-              if (ultracode && p.onUltracode) return p.onUltracode();
-              if (p.team && p.team.auto !== ultracode) p.team.setAuto(ultracode);
-              const effort = effortToCli(client, id);
-              if (effort !== null) p.onOptions({ effort });
-            }}
-            targets={p.targets ?? []}
-            onSwitch={p.onSwitch}
-          />
           {opencode ? (
             <OptionPill
               label={cliModeLabel(

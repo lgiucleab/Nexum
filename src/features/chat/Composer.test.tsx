@@ -358,3 +358,10 @@ test("dragging the effort slider to Ultracode asks to make a team", async () => 
   dragSlider(1);
   expect(onUltracode).toHaveBeenCalled();
 });
+
+test("composer shows the new placeholder and a round send button", () => {
+  render(<Composer {...props()} />);
+  expect(screen.getByPlaceholderText("Ask anything. @ files, / commands")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: en.chat.send })).toHaveClass("rounded-full");
+  expect(screen.queryByRole("button", { name: /mic|voice|micr/i })).toBeNull();
+});

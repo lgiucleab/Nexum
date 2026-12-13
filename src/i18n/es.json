@@ -260,7 +260,7 @@
     "failed": "No se pudo abrir el terminal"
   },
   "chat": {
-    "placeholder": "Escribe / para comandos",
+    "placeholder": "Pregunta lo que sea. @ archivos, / comandos",
     "send": "Enviar",
     "stop": "Detener",
     "pickAccount": "Elige una cuenta",
