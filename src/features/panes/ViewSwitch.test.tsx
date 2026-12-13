@@ -32,13 +32,13 @@ const show = (view: "chat" | "cli") =>
 
 test("the switch has Chat and CLI buttons only, no IDE", () => {
   show("chat");
-  expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Chat", "CLI"]);
+  expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Chat", "Terminal"]);
   expect(screen.queryByRole("button", { name: "IDE" })).toBeNull();
 });
 
 test("CLI opens the CLI view; Chat goes back from it", () => {
   const { unmount } = show("chat");
-  fireEvent.click(screen.getByRole("button", { name: "CLI" }));
+  fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
   unmount();
   show("cli");
   fireEvent.click(screen.getByRole("button", { name: "Chat" }));

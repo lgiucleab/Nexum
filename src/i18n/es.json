@@ -269,7 +269,7 @@
     "pickAccount": "Elige una cuenta",
     "context": "{{pct}} % de contexto",
     "chat": "Chat",
-    "cli": "CLI",
+    "cli": "Terminal",
     "newSession": "Nueva sesión",
     "emptyNoProjects": "Añade un proyecto para empezar",
     "emptyPick": "Elige una sesión o empieza una nueva",
