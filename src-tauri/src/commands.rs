@@ -1328,27 +1328,23 @@ pub async fn conflict_resolve(
     Ok(())
 }
 
-/// Whether `url` may be opened: any https link, or a local dev server.
+/// Whether `url` may be opened: a web address (http or https with a host),
+/// never `file:`, `javascript:` or another app's scheme.
 fn link_allowed(url: &str) -> bool {
-    url.starts_with("https://")
-        || [
-            "http://localhost:",
-            "http://localhost/",
-            "http://127.0.0.1:",
-            "http://127.0.0.1/",
-        ]
-        .iter()
-        .any(|p| url.starts_with(p))
+    tauri::Url::parse(url)
+        .map(|u| matches!(u.scheme(), "http" | "https") && u.host().is_some())
+        .unwrap_or(false)
 }
 
-/// Opens a web link (a pull request, or a release page) in the default browser.
+/// Opens a web link (a pull request, a release page, an address the Browser
+/// panel will not frame) in the default browser.
 #[tauri::command]
 pub fn open_link(app: tauri::AppHandle, url: String) -> Result<(), ApiError> {
     use tauri_plugin_opener::OpenerExt;
     if !link_allowed(&url) {
         return Err(ApiError::new(
             "command.bad_link",
-            "only https and localhost links open",
+            "only http and https links open",
         ));
     }
     app.opener()
@@ -1591,13 +1587,19 @@ mod tests {
     use crate::storage::test_db;
 
     #[test]
-    fn links_open_for_https_and_local_dev_servers_only() {
+    fn links_open_for_web_addresses_only() {
         assert!(link_allowed("https://github.com/a/b/pull/1"));
         assert!(link_allowed("http://localhost:5173/"));
         assert!(link_allowed("http://127.0.0.1:3000"));
-        assert!(!link_allowed("http://example.com"));
-        assert!(!link_allowed("http://localhost.evil.com/"));
+        assert!(link_allowed("http://[::1]:6006/"));
+        // The Browser panel sends every address it won't frame to the system browser.
+        assert!(link_allowed("http://example.com"));
+        assert!(link_allowed("HTTPS://example.com"));
         assert!(!link_allowed("file:///etc/passwd"));
+        assert!(!link_allowed("javascript:alert(1)"));
+        assert!(!link_allowed("data:text/html,hi"));
+        assert!(!link_allowed("tauri://localhost/"));
+        assert!(!link_allowed("smb://host/share"));
     }
 
     #[test]
