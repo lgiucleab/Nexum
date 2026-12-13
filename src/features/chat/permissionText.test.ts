@@ -63,3 +63,13 @@ test("missing description gives reason null", () => {
     null,
   );
 });
+
+test("OpenCode's camelCase edit fields count lines too", () => {
+  expect(
+    describePermission("OpenCode", "edit", {
+      filePath: "src/a.ts",
+      oldString: "a\nb",
+      newString: "a\nc\nd",
+    }),
+  ).toMatchObject({ kind: "edit", subject: "src/a.ts", added: 2, removed: 1 });
+});

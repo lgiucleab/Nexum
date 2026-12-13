@@ -63,8 +63,9 @@ export function describePermission(_client: string, tool: string, input: unknown
   if (command !== null) return { kind: "command", ...shown(command), reason };
 
   const path = str("file_path") ?? str("path") ?? str("filePath");
-  const before = str("old_string");
-  const after = str("new_string");
+  // Claude and Codex send snake_case, OpenCode camelCase.
+  const before = str("old_string") ?? str("oldString");
+  const after = str("new_string") ?? str("newString");
   const content = str("content");
   if (path !== null && (/edit|write|patch/i.test(tool) || after !== null || content !== null)) {
     const counts =

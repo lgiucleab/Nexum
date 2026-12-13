@@ -1,5 +1,5 @@
 /** Tests for the chat's approval shortcuts: ⌘↵ / Ctrl+Enter allows, Esc denies. */
-import { fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { AgentEvent } from "../../lib/api";
 
@@ -81,4 +81,52 @@ test("Esc in the composer leaves an open @ or / menu to the composer", () => {
   box.setAttribute("aria-controls", "menu-list");
   fireEvent.keyDown(box, { key: "Escape" });
   expect(answer).not.toHaveBeenCalled();
+});
+
+test("a held shortcut (key repeat) answers nothing more", () => {
+  render(view);
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  fireEvent.keyDown(document.body, { key: "Escape", repeat: true });
+  expect(answer.mock.calls).toEqual([["s1", "r2", "deny"]]);
+});
+
+test("a second press does not answer the same card again or the older one", () => {
+  render(view);
+  fireEvent.keyDown(document.body, { key: "Enter", ...mod });
+  // Pressed again before the CLI confirms: the same card stays newest.
+  fireEvent.keyDown(document.body, { key: "Enter", ...mod });
+  // The answer comes back; r1 is newest now, and an immediate press must not reach it unseen.
+  act(() =>
+    useApp.setState((s) => ({
+      events: {
+        s1: [
+          ...s.events.s1,
+          {
+            event: { type: "permission_answered", id: "r2", decision: "allow", automatic: false },
+            at: 2,
+          },
+        ],
+      },
+    })),
+  );
+  fireEvent.keyDown(document.body, { key: "Enter", ...mod });
+  expect(answer.mock.calls).toEqual([["s1", "r2", "allow"]]);
+});
+
+test("Cmd+Enter in another pane's composer sends there and answers nothing", () => {
+  useApp.setState((s) => ({
+    sessions: { p1: [...s.sessions.p1, session("s2")] },
+    events: { ...s.events, s2: [] },
+  }));
+  render(
+    <>
+      {view}
+      <ChatView content={{ kind: "session", id: "s2", view: "chat" }} compact={false} />
+    </>,
+  );
+  const other = screen.getAllByRole("textbox")[1];
+  fireEvent.change(other, { target: { value: "hello" } });
+  fireEvent.keyDown(other, { key: "Enter", ...mod });
+  expect(answer).not.toHaveBeenCalled();
+  expect(send).toHaveBeenCalledWith({ sessionId: "s2" }, "hello", expect.anything());
 });

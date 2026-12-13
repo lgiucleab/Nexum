@@ -4,7 +4,7 @@
  * the chat belongs to or to the dialog that turns it into one. ⌘↵ (Ctrl+Enter)
  * allows and Esc denies the newest open permission card.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as api from "../../lib/api";
 import { modHeld } from "../../lib/platform";
@@ -137,19 +137,30 @@ export function ChatView({ content, compact }: Props) {
   // In a split, only the focused pane's chat takes the shortcuts.
   const focused = focusedContent(state);
   const takesKeys = !compact || (focused?.kind === "session" && focused.id === sessionId);
+  const root = useRef<HTMLDivElement>(null);
+  // Cards already answered by a shortcut (the CLI confirms later), and when the
+  // newest card last changed to one that was underneath an answered card.
+  const keys = useRef({
+    answered: new Set<string>(),
+    prev: undefined as string | undefined,
+    since: 0,
+  });
   useEffect(() => {
+    const k = keys.current;
+    if (k.prev && openRequest && k.prev !== openRequest) k.since = Date.now();
+    k.prev = openRequest;
     if (!sessionId || !openRequest || !takesKeys) return;
     /** ⌘↵ / Ctrl+Enter allows, Esc denies, unless something else owns the key. */
     const onKey = (e: KeyboardEvent) => {
       const allow = e.key === "Enter" && modHeld(e) && !e.shiftKey;
-      if ((!allow && e.key !== "Escape") || e.isComposing) return;
+      if ((!allow && e.key !== "Escape") || e.isComposing || e.repeat) return;
       // An open Radix menu or dialog owns these keys (Esc closes it).
       if (document.querySelector('[role="menu"],[role="dialog"]')) return;
       const el = e.target instanceof Element ? e.target : null;
-      // In a text field other than the composer, the keys belong to the field.
+      // In a text field other than this chat's composer, the keys belong to the field.
       if (
         el?.closest("input, textarea, select, [contenteditable]") &&
-        !el.closest("[data-composer]")
+        !(el.closest("[data-composer]") && root.current?.contains(el))
       )
         return;
       // The composer's open @ or / menu owns Esc.
@@ -157,6 +168,10 @@ export function ChatView({ content, compact }: Props) {
       // Capture phase, so the composer never sends the ⌘↵ meant for the card.
       e.preventDefault();
       e.stopPropagation();
+      // Answered already, or just slid into view after the card above it was
+      // answered: a quick second press must not answer it unseen.
+      if (k.answered.has(openRequest) || Date.now() - k.since < 300) return;
+      k.answered.add(openRequest);
       void answer(sessionId, openRequest, allow ? "allow" : "deny");
     };
     window.addEventListener("keydown", onKey, true);
@@ -199,7 +214,7 @@ export function ChatView({ content, compact }: Props) {
   const client = account?.client ?? "claude";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div ref={root} className="flex min-h-0 flex-1 flex-col">
       {!compact && (
         <ChatHeader
           client={account?.client ?? "claude"}
