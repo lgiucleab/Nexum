@@ -13,6 +13,7 @@ use crate::adapters::{AccountRef, ClientKind};
 use crate::commands::AppState;
 use crate::events::UsageInfo;
 use crate::storage::{Db, now_ms};
+use crate::tasks::{NewTask, TaskKind, TaskState, Tasks};
 use chrono::{DateTime, Utc};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, mpsc};
@@ -246,6 +247,57 @@ pub fn drive(rx: &mpsc::Receiver<PtyEvent>, mut send: impl FnMut(&[u8]), t: Timi
     }
 }
 
+/// The note a limits row shows for a probe's outcome.
+fn outcome_note(out: &Outcome) -> &'static str {
+    match out {
+        Outcome::Read(_) => "read",
+        Outcome::Prompt => "prompt",
+        Outcome::TimedOut => "timed_out",
+        Outcome::Exited => "exited",
+    }
+}
+
+/// Lists one account's round in Background tasks around `probe`: running
+/// while it runs, then its outcome. A skip that concerns the user (signed
+/// out, no folder) is listed as finished at once; not Claude and a fresh
+/// reading list nothing, so the last outcome stays. Returns the reading.
+pub fn track(
+    tasks: &Tasks,
+    account_id: Uuid,
+    skipped: Option<Skip>,
+    probe: impl FnOnce() -> Outcome,
+) -> Option<UsageInfo> {
+    let note = match skipped {
+        Some(Skip::NotClaude | Skip::Fresh) => return None,
+        Some(Skip::SignedOut) => Some("signed_out"),
+        Some(Skip::NoFolder) => Some("no_folder"),
+        None => None,
+    };
+    let id = tasks.register(NewTask {
+        kind: TaskKind::Limits,
+        session_id: None,
+        project_id: None,
+        account_id: Some(account_id),
+    });
+    let (note, read) = match note {
+        Some(note) => (note, None),
+        None => {
+            let out = probe();
+            let note = outcome_note(&out);
+            (
+                note,
+                if let Outcome::Read(u) = out {
+                    Some(u)
+                } else {
+                    None
+                },
+            )
+        }
+    };
+    tasks.finish(id, TaskState::Done, Some(note.into()));
+    read
+}
+
 /// Time between rounds.
 const INTERVAL: Duration = Duration::from_secs(5 * 60);
 
@@ -285,22 +337,20 @@ fn round(app: &AppHandle) {
             tauri::async_runtime::block_on(auth_status(&cli, &a.to_ref(), &[]))
                 .is_ok_and(|s| s.signed_in)
         };
-        if skip(
+        let skipped = skip(
             a.client,
             latest.as_ref().map(|s| s.ts),
             folder.as_deref(),
             now_ms(),
             signed_in,
-        )
-        .is_some()
-        {
-            continue;
-        }
-        let Some(folder) = folder else { continue };
+        );
         let pty = app.state::<PtyService>();
-        let Outcome::Read(mut u) = probe(&pty, &cli, &a.to_ref(), &folder) else {
-            continue;
-        };
+        let read = track(&r.sessions.tasks, a.id, skipped, || match &folder {
+            Some(folder) => probe(&pty, &cli, &a.to_ref(), folder),
+            // Not reached: without a folder `skip` says NoFolder.
+            None => Outcome::Exited,
+        });
+        let Some(mut u) = read else { continue };
         carry_resets(&mut u, latest.as_ref().map(|s| &s.usage), Utc::now());
         if super::record(&r.db, a.id, &u, Some("probe"), None).is_ok() {
             let _ = app.emit("usage://updated", a.id);
@@ -477,6 +527,53 @@ mod tests {
         let mut none = UsageInfo::default();
         carry_resets(&mut none, None, now);
         assert_eq!(none, UsageInfo::default());
+    }
+
+    #[test]
+    fn every_outcome_and_skip_is_listed_and_finished() {
+        let cases = [
+            (None, Outcome::Read(UsageInfo::default()), Some("read")),
+            (None, Outcome::Prompt, Some("prompt")),
+            (None, Outcome::TimedOut, Some("timed_out")),
+            (None, Outcome::Exited, Some("exited")),
+            (Some(Skip::SignedOut), Outcome::Exited, Some("signed_out")),
+            (Some(Skip::NoFolder), Outcome::Exited, Some("no_folder")),
+            (Some(Skip::NotClaude), Outcome::Exited, None),
+            (Some(Skip::Fresh), Outcome::Exited, None),
+        ];
+        for (skipped, out, note) in cases {
+            let tasks = Tasks::default();
+            let seen = std::sync::Arc::new(Mutex::new(Vec::new()));
+            let s = seen.clone();
+            tasks.set_listener(Box::new(move |l| {
+                s.lock()
+                    .unwrap()
+                    .push(l.iter().map(|t| t.state).collect::<Vec<_>>())
+            }));
+            let probed = std::cell::Cell::new(false);
+            let read = track(&tasks, Uuid::nil(), skipped, || {
+                // While the probe runs, its row says so.
+                assert_eq!(tasks.list()[0].state, TaskState::Running);
+                probed.set(true);
+                out.clone()
+            });
+            assert_eq!(probed.get(), skipped.is_none(), "{skipped:?}");
+            assert_eq!(
+                read.is_some(),
+                matches!(out, Outcome::Read(_)) && skipped.is_none()
+            );
+            let list = tasks.list();
+            assert_eq!(list.first().and_then(|t| t.note.as_deref()), note);
+            if note.is_some() {
+                assert_eq!(list[0].kind, TaskKind::Limits);
+                assert_eq!(
+                    *seen.lock().unwrap(),
+                    [vec![TaskState::Running], vec![TaskState::Done]]
+                );
+            } else {
+                assert!(list.is_empty());
+            }
+        }
     }
 
     /// Short waits so the driver tests run fast.
