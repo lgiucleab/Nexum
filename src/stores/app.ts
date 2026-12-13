@@ -40,6 +40,18 @@ import type { Address } from "../features/browser/urls";
 import { limitsReached, send as notify } from "../features/notifications/notify";
 import { useSettings } from "./settings";
 import {
+  addMenu,
+  close,
+  DEFAULT_TABS,
+  fill,
+  newTab,
+  parseTabs,
+  update,
+  type ItemKind,
+  type PanelTab,
+  type ProjectTabs,
+} from "./tabs";
+import {
   EMPTY_LAYOUT,
   parseLayout,
   place,
@@ -98,14 +110,10 @@ export type State = {
   counts: Record<string, DiffCounts | null>;
   /** Whether the right (Changes) panel is open. */
   rightPanel: boolean;
-  /** The right panel's selected menu item. */
-  rightTab: "changes" | "browser" | "files" | "terminal" | "agent";
+  /** The right panel's tabs by project id; a project without any shows `DEFAULT_TABS`. */
+  panelTabs: Record<string, ProjectTabs>;
   /** Local addresses each project's terminals printed, newest first (memory only). */
   addresses: Record<string, Address[]>;
-  /** The address the user chose in each project's Browser; else its newest one shows. */
-  browserPick: Record<string, string>;
-  /** A file shown over the right panel's item (back returns to `rightTab`). */
-  preview: { target: GitTarget; path: string } | null;
   /** A chat to scroll to one of its events (a search hit), until the chat has done it. */
   jump: { sessionId: string; index: number } | null;
   /** Which screen fills the window: the work grid, the plugin marketplace or the limits. */
@@ -230,18 +238,28 @@ export type Actions = {
   writeMessage(sessionId: string): Promise<string | null>;
   deleteWorktree(sessionId: string): Promise<void>;
   toggleRightPanel(): void;
-  /** Picks a right panel menu item (and leaves a file preview). */
-  setRightTab(tab: State["rightTab"]): void;
-  /** A menu item's shortcut: opens the panel on it, or closes the panel when it is already shown. */
-  panelShortcut(tab: State["rightTab"]): void;
-  /** Shows `url` in the project's Browser instead of its newest address. */
-  pickAddress(projectId: string, url: string): void;
-  /** Shows `path` of `target` in the right panel (opening it), over the chat, never instead of it. */
+  /** Opens a menu item: in the active tab when it is a menu, else in a new tab. */
+  openPanelItem(kind: ItemKind): void;
+  /** The + button: a new tab on the menu. */
+  addPanelTab(): void;
+  selectPanelTab(id: string): void;
+  /** Closes a tab of the active project (and a Terminal tab's shells). */
+  closePanelTab(id: string): void;
+  /**
+   * A menu item's shortcut: switches to an open tab of that kind, else opens
+   * one; closes the panel when that kind's tab is already shown.
+   */
+  panelShortcut(kind: ItemKind): void;
+  /** What a browser tab's page reported (its address, its title) or the user picked. */
+  setBrowserPage(
+    projectId: string,
+    tabId: string,
+    page: { url?: string; title?: string | null },
+  ): void;
+  /** Shows `path` of `target` in its tab (opening the panel), over the chat, never instead of it. */
   openPreview(target: GitTarget, path: string): void;
-  /** Back from the preview to the menu item it was opened from. */
-  closePreview(): void;
-  /** Starts the right panel's shell in the target's folder (once; it keeps running). */
-  startPanelShell(target: GitTarget): Promise<void>;
+  /** Starts a Terminal tab's shell in the target's folder (once; it keeps running). */
+  startPanelShell(target: GitTarget, tabId: string): Promise<void>;
   /** Opens the right panel on its Changes tab ("Open diff"). */
   showChanges(): void;
   /** Shows the work grid or the plugin marketplace. */
@@ -294,6 +312,10 @@ export type Actions = {
 
 /** Where the right panel's open/closed choice is kept. */
 const RIGHT_PANEL_KEY = "nexum.rightPanel";
+/** Where the right panel's tabs are kept (by project id). */
+const TABS_KEY = "nexum.panelTabs";
+/** The registry keys of each Terminal tab's shells (one per folder it was shown for), by tab id. */
+const panelShells = new Map<string, Set<string>>();
 
 /** The state before `load`, also used by tests to reset the store. */
 export const initialState: State = {
@@ -315,10 +337,8 @@ export const initialState: State = {
   gitOutput: {},
   counts: {},
   rightPanel: localStorage.getItem(RIGHT_PANEL_KEY) !== "false",
-  rightTab: "changes",
+  panelTabs: parseTabs(localStorage.getItem(TABS_KEY)),
   addresses: {},
-  browserPick: {},
-  preview: null,
   jump: null,
   screen: "work",
   error: null,
@@ -364,9 +384,20 @@ export function targetKey(target: GitTarget): string {
   return "sessionId" in target ? `s:${target.sessionId}` : `p:${target.projectId}`;
 }
 
-/** The address a project's Browser shows: the user's pick, else the newest found; null if none. */
-export function shownAddress(state: State, projectId: string): string | null {
-  return state.browserPick[projectId] ?? state.addresses[projectId]?.[0]?.url ?? null;
+/** The address a browser tab shows: its own, else the newest its project's terminals printed. */
+export function shownAddress(state: State, projectId: string, url: string | null): string | null {
+  return url ?? state.addresses[projectId]?.[0]?.url ?? null;
+}
+
+/** A project's right panel tabs. */
+export function tabsOf(state: State, projectId: string | null): ProjectTabs {
+  return (projectId && state.panelTabs[projectId]) || DEFAULT_TABS;
+}
+
+/** The right panel's shown tab, for the active project. */
+export function activeTab(state: State): PanelTab {
+  const p = tabsOf(state, state.activeProject);
+  return p.tabs.find((t) => t.id === p.active) ?? p.tabs[0];
 }
 
 /** What the right panel shows: the focused session, else the active project. */
@@ -496,6 +527,28 @@ export const useApp = create<State & Actions>()((set, get) => {
     const stored = toStored(next);
     if (JSON.stringify(stored) !== JSON.stringify(toStored(before)))
       void attempt(() => api.layoutsSave({ projectId, ...stored }));
+  }
+
+  /**
+   * Replaces a project's right panel tabs (the active project's by default),
+   * saves them, and opens the panel unless `open` is false.
+   */
+  function editTabs(
+    change: (p: ProjectTabs) => ProjectTabs,
+    projectId = get().activeProject,
+    open = true,
+  ) {
+    if (!projectId) return;
+    const panelTabs = { ...get().panelTabs, [projectId]: change(tabsOf(get(), projectId)) };
+    localStorage.setItem(TABS_KEY, JSON.stringify(panelTabs));
+    if (open) localStorage.setItem(RIGHT_PANEL_KEY, "true");
+    set(open ? { panelTabs, rightPanel: true } : { panelTabs });
+  }
+
+  /** Switches to the active project's first tab of `kind`, or opens one. */
+  function showKind(kind: ItemKind) {
+    const open = tabsOf(get(), get().activeProject).tabs.find((t) => t.kind === kind);
+    editTabs((p) => (open ? { ...p, active: open.id } : fill(p, newTab(kind))));
   }
 
   /** Applies `change` to every pane of every project, saving the layouts it alters. */
@@ -867,6 +920,12 @@ export const useApp = create<State & Actions>()((set, get) => {
         commands: Object.fromEntries(projects.map((p, i) => [p.id, perProject[i][1] ?? []])),
         teams: Object.fromEntries(projects.map((p, i) => [p.id, perProject[i][3] ?? []])),
         layouts,
+        // Tabs saved for a project that is gone go with it.
+        panelTabs: Object.fromEntries(
+          Object.entries(parseTabs(localStorage.getItem(TABS_KEY))).filter(([id]) =>
+            projects.some((p) => p.id === id),
+          ),
+        ),
         activeProject: projects[0]?.id ?? null,
         status: Object.fromEntries(accounts.map((a) => [a.id, "unknown" as const])),
       });
@@ -1380,40 +1439,57 @@ export const useApp = create<State & Actions>()((set, get) => {
       set({ rightPanel: open });
     },
 
-    setRightTab(rightTab) {
-      set({ rightTab, preview: null });
+    openPanelItem(kind) {
+      editTabs((p) => fill(p, newTab(kind)));
     },
 
-    panelShortcut(tab) {
+    addPanelTab() {
+      editTabs(addMenu);
+    },
+
+    selectPanelTab(id) {
+      editTabs((p) => ({ ...p, active: id }));
+    },
+
+    closePanelTab(id) {
+      editTabs((p) => close(p, id));
+      for (const key of panelShells.get(id) ?? []) void terminals.kill(key);
+      panelShells.delete(id);
+    },
+
+    panelShortcut(kind) {
       const s = get();
-      if (s.rightPanel && s.rightTab === tab && !s.preview) return s.toggleRightPanel();
-      localStorage.setItem(RIGHT_PANEL_KEY, "true");
-      set({ rightPanel: true, rightTab: tab, preview: null });
+      if (s.rightPanel && activeTab(s).kind === kind) return s.toggleRightPanel();
+      showKind(kind);
     },
 
-    pickAddress(projectId, url) {
-      set((s) => ({ browserPick: { ...s.browserPick, [projectId]: url } }));
+    setBrowserPage(projectId, tabId, page) {
+      editTabs((p) => update(p, tabId, page), projectId, false);
     },
 
     openPreview(target, path) {
-      localStorage.setItem(RIGHT_PANEL_KEY, "true");
-      set({ rightPanel: true, preview: { target, path } });
+      const key = targetKey(target);
+      const open = tabsOf(get(), get().activeProject).tabs.find(
+        (t) => t.kind === "preview" && t.path === path && targetKey(t.target) === key,
+      );
+      editTabs((p) =>
+        open
+          ? { ...p, active: open.id }
+          : fill(p, { id: crypto.randomUUID(), kind: "preview", target, path }),
+      );
     },
 
-    closePreview() {
-      set({ preview: null });
-    },
-
-    async startPanelShell(target) {
+    async startPanelShell(target, tabId) {
+      const key = `panel:${targetKey(target)}:${tabId}`;
+      panelShells.set(tabId, (panelShells.get(tabId) ?? new Set()).add(key));
       await terminals.start(
-        `panel:${targetKey(target)}`,
+        key,
         reported((c, r, ch) => api.ptyOpenShell(target, c, r, ch)),
       );
     },
 
     showChanges() {
-      localStorage.setItem(RIGHT_PANEL_KEY, "true");
-      set({ rightPanel: true, rightTab: "changes", preview: null });
+      showKind("changes");
     },
 
     setScreen(screen) {

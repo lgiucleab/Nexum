@@ -1,9 +1,8 @@
 /**
- * A file shown in the right panel, read-only and beside the chat (never in
- * its place): a header with back, the path and "Open in {editor}", then the
+ * A file shown in a right panel tab, read-only and beside the chat (never in
+ * its place): a header with the path and "Open in {editor}", then the
  * file's diff when git sees changes in it, else its text with line numbers.
  */
-import { ArrowLeftIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as api from "../../lib/api";
@@ -26,7 +25,6 @@ type Props = { target: GitTarget; path: string };
 /** The preview of one file. */
 export function FilePreview({ target, path }: Props) {
   const { t } = useTranslation();
-  const closePreview = useApp((s) => s.closePreview);
   const key = targetKey(target);
   // Whether git sees changes in the file: then its diff is what's worth showing.
   const changed = useApp((s) => {
@@ -52,15 +50,6 @@ export function FilePreview({ target, path }: Props) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-1.5 border-b border-border px-2 py-1.5">
-        <button
-          type="button"
-          aria-label={t("changes.back")}
-          title={t("changes.back")}
-          onClick={closePreview}
-          className="grid h-6 w-6 flex-none place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <ArrowLeftIcon aria-hidden size={14} />
-        </button>
         <span className="min-w-0 flex-1 truncate font-mono text-[12px]" title={path}>
           {path}
         </span>

@@ -1143,38 +1143,92 @@ test("a background limits reading reloads that account's usage", async () => {
   await vi.waitFor(() => expect(useApp.getState().usage.a1?.status).toBe("probe"));
 });
 
-test("openPreview opens the panel on the file without leaving the work screen", () => {
-  useApp.setState({ rightPanel: false, rightTab: "files", screen: "work" });
+/** The active project's tabs as kinds, and the active tab's kind. */
+const tabKinds = () => (useApp.getState().panelTabs.p1?.tabs ?? []).map((t) => t.kind);
+const activeTab = () => {
+  const p = useApp.getState().panelTabs.p1;
+  return p?.tabs.find((t) => t.id === p.active);
+};
+
+test("a file click opens a preview tab, and reuses it when that file is open", () => {
+  useApp.setState({ activeProject: "p1", rightPanel: false, screen: "work" });
   useApp.getState().openPreview({ sessionId: "s1" }, "src/a.rs");
   const s = useApp.getState();
   expect(s.screen).toBe("work");
   expect(s.rightPanel).toBe(true);
-  expect(s.preview).toEqual({ target: { sessionId: "s1" }, path: "src/a.rs" });
-  // Back: the menu item it came from is still the selected one.
-  s.closePreview();
-  expect(useApp.getState().preview).toBeNull();
-  expect(useApp.getState().rightTab).toBe("files");
-});
-
-test("panelShortcut opens its item, and closes the panel when that item is open", () => {
-  useApp.setState({ rightPanel: false, rightTab: "agent", preview: null });
-  useApp.getState().panelShortcut("changes");
-  expect(useApp.getState()).toMatchObject({ rightPanel: true, rightTab: "changes" });
-  useApp.getState().panelShortcut("files");
-  expect(useApp.getState()).toMatchObject({ rightPanel: true, rightTab: "files" });
-  useApp.getState().panelShortcut("files");
-  expect(useApp.getState().rightPanel).toBe(false);
-  // A preview open over an item: the shortcut goes back to the item, not closed.
-  useApp.setState({
-    rightPanel: true,
-    rightTab: "files",
-    preview: { target: { projectId: "p1" }, path: "a" },
+  expect(activeTab()).toMatchObject({
+    kind: "preview",
+    target: { sessionId: "s1" },
+    path: "src/a.rs",
   });
-  useApp.getState().panelShortcut("files");
-  expect(useApp.getState()).toMatchObject({ rightPanel: true, preview: null });
+  const first = activeTab()!.id;
+  useApp.getState().openPreview({ sessionId: "s1" }, "src/b.rs");
+  expect(tabKinds()).toEqual(["changes", "preview", "preview"]);
+  useApp.getState().openPreview({ sessionId: "s1" }, "src/a.rs");
+  expect(activeTab()!.id).toBe(first);
+  expect(tabKinds()).toHaveLength(3);
 });
 
-test("the panel's shell opens in the target's folder", async () => {
-  await useApp.getState().startPanelShell({ sessionId: "s1" });
-  expect(calls.ptyOpenShell?.[0]?.[0]).toEqual({ sessionId: "s1" });
+test("a shortcut switches to an open tab of its kind, else opens one; a repeat closes the panel", () => {
+  useApp.setState({ activeProject: "p1", rightPanel: false });
+  useApp.getState().panelShortcut("changes");
+  // The project's first tab is Changes already.
+  expect(useApp.getState().rightPanel).toBe(true);
+  expect(tabKinds()).toEqual(["changes"]);
+  useApp.getState().panelShortcut("files");
+  expect(tabKinds()).toEqual(["changes", "files"]);
+  expect(activeTab()!.kind).toBe("files");
+  useApp.getState().panelShortcut("changes");
+  expect(activeTab()!.kind).toBe("changes");
+  expect(tabKinds()).toEqual(["changes", "files"]);
+  useApp.getState().panelShortcut("changes");
+  expect(useApp.getState().rightPanel).toBe(false);
+  // From a menu tab, the shortcut fills it.
+  useApp.getState().addPanelTab();
+  useApp.getState().panelShortcut("terminal");
+  expect(tabKinds()).toEqual(["changes", "files", "terminal"]);
+  expect(useApp.getState().rightPanel).toBe(true);
+});
+
+test("showChanges switches to the Changes tab, opening one if it was closed", () => {
+  useApp.setState({ activeProject: "p1", rightPanel: false });
+  useApp.getState().panelShortcut("files");
+  useApp.getState().showChanges();
+  expect(activeTab()!.kind).toBe("changes");
+  useApp.getState().closePanelTab(activeTab()!.id);
+  useApp.getState().showChanges();
+  expect(tabKinds()).toEqual(["files", "changes"]);
+  expect(useApp.getState().rightPanel).toBe(true);
+});
+
+test("tabs are kept per project, and come back after a reload without missing projects", async () => {
+  localStorage.clear();
+  await useApp.getState().load();
+  useApp.setState({ activeProject: "p1" });
+  useApp.getState().openPanelItem("browser");
+  useApp.setState({ activeProject: "p2" });
+  useApp.getState().openPanelItem("files");
+  expect(tabKinds()).toEqual(["changes", "browser"]);
+  expect(useApp.getState().panelTabs.p2.tabs.map((t) => t.kind)).toEqual(["changes", "files"]);
+  const saved = useApp.getState().panelTabs.p1;
+  // A restart: the store starts over and loads; p2 no longer exists.
+  useApp.setState({ ...initialState, panelTabs: {} });
+  await useApp.getState().load();
+  expect(useApp.getState().panelTabs).toEqual({ p1: saved });
+});
+
+test("each Terminal tab has its own shell, and closing the tab ends it", async () => {
+  useApp.setState({ activeProject: "p1" });
+  useApp.getState().openPanelItem("terminal");
+  const a = activeTab()!.id;
+  useApp.getState().openPanelItem("terminal");
+  const b = activeTab()!.id;
+  await useApp.getState().startPanelShell({ projectId: "p1" }, a);
+  await useApp.getState().startPanelShell({ projectId: "p1" }, b);
+  expect(term.started).toEqual([`panel:p:p1:${a}`, `panel:p:p1:${b}`]);
+  expect(calls.ptyOpenShell?.[0]?.[0]).toEqual({ projectId: "p1" });
+  useApp.getState().closePanelTab(a);
+  await flush();
+  expect(term.killed).toEqual([`panel:p:p1:${a}`]);
+  expect(term.live.has(`panel:p:p1:${b}`)).toBe(true);
 });

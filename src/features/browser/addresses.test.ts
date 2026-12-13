@@ -29,8 +29,8 @@ test("addresses printed by a project's saved commands, shells and panel shells b
     "  \x1b[32m➜\x1b[39m  Local:   \x1b[36mhttp://localhost:\x1b[1m5173\x1b[22m/\x1b[39m\n",
   );
   watcher("terminal:t1", "listening on http://127.0.0.1:3000\n");
-  watcher("panel:s:s1", "storybook at http://[::1]:6006/\n");
-  watcher("panel:p:p2", "http://localhost:4000/\n");
+  watcher("panel:s:s1:t1", "storybook at http://[::1]:6006/\n");
+  watcher("panel:p:p2:t2", "http://localhost:4000/\n");
   // The app's own address (jsdom's origin here) and a CLI view never become chips.
   watcher("command:c1", `${window.location.origin}/\n`);
   watcher("cli:s1", "http://localhost:9999/\n");

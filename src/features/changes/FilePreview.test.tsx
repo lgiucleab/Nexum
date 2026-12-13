@@ -1,4 +1,4 @@
-/** Tests for the right panel's file preview: diff, text with line numbers, error, back. */
+/** Tests for the right panel's file preview: diff, text with line numbers, error. */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import "../../i18n";
@@ -30,8 +30,6 @@ beforeEach(() => {
   useApp.setState({
     ...initialState,
     activeProject: "p1",
-    rightTab: "files",
-    preview: { target, path: "src/a.ts" },
     git: {
       "p:p1": {
         branch: "main",
@@ -82,11 +80,4 @@ test("a file that can't be read says so and still offers the editor on that file
   expect(await screen.findByText(en.changes.noPreview)).toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: "Open in Cursor" }));
   expect(opened).toEqual([[target, "cursor", "src/a.ts"]]);
-});
-
-test("back closes the preview and keeps the item it came from", () => {
-  render(<FilePreview target={target} path="src/a.ts" />);
-  fireEvent.click(screen.getByRole("button", { name: en.changes.back }));
-  expect(useApp.getState().preview).toBeNull();
-  expect(useApp.getState().rightTab).toBe("files");
 });

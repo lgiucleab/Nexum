@@ -22,7 +22,7 @@ function ownerOf(s: State, key: string): { projectId: string; source: string | n
     return p ? { projectId: p[0], source: null } : null;
   }
   if (kind === "panel") {
-    // `panel:p:<project>` or `panel:s:<session>` (see `targetKey`).
+    // `panel:p:<project>:<tab>` or `panel:s:<session>:<tab>` (see `targetKey`).
     if (rest[0] === "p") return { projectId: rest[1], source: null };
     const session = Object.values(s.sessions)
       .flat()

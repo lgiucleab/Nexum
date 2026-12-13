@@ -15,7 +15,7 @@ vi.mock("../../lib/api", async (orig) => ({
 vi.mock("../terminals/registry", () => ({
   terminals: { subscribe: () => () => {}, isRunning: () => false },
 }));
-const { useApp, initialState } = await import("../../stores/app");
+const { useApp, initialState, activeTab } = await import("../../stores/app");
 const { FilesTab } = await import("./FilesTab");
 
 const session = { id: "s1", projectId: "p1", accountId: "a1", title: "t" } as Session;
@@ -54,7 +54,11 @@ test("shows the tree with git letters; folders open on click", async () => {
 test("a file click opens its preview in the panel, the work screen stays", async () => {
   render(<FilesTab />);
   fireEvent.click(await screen.findByRole("button", { name: "README.md" }));
-  expect(useApp.getState().preview).toEqual({ target: { sessionId: "s1" }, path: "README.md" });
+  expect(activeTab(useApp.getState())).toMatchObject({
+    kind: "preview",
+    target: { sessionId: "s1" },
+    path: "README.md",
+  });
   expect(useApp.getState().screen).toBe("work");
 });
 
