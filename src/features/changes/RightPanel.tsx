@@ -259,13 +259,13 @@ function ItemRow({
       <Icon aria-hidden width={size} height={size} className="flex-none" />
       <span>{t(`changes.${kind}`)}</span>
       {kind === "changes" && counts && counts.added + counts.removed > 0 && (
-        <span className="font-mono text-[11.5px]">
+        <span className="font-mono text-[0.9em]">
           <span className="text-green">{PLUS + counts.added}</span>{" "}
           <span className="text-red">{MINUS + counts.removed}</span>
         </span>
       )}
       {shortcut && (
-        <span className="ml-auto pl-4 font-mono text-[11px] text-faint">{shortcut}</span>
+        <span className="ml-auto pl-4 font-mono text-[0.85em] text-faint">{shortcut}</span>
       )}
     </>
   );
@@ -366,14 +366,15 @@ function TabRow() {
             <PlusIcon aria-hidden size={14} />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-[232px] rounded-xl p-1.5">
+        {/* Sized like Claude's: about 260px wide, 32px rows, 14px text, 17px icons. */}
+        <DropdownMenuContent align="start" className="min-w-[260px] rounded-2xl p-2">
           {ITEMS.map((k) => (
             <DropdownMenuItem
               key={k}
               onSelect={() => openItem(k)}
-              className="gap-2.5 rounded-lg px-2.5 py-[7px] text-[13px]"
+              className="h-8 gap-3 rounded-lg px-2.5 text-[14px]"
             >
-              <ItemRow kind={k} counts={counts} size={15} />
+              <ItemRow kind={k} counts={counts} size={17} />
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
