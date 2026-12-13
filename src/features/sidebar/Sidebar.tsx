@@ -91,7 +91,12 @@ function Row(props: { session: Session; shortcut: number | null; sideChats?: num
       sideChats={props.sideChats}
       active={active}
       onSelect={() => void open({ kind: "session", id: props.session.id, view: "chat" })}
-      onDragStart={(e) => dragContent(e, { kind: "session", id: props.session.id, view: "chat" })}
+      // A side chat (listed by a search) opens in its main chat's panel, never in a pane.
+      onDragStart={
+        props.session.parentSessionId
+          ? undefined
+          : (e) => dragContent(e, { kind: "session", id: props.session.id, view: "chat" })
+      }
     />
   );
 }
