@@ -1,11 +1,13 @@
 /**
- * One session card in the sidebar. Line 1: title, account dot, queued-prompt
- * clock, ⌘n number and the state slot (Approval, running dot, Done or age).
+ * One session card in the sidebar. Line 1: title, account dot, side-chat
+ * mark, queued-prompt clock, ⌘n number and the state slot (Approval, running
+ * dot, Done or age).
  * Then the status line (clay when waiting for a permission answer), and a
  * last line with the branch and the agent in faint mono.
  */
 import type { DragEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { MessagesSquareIcon } from "lucide-react";
 import { ClockIcon } from "../../components/icons";
 import { Kbd } from "../../components/Kbd";
 import type { Account, Session } from "../../lib/api";
@@ -31,6 +33,8 @@ type Props = {
   projectBranch?: string | null;
   /** When the session's last turn ended (Unix ms), if known. */
   lastTurnEndedAt?: number | null;
+  /** How many side chats the session has (they get no rows of their own). */
+  sideChats?: number;
   /** The clock, injectable for tests. */
   now?: number;
 };
@@ -47,6 +51,7 @@ export function SessionRow({
   queuedAt,
   projectBranch = null,
   lastTurnEndedAt = null,
+  sideChats = 0,
   now,
 }: Props) {
   const clockNow = useNow();
@@ -78,6 +83,16 @@ export function SessionRow({
           {session.originDevice && (
             <span className="flex-none rounded-full border border-input px-1.5 text-[10.5px] whitespace-nowrap text-faint">
               {t("sidebar.fromOther")}
+            </span>
+          )}
+          {sideChats > 0 && (
+            <span
+              role="img"
+              aria-label={t("sidebar.sideChats", { count: sideChats })}
+              className="flex flex-none items-center gap-0.5 font-mono text-[10.5px] text-faint"
+            >
+              <MessagesSquareIcon aria-hidden size={11} />
+              {sideChats}
             </span>
           )}
           {queuedAt != null && (

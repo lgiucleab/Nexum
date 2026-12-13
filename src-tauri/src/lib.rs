@@ -122,6 +122,8 @@ pub fn run() {
             commands::projects_set_path,
             commands::sessions_continue_here,
             commands::sessions_hand_off,
+            commands::sessions_side_context,
+            commands::sessions_open_as_chat,
             commands::sessions_open_cli,
             commands::sessions_close_cli,
             commands::commands_list,

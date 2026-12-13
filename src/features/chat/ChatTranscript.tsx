@@ -1,10 +1,12 @@
 /**
  * The scrolling list of chat items. It follows new output while the user is
- * at the bottom, and stays put when they have scrolled up to read.
+ * at the bottom, and stays put when they have scrolled up to read. A side
+ * chat's answers can carry "Send to main chat".
  */
 import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ClientKind, PermissionDecision } from "../../lib/api";
+import { cn } from "../../lib/cn";
 import { SentChips } from "./Attachments";
 import { ChangedFiles } from "./ChangedFiles";
 import { Markdown } from "./Markdown";
@@ -27,10 +29,20 @@ type Props = {
   onJumped?: () => void;
   /** Opens the Changes view; without it the changed-files card has no "Open diff". */
   onOpenDiff?: () => void;
+  /** A side chat's "Send to main chat" under each answer; absent = no such button. */
+  onSendText?: (text: string) => void;
+  /** Tighter side padding, for the right panel. */
+  compact?: boolean;
 };
 
 /** One item. */
-function Entry({ item, client, onAnswer, onOpenDiff }: { item: Item } & Omit<Props, "items">) {
+function Entry({
+  item,
+  client,
+  onAnswer,
+  onOpenDiff,
+  onSendText,
+}: { item: Item } & Omit<Props, "items">) {
   const { t } = useTranslation();
   switch (item.kind) {
     case "user":
@@ -50,8 +62,17 @@ function Entry({ item, client, onAnswer, onOpenDiff }: { item: Item } & Omit<Pro
     case "text":
       // The agent's answer is plain text; only the user's messages keep a bubble.
       return (
-        <div className="max-w-[78%]">
+        <div className={onSendText ? undefined : "max-w-[78%]"}>
           <Markdown text={item.text} />
+          {onSendText && (
+            <button
+              type="button"
+              onClick={() => onSendText(item.text)}
+              className="mt-1 rounded-md border border-input px-2 py-0.5 text-[11.5px] text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              {t("sidechat.sendToMain")}
+            </button>
+          )}
         </div>
       );
     case "worked":
@@ -80,7 +101,16 @@ function Entry({ item, client, onAnswer, onOpenDiff }: { item: Item } & Omit<Pro
 }
 
 /** The scrolling chat. */
-export function ChatTranscript({ items, client, onAnswer, jumpTo, onJumped, onOpenDiff }: Props) {
+export function ChatTranscript({
+  items,
+  client,
+  onAnswer,
+  jumpTo,
+  onJumped,
+  onOpenDiff,
+  onSendText,
+  compact,
+}: Props) {
   const box = useRef<HTMLDivElement>(null);
   const following = useRef(true);
 
@@ -113,7 +143,10 @@ export function ChatTranscript({ items, client, onAnswer, jumpTo, onJumped, onOp
         const el = e.currentTarget;
         following.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_PX;
       }}
-      className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-[22px] py-[18px]"
+      className={cn(
+        "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto py-[18px]",
+        compact ? "px-3.5" : "px-[22px]",
+      )}
     >
       {items.map((item) => (
         <div
@@ -122,7 +155,13 @@ export function ChatTranscript({ items, client, onAnswer, jumpTo, onJumped, onOp
           // Capped and centred so a full-screen chat reads like a column, not a wall.
           className="mx-auto flex w-full max-w-[760px] flex-col rounded-xl transition-shadow data-jumped:ring-2 data-jumped:ring-primary/60"
         >
-          <Entry item={item} client={client} onAnswer={onAnswer} onOpenDiff={onOpenDiff} />
+          <Entry
+            item={item}
+            client={client}
+            onAnswer={onAnswer}
+            onOpenDiff={onOpenDiff}
+            onSendText={onSendText}
+          />
         </div>
       ))}
     </div>

@@ -895,6 +895,28 @@ pub async fn sessions_hand_off(
     Ok(Continued { session, text })
 }
 
+/// "Ask about this chat" in a side chat (see `SessionService::side_context`).
+/// Uses `account_id`'s usage once.
+#[tauri::command]
+pub async fn sessions_side_context(
+    state: State<'_, AppState>,
+    session_id: Uuid,
+    account_id: Uuid,
+) -> Result<String, ApiError> {
+    Ok(state
+        .ready()?
+        .sessions
+        .side_context(session_id, account_id)
+        .await?)
+}
+
+/// "Open as chat": a side chat becomes an ordinary chat.
+#[tauri::command]
+pub async fn sessions_open_as_chat(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
+    sessions::clear_parent(&state.ready()?.db, id)?;
+    Ok(())
+}
+
 /// Picks this device's folder for a synced project that has none yet. The
 /// picker runs here so the frontend never sends a path. False = cancelled.
 #[tauri::command]

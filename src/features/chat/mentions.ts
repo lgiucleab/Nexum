@@ -60,13 +60,21 @@ export function mentionValue(path: string): string {
 /** Window event the Files tab sends to add a file to one composer. */
 export const MENTION_EVENT = "nexum:mention";
 
-/** What a mention event carries; the composer that takes it sets `received`. */
-export type MentionDetail = { id: string; path: string; received?: boolean };
+/** What a mention event carries: a file (`@path`) or plain text; the composer that takes it sets `received`. */
+export type MentionDetail = { id: string; path?: string; text?: string; received?: boolean };
 
 /** Asks the composer of `id` (a session id, or a draft's project id) to add
  * `@path`; false when no such composer is on screen. */
 export function mention(id: string, path: string): boolean {
   const detail: MentionDetail = { id, path };
+  window.dispatchEvent(new CustomEvent(MENTION_EVENT, { detail }));
+  return !!detail.received;
+}
+
+/** Adds `text` to the composer of `id` on its own paragraph and focuses it
+ * (empty text only focuses it); never sends. False when no such composer is on screen. */
+export function fillComposer(id: string, text: string): boolean {
+  const detail: MentionDetail = { id, text };
   window.dispatchEvent(new CustomEvent(MENTION_EVENT, { detail }));
   return !!detail.received;
 }

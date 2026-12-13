@@ -2,7 +2,8 @@
  * The right panel beside the pane grid, resizable by its left edge: a row of
  * tabs (each a menu item, a browser page or a file preview, kept per
  * project) with + (a small card of the items: Changes, Browser, Files,
- * Terminal, Agent, with each item's info and shortcut), the active tab below
+ * Terminal, Agent, then Side chat below a divider, with each item's info and
+ * shortcut), the active tab below
  * it (the same items when the last tab was closed), the item shortcuts, and
  * the button that shows or hides the panel.
  */
@@ -13,6 +14,7 @@ import {
   FolderIcon,
   GlobeIcon,
   LayoutListIcon,
+  MessagesSquareIcon,
   PanelRightIcon,
   PlusIcon,
   XIcon,
@@ -32,6 +34,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Tip } from "../../components/ui/tooltip";
@@ -48,6 +51,7 @@ import { ChangesTab } from "./ChangesTab";
 import { FilePreview } from "./FilePreview";
 import { FilesTab } from "./FilesTab";
 import { PanelTerminal } from "./PanelTerminal";
+import { SideChatTab, sideChatShortcut } from "./SideChatTab";
 
 type Tab = ItemKind;
 
@@ -60,6 +64,7 @@ const KEYS: Partial<Record<Tab, { key: string; shift: boolean }>> = {
   browser: { key: "b", shift: true },
   files: { key: "f", shift: true },
   terminal: { key: "j", shift: false },
+  sidechat: { key: ";", shift: false },
 };
 
 /** A shortcut as written on this OS: ⇧⌘D on macOS, Ctrl+Shift+D elsewhere. */
@@ -85,11 +90,12 @@ const ICONS: Record<PanelTab["kind"], LucideIcon | typeof TerminalIcon> = {
   files: FolderIcon,
   terminal: TerminalIcon,
   agent: BotIcon,
+  sidechat: MessagesSquareIcon,
   preview: FileIcon,
   menu: LayoutListIcon,
 };
 
-/** The menu items, top to bottom. */
+/** The menu items, top to bottom; Side chat follows them below a divider. */
 const ITEMS: Tab[] = ["changes", "browser", "files", "terminal", "agent"];
 
 /** How far an arrow key moves the panel's edge. */
@@ -205,12 +211,16 @@ export function RightPanel() {
           <TabRow />
           {tab.kind === "menu" ? (
             <nav className="flex flex-col gap-px border-b border-border p-1.5">
-              {ITEMS.map((k) => (
+              {[...ITEMS, "sidechat" as const].map((k) => (
                 <button
                   key={k}
                   type="button"
                   onClick={() => openItem(k)}
-                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                  className={cn(
+                    "flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                    // The divider above Side chat, as in the + card.
+                    k === "sidechat" && "mt-1 border-t border-border pt-2",
+                  )}
                 >
                   <ItemRow kind={k} counts={counts} size={14} />
                 </button>
@@ -232,6 +242,8 @@ export function RightPanel() {
             <BrowserTab tab={tab} />
           ) : tab.kind === "terminal" ? (
             <PanelTerminal key={tab.id} tabId={tab.id} />
+          ) : tab.kind === "sidechat" ? (
+            <SideChatTab />
           ) : (
             <FilesTab />
           )}
@@ -377,6 +389,13 @@ function TabRow() {
               <ItemRow kind={k} counts={counts} size={17} />
             </DropdownMenuItem>
           ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onSelect={() => openItem("sidechat")}
+            className="h-8 gap-3 rounded-lg px-2.5 text-[14px]"
+          >
+            <ItemRow kind="sidechat" counts={counts} size={17} />
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -384,22 +403,27 @@ function TabRow() {
 }
 
 /**
- * The item shortcuts (⇧⌘D, ⇧⌘B, ⇧⌘F, ⌘J; Ctrl on Windows and Linux): open the
- * panel on a tab of that item (an open one, else a new one), or close it when
- * that item's tab is already shown.
+ * The item shortcuts (⇧⌘D, ⇧⌘B, ⇧⌘F, ⌘J, ⌘;; Ctrl on Windows and Linux): open
+ * the panel on a tab of that item (an open one, else a new one), or close it
+ * when that item's tab is already shown (⌘; moves focus instead).
  */
 function usePanelShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!modHeld(e) || e.altKey) return;
+      // A punctuation key takes Shift on some layouts (";" on Spanish ones), so Shift is
+      // only checked for letters.
       const tab = (Object.keys(KEYS) as Tab[]).find(
-        (k) => KEYS[k]!.key === e.key.toLowerCase() && KEYS[k]!.shift === e.shiftKey,
+        (k) =>
+          KEYS[k]!.key === e.key.toLowerCase() &&
+          (KEYS[k]!.shift === e.shiftKey || !/[a-z]/.test(KEYS[k]!.key)),
       );
       if (!tab || useApp.getState().activeProject === null) return;
       // Ctrl+J is a terminal's own key outside macOS; ⌘J never reaches a shell.
       if (!isMac && (e.target as Element | null)?.closest?.(".xterm")) return;
       e.preventDefault();
-      useApp.getState().panelShortcut(tab);
+      if (tab === "sidechat") sideChatShortcut();
+      else useApp.getState().panelShortcut(tab);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

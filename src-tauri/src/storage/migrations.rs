@@ -188,6 +188,10 @@ pub const MIGRATIONS: &[&str] = &[
         UNIQUE (team_id, from_role)
     );
     "#,
+    // 9: side chats. Synced. NULL = an ordinary chat; else the main chat it sits beside.
+    r#"
+    ALTER TABLE sessions ADD COLUMN parent_session_id TEXT;
+    "#,
 ];
 
 /// The schema version a fully migrated database has.

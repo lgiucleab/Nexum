@@ -92,6 +92,7 @@ impl Env {
                 effort: None,
                 permission_mode: None,
                 use_worktree: false,
+                parent_session_id: None,
             },
         )
         .unwrap()
@@ -619,6 +620,7 @@ impl Env {
             effort: None,
             permission_mode: None,
             use_worktree: true,
+            parent_session_id: None,
         }
     }
 
@@ -1479,5 +1481,150 @@ async fn team_from_chat_with_unreadable_brief_still_returns_the_team() {
     assert_eq!(
         listed.iter().map(|t| t.id).collect::<Vec<_>>(),
         vec![team.id]
+    );
+}
+
+#[tokio::test]
+async fn a_side_chat_starts_in_plan_mode_in_the_main_chats_folder() {
+    let e = env(&[]);
+    let main = e
+        .svc
+        .create(e.worktree_request(false), e._dir.path())
+        .await
+        .unwrap();
+    let picked = accounts::create(&e.db, ClientKind::Claude, "Home", "#000", None).unwrap();
+    let side = e
+        .svc
+        .create(
+            NewSession {
+                project_id: main.project_id,
+                account_id: picked.id,
+                client: ClientKind::Claude,
+                title: "Where is X?".into(),
+                model: None,
+                worktree_path: None,
+                branch: None,
+                effort: None,
+                permission_mode: None,
+                // Asked for, but a side chat never gets a worktree of its own.
+                use_worktree: true,
+                parent_session_id: Some(main.id),
+            },
+            e._dir.path(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(side.parent_session_id, Some(main.id));
+    assert_eq!(side.account_id, picked.id);
+    assert_eq!(side.permission_mode.as_deref(), Some("plan"));
+    assert_eq!(
+        e.svc.work_dir(&side).unwrap(),
+        e.svc.work_dir(&main).unwrap()
+    );
+    assert_eq!(side.branch, main.branch);
+    assert_eq!(e.worktree_entries(), 1);
+}
+
+#[tokio::test]
+async fn a_side_chat_keeps_a_mode_picked_before_its_first_message() {
+    let e = env(&[]);
+    let main = e.session();
+    let side = e
+        .svc
+        .create(
+            NewSession {
+                project_id: main.project_id,
+                account_id: main.account_id,
+                client: ClientKind::Claude,
+                title: "q".into(),
+                model: None,
+                worktree_path: None,
+                branch: None,
+                effort: None,
+                permission_mode: Some("acceptEdits".into()),
+                use_worktree: false,
+                parent_session_id: Some(main.id),
+            },
+            e._dir.path(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(side.permission_mode.as_deref(), Some("acceptEdits"));
+}
+
+#[tokio::test]
+async fn side_context_summarizes_the_main_chat_and_makes_no_session() {
+    let e = env(&["commit_message.txt"]);
+    let main = e.session();
+    messages::append(
+        &e.db,
+        main.id,
+        "user",
+        &AgentEvent::UserMessage {
+            text: "Fix the rail".into(),
+            attachments: vec![],
+            from: None,
+        },
+    )
+    .unwrap();
+    let text = e.svc.side_context(main.id, main.account_id).await.unwrap();
+    assert!(
+        text.starts_with("Context from the main chat:\n\nFix PATH lookup"),
+        "{text}"
+    );
+    let stdin = std::fs::read_to_string(&e.stdin).unwrap();
+    assert!(stdin.contains("User: Fix the rail"), "{stdin}");
+    assert_eq!(sessions::list(&e.db, main.project_id).unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_side_chat_of_a_team_agent_gets_no_handover() {
+    use nexum_lib::teams::{self, Role, service};
+    let e = env(&["multi_turn.jsonl"]);
+    let req = e.worktree_request(false);
+    let team = service::create(
+        &e.svc,
+        &e.db,
+        e._dir.path(),
+        |_| collector().0,
+        team_request(&req),
+    )
+    .await
+    .unwrap();
+    let planner = team.agent(Role::Planner).unwrap();
+    let side = e
+        .svc
+        .create(
+            NewSession {
+                use_worktree: false,
+                parent_session_id: Some(planner),
+                ..req.clone()
+            },
+            e._dir.path(),
+        )
+        .await
+        .unwrap();
+    messages::append(
+        &e.db,
+        side.id,
+        "assistant",
+        &AgentEvent::TextDelta {
+            text: "An answer".into(),
+        },
+    )
+    .unwrap();
+    sessions::set_status(&e.db, side.id, sessions::SessionStatus::Idle).unwrap();
+    let (sink, _) = collector();
+    let sinks = move |_id: uuid::Uuid| sink.clone();
+    assert!(
+        !service::on_turn_end(&e.svc, &e.db, &sinks, side.id, false)
+            .await
+            .unwrap()
+    );
+    assert!(teams::of_session(&e.db, side.id).unwrap().is_none());
+    assert!(
+        teams::list(&e.db, req.project_id).unwrap()[0]
+            .handovers
+            .is_empty()
     );
 }

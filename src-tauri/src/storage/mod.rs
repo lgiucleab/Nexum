@@ -290,6 +290,36 @@ mod tests {
     }
 
     #[test]
+    fn existing_sessions_have_no_parent_after_migrating() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("n.db");
+        {
+            // A database from before side chats: migrated to 8, with one session.
+            let mut c = Connection::open(&p).unwrap();
+            c.execute_batch(&format!("PRAGMA key = \"x'{}'\";", hex::encode(KEY)))
+                .unwrap();
+            let tx = c.transaction().unwrap();
+            for sql in &migrations::MIGRATIONS[..8] {
+                tx.execute_batch(sql).unwrap();
+            }
+            tx.execute_batch(
+                "INSERT INTO projects (id, name, path, created_at) VALUES ('p','p','/p',0);
+                 INSERT INTO accounts (id, client, name, color, created_at) VALUES ('a','claude','a','#fff',0);
+                 INSERT INTO sessions (id, project_id, account_id, client, title, mode, status, created_at)
+                     VALUES ('s','p','a','claude','t','chat','idle',0);
+                 PRAGMA user_version = 8;",
+            )
+            .unwrap();
+            tx.commit().unwrap();
+        }
+        let db = Db::open(&p, &KEY).unwrap();
+        let parent: Option<String> = db
+            .with(|c| c.query_row("SELECT parent_session_id FROM sessions", [], |r| r.get(0)))
+            .unwrap();
+        assert_eq!(parent, None);
+    }
+
+    #[test]
     fn messages_seq_is_unique_per_session() {
         let d = tempfile::tempdir().unwrap();
         let db = Db::open(&d.path().join("n.db"), &KEY).unwrap();

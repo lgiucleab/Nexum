@@ -267,3 +267,16 @@ test("the slide opens to the stored width and closes to nothing", () => {
   act(() => useApp.setState({ rightPanel: false }));
   expect(aside).toHaveStyle({ width: "0px" });
 });
+
+test("the + card and the menu list Side chat last, below a divider, with Ctrl+;", async () => {
+  render(<RightPanel />);
+  expect(row(en.changes.sidechat)).toHaveTextContent("Ctrl+;");
+  await userEvent.click(screen.getByRole("button", { name: en.changes.newTab }));
+  const menu = screen.getByRole("menu");
+  const children = Array.from(menu.children);
+  const side = screen.getByRole("menuitem", { name: new RegExp(`^${en.changes.sidechat}`) });
+  expect(side).toHaveTextContent("Ctrl+;");
+  // The last item, right after the divider.
+  expect(children[children.length - 1]).toBe(side);
+  expect(children[children.length - 2]).toHaveAttribute("role", "separator");
+});

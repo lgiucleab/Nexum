@@ -44,6 +44,8 @@ const NAMES = [
   "sessionsDeleteWorktree",
   "sessionsContinueHere",
   "sessionsHandOff",
+  "sessionsSideContext",
+  "sessionsOpenAsChat",
   "queueList",
   "queueAdd",
   "queueRemove",
@@ -133,6 +135,8 @@ const {
   chatAccounts,
   claudeAccounts,
   compareOpen,
+  sideKey,
+  shownSideChat,
 } = await import("./app");
 
 const account: Account = {
@@ -1234,4 +1238,131 @@ test("each Terminal tab has its own shell, and closing the tab ends it", async (
   await flush();
   expect(term.killed).toEqual([`panel:p:p1:${a}`]);
   expect(term.live.has(`panel:p:p1:${b}`)).toBe(true);
+});
+
+/** The side chat the Side chat tab shows now, by id (null: a blank one). */
+const shownSide = () => {
+  const st = useApp.getState();
+  return shownSideChat(st, sideKey(st)!)?.id ?? null;
+};
+/** A session pane. */
+const chatPane = (id: string) => ({ kind: "session" as const, id, view: "chat" as const });
+
+test("a first side message makes a Plan-mode session linked to the focused chat, on the picked account", async () => {
+  impl.accountsList = () => [account, { ...account, id: "a2", name: "Home" }];
+  await useApp.getState().load();
+  await useApp.getState().open(chatPane("s1"));
+  expect(shownSide()).toBeNull();
+  impl.sessionsCreate = () => session("side", { parentSessionId: "s1", accountId: "a2" });
+  const ok = await useApp
+    .getState()
+    .sendSide("s1", { accountId: "a2", model: null, effort: null, permissionMode: "plan" }, "Why?");
+  expect(ok).toBe(true);
+  expect(calls.sessionsCreate[0][0]).toMatchObject({
+    projectId: "p1",
+    accountId: "a2",
+    permissionMode: "plan",
+    parentSessionId: "s1",
+    useWorktree: false,
+  });
+  expect(calls.sessionsSend[0].slice(0, 2)).toEqual(["side", "Why?"]);
+  expect(shownSide()).toBe("side");
+  // The main chat's pane still shows the main chat.
+  expect(focusedContent(useApp.getState())).toEqual(chatPane("s1"));
+});
+
+test("the side chat follows the focused chat; New side chat starts a blank one", async () => {
+  impl.sessionsList = () => [
+    session("s1"),
+    session("s2"),
+    session("old", { parentSessionId: "s1" }),
+    session("x1", { parentSessionId: "s1" }),
+    session("x2", { parentSessionId: "s2" }),
+  ];
+  await useApp.getState().load();
+  useApp.setState({
+    activeProject: "p1",
+    layouts: { p1: { kind: "two", panes: [chatPane("s1"), chatPane("s2")], focus: 0 } },
+  });
+  // The newest side chat of the focused chat.
+  expect(shownSide()).toBe("x1");
+  useApp.getState().focusPane(1);
+  expect(shownSide()).toBe("x2");
+  useApp.getState().newSideChat("s2");
+  expect(shownSide()).toBeNull();
+  useApp.getState().focusPane(0);
+  expect(shownSide()).toBe("x1");
+  // A draft pane has the project as its key.
+  useApp.setState({
+    layouts: { p1: { kind: "single", panes: [{ kind: "draft", projectId: "p1" }], focus: 0 } },
+  });
+  expect(sideKey(useApp.getState())).toBe("p:p1");
+});
+
+test("opening a side chat (from search) shows it in its main chat's panel", async () => {
+  impl.sessionsList = () => [
+    session("s1"),
+    session("s2"),
+    session("x1", { parentSessionId: "s1" }),
+  ];
+  await useApp.getState().load();
+  useApp.setState({ rightPanel: false });
+  await useApp.getState().openAt("x1", 3);
+  const st = useApp.getState();
+  expect(focusedContent(st)).toEqual(chatPane("s1"));
+  expect(st.rightPanel).toBe(true);
+  expect(activeTab()!.kind).toBe("sidechat");
+  expect(shownSide()).toBe("x1");
+});
+
+test("Open as chat clears the link and puts the side chat in a free pane", async () => {
+  impl.sessionsList = () => [
+    session("s1"),
+    session("s2"),
+    session("x1", { parentSessionId: "s1" }),
+  ];
+  await useApp.getState().load();
+  useApp.setState({
+    activeProject: "p1",
+    layouts: { p1: { kind: "two", panes: [chatPane("s1"), null], focus: 0 } },
+  });
+  impl.sessionsList = () => [session("s1"), session("s2"), session("x1")];
+  await useApp.getState().openAsChat("x1");
+  expect(calls.sessionsOpenAsChat[0]).toEqual(["x1"]);
+  expect(useApp.getState().layouts.p1.panes).toEqual([chatPane("s1"), chatPane("x1")]);
+  useApp.getState().focusPane(0);
+  expect(shownSide()).toBeNull();
+});
+
+test("Open as chat with no free pane adds a pane, keeping the main chat on screen", async () => {
+  impl.sessionsList = () => [session("s1"), session("x1", { parentSessionId: "s1" })];
+  await useApp.getState().load();
+  useApp.setState({
+    activeProject: "p1",
+    layouts: { p1: { kind: "single", panes: [chatPane("s1")], focus: 0 } },
+  });
+  impl.sessionsList = () => [session("s1"), session("x1")];
+  await useApp.getState().openAsChat("x1");
+  const l = useApp.getState().layouts.p1;
+  expect(l.kind).toBe("two");
+  expect(l.panes).toEqual([chatPane("s1"), chatPane("x1")]);
+});
+
+test("Ask about this chat returns the summary and sends nothing", async () => {
+  await useApp.getState().load();
+  impl.sessionsSideContext = () => "Context from the main chat:\n\nIt fixes the rail.";
+  const text = await useApp.getState().sideContext("s1", "a1");
+  expect(text).toBe("Context from the main chat:\n\nIt fixes the rail.");
+  expect(calls.sessionsSideContext[0]).toEqual(["s1", "a1"]);
+  expect(calls.sessionsSend).toBeUndefined();
+});
+
+test("the Side chat shortcut opens or switches to its tab, and never closes the panel", () => {
+  useApp.setState({ activeProject: "p1", rightPanel: false });
+  useApp.getState().panelShortcut("sidechat");
+  expect(useApp.getState().rightPanel).toBe(true);
+  expect(activeTab()!.kind).toBe("sidechat");
+  useApp.getState().panelShortcut("sidechat");
+  expect(useApp.getState().rightPanel).toBe(true);
+  expect(tabKinds()).toEqual(["changes", "sidechat"]);
 });

@@ -56,6 +56,7 @@ fn joined() -> Joined {
             effort: None,
             permission_mode: None,
             use_worktree: false,
+            parent_session_id: None,
         },
     )
     .unwrap();

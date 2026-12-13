@@ -256,7 +256,9 @@
       "m": "{{n}}m",
       "h": "{{n}}h",
       "d": "{{n}}d"
-    }
+    },
+    "sideChats_one": "{{count}} side chat",
+    "sideChats_other": "{{count}} side chats"
   },
   "shell": {
     "startupFailed": "Nexum could not start",
@@ -470,7 +472,8 @@
     "openFile": "Open in default app",
     "filesNotRepo": "This folder isn't a git repository, so its files can't be listed here.",
     "noComposer": "Open this session's chat to add files to a message.",
-    "resizePanel": "Resize panel"
+    "resizePanel": "Resize panel",
+    "sidechat": "Side chat"
   },
   "browser": {
     "address": "Address",
@@ -1029,5 +1032,18 @@
       "github": "GitHub",
       "google": "Google"
     }
+  },
+  "sidechat": {
+    "sendToMain": "Send to main chat",
+    "openAsChat": "Open as chat",
+    "new": "New side chat",
+    "ask": "Ask about this chat",
+    "asking": "Summarizing…",
+    "beside": "Beside “{{title}}”",
+    "inFolder": "In the project's folder",
+    "editsNote": "This side chat can edit files: it and the main chat would both edit one folder.",
+    "empty": "Ask a quick question. The main chat keeps going.",
+    "noChat": "A side chat sits beside a chat. Focus a chat, or start one in this project's folder.",
+    "startInFolder": "Start in the project's folder"
   }
 }
