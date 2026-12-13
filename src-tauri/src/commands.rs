@@ -79,6 +79,7 @@ impl From<files::FileError> for ApiError {
         let code = match e {
             files::FileError::Outside => "command.bad_path",
             files::FileError::Private => "file.private",
+            files::FileError::TooLarge | files::FileError::NotText => "file.no_preview",
             files::FileError::Io(_) => "file.failed",
         };
         Self::new(code, e)
@@ -1393,6 +1394,18 @@ pub async fn search_project(
             })
             .collect(),
     ))
+}
+
+/// One of a session's or project's files as text, for the right panel's preview.
+#[tauri::command]
+pub fn files_read(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    path: String,
+) -> Result<String, ApiError> {
+    let (dir, extra) = project_folder(state.ready()?, session_id, project_id)?;
+    Ok(files::read_text(&dir, &path, &home_dir(), &extra)?)
 }
 
 /// Opens one of a session's or project's files in the OS default app.

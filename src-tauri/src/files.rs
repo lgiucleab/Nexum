@@ -12,6 +12,10 @@ pub enum FileError {
     Outside,
     #[error("this file belongs to a CLI's own settings")]
     Private,
+    #[error("file too large to preview")]
+    TooLarge,
+    #[error("not a text file")]
+    NotText,
     #[error(transparent)]
     Io(#[from] io::Error),
 }
@@ -134,10 +138,77 @@ pub fn resolve(
     Ok(path)
 }
 
+/// The largest file the right panel previews (1 MiB).
+pub const MAX_PREVIEW: u64 = 1024 * 1024;
+
+/// A project file's text for the read-only preview: resolved like `resolve`
+/// (inside `dir`, links followed, private files refused), at most
+/// `MAX_PREVIEW` bytes and valid UTF-8.
+pub fn read_text(
+    dir: &Path,
+    rel: &str,
+    home: &Path,
+    extra: &[PathBuf],
+) -> Result<String, FileError> {
+    let path = resolve(dir, rel, home, extra)?;
+    let meta = std::fs::metadata(&path)?;
+    if !meta.is_file() {
+        return Err(FileError::NotText);
+    }
+    if meta.len() > MAX_PREVIEW {
+        return Err(FileError::TooLarge);
+    }
+    String::from_utf8(std::fs::read(&path)?).map_err(|_| FileError::NotText)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::fs;
+
+    /// `read_text` on `rel` in `d`, with no private folders but the CLIs' own.
+    fn read(d: &Path, rel: &str) -> Result<String, FileError> {
+        let none: [PathBuf; 0] = [];
+        read_text(d, rel, Path::new("/nonexistent-home"), &none)
+    }
+
+    #[test]
+    fn read_text_reads_a_project_file() {
+        let (_t, d) = setup();
+        assert_eq!(read(&d, "src/a.ts").unwrap(), "let a = 1;\n");
+    }
+
+    #[test]
+    fn read_text_refuses_dot_dot_and_absolute_paths() {
+        let (_t, d) = setup();
+        assert!(matches!(
+            read(&d, "../outside.txt"),
+            Err(FileError::Outside)
+        ));
+        let abs = d.join("src/a.ts").to_string_lossy().into_owned();
+        assert!(matches!(read(&d, &abs), Err(FileError::Outside)));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn read_text_refuses_a_link_out_of_the_folder() {
+        let (t, d) = setup();
+        std::os::unix::fs::symlink(t.path().join("outside.txt"), d.join("link.txt")).unwrap();
+        assert!(matches!(read(&d, "link.txt"), Err(FileError::Outside)));
+    }
+
+    #[test]
+    fn read_text_refuses_big_and_binary_files() {
+        let (_t, d) = setup();
+        fs::write(d.join("big.txt"), vec![b'a'; MAX_PREVIEW as usize + 1]).unwrap();
+        assert!(matches!(read(&d, "big.txt"), Err(FileError::TooLarge)));
+        fs::write(d.join("bin.dat"), [0xff, 0xfe, 0x00, 0x01]).unwrap();
+        assert!(matches!(read(&d, "bin.dat"), Err(FileError::NotText)));
+        assert!(
+            matches!(read(&d, "src"), Err(FileError::NotText)),
+            "a folder is no text"
+        );
+    }
 
     /// A temp folder with a `project` folder holding `src/a.ts`, and a file beside it.
     fn setup() -> (tempfile::TempDir, PathBuf) {

@@ -86,7 +86,8 @@
     },
     "file": {
       "private": "Nexum no abre archivos de la carpeta de ajustes de una CLI.",
-      "failed": "No se pudo leer ni guardar el archivo."
+      "failed": "No se pudo leer ni guardar el archivo.",
+      "no_preview": "No se puede previsualizar este archivo."
     },
     "update": {
       "failed": "No se pudo buscar o instalar la actualización."

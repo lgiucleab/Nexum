@@ -86,7 +86,8 @@
     },
     "file": {
       "private": "Nexum doesn't open files from a CLI's own settings folder.",
-      "failed": "The file couldn't be read or saved."
+      "failed": "The file couldn't be read or saved.",
+      "no_preview": "Can't preview this file."
     },
     "update": {
       "failed": "Couldn't check for or install the update."
