@@ -103,6 +103,8 @@ export type Session = {
   originDevice: string | null;
   /** The session this one was handed off to, if any. */
   handedTo: string | null;
+  /** A side chat's main chat; null or absent = an ordinary chat. */
+  parentSessionId?: string | null;
   /** When the newest stored message was written (Unix ms); null = none yet. */
   lastActivityAt: number | null;
 };
@@ -118,6 +120,8 @@ export type NewSession = {
   permissionMode: string | null;
   /** Work in a new git worktree on its own `nexum/` branch. */
   useWorktree?: boolean;
+  /** Makes a side chat of this main chat (its folder, Plan mode by default). */
+  parentSessionId?: string | null;
 };
 
 /** The user's answer to a permission request. */
@@ -468,6 +472,11 @@ export const sessionsContinueHere = (sessionId: string, accountId: string) =>
 /** Hands a session to another account (any CLI): a new session with a summary to send. */
 export const sessionsHandOff = (sessionId: string, accountId: string) =>
   call<{ session: Session; text: string }>("sessions_hand_off", { sessionId, accountId });
+/** "Ask about this chat": a summary of main chat `sessionId` made by `accountId`'s CLI. */
+export const sessionsSideContext = (sessionId: string, accountId: string) =>
+  call<string>("sessions_side_context", { sessionId, accountId });
+/** "Open as chat": a side chat becomes an ordinary chat. */
+export const sessionsOpenAsChat = (id: string) => call<void>("sessions_open_as_chat", { id });
 
 /**
  * Opens the user's shell in a terminal, in the target's folder (a session's

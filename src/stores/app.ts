@@ -127,6 +127,11 @@ export type State = {
   cliOptions: Record<string, { models: string[]; modes: string[] }>;
   /** Session whose "Continue here" or "Hand off" summary is being made. */
   continuing: string | null;
+  /**
+   * The side chat shown beside each main chat (keyed by `sideKey`): its id,
+   * or null for a blank one ("New side chat"). Missing = the newest one.
+   */
+  sideChats: Record<string, string | null>;
   /** The two chats a compare sends to, while its bar is open. In memory only. */
   compare: { projectId: string; ids: [string, string] } | null;
   /** Queued prompts on every device, soonest first. */
@@ -177,6 +182,8 @@ export type Actions = {
   openAt(sessionId: string, seq: number): Promise<void>;
   /** Forgets the jump once the chat has scrolled. */
   clearJump(): void;
+  /** Loads a session's stored history once (a side chat shown in the panel, not in a pane). */
+  loadHistory(id: string): Promise<void>;
   focusPane(index: number): void;
   setLayoutKind(kind: LayoutKind): void;
   /** Puts `content` in pane `index` of the active project (moving it if shown elsewhere). */
@@ -244,9 +251,24 @@ export type Actions = {
   closePanelTab(id: string): void;
   /**
    * A menu item's shortcut: switches to an open tab of that kind, else opens
-   * one; closes the panel when that kind's tab is already shown.
+   * one; closes the panel when that kind's tab is already shown (except Side
+   * chat, whose second press moves focus instead; see `SideChatTab`).
    */
   panelShortcut(kind: ItemKind): void;
+  /** Sends from the side composer of main chat `key` (`sideKey`), creating the
+   * side chat with `options` on the first message. False when it failed. */
+  sendSide(
+    key: string,
+    options: Omit<Draft, "useWorktree"> & { accountId: string },
+    text: string,
+    attachments?: api.AttachmentSource[],
+  ): Promise<boolean>;
+  /** "New side chat": main chat `key` shows a blank side chat (the old one stays in history). */
+  newSideChat(key: string): void;
+  /** "Ask about this chat": a summary of main chat `sessionId` by `accountId`'s CLI; sends nothing. */
+  sideContext(sessionId: string, accountId: string): Promise<string | undefined>;
+  /** "Open as chat": the side chat becomes an ordinary chat, shown in a free pane (else the focused one). */
+  openAsChat(sessionId: string): Promise<void>;
   /** What a browser tab's page reported (its address, its title) or the user picked. */
   setBrowserPage(
     projectId: string,
@@ -343,6 +365,7 @@ export const initialState: State = {
   cliCommands: {},
   cliOptions: {},
   continuing: null,
+  sideChats: {},
   compare: null,
   queue: [],
   queueRetry: {},
@@ -403,6 +426,25 @@ export function panelTarget(state: State): GitTarget | null {
   if (c?.kind === "session" && findSession(state, c.id)) return { sessionId: c.id };
   if (c?.kind === "draft") return { projectId: c.projectId };
   return state.activeProject ? { projectId: state.activeProject } : null;
+}
+
+/**
+ * Whose side chat the Side chat tab shows: the focused chat's id, else (a
+ * draft, a terminal, an empty pane) `p:<project>`; null without a project.
+ */
+export function sideKey(state: State): string | null {
+  const c = focusedContent(state);
+  if (c?.kind === "session" && findSession(state, c.id)) return c.id;
+  return state.activeProject ? `p:${state.activeProject}` : null;
+}
+
+/** The side chat shown for `key`: the one picked, else the main chat's newest; null = blank. */
+export function shownSideChat(state: State, key: string): Session | null {
+  const picked = state.sideChats[key];
+  if (picked !== undefined) return (picked && findSession(state, picked)) || null;
+  const main = findSession(state, key);
+  const list = main ? (state.sessions[main.projectId] ?? []) : [];
+  return list.filter((x) => x.parentSessionId === key).pop() ?? null;
 }
 
 /** Whether a session has a live CLI: chatting (running or idle) or in the CLI view. */
@@ -989,7 +1031,18 @@ export const useApp = create<State & Actions>()((set, get) => {
       set({ jump: null });
     },
 
+    loadHistory,
+
     async open(requested) {
+      // A side chat shows in its main chat's panel, never in a pane of its own.
+      const side = requested?.kind === "session" ? findSession(get(), requested.id) : undefined;
+      const main = side?.parentSessionId && findSession(get(), side.parentSessionId);
+      if (side && main) {
+        set((s) => ({ sideChats: { ...s.sideChats, [main.id]: side.id } }));
+        await get().open({ kind: "session", id: main.id, view: "chat" });
+        showKind("sidechat");
+        return loadHistory(side.id);
+      }
       const content = liveView(requested);
       const projectId = projectOf(get(), content);
       if (!projectId) return;
@@ -1452,8 +1505,65 @@ export const useApp = create<State & Actions>()((set, get) => {
 
     panelShortcut(kind) {
       const s = get();
-      if (s.rightPanel && activeTab(s).kind === kind) return s.toggleRightPanel();
+      if (kind !== "sidechat" && s.rightPanel && activeTab(s).kind === kind)
+        return s.toggleRightPanel();
       showKind(kind);
+    },
+
+    async sendSide(key, options, text, attachments = []) {
+      const shown = shownSideChat(get(), key);
+      if (shown) return get().send({ sessionId: shown.id }, text, attachments);
+      const account = get().accounts.find((a) => a.id === options.accountId);
+      // A draft or a terminal has no main chat: the side chat starts in the project's folder.
+      const main = findSession(get(), key);
+      const projectId = main?.projectId ?? key.slice(2);
+      if (!account) return false;
+      const session = await attempt(() =>
+        api.sessionsCreate({
+          projectId,
+          accountId: account.id,
+          client: account.client,
+          title: (text.split("\n").find((l) => l.trim()) ?? "").trim().slice(0, 60),
+          model: options.model,
+          effort: options.effort,
+          permissionMode: options.permissionMode,
+          useWorktree: false,
+          parentSessionId: main?.id ?? null,
+        }),
+      );
+      if (!session) return false;
+      set((s) => ({
+        sessions: { ...s.sessions, [projectId]: [...(s.sessions[projectId] ?? []), session] },
+        events: { ...s.events, [session.id]: [] },
+        sideChats: { ...s.sideChats, [key]: session.id },
+      }));
+      return get().send({ sessionId: session.id }, text, attachments);
+    },
+
+    newSideChat(key) {
+      set((s) => ({ sideChats: { ...s.sideChats, [key]: null } }));
+    },
+
+    sideContext(sessionId, accountId) {
+      return attempt(() => api.sessionsSideContext(sessionId, accountId));
+    },
+
+    async openAsChat(sessionId) {
+      const side = findSession(get(), sessionId);
+      if (!side || !(await attempt(() => api.sessionsOpenAsChat(sessionId).then(() => true))))
+        return;
+      // Its main chat shows the newest remaining side chat, or a blank one.
+      const parent = side.parentSessionId;
+      set((s) => {
+        const sideChats = { ...s.sideChats };
+        if (parent) delete sideChats[parent];
+        return { sideChats };
+      });
+      await refreshSessions(side.projectId);
+      const free = activeLayout(get()).panes.indexOf(null);
+      const content: PaneContent = { kind: "session", id: sessionId, view: "chat" };
+      if (free >= 0 && get().activeProject === side.projectId) get().placeInPane(free, content);
+      else await get().open(content);
     },
 
     setBrowserPage(projectId, tabId, page) {

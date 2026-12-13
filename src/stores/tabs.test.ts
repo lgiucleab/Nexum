@@ -57,3 +57,9 @@ test("stored tabs are read back; broken entries are dropped", () => {
   expect(parseTabs("not json")).toEqual({});
   expect(parseTabs(null)).toEqual({});
 });
+
+test("a Side chat tab is saved and read back like the others", () => {
+  const p: ProjectTabs = { tabs: [{ id: "s", kind: "sidechat" }], active: "s" };
+  expect(parseTabs(JSON.stringify({ p1: p }))).toEqual({ p1: p });
+  expect(fill(DEFAULT_TABS, { id: "x", kind: "sidechat" }).active).toBe("x");
+});

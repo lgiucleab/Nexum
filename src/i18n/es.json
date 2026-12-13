@@ -256,7 +256,9 @@
       "m": "{{n}} min",
       "h": "{{n}} h",
       "d": "{{n}} d"
-    }
+    },
+    "sideChats_one": "{{count}} chat lateral",
+    "sideChats_other": "{{count}} chats laterales"
   },
   "shell": {
     "startupFailed": "Nexum no se pudo iniciar",
@@ -470,7 +472,8 @@
     "openFile": "Abrir en la app predeterminada",
     "filesNotRepo": "Esta carpeta no es un repositorio git, así que sus archivos no se pueden listar aquí.",
     "noComposer": "Abre el chat de esta sesión para añadir archivos a un mensaje.",
-    "resizePanel": "Cambiar el ancho del panel"
+    "resizePanel": "Cambiar el ancho del panel",
+    "sidechat": "Chat lateral"
   },
   "browser": {
     "address": "Dirección",
@@ -1029,5 +1032,18 @@
       "github": "GitHub",
       "google": "Google"
     }
+  },
+  "sidechat": {
+    "sendToMain": "Enviar al chat principal",
+    "openAsChat": "Abrir como chat",
+    "new": "Nuevo chat lateral",
+    "ask": "Preguntar sobre este chat",
+    "asking": "Resumiendo…",
+    "beside": "Junto a «{{title}}»",
+    "inFolder": "En la carpeta del proyecto",
+    "editsNote": "Este chat lateral puede editar archivos: él y el chat principal editarían la misma carpeta.",
+    "empty": "Haz una pregunta rápida. El chat principal sigue a lo suyo.",
+    "noChat": "Un chat lateral acompaña a un chat. Enfoca un chat o empieza uno en la carpeta del proyecto.",
+    "startInFolder": "Empezar en la carpeta del proyecto"
   }
 }

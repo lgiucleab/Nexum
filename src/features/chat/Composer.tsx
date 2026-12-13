@@ -125,15 +125,18 @@ export function Composer(p: ComposerProps) {
   const [selected, setSelected] = useState(0);
   // The effort stop under the pointer while dragging; null shows the stored one.
   const [liveEffort, setLiveEffort] = useState<string | null>(null);
-  // A file picked in the Files tab for this composer goes at the end of the text.
+  // A file picked in the Files tab for this composer goes at the end of the text;
+  // text from elsewhere (a side chat) goes on its own paragraph.
   useEffect(() => {
     if (!p.id) return;
     const onMention = (e: Event) => {
       const detail = (e as CustomEvent<MentionDetail>).detail;
       if (detail.id !== p.id) return;
       detail.received = true;
-      const path = detail.path;
-      setText((t) => `${t}${t && !/\s$/.test(t) ? " " : ""}${mentionValue(path)} `);
+      const { path, text: added } = detail;
+      if (path !== undefined)
+        setText((t) => `${t}${t && !/\s$/.test(t) ? " " : ""}${mentionValue(path)} `);
+      else if (added) setText((t) => (t.trim() ? `${t.trimEnd()}\n\n${added}` : added));
       box.current?.focus();
     };
     window.addEventListener(MENTION_EVENT, onMention);

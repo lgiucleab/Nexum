@@ -63,6 +63,43 @@ export function Empty({
   );
 }
 
+/** Asks before an option change that would stop the running reply. */
+export function ConfirmStop({
+  open,
+  onCancel,
+  onOk,
+}: {
+  open: boolean;
+  onCancel: () => void;
+  onOk: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
+      <DialogContent>
+        <DialogTitle>{t("chat.confirmStop.title")}</DialogTitle>
+        <DialogDescription>{t("chat.confirmStop.body")}</DialogDescription>
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-[7px] border border-input bg-muted px-3 py-1 text-[12px]"
+          >
+            {t("chat.confirmStop.cancel")}
+          </button>
+          <button
+            type="button"
+            onClick={onOk}
+            className="rounded-[7px] bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground"
+          >
+            {t("chat.confirmStop.ok")}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Whether the draft for `projectId` will get a worktree. */
 function worktreeOn(state: ReturnType<typeof useApp.getState>, projectId: string): boolean {
   return (
@@ -401,31 +438,14 @@ export function ChatView({ content, compact }: Props) {
           onClose={() => setComparing(false)}
         />
       )}
-      <Dialog open={pending !== null} onOpenChange={(o) => !o && setPending(null)}>
-        <DialogContent>
-          <DialogTitle>{t("chat.confirmStop.title")}</DialogTitle>
-          <DialogDescription>{t("chat.confirmStop.body")}</DialogDescription>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setPending(null)}
-              className="rounded-[7px] border border-input bg-muted px-3 py-1 text-[12px]"
-            >
-              {t("chat.confirmStop.cancel")}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (pending) void setOptions(session?.id ?? null, pending);
-                setPending(null);
-              }}
-              className="rounded-[7px] bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground"
-            >
-              {t("chat.confirmStop.ok")}
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ConfirmStop
+        open={pending !== null}
+        onCancel={() => setPending(null)}
+        onOk={() => {
+          if (pending) void setOptions(session?.id ?? null, pending);
+          setPending(null);
+        }}
+      />
     </div>
   );
 }

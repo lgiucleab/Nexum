@@ -178,3 +178,22 @@ test("on a wide window the messages sit in a centred column", () => {
   const entry = container.querySelector("[data-key]");
   expect(entry).toHaveClass("mx-auto", "w-full", "max-w-[760px]");
 });
+
+test("a side chat's answer has Send to main chat, which hands over its text", async () => {
+  const onSendText = vi.fn();
+  render(
+    <ChatTranscript
+      items={items("An answer")}
+      client="claude"
+      onAnswer={() => {}}
+      onSendText={onSendText}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: en.sidechat.sendToMain }));
+  expect(onSendText).toHaveBeenCalledWith("An answer");
+});
+
+test("an ordinary chat's answers have no Send to main chat", () => {
+  render(<ChatTranscript items={items("An answer")} client="claude" onAnswer={() => {}} />);
+  expect(screen.queryByRole("button", { name: /main chat/ })).not.toBeInTheDocument();
+});

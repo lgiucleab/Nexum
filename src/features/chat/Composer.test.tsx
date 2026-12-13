@@ -220,6 +220,29 @@ test("a file sent from the Files tab is added as @path, only to its own composer
   expect(box.value).toBe('look at @"src/my file.ts" ');
 });
 
+test("text put in a composer from elsewhere is added to its box, focused, and never sent", async () => {
+  const { fillComposer } = await import("./mentions");
+  const onSend = vi.fn(async () => true);
+  render(<Composer {...props({ id: "s1", onSend })} />);
+  const box = screen.getByRole("textbox") as HTMLTextAreaElement;
+  await userEvent.type(box, "Hi");
+  box.blur();
+  expect(fillComposer("s2", "no")).toBe(false);
+  let received = false;
+  act(() => {
+    received = fillComposer("s1", "An answer.");
+  });
+  expect(received).toBe(true);
+  expect(box.value).toBe("Hi\n\nAn answer.");
+  expect(box).toHaveFocus();
+  // Empty text only moves the focus.
+  box.blur();
+  act(() => void fillComposer("s1", ""));
+  expect(box.value).toBe("Hi\n\nAn answer.");
+  expect(box).toHaveFocus();
+  expect(onSend).not.toHaveBeenCalled();
+});
+
 test("an OpenCode account offers its own models and modes, and only Standard effort", async () => {
   const opencode: Account = { ...account, client: "open_code" };
   const p = props({
