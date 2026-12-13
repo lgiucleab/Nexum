@@ -62,6 +62,13 @@ import {
   type ProjectLayout,
 } from "./layout";
 
+/** The layout one pane bigger, for "Open as chat" when every pane is taken. */
+const NEXT_KIND: Partial<Record<LayoutKind, LayoutKind>> = {
+  single: "two",
+  two: "three",
+  three: "grid",
+};
+
 /** Where a message goes: an existing session, or a project's draft (creates the session). */
 export type SendTarget = { sessionId: string } | { draftProjectId: string };
 
@@ -1560,9 +1567,15 @@ export const useApp = create<State & Actions>()((set, get) => {
         return { sideChats };
       });
       await refreshSessions(side.projectId);
-      const free = activeLayout(get()).panes.indexOf(null);
       const content: PaneContent = { kind: "session", id: sessionId, view: "chat" };
-      if (free >= 0 && get().activeProject === side.projectId) get().placeInPane(free, content);
+      if (get().activeProject !== side.projectId) return get().open(content);
+      // No free pane: grow the layout by one (the focused pane holds the main chat,
+      // which must stay on screen); a full grid falls back to the focused pane.
+      const l = activeLayout(get());
+      const bigger = NEXT_KIND[l.kind];
+      if (!l.panes.includes(null) && bigger) get().setLayoutKind(bigger);
+      const free = activeLayout(get()).panes.indexOf(null);
+      if (free >= 0) get().placeInPane(free, content);
       else await get().open(content);
     },
 

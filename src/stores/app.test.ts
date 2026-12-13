@@ -1334,6 +1334,20 @@ test("Open as chat clears the link and puts the side chat in a free pane", async
   expect(shownSide()).toBeNull();
 });
 
+test("Open as chat with no free pane adds a pane, keeping the main chat on screen", async () => {
+  impl.sessionsList = () => [session("s1"), session("x1", { parentSessionId: "s1" })];
+  await useApp.getState().load();
+  useApp.setState({
+    activeProject: "p1",
+    layouts: { p1: { kind: "single", panes: [chatPane("s1")], focus: 0 } },
+  });
+  impl.sessionsList = () => [session("s1"), session("x1")];
+  await useApp.getState().openAsChat("x1");
+  const l = useApp.getState().layouts.p1;
+  expect(l.kind).toBe("two");
+  expect(l.panes).toEqual([chatPane("s1"), chatPane("x1")]);
+});
+
 test("Ask about this chat returns the summary and sends nothing", async () => {
   await useApp.getState().load();
   impl.sessionsSideContext = () => "Context from the main chat:\n\nIt fixes the rail.";
