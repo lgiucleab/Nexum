@@ -35,6 +35,28 @@ pub fn navigable(url: &Url, app: Option<&Url>) -> bool {
     }
 }
 
+/// The Safari version the Browser's user agent names.
+// shortcut: a fixed version, update it when Safari's next major release ships
+// (sites that sniff versions start serving old-browser pages to stale ones).
+const SAFARI: &str = "18.5";
+
+/// The user agent of the platform's usual browser for `os` and `arch`
+/// (`std::env::consts` values), or None to keep the webview's own. Without
+/// Safari's tokens, the bare WKWebView user agent gets sites' no-JS fallback
+/// pages (Google's basic HTML page, for one).
+fn user_agent(os: &str, arch: &str) -> Option<String> {
+    let platform = match os {
+        // WebKit reports this frozen version on every macOS, Intel or Apple silicon.
+        "macos" => "Macintosh; Intel Mac OS X 10_15_7".to_string(),
+        "linux" => format!("X11; Linux {arch}"),
+        // WebView2 already sends Edge's user agent, with `Edg/`.
+        _ => return None,
+    };
+    Some(format!(
+        "Mozilla/5.0 ({platform}) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/{SAFARI} Safari/605.1.15"
+    ))
+}
+
 /// The event that tells the main webview the page's current address.
 const URL_EVENT: &str = "browser://url";
 
@@ -115,7 +137,11 @@ pub async fn browser_open(
         .ok_or_else(|| failed("no main window"))?;
     let own = app_url(&app);
     let (nav, popup, load) = (own.clone(), own, app.clone());
-    let builder = WebviewBuilder::new(LABEL, WebviewUrl::External(url))
+    let mut builder = WebviewBuilder::new(LABEL, WebviewUrl::External(url));
+    if let Some(ua) = user_agent(std::env::consts::OS, std::env::consts::ARCH) {
+        builder = builder.user_agent(&ua);
+    }
+    let builder = builder
         // Every navigation, the first included, is checked again.
         .on_navigation(move |u| navigable(u, nav.as_ref()))
         // A link that opens a new window loads here instead.
@@ -238,6 +264,24 @@ mod tests {
         // A blob takes the origin it was made on: never Nexum's.
         assert!(!nav("blob:tauri://localhost/0b6e"));
         assert!(!nav("blob:http://tauri.localhost/0b6e"));
+    }
+
+    #[test]
+    fn the_browser_introduces_itself_as_the_platforms_usual_browser() {
+        let mac = user_agent("macos", "aarch64").unwrap();
+        // WebKit freezes the macOS version in its user agent; Safari's tokens are what sites look for.
+        assert!(mac.starts_with("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"));
+        assert!(mac.ends_with(&format!(" Version/{SAFARI} Safari/605.1.15")));
+        let linux = user_agent("linux", "x86_64").unwrap();
+        assert!(linux.starts_with("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15"));
+        assert!(linux.ends_with(" Safari/605.1.15"));
+        assert!(
+            user_agent("linux", "aarch64")
+                .unwrap()
+                .contains("Linux aarch64")
+        );
+        // WebView2 already sends Edge's (with `Edg/`).
+        assert_eq!(user_agent("windows", "x86_64"), None);
     }
 
     #[test]
