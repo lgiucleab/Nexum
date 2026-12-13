@@ -33,6 +33,9 @@ const entries = new Map<string, Entry>();
 /** Called with (key, running, code); `code` only when the program exited by itself. */
 type Listener = (key: string, running: boolean, code?: number | null) => void;
 const listeners = new Set<Listener>();
+/** Called with (key, text): a terminal's output, whole lines only (for the Browser's addresses). */
+type Watcher = (key: string, text: string) => void;
+const watchers = new Set<Watcher>();
 /** Panes that asked to show a key before it started; `start` attaches to them. */
 const waiting = new Map<string, HTMLElement>();
 let parking: HTMLDivElement | null = null;
@@ -99,9 +102,18 @@ export const terminals = {
     }
 
     const channel = new Channel<PtyMessage>();
+    // Streaming decode keeps a UTF-8 character split across chunks whole; `partial` is the unfinished line.
+    const decoder = new TextDecoder();
+    let partial = "";
     channel.onmessage = (m) => {
       if (m.kind === "data") {
-        term.write(base64ToBytes(m.data));
+        const bytes = base64ToBytes(m.data);
+        term.write(bytes);
+        const text = partial + decoder.decode(bytes, { stream: true });
+        const cut = text.lastIndexOf("\n") + 1;
+        // A program that never ends a line (a progress bar) must not grow this forever.
+        partial = text.slice(cut).slice(-2000);
+        if (cut > 0) for (const fn of watchers) fn(key, text.slice(0, cut));
         return;
       }
       term.write(`\r\n${i18n.t("terminal.exited", { code: m.code ?? "?" })}\r\n`);
@@ -163,6 +175,12 @@ export const terminals = {
 
   isRunning(key: string): boolean {
     return entries.get(key)?.running ?? false;
+  },
+
+  /** Called with (key, text) for each run of whole output lines. Returns the unsubscribe. */
+  watch(fn: Watcher): () => void {
+    watchers.add(fn);
+    return () => watchers.delete(fn);
   },
 
   /** Called with (key, running) whenever a PTY starts or exits. Returns the unsubscribe. */

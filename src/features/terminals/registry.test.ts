@@ -129,3 +129,20 @@ test("a pane keeps showing a key that is killed and started again", async () => 
   await terminals.start("terminal:a", o.open);
   expect(el.querySelectorAll("canvas")).toHaveLength(1);
 });
+
+test("watchers get the output as whole lines, even when a chunk splits a line or a character", async () => {
+  const o = opener();
+  const seen: [string, string][] = [];
+  const off = terminals.watch((k, text) => seen.push([k, text]));
+  await terminals.start("terminal:a", o.open);
+  const b64 = (bytes: number[]) => btoa(String.fromCharCode(...bytes));
+  const enc = (s: string) => [...new TextEncoder().encode(s)];
+  // "➜" is three UTF-8 bytes; the first chunk ends after one of them.
+  const all = enc("➜ http://localhost:5173/\nnext");
+  o.channel!.onmessage({ kind: "data", data: b64(all.slice(0, 1)) });
+  o.channel!.onmessage({ kind: "data", data: b64(all.slice(1, 14)) });
+  expect(seen).toEqual([]);
+  o.channel!.onmessage({ kind: "data", data: b64(all.slice(14)) });
+  off();
+  expect(seen).toEqual([["terminal:a", "➜ http://localhost:5173/\n"]]);
+});
