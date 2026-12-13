@@ -32,7 +32,6 @@ import { ChatHeader } from "./ChatHeader";
 import { Composer, type Options } from "./Composer";
 import { ChatTranscript } from "./ChatTranscript";
 import { ContinueHere } from "./ContinueHere";
-import { GitCard } from "./GitCard";
 import { CompareButton, CompareDialog } from "../compare/CompareDialog";
 import { HandedOffNote } from "./HandOff";
 import { switchTargets } from "./switchTargets";
@@ -249,7 +248,6 @@ export function ChatView({ content, compact }: Props) {
       ) : isDraft ? (
         <Empty text={t("chat.emptyDraft")} />
       ) : (
-        // The Git card gets its own column beside the transcript so it never covers a message.
         <div className="flex min-h-0 flex-1">
           <ChatTranscript
             items={items}
@@ -260,7 +258,6 @@ export function ChatView({ content, compact }: Props) {
             // The right panel the diff opens in is not drawn at phone width.
             onOpenDiff={phone ? undefined : () => useApp.getState().showChanges()}
           />
-          {!remote && <GitCard sessionId={content.id} compact={compact} />}
         </div>
       )}
       {draftProject && <WorktreeNotice projectId={draftProject} />}

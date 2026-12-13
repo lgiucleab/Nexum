@@ -12,7 +12,7 @@ import { PanelIcon, TerminalIcon } from "../../components/icons";
 import { cn } from "../../lib/cn";
 import { isMac, modHeld, modLabel } from "../../lib/platform";
 import { panelTarget, targetKey, useApp, type State } from "../../stores/app";
-import { useTargetCounts } from "../chat/GitCard";
+import { useTargetCounts } from "./counts";
 import { AgentTab } from "./AgentTab";
 import { ChangesTab } from "./ChangesTab";
 import { FilePreview } from "./FilePreview";

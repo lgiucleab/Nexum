@@ -2,7 +2,7 @@
  * The card at the bottom of the Changes tab: for a session in its own
  * worktree, where it works and a way to delete it; for a session sharing the
  * project folder with another active one, a warning. Nothing otherwise.
- * `useLanding` holds the landing rules it shares with the chat's Git card.
+ * `useLanding` holds its landing rules.
  */
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,7 +14,7 @@ import { DeleteWorktreeDialog } from "./DeleteWorktreeDialog";
 /**
  * What landing a worktree session's branch (Open PR, Merge) waits on: the
  * session running, uncommitted work, or another landing action in flight.
- * Shared with the chat's Git card so both use the same PR call and rules.
+ * The PR call and the rules for when a worktree can land.
  */
 export function useLanding(sessionId: string) {
   const busy = useApp((s) => {

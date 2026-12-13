@@ -874,13 +874,6 @@
     "tools": "Herramientas usadas",
     "noTools": "Aún no se han usado herramientas."
   },
-  "git": {
-    "actions": "Acciones de Git",
-    "changesVs": "Cambios frente a {{base}}",
-    "uncommitted": "Cambios sin confirmar",
-    "noChanges": "Sin cambios",
-    "openPr": "Abrir pull request"
-  },
   "updates": {
     "ready": "Nexum {{version}} está listo",
     "restart": "Reiniciar para actualizar",

@@ -169,3 +169,24 @@ test("Cmd+Enter in another pane's composer sends there and answers nothing", () 
   expect(answer).not.toHaveBeenCalled();
   expect(send).toHaveBeenCalledWith({ sessionId: "s2" }, "hello", expect.anything());
 });
+
+test("a chat in a git repository shows no Git card (the right panel's Changes has it)", () => {
+  useApp.setState({
+    git: {
+      "p:p1": {
+        branch: "dev",
+        upstream: null,
+        ahead: 0,
+        behind: 0,
+        hasCommits: true,
+        files: [],
+        merging: null,
+      },
+    },
+    counts: { p1: { added: 3, removed: 1, untracked: 0 } },
+  });
+  render(view);
+  expect(screen.queryByText("dev")).toBeNull();
+  expect(screen.queryByText("Uncommitted changes")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Git actions" })).toBeNull();
+});
