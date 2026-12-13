@@ -27,6 +27,7 @@ import { ChatHeader } from "./ChatHeader";
 import { Composer, type Options } from "./Composer";
 import { ChatTranscript } from "./ChatTranscript";
 import { ContinueHere } from "./ContinueHere";
+import { GitCard } from "./GitCard";
 import { CompareButton, CompareDialog } from "../compare/CompareDialog";
 import { HandedOffNote } from "./HandOff";
 import { switchTargets } from "./switchTargets";
@@ -190,14 +191,18 @@ export function ChatView({ content, compact }: Props) {
       ) : isDraft ? (
         <Empty text={t("chat.emptyDraft")} />
       ) : (
-        <ChatTranscript
-          items={items}
-          jumpTo={jump?.sessionId === content.id ? jump.index : undefined}
-          onJumped={clearJump}
-          client={session?.client ?? "claude"}
-          onAnswer={(id, d) => session && void answer(session.id, id, d)}
-          onOpenDiff={() => useApp.getState().showChanges()}
-        />
+        // The Git card gets its own column beside the transcript so it never covers a message.
+        <div className="flex min-h-0 flex-1">
+          <ChatTranscript
+            items={items}
+            jumpTo={jump?.sessionId === content.id ? jump.index : undefined}
+            onJumped={clearJump}
+            client={session?.client ?? "claude"}
+            onAnswer={(id, d) => session && void answer(session.id, id, d)}
+            onOpenDiff={() => useApp.getState().showChanges()}
+          />
+          {!remote && <GitCard sessionId={content.id} compact={compact} />}
+        </div>
       )}
       {draftProject && <WorktreeNotice projectId={draftProject} />}
       {!cli && team && handOver && (

@@ -866,6 +866,13 @@
     "more": "More actions for {{name}}",
     "name": "Name"
   },
+  "git": {
+    "actions": "Git actions",
+    "changesVs": "Changes vs {{base}}",
+    "uncommitted": "Uncommitted changes",
+    "noChanges": "No changes",
+    "openPr": "Open pull request"
+  },
   "updates": {
     "ready": "Nexum {{version}} is ready",
     "restart": "Restart to update",
