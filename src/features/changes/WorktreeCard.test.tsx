@@ -1,5 +1,5 @@
 /** Tests for the worktree card and its delete confirmation. */
-import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Session } from "../../lib/api";
 
@@ -76,7 +76,7 @@ const clean = {
   merging: null,
 };
 
-test("a committed worktree offers Open PR and Merge into the project's branch", async () => {
+test("a committed worktree offers Open PR and Merge into the project's branch", () => {
   const openPr = vi.fn(async () => {});
   const mergeWorktree = vi.fn(async () => {});
   useApp.setState({
@@ -87,12 +87,13 @@ test("a committed worktree offers Open PR and Merge into the project's branch", 
   });
   render(<WorktreeCard sessionId="s1" />);
   fireEvent.click(screen.getByRole("button", { name: "Open PR" }));
-  // One landing action at a time: Merge waits for Open PR to finish.
-  const merge = screen.getByRole("button", { name: "Merge into main" });
-  await waitFor(() => expect(merge).toBeEnabled());
-  fireEvent.click(merge);
+  fireEvent.click(screen.getByRole("button", { name: "Merge into main" }));
   expect(openPr).toHaveBeenCalledWith("s1");
   expect(mergeWorktree).toHaveBeenCalledWith("s1");
+  // One landing action at a time, wherever it was started: both wait while the store runs one.
+  act(() => useApp.setState({ landing: { s1: "pr" } }));
+  expect(screen.getByRole("button", { name: "Opening…" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Merge into main" })).toBeDisabled();
 });
 
 test("uncommitted work disables both; an opened PR shows its link", () => {

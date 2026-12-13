@@ -14,7 +14,7 @@ import { DeleteWorktreeDialog } from "./DeleteWorktreeDialog";
 /**
  * What landing a worktree session's branch (Open PR, Merge) waits on: the
  * session running, uncommitted work, or another landing action in flight.
- * The PR call and the rules for when a worktree can land.
+ * The store runs one landing action per session at a time (`landing`).
  */
 export function useLanding(sessionId: string) {
   const busy = useApp((s) => {
@@ -26,20 +26,16 @@ export function useLanding(sessionId: string) {
     const st = s.git[`s:${sessionId}`];
     return !st || st === "loading" || st.files.length > 0;
   });
-  const [pending, setPending] = useState<"pr" | "merge" | null>(null);
-  /** Runs one landing action at a time. */
-  const land = (which: "pr" | "merge", action: () => Promise<void>) => {
-    setPending(which);
-    void action().finally(() => setPending(null));
-  };
-  return { busy, dirty, pending, land };
+  // In the store, so a remounted card or another pane sees the action in flight too.
+  const pending = useApp((s) => s.landing[sessionId] ?? null);
+  return { busy, dirty, pending };
 }
 
 /** The card for one session. */
 export function WorktreeCard({ sessionId }: { sessionId: string }) {
   const { t } = useTranslation();
   const session = useApp((s) => findSession(s, sessionId));
-  const { busy, dirty, pending, land } = useLanding(sessionId);
+  const { busy, dirty, pending } = useLanding(sessionId);
   const shared = useApp((s) => (session ? anotherActive(s, session.projectId, sessionId) : false));
   const [asking, setAsking] = useState(false);
   const projectId = session?.projectId;
@@ -103,7 +99,7 @@ export function WorktreeCard({ sessionId }: { sessionId: string }) {
               type="button"
               disabled={off}
               title={dirty ? t("changes.commitFirst") : undefined}
-              onClick={() => land("pr", () => openPr(session.id))}
+              onClick={() => void openPr(session.id)}
               className="rounded-[7px] bg-primary px-2.5 py-1 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
             >
               {pending === "pr" ? t("changes.opening") : t("changes.openPr")}
@@ -115,7 +111,7 @@ export function WorktreeCard({ sessionId }: { sessionId: string }) {
             title={
               dirty ? t("changes.commitFirst") : projectBusy ? t("changes.projectBusy") : undefined
             }
-            onClick={() => land("merge", () => mergeWorktree(session.id))}
+            onClick={() => void mergeWorktree(session.id)}
             className={small}
           >
             {base ? t("changes.mergeInto", { branch: base }) : t("changes.mergeIntoProject")}

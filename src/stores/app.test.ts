@@ -772,6 +772,21 @@ test("opening a PR keeps its link for the session", async () => {
   expect(useApp.getState().prUrls.s1).toBe("https://github.com/o/r/pull/7");
 });
 
+test("a second landing action while one runs for the session does nothing", async () => {
+  await useApp.getState().load();
+  let finish: (url: string) => void = () => {};
+  impl.gitOpenPr = () => new Promise<string>((resolve) => (finish = resolve));
+  const first = useApp.getState().openPr("s1");
+  expect(useApp.getState().landing.s1).toBe("pr");
+  await useApp.getState().openPr("s1");
+  await useApp.getState().mergeWorktree("s1");
+  finish("https://github.com/o/r/pull/7");
+  await first;
+  expect(calls.gitOpenPr).toEqual([["s1"]]);
+  expect(calls.gitMergeWorktree).toBeUndefined();
+  expect(useApp.getState().landing.s1).toBeUndefined();
+});
+
 test("Review on a folder mid-merge starts on the first conflicted file", async () => {
   await useApp.getState().load();
   impl.gitStatus = () =>
