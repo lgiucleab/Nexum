@@ -52,6 +52,7 @@ pub fn run() {
         .manage(market::service::MarketState::default())
         .manage(attachments::Picked::default())
         .manage(relay::client::PhoneControl::default())
+        .manage(browser::LoadTag::default())
         .setup(|app| {
             use tauri::Manager;
             let data_dir = app.path().app_data_dir()?;

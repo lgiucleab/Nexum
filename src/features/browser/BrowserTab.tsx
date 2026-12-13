@@ -23,6 +23,7 @@ import {
   browserOpen,
   openLink,
   type ApiError,
+  type BrowserReport,
   type SavedCommand,
 } from "../../lib/api";
 import { cn } from "../../lib/cn";
@@ -69,12 +70,18 @@ function rectOf(el: HTMLElement) {
  * hidden while the panel is closed or sliding, while something covers it, and
  * once the tab goes away.
  */
-function useWebview(area: React.RefObject<HTMLDivElement | null>, src: string | null) {
+function useWebview(
+  area: React.RefObject<HTMLDivElement | null>,
+  src: string | null,
+  projectId: string,
+) {
   const open = useApp((s) => s.rightPanel);
   const [settled, setSettled] = useState(false);
   const [hidden, setHidden] = useState(false);
   /** The address the webview has (loaded by us, or reported by the page). */
   const loaded = useRef<string | null>(null);
+  /** The project the webview's current load was started for (its reports are tagged with it). */
+  const loadedFor = useRef<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -102,9 +109,10 @@ function useWebview(area: React.RefObject<HTMLDivElement | null>, src: string | 
   useEffect(() => {
     const el = area.current;
     if (!visible || !el || !src) return void reported(browserHide());
-    if (src !== loaded.current) {
+    if (src !== loaded.current || projectId !== loadedFor.current) {
       loaded.current = src;
-      reported(browserOpen(src, rectOf(el)));
+      loadedFor.current = projectId;
+      reported(browserOpen(src, rectOf(el), projectId));
     }
     reported(browserBounds(rectOf(el)));
     const place = () => reported(browserBounds(rectOf(el)));
@@ -115,7 +123,7 @@ function useWebview(area: React.RefObject<HTMLDivElement | null>, src: string | 
       observer.disconnect();
       window.removeEventListener("resize", place);
     };
-  }, [visible, src, area]);
+  }, [visible, src, area, projectId]);
 
   // Gone with the tab (another item, a file preview, Settings): the webview must not linger on top.
   useEffect(() => () => reported(browserHide()), []);
@@ -136,13 +144,15 @@ export function BrowserTab() {
   const pick = useApp((s) => s.pickAddress);
   const [refused, setRefused] = useState(false);
   const area = useRef<HTMLDivElement>(null);
-  const loaded = useWebview(area, src);
+  const loaded = useWebview(area, src, projectId);
 
   // The page reports each address it lands on (links, redirects): that is the project's address now.
   useEffect(() => {
-    const off = listen<string>("browser://url", (e) => {
-      loaded.current = e.payload;
-      pick(projectId, e.payload);
+    const off = listen<BrowserReport>("browser://url", (e) => {
+      // A load started for another project (still reporting after a switch) is not this one's.
+      if (e.payload.project !== projectId) return;
+      loaded.current = e.payload.url;
+      pick(projectId, e.payload.url);
     });
     return () => void off.then((f) => f());
   }, [pick, loaded, projectId]);

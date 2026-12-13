@@ -7,7 +7,7 @@ import en from "../../i18n/en.json";
 /** Browser API calls the tab made, in order: [name, first argument]. */
 const calls: [string, unknown][] = [];
 /** The page-address listener the tab registered. */
-let reported: (e: { payload: string }) => void = () => {};
+let reported: (e: { payload: { url: string; project: string } }) => void = () => {};
 vi.mock("../terminals/registry", () => ({
   terminals: { subscribe: () => () => {}, isRunning: () => false },
 }));
@@ -20,7 +20,8 @@ vi.mock("@tauri-apps/api/event", () => ({
 vi.mock("../../lib/api", async (real) => ({
   ...(await real<object>()),
   openLink: async (url: string) => void calls.push(["openLink", url]),
-  browserOpen: async (url: string) => void calls.push(["open", url]),
+  browserOpen: async (url: string, _rect: unknown, project: string) =>
+    void calls.push(["open", `${project} ${url}`]),
   browserBounds: async () => void calls.push(["bounds", null]),
   browserHide: async () => void calls.push(["hide", null]),
   browserGo: async (action: string) => void calls.push(["go", action]),
@@ -46,7 +47,9 @@ beforeEach(() => {
   useApp.setState({ ...initialState, activeProject: "p1", rightPanel: true, runCommand });
 });
 
-const opened = () => calls.filter(([n]) => n === "open").map(([, u]) => u);
+/** The addresses loaded, each tagged in the call with the project it was for (here always p1). */
+const opened = () =>
+  calls.filter(([n]) => n === "open").map(([, u]) => (u as string).replace(/^p1 /, ""));
 const last = () => calls[calls.length - 1]?.[0];
 const address = () => screen.getByRole("textbox", { name: en.browser.address });
 /** Types `text` in the address field and presses Enter. */
@@ -96,11 +99,24 @@ test("the field shows the page's real address, without loading it again", async 
   useApp.setState({ browserPick: { p1: "http://localhost:5173/" } });
   render(<BrowserTab />);
   await waitFor(() => expect(opened()).toHaveLength(1));
-  act(() => reported({ payload: "http://localhost:5173/pricing" }));
+  act(() => reported({ payload: { url: "http://localhost:5173/pricing", project: "p1" } }));
   expect(address()).toHaveValue("http://localhost:5173/pricing");
   expect(useApp.getState().browserPick.p1).toBe("http://localhost:5173/pricing");
   await new Promise((r) => setTimeout(r, 50));
   expect(opened()).toHaveLength(1);
+});
+
+test("a page report that was loaded for another project is dropped", async () => {
+  useApp.setState({ browserPick: { p1: "http://localhost:5173/", p2: "http://localhost:4000/" } });
+  render(<BrowserTab />);
+  await waitFor(() => expect(opened()).toHaveLength(1));
+  // The focused project changes while p1's page is still reporting.
+  act(() => useApp.setState({ activeProject: "p2" }));
+  act(() => reported({ payload: { url: "http://localhost:5173/late", project: "p1" } }));
+  expect(useApp.getState().browserPick.p2).toBe("http://localhost:4000/");
+  await waitFor(() => expect(calls).toContainEqual(["open", "p2 http://localhost:4000/"]));
+  act(() => reported({ payload: { url: "http://localhost:4000/next", project: "p2" } }));
+  expect(useApp.getState().browserPick.p2).toBe("http://localhost:4000/next");
 });
 
 test("the webview hides while a dialog is open and when the tab goes away", async () => {

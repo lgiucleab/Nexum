@@ -4,7 +4,8 @@
 //! and Nexum injects nothing but back, forward and reload.
 
 use crate::commands::ApiError;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use std::sync::Mutex;
 use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl};
 
@@ -37,6 +38,35 @@ pub fn navigable(url: &Url, app: Option<&Url>) -> bool {
 /// The event that tells the main webview the page's current address.
 const URL_EVENT: &str = "browser://url";
 
+/// The project the Browser's current load was started for. A report is
+/// tagged with it when it is sent, so one still in flight after the focused
+/// project changed is recognised (and dropped) by the frontend.
+#[derive(Default)]
+pub struct LoadTag(Mutex<String>);
+
+impl LoadTag {
+    /// Marks the loads from now on as `project`'s.
+    fn set(&self, project: &str) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = project.to_string();
+    }
+}
+
+/// The page's address as the main webview receives it.
+#[derive(Debug, Clone, Serialize)]
+struct Report {
+    url: String,
+    project: String,
+}
+
+/// The report for a page that started loading at `url`; none for a page's
+/// own `about:blank` and the like (only web addresses reach the field).
+fn report(url: &Url, tag: &LoadTag) -> Option<Report> {
+    matches!(url.scheme(), "http" | "https").then(|| Report {
+        url: url.to_string(),
+        project: tag.0.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+    })
+}
+
 /// Where the webview goes: the panel's content area in CSS pixels of the main
 /// window, which are Tauri's logical pixels (the scale factor is applied for us).
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -65,11 +95,18 @@ fn checked(app: &AppHandle, url: &str) -> Result<Url, ApiError> {
         .ok_or_else(|| ApiError::new("browser.refused", "only http and https pages open here"))
 }
 
-/// Loads `url` in the Browser, creating its webview over `rect` the first time.
+/// Loads `url` in the Browser for `project`, creating its webview over `rect`
+/// the first time.
 // Async: creating a webview from a command running on the main thread deadlocks on Windows.
 #[tauri::command]
-pub async fn browser_open(app: AppHandle, url: String, rect: Rect) -> Result<(), ApiError> {
+pub async fn browser_open(
+    app: AppHandle,
+    url: String,
+    rect: Rect,
+    project: String,
+) -> Result<(), ApiError> {
     let url = checked(&app, &url)?;
+    app.state::<LoadTag>().set(&project);
     if let Some(view) = app.get_webview(LABEL) {
         return view.navigate(url).map_err(failed);
     }
@@ -91,10 +128,11 @@ pub async fn browser_open(app: AppHandle, url: String, rect: Rect) -> Result<(),
             NewWindowResponse::Deny
         })
         .on_page_load(|view, payload| {
-            // Only web addresses reach the field (not a page's own `about:blank`).
-            let web = matches!(payload.url().scheme(), "http" | "https");
-            if payload.event() == PageLoadEvent::Started && web {
-                let _ = view.emit_to("main", URL_EVENT, payload.url().as_str());
+            if payload.event() != PageLoadEvent::Started {
+                return;
+            }
+            if let Some(r) = report(payload.url(), &view.state::<LoadTag>()) {
+                let _ = view.emit_to("main", URL_EVENT, r);
             }
         });
     window
@@ -200,5 +238,21 @@ mod tests {
         // A blob takes the origin it was made on: never Nexum's.
         assert!(!nav("blob:tauri://localhost/0b6e"));
         assert!(!nav("blob:http://tauri.localhost/0b6e"));
+    }
+
+    #[test]
+    fn a_report_carries_the_project_its_load_was_started_for() {
+        let tag = LoadTag::default();
+        tag.set("p1");
+        let page = Url::parse("http://localhost:5173/pricing").unwrap();
+        let r = report(&page, &tag).unwrap();
+        assert_eq!(
+            serde_json::to_value(&r).unwrap(),
+            serde_json::json!({ "url": "http://localhost:5173/pricing", "project": "p1" })
+        );
+        tag.set("p2");
+        assert_eq!(report(&page, &tag).unwrap().project, "p2");
+        // A page's own `about:blank` never reaches the field.
+        assert!(report(&Url::parse("about:blank").unwrap(), &tag).is_none());
     }
 }
