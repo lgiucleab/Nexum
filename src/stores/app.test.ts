@@ -1111,3 +1111,39 @@ test("a background limits reading reloads that account's usage", async () => {
   listeners.get("usage://updated")?.({ payload: "a1" });
   await vi.waitFor(() => expect(useApp.getState().usage.a1?.status).toBe("probe"));
 });
+
+test("openPreview opens the panel on the file without leaving the work screen", () => {
+  useApp.setState({ rightPanel: false, rightTab: "files", screen: "work" });
+  useApp.getState().openPreview({ sessionId: "s1" }, "src/a.rs");
+  const s = useApp.getState();
+  expect(s.screen).toBe("work");
+  expect(s.rightPanel).toBe(true);
+  expect(s.preview).toEqual({ target: { sessionId: "s1" }, path: "src/a.rs" });
+  // Back: the menu item it came from is still the selected one.
+  s.closePreview();
+  expect(useApp.getState().preview).toBeNull();
+  expect(useApp.getState().rightTab).toBe("files");
+});
+
+test("panelShortcut opens its item, and closes the panel when that item is open", () => {
+  useApp.setState({ rightPanel: false, rightTab: "agent", preview: null });
+  useApp.getState().panelShortcut("changes");
+  expect(useApp.getState()).toMatchObject({ rightPanel: true, rightTab: "changes" });
+  useApp.getState().panelShortcut("files");
+  expect(useApp.getState()).toMatchObject({ rightPanel: true, rightTab: "files" });
+  useApp.getState().panelShortcut("files");
+  expect(useApp.getState().rightPanel).toBe(false);
+  // A preview open over an item: the shortcut goes back to the item, not closed.
+  useApp.setState({
+    rightPanel: true,
+    rightTab: "files",
+    preview: { target: { projectId: "p1" }, path: "a" },
+  });
+  useApp.getState().panelShortcut("files");
+  expect(useApp.getState()).toMatchObject({ rightPanel: true, preview: null });
+});
+
+test("the panel's shell opens in the target's folder", async () => {
+  await useApp.getState().startPanelShell({ sessionId: "s1" });
+  expect(calls.ptyOpenShell?.[0]?.[0]).toEqual({ sessionId: "s1" });
+});

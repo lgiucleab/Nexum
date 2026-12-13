@@ -323,19 +323,22 @@ fn project_dir(ready: &Ready, id: Uuid) -> Result<PathBuf, ApiError> {
         .ok_or(ServiceError::NotFound(id))?)
 }
 
-/// Opens the user's shell in a PTY: in the project's folder, else the home folder.
+/// Opens the user's shell in a PTY: in a session's worktree (else its
+/// project's folder), in a project's folder, else in the home folder.
 #[tauri::command]
 pub fn pty_open_shell(
     state: State<'_, AppState>,
     pty: State<'_, PtyService>,
+    session_id: Option<Uuid>,
     project_id: Option<Uuid>,
     cols: u16,
     rows: u16,
     on_output: Channel<PtyMessage>,
 ) -> Result<String, ApiError> {
-    let cwd = match project_id {
-        Some(id) => project_dir(state.ready()?, id)?,
-        None => home_dir(),
+    let cwd = if session_id.is_some() || project_id.is_some() {
+        git_dir(state.ready()?, session_id, project_id)?
+    } else {
+        home_dir()
     };
     open_pty(
         &pty,

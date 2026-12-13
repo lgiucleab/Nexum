@@ -469,13 +469,16 @@ export const sessionsContinueHere = (sessionId: string, accountId: string) =>
 export const sessionsHandOff = (sessionId: string, accountId: string) =>
   call<{ session: Session; text: string }>("sessions_hand_off", { sessionId, accountId });
 
-/** Opens the user's shell in a terminal, in the project's folder (else home); returns the PTY id. */
+/**
+ * Opens the user's shell in a terminal, in the target's folder (a session's
+ * worktree, else the project's; home with none); returns the PTY id.
+ */
 export const ptyOpenShell = (
-  projectId: string | null,
+  target: GitTarget | null,
   cols: number,
   rows: number,
   onOutput: Channel<PtyMessage>,
-) => call<string>("pty_open_shell", { projectId, cols, rows, onOutput });
+) => call<string>("pty_open_shell", { ...target, cols, rows, onOutput });
 
 /** Opens the session in the CLI view (the interactive CLI in a PTY); returns the PTY id. */
 export const sessionsOpenCli = (
@@ -541,6 +544,9 @@ export type DiffCounts = { added: number; removed: number; untracked: number };
 export type GitTarget = { sessionId: string } | { projectId: string };
 /** The folder's git state; null when it is not a repository. */
 export const gitStatus = (target: GitTarget) => call<GitStatus | null>("git_status", target);
+/** A project file's text for the right panel's preview (at most 1 MiB, UTF-8 only). */
+export const filesRead = (target: GitTarget, path: string) =>
+  call<string>("files_read", { ...target, path });
 /** Project files for the composer's `@` picker; null when not a repository. */
 export const gitFiles = (target: GitTarget) => call<string[] | null>("git_files", target);
 export const gitCounts = (projectId: string) =>
