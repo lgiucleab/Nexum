@@ -59,17 +59,6 @@ pub fn run() {
             relay::client::start_saved(app.handle());
             teams::commands::start_watcher(app.handle());
             usage::probe::start(app.handle());
-            // Built here instead of from tauri.conf.json (`create: false`) so popups,
-            // window.open and target=_blank from the Browser panel's frame, open in the
-            // system browser instead of a webview window of Nexum.
-            let handle = app.handle().clone();
-            tauri::WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?
-                .on_new_window(move |url, _| {
-                    // A refused scheme (`javascript:`, `file:`) is dropped by `open_link`.
-                    let _ = commands::open_link(handle.clone(), url.to_string());
-                    tauri::webview::NewWindowResponse::Deny
-                })
-                .build()?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
