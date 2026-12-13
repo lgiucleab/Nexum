@@ -62,6 +62,12 @@ test("mod_b_toggles", () => {
   expect(useSidebar.getState().collapsed).toBe(true);
 });
 
+test("shift_mod_b_is_left_to_the_browser_panel", () => {
+  render(<Harness />);
+  fireEvent.keyDown(document.body, { key: "B", shiftKey: true, metaKey: isMac, ctrlKey: !isMac });
+  expect(useSidebar.getState().collapsed).toBe(false);
+});
+
 test("ctrl_b_in_terminal_is_not_stolen", () => {
   render(<Harness />);
   const term = document.body.appendChild(document.createElement("div"));

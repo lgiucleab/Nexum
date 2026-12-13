@@ -28,7 +28,7 @@
     },
     "command": {
       "empty": "El comando está vacío.",
-      "bad_link": "Solo se pueden abrir enlaces https y localhost.",
+      "bad_link": "Solo se pueden abrir enlaces http y https.",
       "bad_icon": "El icono de una cuenta debe ser un solo símbolo.",
       "bad_path": "Ese archivo no está en este proyecto."
     },
@@ -106,6 +106,10 @@
     },
     "teams": {
       "invalid": "Un equipo necesita un nombre, una cuenta por rol y de 1 a 10 rondas."
+    },
+    "browser": {
+      "refused": "En el Navegador solo se abren páginas http y https.",
+      "failed": "El Navegador no pudo hacerlo."
     }
   },
   "clients": {
@@ -400,6 +404,7 @@
   "changes": {
     "agent": "Agente",
     "changes": "Cambios",
+    "browser": "Navegador",
     "files": "Archivos",
     "terminal": "Terminal",
     "back": "Atrás",
@@ -462,7 +467,20 @@
     "fileCount_other": "{{count}} archivos",
     "openFile": "Abrir en la app predeterminada",
     "filesNotRepo": "Esta carpeta no es un repositorio git, así que sus archivos no se pueden listar aquí.",
-    "noComposer": "Abre el chat de esta sesión para añadir archivos a un mensaje."
+    "noComposer": "Abre el chat de esta sesión para añadir archivos a un mensaje.",
+    "resizePanel": "Cambiar el ancho del panel"
+  },
+  "browser": {
+    "address": "Dirección",
+    "back": "Atrás",
+    "forward": "Adelante",
+    "reload": "Recargar",
+    "openExternal": "Abrir en tu navegador",
+    "refused": "Aquí solo se abren páginas http y https.",
+    "emptyTitle": "Todavía no hay servidor de desarrollo",
+    "emptyHint": "Inicia el servidor de desarrollo del proyecto y su dirección local aparecerá aquí, o escribe una arriba.",
+    "run": "Ejecutar",
+    "addCommand": "Añadir un comando"
   },
   "market": {
     "title": "Plugins",

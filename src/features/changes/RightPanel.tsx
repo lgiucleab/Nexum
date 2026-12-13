@@ -1,11 +1,25 @@
 /**
- * The right panel beside the pane grid: a vertical menu (Changes, Files,
- * Terminal, Agent) with each item's info and shortcut, the open item (or a
+ * The right panel beside the pane grid, resizable by its left edge: a vertical menu (Changes, Browser,
+ * Files, Terminal, Agent) with each item's info and shortcut, the open item (or a
  * file preview) below it, the item shortcuts, and the button that shows or
  * hides the panel.
  */
-import { BotIcon, FileDiffIcon, FolderIcon, PanelRightIcon, type LucideIcon } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  BotIcon,
+  FileDiffIcon,
+  FolderIcon,
+  GlobeIcon,
+  PanelRightIcon,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { TerminalIcon } from "../../components/icons";
@@ -13,6 +27,8 @@ import { Tip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
 import { isMac, modHeld, modLabel } from "../../lib/platform";
 import { panelTarget, targetKey, useApp, type State } from "../../stores/app";
+import { clampWidth, MIN_WIDTH, usePanel } from "../../stores/panel";
+import { BrowserTab } from "../browser/BrowserTab";
 import { useTargetCounts } from "./counts";
 import { AgentTab } from "./AgentTab";
 import { ChangesTab } from "./ChangesTab";
@@ -28,6 +44,7 @@ const SHIFT = isMac ? "⇧" : "Shift+";
 /** Each item's key and whether it takes Shift; Agent has no shortcut. */
 const KEYS: Partial<Record<Tab, { key: string; shift: boolean }>> = {
   changes: { key: "d", shift: true },
+  browser: { key: "b", shift: true },
   files: { key: "f", shift: true },
   terminal: { key: "j", shift: false },
 };
@@ -51,12 +68,85 @@ const SLIDE_MS = 300;
 
 const ITEMS: [Tab, LucideIcon | typeof TerminalIcon][] = [
   ["changes", FileDiffIcon],
+  ["browser", GlobeIcon],
   ["files", FolderIcon],
   ["terminal", TerminalIcon],
   ["agent", BotIcon],
 ];
 
-/** The 300px panel; nothing while it is closed or no project is open. */
+/** How far an arrow key moves the panel's edge. */
+const KEY_STEP = 16;
+
+/** Re-renders on window resizes (the width's upper bound is half the window). */
+function subscribeResize(onChange: () => void) {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+}
+
+/** The window's width now, kept current. */
+function useWindowWidth(): number {
+  return useSyncExternalStore(subscribeResize, () => window.innerWidth);
+}
+
+/**
+ * The 6px handle on the panel's left edge: drag it, double-click it for the
+ * default width, or focus it and use ← / → (it is a `separator`).
+ */
+function ResizeHandle({ width, max }: { width: number; max: number }) {
+  const { t } = useTranslation();
+  const { setWidth, reset, setResizing, resizing } = usePanel();
+
+  /** Follows the pointer on the window until the button is released. */
+  function start(e: ReactMouseEvent) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const [x0, w0] = [e.clientX, width];
+    setResizing(true);
+    // The edge is on the left: moving left widens the panel.
+    const move = (m: MouseEvent) => setWidth(clampWidth(w0 + x0 - m.clientX, window.innerWidth));
+    const up = () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+      setResizing(false);
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+  }
+
+  /** ← widens, → narrows. */
+  function step(e: ReactKeyboardEvent) {
+    const d = e.key === "ArrowLeft" ? KEY_STEP : e.key === "ArrowRight" ? -KEY_STEP : 0;
+    if (!d) return;
+    e.preventDefault();
+    setWidth(clampWidth(width + d, window.innerWidth));
+  }
+
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t("changes.resizePanel")}
+      aria-valuenow={width}
+      aria-valuemin={MIN_WIDTH}
+      aria-valuemax={max}
+      tabIndex={0}
+      onMouseDown={start}
+      onDoubleClick={reset}
+      onKeyDown={step}
+      className="group absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize outline-none"
+    >
+      {/* The hairline over the panel's border: shown on hover, while dragging, and on keyboard focus. */}
+      <div
+        className={cn(
+          "h-full w-px bg-transparent group-hover:bg-muted-foreground/60 group-focus-visible:bg-attention",
+          resizing && "bg-muted-foreground/60",
+        )}
+      />
+    </div>
+  );
+}
+
+/** The panel at its chosen width; nothing while it is closed or no project is open. */
 export function RightPanel() {
   const { t } = useTranslation();
   const open = useApp((s) => s.rightPanel && s.activeProject !== null);
@@ -65,6 +155,12 @@ export function RightPanel() {
   const setTab = useApp((s) => s.setRightTab);
   const target = useApp(useShallow(panelTarget));
   const counts = useTargetCounts(target);
+  const max = clampWidth(Infinity, useWindowWidth());
+  const width = Math.min(
+    usePanel((s) => s.width),
+    max,
+  );
+  const resizing = usePanel((s) => s.resizing);
   usePanelShortcuts();
   // The content stays while the panel slides shut, then leaves (so no hidden terminal runs).
   const [shown, setShown] = useState(open);
@@ -85,16 +181,20 @@ export function RightPanel() {
     ) : null;
 
   return (
-    // Slides like the left sidebar: the width animates, the 300px content inside does not reflow.
+    // Slides like the left sidebar: the width animates, the content inside keeps its width
+    // (no reflow). While the edge is dragged there is no transition: the edge follows the pointer.
     <aside
       inert={!open}
+      style={{ width: open ? width : 0 }}
       className={cn(
-        "flex-none overflow-hidden border-l border-border bg-card transition-[width] duration-[250ms] motion-reduce:transition-none",
-        open ? "w-[300px]" : "w-0 border-l-0",
+        "relative flex-none overflow-hidden border-l border-border bg-card transition-[width] duration-[250ms] motion-reduce:transition-none",
+        !open && "border-l-0",
+        resizing && "transition-none",
       )}
     >
+      {open && <ResizeHandle width={width} max={max} />}
       {shown && (
-        <div className="flex h-full w-[300px] flex-col">
+        <div data-panel-content className="flex h-full flex-col" style={{ width }}>
           <nav className="flex flex-col gap-px border-b border-border p-1.5">
             {ITEMS.map(([k, Icon]) => {
               const on = tab === k && !preview;
@@ -134,6 +234,8 @@ export function RightPanel() {
             <AgentTab />
           ) : tab === "changes" ? (
             <ChangesTab />
+          ) : tab === "browser" ? (
+            <BrowserTab />
           ) : tab === "terminal" ? (
             <PanelTerminal />
           ) : (
@@ -146,7 +248,7 @@ export function RightPanel() {
 }
 
 /**
- * The item shortcuts (⇧⌘D, ⇧⌘F, ⌘J; Ctrl on Windows and Linux): open the
+ * The item shortcuts (⇧⌘D, ⇧⌘B, ⇧⌘F, ⌘J; Ctrl on Windows and Linux): open the
  * panel on the item, or close it when that item is already shown.
  */
 function usePanelShortcuts() {

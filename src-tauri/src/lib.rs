@@ -5,6 +5,7 @@
 pub mod accounts;
 pub mod adapters;
 pub mod attachments;
+pub mod browser;
 pub mod commands;
 pub mod editors;
 pub mod events;
@@ -51,6 +52,7 @@ pub fn run() {
         .manage(market::service::MarketState::default())
         .manage(attachments::Picked::default())
         .manage(relay::client::PhoneControl::default())
+        .manage(browser::LoadTag::default())
         .setup(|app| {
             use tauri::Manager;
             let data_dir = app.path().app_data_dir()?;
@@ -150,6 +152,10 @@ pub fn run() {
             commands::conflict_restart,
             commands::conflict_mark_resolved,
             commands::open_link,
+            browser::browser_open,
+            browser::browser_bounds,
+            browser::browser_hide,
+            browser::browser_go,
             commands::open_project_file,
             commands::files_read,
             commands::search_project,

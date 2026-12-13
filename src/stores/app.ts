@@ -36,6 +36,7 @@ import type {
 import { fromStored, type TimedEvent } from "../features/chat/transcript";
 import { commentsPrompt, type ReviewComment } from "../features/review/prompt";
 import { terminals, type Opener } from "../features/terminals/registry";
+import type { Address } from "../features/browser/urls";
 import { limitsReached, send as notify } from "../features/notifications/notify";
 import { useSettings } from "./settings";
 import {
@@ -98,7 +99,11 @@ export type State = {
   /** Whether the right (Changes) panel is open. */
   rightPanel: boolean;
   /** The right panel's selected menu item. */
-  rightTab: "changes" | "files" | "terminal" | "agent";
+  rightTab: "changes" | "browser" | "files" | "terminal" | "agent";
+  /** Local addresses each project's terminals printed, newest first (memory only). */
+  addresses: Record<string, Address[]>;
+  /** The address the user chose in each project's Browser; else its newest one shows. */
+  browserPick: Record<string, string>;
   /** A file shown over the right panel's item (back returns to `rightTab`). */
   preview: { target: GitTarget; path: string } | null;
   /** A chat to scroll to one of its events (a search hit), until the chat has done it. */
@@ -229,6 +234,8 @@ export type Actions = {
   setRightTab(tab: State["rightTab"]): void;
   /** A menu item's shortcut: opens the panel on it, or closes the panel when it is already shown. */
   panelShortcut(tab: State["rightTab"]): void;
+  /** Shows `url` in the project's Browser instead of its newest address. */
+  pickAddress(projectId: string, url: string): void;
   /** Shows `path` of `target` in the right panel (opening it), over the chat, never instead of it. */
   openPreview(target: GitTarget, path: string): void;
   /** Back from the preview to the menu item it was opened from. */
@@ -309,6 +316,8 @@ export const initialState: State = {
   counts: {},
   rightPanel: localStorage.getItem(RIGHT_PANEL_KEY) !== "false",
   rightTab: "changes",
+  addresses: {},
+  browserPick: {},
   preview: null,
   jump: null,
   screen: "work",
@@ -353,6 +362,11 @@ export function claudeAccounts(accounts: Account[]): Account[] {
 /** The key a git target's state is stored under. */
 export function targetKey(target: GitTarget): string {
   return "sessionId" in target ? `s:${target.sessionId}` : `p:${target.projectId}`;
+}
+
+/** The address a project's Browser shows: the user's pick, else the newest found; null if none. */
+export function shownAddress(state: State, projectId: string): string | null {
+  return state.browserPick[projectId] ?? state.addresses[projectId]?.[0]?.url ?? null;
 }
 
 /** What the right panel shows: the focused session, else the active project. */
@@ -1375,6 +1389,10 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (s.rightPanel && s.rightTab === tab && !s.preview) return s.toggleRightPanel();
       localStorage.setItem(RIGHT_PANEL_KEY, "true");
       set({ rightPanel: true, rightTab: tab, preview: null });
+    },
+
+    pickAddress(projectId, url) {
+      set((s) => ({ browserPick: { ...s.browserPick, [projectId]: url } }));
     },
 
     openPreview(target, path) {
