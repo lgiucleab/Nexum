@@ -1,0 +1,11 @@
+ ▐▛███▛█ Claude Code v2.1.346
+▝▜██████▀ Opus 5.5
+ ▝▝ ▝▝ ~/project
+
+⚠ Safe mode: all customizations are off (CLAUDE.md, skills, plugins, hooks, MCP, agents, and more)
+ Restart without --safe-mode to turn customizations back on
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "edit commands.rs to…"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents ◐ medium · /effort

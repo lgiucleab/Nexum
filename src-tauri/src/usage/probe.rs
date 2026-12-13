@@ -128,15 +128,17 @@ pub fn parse_usage_screen(text: &str) -> Option<UsageInfo> {
 /// Whether the screen shows a prompt that waits for an answer: the
 /// "Accessing workspace" trust check, or any picker ("Enter to confirm").
 pub fn is_prompt(text: &str) -> bool {
-    let t = strip_ansi(text);
-    ["Accessing workspace", "Enter to confirm", "Do you trust"]
+    let t = strip_ansi(text).to_lowercase();
+    ["accessing workspace", "enter to confirm", "do you trust"]
         .iter()
         .any(|m| t.contains(m))
 }
 
-/// Whether the CLI's input box is ready for typing.
+/// Whether the CLI's input box is ready for typing: its footer shows the
+/// shortcuts hint or, on newer CLIs (2.1.346), the permission-mode cycle hint.
 pub fn is_ready(text: &str) -> bool {
-    strip_ansi(text).contains("for shortcuts") && !is_prompt(text)
+    let t = strip_ansi(text);
+    (t.contains("for shortcuts") || t.contains("shift+tab to cycle")) && !is_prompt(text)
 }
 
 /// The skip rules, cheapest first: `signed_in` asks the CLI, so it runs only
@@ -391,6 +393,14 @@ mod tests {
         assert!(!is_prompt("> \n? for shortcuts"));
         assert!(is_ready("╭──╮\n│ > │\n╰──╯\n  ? for\x1b[1Cshortcuts"));
         assert!(!is_ready("Accessing workspace"));
+        // The real safe-mode screen of CLI 2.1.346: no "? for shortcuts", only the mode footer.
+        assert!(is_ready(include_str!(
+            "../../tests/fixtures/claude/ready_screen.txt"
+        )));
+        // The trust check writes its hint in lower case.
+        assert!(is_prompt(
+            "Quick safety check\n❯ No, exit\n enter to confirm · esc to cancel"
+        ));
     }
 
     #[test]
