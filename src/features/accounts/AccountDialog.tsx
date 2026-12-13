@@ -15,7 +15,7 @@ import { useApp } from "../../stores/app";
 import { ACCOUNT_ICONS } from "./mark";
 
 /** The colors an account can take (plan 1b, Global Constraints). */
-export const ACCOUNT_COLORS = ["#d97757", "#a78bfa", "#6b8afd", "#4ade80", "#f472b6", "#facc15"];
+export const ACCOUNT_COLORS = ["#e0a458", "#b5838d", "#6b8afd", "#4ade80", "#f472b6", "#facc15"];
 
 /** The providers an account can belong to, in picker order. */
 const CLIENTS: ClientKind[] = ["claude", "codex", "gemini", "open_code"];
