@@ -129,6 +129,7 @@
     "edit": "Editar",
     "remove": "Eliminar",
     "ring": "{{name}} · {{client}} · {{pct}} %",
+    "ringNoUsage": "{{name}} · {{client}} · aún sin límites leídos",
     "signedIn": "Sesión iniciada",
     "signedOut": "Sin sesión iniciada",
     "statusUnknown": "Estado desconocido",

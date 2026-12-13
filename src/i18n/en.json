@@ -129,6 +129,7 @@
     "edit": "Edit",
     "remove": "Remove",
     "ring": "{{name}} · {{client}} · {{pct}}%",
+    "ringNoUsage": "{{name}} · {{client}} · no limits read yet",
     "signedIn": "Signed in",
     "signedOut": "Not signed in",
     "statusUnknown": "Status unknown",

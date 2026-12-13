@@ -59,3 +59,15 @@ test("a collapsed sidebar can be restored from the rail on any screen", async ()
   expect(screen.queryByRole("button", { name: en.sidebar.show })).toBeNull();
   useSettings.setState({ open: false });
 });
+
+test("an account with no limits reading yet does not claim 0%", async () => {
+  useApp.setState({ status: { a1: { signedIn: true, method: null } }, usage: { a1: null } });
+  render(
+    <TooltipProvider delayDuration={0}>
+      <Rail />
+    </TooltipProvider>,
+  );
+  fireEvent.focus(screen.getByRole("button", { name: "Work" }));
+  expect((await screen.findAllByText(/no limits read yet/)).length).toBeGreaterThan(0);
+  expect(screen.queryAllByText(/0%/)).toHaveLength(0);
+});

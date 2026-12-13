@@ -67,10 +67,14 @@ export function Rail() {
         : s.signedIn
           ? "accounts.signedIn"
           : "accounts.signedOutHere";
-    const pct = Math.round(usage[a.id]?.usage.five_hour_pct ?? 0);
+    // No reading yet (limits arrive with a Claude turn) is not the same as 0%.
+    const pct = usage[a.id]?.usage.five_hour_pct;
+    const client = t(`clients.${a.client}`);
     return (
       <>
-        {t("accounts.ring", { name: a.name, client: t(`clients.${a.client}`), pct })}
+        {pct == null
+          ? t("accounts.ringNoUsage", { name: a.name, client })
+          : t("accounts.ring", { name: a.name, client, pct: Math.round(pct) })}
         <span className="block text-faint">{t(state)}</span>
       </>
     );
