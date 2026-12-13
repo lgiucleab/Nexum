@@ -1,6 +1,6 @@
 # Brief: Browser in the right panel
 
-Paste this into a new Claude Code session in `/Users/lucas/Desktop/Nexum`.
+Paste this into a new Claude Code session at the root of the Nexum repository.
 
 ---
 
