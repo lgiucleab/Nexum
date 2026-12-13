@@ -152,6 +152,30 @@ test("a second press does not answer the same card again or the older one", () =
   expect(answer.mock.calls).toEqual([["s1", "r2", "allow"]]);
 });
 
+test("after a session switch the shortcuts answer the new chat's card at once", () => {
+  // Codex numbers its requests, so two sessions can each have a card "r1".
+  useApp.setState((s) => ({
+    sessions: { p1: [...s.sessions.p1, session("s2"), session("s3")] },
+    events: { s1: [request("r1")], s2: [request("r1")], s3: [request("r7")] },
+  }));
+  const { rerender } = render(view);
+  fireEvent.keyDown(document.body, { key: "Enter", ...mod });
+  const shown = (id: string) => (
+    <TooltipProvider>
+      <ChatView content={{ kind: "session", id, view: "chat" }} compact={false} />
+    </TooltipProvider>
+  );
+  rerender(shown("s2"));
+  fireEvent.keyDown(document.body, { key: "Enter", ...mod });
+  rerender(shown("s3"));
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  expect(answer.mock.calls).toEqual([
+    ["s1", "r1", "allow"],
+    ["s2", "r1", "allow"],
+    ["s3", "r7", "deny"],
+  ]);
+});
+
 test("Cmd+Enter in another pane's composer sends there and answers nothing", () => {
   useApp.setState((s) => ({
     sessions: { p1: [...s.sessions.p1, session("s2")] },
