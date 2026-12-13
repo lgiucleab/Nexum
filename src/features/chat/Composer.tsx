@@ -295,6 +295,8 @@ export function Composer(p: ComposerProps) {
         {attachError && <p className="pb-1.5 text-[12px] text-red">{attachError}</p>}
         <textarea
           ref={box}
+          // Lets the chat's approval shortcuts tell the composer from other text fields.
+          data-composer=""
           onPaste={(e) => {
             const files = e.clipboardData?.files;
             if (!files || files.length === 0) return;

@@ -287,7 +287,6 @@
     "copy": "Copiar",
     "copied": "Copiado",
     "permission": {
-      "title": "{{client}} quiere usar {{tool}}",
       "allow": "Permitir",
       "always": "Permitir siempre en este proyecto",
       "deny": "Denegar",
@@ -295,7 +294,18 @@
       "alwaysAllowed": "Permitido siempre en este proyecto",
       "denied": "Denegaste",
       "automatic": "Permitido automáticamente",
-      "expired": "Caducado: la CLI se detuvo antes de recibir respuesta"
+      "expired": "Caducado: la CLI se detuvo antes de recibir respuesta",
+      "run": "{{client}} quiere ejecutar",
+      "edit": "{{client}} quiere editar",
+      "open": "{{client}} quiere abrir",
+      "use": "{{client}} quiere usar {{tool}}",
+      "askRun": "¿Permitir que {{client}} ejecute este comando?",
+      "askEdit": "¿Permitir que {{client}} haga esta edición?",
+      "askOpen": "¿Permitir que {{client}} abra esta página?",
+      "askUse": "¿Permitir que {{client}} use {{tool}}?",
+      "reason": "— {{reason}}",
+      "more": "Más formas de permitir",
+      "answered": "{{decision}}:"
     },
     "options": {
       "model": "Modelo",

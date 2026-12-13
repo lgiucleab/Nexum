@@ -287,7 +287,6 @@
     "copy": "Copy",
     "copied": "Copied",
     "permission": {
-      "title": "{{client}} wants to use {{tool}}",
       "allow": "Allow",
       "always": "Always allow in this project",
       "deny": "Deny",
@@ -295,7 +294,18 @@
       "alwaysAllowed": "Always allowed in this project",
       "denied": "You denied",
       "automatic": "Allowed automatically",
-      "expired": "Expired: the CLI stopped before an answer"
+      "expired": "Expired: the CLI stopped before an answer",
+      "run": "{{client}} wants to run",
+      "edit": "{{client}} wants to edit",
+      "open": "{{client}} wants to open",
+      "use": "{{client}} wants to use {{tool}}",
+      "askRun": "Allow {{client}} to run this command?",
+      "askEdit": "Allow {{client}} to make this edit?",
+      "askOpen": "Allow {{client}} to open this page?",
+      "askUse": "Allow {{client}} to use {{tool}}?",
+      "reason": "— {{reason}}",
+      "more": "More ways to allow",
+      "answered": "{{decision}}:"
     },
     "options": {
       "model": "Model",

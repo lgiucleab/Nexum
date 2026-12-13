@@ -1,11 +1,13 @@
 /**
  * One session's chat (or its CLI view), or a new-session draft. Wires the
  * store to the header, transcript and composer, and Ultracode to the team
- * the chat belongs to or to the dialog that turns it into one.
+ * the chat belongs to or to the dialog that turns it into one. ⌘↵ (Ctrl+Enter)
+ * allows and Esc denies the newest open permission card.
  */
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as api from "../../lib/api";
+import { modHeld } from "../../lib/platform";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import {
   anotherActive,
@@ -13,6 +15,7 @@ import {
   chatAccounts,
   compareOpen,
   findSession,
+  focusedContent,
   noRepo,
   useApp,
   worktreeDefault,
@@ -124,6 +127,41 @@ export function ChatView({ content, compact }: Props) {
   useEffect(() => {
     if (draftProject) void refreshGit({ projectId: draftProject });
   }, [draftProject, refreshGit]);
+
+  // The newest open permission card, which the shortcuts answer.
+  const openRequest = useMemo(() => {
+    const open = [...items].reverse().find((i) => i.kind === "permission" && i.state === "open");
+    return open?.kind === "permission" ? open.id : undefined;
+  }, [items]);
+  const sessionId = content.kind === "session" && content.view === "chat" ? content.id : null;
+  // In a split, only the focused pane's chat takes the shortcuts.
+  const focused = focusedContent(state);
+  const takesKeys = !compact || (focused?.kind === "session" && focused.id === sessionId);
+  useEffect(() => {
+    if (!sessionId || !openRequest || !takesKeys) return;
+    /** ⌘↵ / Ctrl+Enter allows, Esc denies, unless something else owns the key. */
+    const onKey = (e: KeyboardEvent) => {
+      const allow = e.key === "Enter" && modHeld(e) && !e.shiftKey;
+      if ((!allow && e.key !== "Escape") || e.isComposing) return;
+      // An open Radix menu or dialog owns these keys (Esc closes it).
+      if (document.querySelector('[role="menu"],[role="dialog"]')) return;
+      const el = e.target instanceof Element ? e.target : null;
+      // In a text field other than the composer, the keys belong to the field.
+      if (
+        el?.closest("input, textarea, select, [contenteditable]") &&
+        !el.closest("[data-composer]")
+      )
+        return;
+      // The composer's open @ or / menu owns Esc.
+      if (e.key === "Escape" && el?.getAttribute("aria-controls")) return;
+      // Capture phase, so the composer never sends the ⌘↵ meant for the card.
+      e.preventDefault();
+      e.stopPropagation();
+      void answer(sessionId, openRequest, allow ? "allow" : "deny");
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [sessionId, openRequest, takesKeys, answer]);
 
   if (content.kind === "session" && !session) return <Empty text={t("chat.emptyPick")} />;
 
