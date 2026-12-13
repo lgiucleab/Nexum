@@ -12,53 +12,60 @@ the right panel's menu (⇧⌘B, Ctrl+Shift+B elsewhere).
 
 ## Owner's decisions (2026-12-13)
 
-1. **Local addresses only.** `http://localhost`, `http://127.0.0.1` and
-   `http://[::1]`, each with a port. Any other address, and any link the page
-   opens to another site, goes to the system browser.
+1. **Any website** (changed later the same day; it was local addresses
+   only). Every `http` and `https` page loads, inside the right panel.
 2. **Addresses come from terminals.** When a project's terminal or saved
    command prints a local address, it appears as a chip; the user can also
-   type one.
+   type any address.
 3. **Per project.** One browser state per project. A worktree's server on
    another port is another chip.
 4. **A Run button.** When nothing is being shown, the panel offers to start
    the project's dev server.
+5. **Inside the panel, with a real browser view** (not a separate window),
+   accepting that it needs Tauri's `unstable` feature and that nothing can
+   draw over it.
 
 ## Approach
 
-A sandboxed `<iframe>` inside the right panel. The other options (a native
-child webview, an external browser window) were set aside in the draft: a
-native webview needs Tauri's unstable feature, nothing can draw over it, and it
-is rough on Linux.
+An `<iframe>` can't do decision 1: most sites refuse framing
+(`X-Frame-Options`, `frame-ancestors`). So the page is a native child webview
+(Tauri's multi-webview, behind the `unstable` cargo feature) added to the main
+window and kept exactly over the panel's content area.
 
-- **Frame:** `sandbox="allow-scripts allow-forms allow-same-origin allow-popups"`;
-  the CSP in `tauri.conf.json` already allows framing localhost (`frame-src`).
-  Popups and `target=_blank` links open in the system browser.
-- **The app's own address is refused.** In `bun run tauri dev` the app itself
-  is served from `localhost:1420`; the panel must never frame it, because a
-  framed page on the app's origin could reach its IPC bridge. The refused
-  address comes from the app's own location at run time, not a hard-coded
-  port.
-- **Address detection:** restore the deleted IDE view's `localUrl` helper
-  (`git show 1b4a933^`) and run it over the output of the project's terminals
-  and saved commands. The newest address is selected unless the user picked
-  one. Chips list each distinct address, newest first, at most five.
-- **Toolbar:** back, forward, reload, the address field (only local addresses
-  accepted; anything else shows a short "Opens in your browser" hint and
-  opens there), and ↗ to open the current address in the system browser.
-- **Run:** with no address yet, the empty state shows Run.
+- **Placement:** the panel's content area reports its rectangle (a
+  `ResizeObserver` plus window resize) and the backend moves and sizes the
+  webview to it. The webview is hidden while the panel is closed or sliding,
+  while another menu item is open, and while anything would sit on top of it:
+  Settings, a modal dialog, or a menu or popover that reaches into the panel.
+- **No access to Nexum:** the webview's label is in no capability, so a page
+  can't call any Nexum command, and no script of Nexum's is injected except
+  the back, forward and reload calls. A test reads the capability files and
+  fails if any of them grants that label anything.
+- **Navigation:** `http` and `https` only. Other schemes (`javascript:`,
+  `file:`, `data:`, `tauri:`, custom schemes) are refused, as is Nexum's own
+  address. Links that open a new window load in the same view. The address
+  field shows the page's real current address, reported by the webview on
+  each navigation.
+- **Toolbar:** back, forward, reload, the address field (an address without a
+  scheme gets `https://`; a local `host:port` gets `http://`), and ↗ to open
+  the current page in the system browser.
+- **Chips and Run:** as before. Local addresses printed by the project's
+  terminals and saved commands are chips, newest first, at most five. With no
+  address yet, the empty state shows Run.
   - One saved command: Run starts it (the existing `runCommand`, in its own
     terminal as today).
   - Several: Run opens a small menu of them.
   - None: Run is replaced by "Add a command", which opens the project's saved
     commands.
-    Once the command prints an address, it appears and is shown.
-- **State:** the chosen address per project lives in the store while the app
-  runs; nothing is saved across restarts.
+- **State:** the current address per project lives in the store while the app
+  runs; nothing is saved across restarts. One webview is shared and loads the
+  focused project's address.
+- **Site data:** cookies and sign-ins made inside the panel stay in the
+  system webview's store, as in a browser. Nexum never reads them.
 
 ## Non-goals
 
-Any website beyond local addresses, `https://localhost`, viewport presets,
-devtools, clearing the frame's site data on quit (v1 leaves it as the system
+Viewport presets, devtools, tabs, downloads, clearing the webview's site data on quit (v1 leaves it as the system
 webview keeps it), screenshots.
 
 ## Left to the builder
@@ -69,10 +76,12 @@ already buffer); exact empty-state copy (en and es); the icon (lucide
 
 ## Tests
 
-- The address guard: local hosts with a port accepted; other hosts,
-  `https`, no port, `javascript:` and the app's own origin refused.
+- The address guard: `http` and `https` accepted; other schemes and the
+  app's own address refused; scheme completion (`example.com` → https,
+  `localhost:5173` → http).
+- No capability grants the browser webview's label anything.
 - Detection on recorded terminal output with ANSI colours, several
   addresses, and repeats.
 - The panel: ⇧⌘B opens Browser; a chip click shows that address; Run with
-  one, several or no saved commands; a non-local address opens the system
-  browser instead of the frame.
+  one, several or no saved commands; the webview hides while Settings or a
+  dialog is open.
