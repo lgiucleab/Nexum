@@ -476,7 +476,8 @@
     "filesNotRepo": "This folder isn't a git repository, so its files can't be listed here.",
     "noComposer": "Open this session's chat to add files to a message.",
     "resizePanel": "Resize panel",
-    "sidechat": "Side chat"
+    "sidechat": "Side chat",
+    "tasks": "Background tasks"
   },
   "browser": {
     "address": "Address",
@@ -744,6 +745,63 @@
     "legend": "Bars: grey under 60%, amber 60–89%, red 90%+",
     "legendForecast": "Forecast uses the readings since the window started; needs at least two",
     "firstUsedUp": "{{window}} limit used up"
+  },
+  "tasks": {
+    "empty": "Nothing is running in the background.",
+    "activeProject": "active project",
+    "accounts": "Accounts",
+    "accountsHint": "not tied to a project",
+    "badge_one": "{{count}} task running or waiting for you",
+    "badge_other": "{{count}} tasks running or waiting for you",
+    "state": {
+      "queued": "Queued",
+      "running": "Running",
+      "needs": "Needs you",
+      "done": "Done",
+      "failed": "Failed",
+      "stopped": "Stopped"
+    },
+    "kind": {
+      "queued": "Queued prompt",
+      "chat": "Chat",
+      "agent": "Team agent",
+      "handOver": "Hand-over",
+      "command": "Saved command",
+      "shell": "Terminal",
+      "cliView": "CLI view",
+      "panelShell": "Terminal tab"
+    },
+    "oneShot": {
+      "continue_here": "Continue here",
+      "hand_off": "Hand off",
+      "commit_message": "Write a commit message",
+      "side_context": "Ask about this chat"
+    },
+    "shell": "Shell",
+    "limitsTitle": "Reading Claude limits",
+    "limits": {
+      "read": "Read",
+      "prompt": "Skipped: folder not trusted",
+      "timed_out": "Skipped: no answer in time",
+      "exited": "Skipped: the CLI closed",
+      "signed_out": "Signed out",
+      "no_folder": "Skipped: no project folder here"
+    },
+    "quoted": "“{{text}}”",
+    "fromDevice": "from another device",
+    "sendsAt": "sends at {{time}}",
+    "sendFailed": "couldn't send",
+    "handOverTo": "to {{role}}",
+    "waiting": "waiting for your answer",
+    "fiveHour": "{{pct}}% of 5 hours",
+    "actions": {
+      "open": "Open",
+      "stop": "Stop",
+      "sendNow": "Send now",
+      "cancel": "Cancel",
+      "retry": "Retry",
+      "dismiss": "Dismiss"
+    }
   },
   "queue": {
     "sendLater": "Send later",

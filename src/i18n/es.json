@@ -476,7 +476,8 @@
     "filesNotRepo": "Esta carpeta no es un repositorio git, así que sus archivos no se pueden listar aquí.",
     "noComposer": "Abre el chat de esta sesión para añadir archivos a un mensaje.",
     "resizePanel": "Cambiar el ancho del panel",
-    "sidechat": "Chat lateral"
+    "sidechat": "Chat lateral",
+    "tasks": "Tareas en segundo plano"
   },
   "browser": {
     "address": "Dirección",
@@ -744,6 +745,63 @@
     "legend": "Barras: gris por debajo del 60 %, ámbar 60–89 %, rojo 90 % o más",
     "legendForecast": "La previsión usa las lecturas desde que empezó la ventana; necesita al menos dos",
     "firstUsedUp": "{{window}}: límite agotado"
+  },
+  "tasks": {
+    "empty": "No hay nada en marcha en segundo plano.",
+    "activeProject": "proyecto activo",
+    "accounts": "Cuentas",
+    "accountsHint": "sin proyecto",
+    "badge_one": "{{count}} tarea en marcha o esperándote",
+    "badge_other": "{{count}} tareas en marcha o esperándote",
+    "state": {
+      "queued": "En cola",
+      "running": "En marcha",
+      "needs": "Te necesita",
+      "done": "Hecho",
+      "failed": "Falló",
+      "stopped": "Detenido"
+    },
+    "kind": {
+      "queued": "Mensaje en cola",
+      "chat": "Chat",
+      "agent": "Agente de equipo",
+      "handOver": "Traspaso",
+      "command": "Comando guardado",
+      "shell": "Terminal",
+      "cliView": "Vista CLI",
+      "panelShell": "Pestaña de terminal"
+    },
+    "oneShot": {
+      "continue_here": "Continuar aquí",
+      "hand_off": "Pasar a otra cuenta",
+      "commit_message": "Escribir un mensaje de commit",
+      "side_context": "Preguntar sobre este chat"
+    },
+    "shell": "Shell",
+    "limitsTitle": "Leyendo los límites de Claude",
+    "limits": {
+      "read": "Leído",
+      "prompt": "Omitido: carpeta no confiable",
+      "timed_out": "Omitido: sin respuesta a tiempo",
+      "exited": "Omitido: la CLI se cerró",
+      "signed_out": "Sesión cerrada",
+      "no_folder": "Omitido: no hay carpeta del proyecto aquí"
+    },
+    "quoted": "«{{text}}»",
+    "fromDevice": "desde otro dispositivo",
+    "sendsAt": "se envía a las {{time}}",
+    "sendFailed": "no se pudo enviar",
+    "handOverTo": "a {{role}}",
+    "waiting": "esperando tu respuesta",
+    "fiveHour": "{{pct}}% de 5 horas",
+    "actions": {
+      "open": "Abrir",
+      "stop": "Detener",
+      "sendNow": "Enviar ahora",
+      "cancel": "Cancelar",
+      "retry": "Reintentar",
+      "dismiss": "Descartar"
+    }
   },
   "queue": {
     "sendLater": "Enviar más tarde",
