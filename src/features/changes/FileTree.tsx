@@ -1,10 +1,11 @@
 /**
  * A project folder's files as a tree with git status letters and a filter,
- * shown in the Files tab. Clicking a file calls `onPick`; the open button
- * opens it in the default app.
+ * shown in the Files tab. Clicking a file calls `onPick`; the @ button calls
+ * `onMention`; the open button opens it in the default app.
  */
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AtSignIcon } from "lucide-react";
 import { ChevronIcon, OpenIcon } from "../../components/icons";
 import * as api from "../../lib/api";
 import type { GitTarget } from "../../lib/api";
@@ -13,16 +14,17 @@ import { targetKey, useApp } from "../../stores/app";
 import { MAX_ROWS, rank } from "../chat/mentions";
 import { buildTree, statusLetter, type Node } from "./tree";
 
-/** Props: the folder's target, what a file click does, the file shown now, and a note above the count. */
+/** Props: the folder's target, what a file click and its @ button do, the file shown now, and a note above the count. */
 type Props = {
   target: GitTarget;
   onPick: (path: string) => void;
+  onMention?: (path: string) => void;
   active?: string | null;
   note?: React.ReactNode;
 };
 
 /** The tree for one target (key it by the target: it reads the list once per change set). */
-export function FileTree({ target, onPick, active, note }: Props) {
+export function FileTree({ target, onPick, onMention, active, note }: Props) {
   const { t } = useTranslation();
   const status = useApp((s) => s.git[targetKey(target)]);
   const codes = useMemo(
@@ -90,6 +92,17 @@ export function FileTree({ target, onPick, active, note }: Props) {
           </span>
         )}
       </button>
+      {onMention && (
+        <button
+          type="button"
+          aria-label={`${t("changes.mention")} ${path}`}
+          title={t("changes.mention")}
+          onClick={() => onMention(path)}
+          className="text-faint opacity-0 group-hover:opacity-100 hover:text-foreground focus:opacity-100"
+        >
+          <AtSignIcon aria-hidden size={12} />
+        </button>
+      )}
       <button
         type="button"
         aria-label={`${t("changes.openFile")} ${path}`}

@@ -1,7 +1,8 @@
 /**
  * The right panel's Files tab: the focused session's (or project's) files as
- * a tree, with git status letters. Clicking a file adds `@path` to that
- * session's composer; the open button opens it in the default app.
+ * a tree, with git status letters. Clicking a file previews it in the panel;
+ * its @ button adds `@path` to that session's composer; the open button opens
+ * it in the default app.
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,10 +26,12 @@ function Files({ target }: { target: GitTarget }) {
   // Shown when a file was clicked but no chat composer (CLI view, terminal) took it.
   const [noComposer, setNoComposer] = useState(false);
   const id = "sessionId" in target ? target.sessionId : target.projectId;
+  const openPreview = useApp((s) => s.openPreview);
   return (
     <FileTree
       target={target}
-      onPick={(path) => setNoComposer(!mention(id, path))}
+      onPick={(path) => openPreview(target, path)}
+      onMention={(path) => setNoComposer(!mention(id, path))}
       note={
         noComposer && (
           <p role="status" className="border-t border-border px-3 py-2 text-[11.5px] text-caution">

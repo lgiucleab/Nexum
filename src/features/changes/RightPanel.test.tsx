@@ -1,37 +1,88 @@
-/** Tests for the right panel: "Open diff" lands on the Changes tab. */
+/** Tests for the right panel: its menu, the shortcuts, and the file preview. */
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import "../../i18n";
 import en from "../../i18n/en.json";
 
-vi.mock("./AgentTab", () => ({ AgentTab: () => null }));
-vi.mock("./ChangesTab", () => ({ ChangesTab: () => null }));
-vi.mock("./FilesTab", () => ({ FilesTab: () => null }));
+vi.mock("./AgentTab", () => ({ AgentTab: () => <p>agent body</p> }));
+vi.mock("./ChangesTab", () => ({ ChangesTab: () => <p>changes body</p> }));
+vi.mock("./FilesTab", () => ({ FilesTab: () => <p>files body</p> }));
+vi.mock("./PanelTerminal", () => ({ PanelTerminal: () => <p>terminal body</p> }));
+vi.mock("./FilePreview", () => ({ FilePreview: () => <p>preview body</p> }));
 const { useApp, initialState } = await import("../../stores/app");
 const { RightPanel } = await import("./RightPanel");
 
-test("showChanges selects the Changes tab even when the panel is open on another", () => {
-  useApp.setState({ ...initialState, activeProject: "p1", rightPanel: true });
-  render(<RightPanel />);
-  fireEvent.click(screen.getByRole("tab", { name: en.changes.files }));
-  expect(screen.getByRole("tab", { name: en.changes.files })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  act(() => useApp.getState().showChanges());
-  expect(screen.getByRole("tab", { name: en.changes.changes })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+/** A menu row by its label (the row's name also holds its info and shortcut). */
+const row = (label: string) => screen.getByRole("button", { name: new RegExp(`^${label}`) });
+
+/** Presses a shortcut the way this (non-Mac) test browser sends it: Ctrl, maybe Shift. */
+const press = (key: string, shift = false) =>
+  act(() => {
+    fireEvent.keyDown(document, {
+      key: shift ? key.toUpperCase() : key,
+      ctrlKey: true,
+      shiftKey: shift,
+    });
+  });
+
+beforeEach(() => {
+  useApp.setState({ ...initialState, activeProject: "p1", rightPanel: true, rightTab: "changes" });
 });
 
-test("showChanges opens a closed panel", () => {
-  useApp.setState({ ...initialState, activeProject: "p1", rightPanel: false });
+test("the menu lists Changes with the target's +/− counts, Files, Terminal and Agent", () => {
+  useApp.setState({ counts: { p1: { added: 12, removed: 3, untracked: 0 } } });
   render(<RightPanel />);
-  expect(screen.queryByRole("tablist")).toBeNull();
+  expect(row(en.changes.changes)).toHaveTextContent("+12");
+  expect(row(en.changes.changes)).toHaveTextContent("−3");
+  expect(row(en.changes.changes)).toHaveTextContent("Ctrl+Shift+D");
+  expect(row(en.changes.files)).toHaveTextContent("Ctrl+Shift+F");
+  expect(row(en.changes.terminal)).toHaveTextContent("Ctrl+J");
+  expect(row(en.changes.agent)).toBeInTheDocument();
+  expect(row(en.changes.changes)).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(row(en.changes.agent));
+  expect(screen.getByText("agent body")).toBeInTheDocument();
+});
+
+test.each([
+  ["d", true, "changes", "changes body"],
+  ["f", true, "files", "files body"],
+  ["j", false, "terminal", "terminal body"],
+] as const)(
+  "the %s shortcut opens its item, and closes the panel there",
+  (key, shift, tab, body) => {
+    useApp.setState({ rightPanel: false, rightTab: "agent" });
+    render(<RightPanel />);
+    press(key, shift);
+    expect(useApp.getState().rightTab).toBe(tab);
+    expect(screen.getByText(body)).toBeInTheDocument();
+    press(key, shift);
+    expect(screen.queryByText(body)).toBeNull();
+    expect(useApp.getState().rightPanel).toBe(false);
+  },
+);
+
+test("showChanges selects Changes even when the panel is open on another item", () => {
+  render(<RightPanel />);
+  fireEvent.click(row(en.changes.files));
+  expect(row(en.changes.files)).toHaveAttribute("aria-pressed", "true");
   act(() => useApp.getState().showChanges());
-  expect(screen.getByRole("tab", { name: en.changes.changes })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  expect(row(en.changes.changes)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a preview replaces the item's content without leaving the work screen", () => {
+  render(<RightPanel />);
+  fireEvent.click(row(en.changes.files));
+  act(() => useApp.getState().openPreview({ projectId: "p1" }, "src/a.ts"));
+  expect(screen.getByText("preview body")).toBeInTheDocument();
+  expect(screen.queryByText("files body")).toBeNull();
+  expect(useApp.getState().screen).toBe("work");
+});
+
+test("the panel toggle uses the foreground color when open, never the accent", async () => {
+  const { PanelToggle } = await import("./RightPanel");
+  render(<PanelToggle />);
+  const button = screen.getByRole("button", { name: en.changes.togglePanel });
+  expect(button).toHaveAttribute("aria-pressed", "true");
+  expect(button.className).toContain("text-foreground");
+  expect(button.className).not.toMatch(/text-(primary|attention)/);
 });

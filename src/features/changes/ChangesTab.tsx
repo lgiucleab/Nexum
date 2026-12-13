@@ -35,20 +35,31 @@ function Changes({ target }: { target: GitTarget }) {
   const sessionId = "sessionId" in target ? target.sessionId : null;
   const session = useApp((s) => (sessionId ? findSession(s, sessionId) : undefined));
   const projectId = session?.projectId ?? ("projectId" in target ? target.projectId : null);
-  const { refreshGit, commit, pull, push, initGit, writeMessage, openReview, pullMerge, endMerge } =
-    useApp(
-      useShallow((s) => ({
-        refreshGit: s.refreshGit,
-        commit: s.commit,
-        pull: s.pull,
-        push: s.push,
-        initGit: s.initGit,
-        writeMessage: s.writeMessage,
-        openReview: s.openReview,
-        pullMerge: s.pullMerge,
-        endMerge: s.endMerge,
-      })),
-    );
+  const {
+    refreshGit,
+    commit,
+    pull,
+    push,
+    initGit,
+    writeMessage,
+    openReview,
+    openPreview,
+    pullMerge,
+    endMerge,
+  } = useApp(
+    useShallow((s) => ({
+      refreshGit: s.refreshGit,
+      commit: s.commit,
+      pull: s.pull,
+      push: s.push,
+      initGit: s.initGit,
+      writeMessage: s.writeMessage,
+      openReview: s.openReview,
+      openPreview: s.openPreview,
+      pullMerge: s.pullMerge,
+      endMerge: s.endMerge,
+    })),
+  );
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState<string | null>(null);
 
@@ -193,7 +204,15 @@ function Changes({ target }: { target: GitTarget }) {
         )}
       </div>
       {st.files.length > 0 ? (
-        <ChangedFiles files={st.files} onOpen={(path) => void openReview(target, path)} />
+        <ChangedFiles
+          files={st.files}
+          onOpen={(path) =>
+            // A conflicted file opens the Review screen's conflict view; the rest preview here.
+            st.files.some((f) => f.path === path && f.code === "U")
+              ? void openReview(target, path)
+              : openPreview(target, path)
+          }
+        />
       ) : (
         <p className="px-3.5 py-1 text-[12px] text-faint">{t("changes.noChanges")}</p>
       )}

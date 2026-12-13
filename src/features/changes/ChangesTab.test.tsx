@@ -133,13 +133,18 @@ test("git errors show their text instead of the init offer", () => {
   expect(screen.queryByRole("button", { name: "Initialize git" })).toBeNull();
 });
 
-test("Review and a file row open the Review screen; kept changes rename Commit", () => {
+test("Review opens the Review screen, a file row its preview; kept changes rename Commit", () => {
   const openReview = vi.fn(async () => {});
+  const openPreview = vi.fn();
   useApp.setState({
     openReview,
+    openPreview,
     git: {
       "p:p1": status({
-        files: [{ path: "src/a.rs", code: "M", staged: true, unstaged: false }],
+        files: [
+          { path: "src/a.rs", code: "M", staged: true, unstaged: false },
+          { path: "b.rs", code: "U", staged: true, unstaged: true },
+        ],
       }),
     },
   });
@@ -148,7 +153,11 @@ test("Review and a file row open the Review screen; kept changes rename Commit",
   fireEvent.click(screen.getByRole("button", { name: "Review" }));
   expect(openReview).toHaveBeenLastCalledWith({ projectId: "p1" });
   fireEvent.click(screen.getByText("a.rs"));
-  expect(openReview).toHaveBeenLastCalledWith({ projectId: "p1" }, "src/a.rs");
+  expect(openPreview).toHaveBeenLastCalledWith({ projectId: "p1" }, "src/a.rs");
+  // A conflicted file needs the Review screen's conflict view.
+  fireEvent.click(screen.getByText("b.rs"));
+  expect(openReview).toHaveBeenLastCalledWith({ projectId: "p1" }, "b.rs");
+  expect(openPreview).toHaveBeenCalledTimes(1);
 });
 
 test("during a merge the tab shows the banner with Resolve and Abort", () => {
