@@ -49,7 +49,7 @@ pub enum Outcome {
 /// How long the driver waits at each step.
 #[derive(Debug, Clone, Copy)]
 pub struct Timing {
-    /// Wait for the input prompt before typing anyway.
+    /// Wait for the input box; without it nothing is typed.
     pub ready: Duration,
     /// Wait for the percentages after typing.
     pub read: Duration,
@@ -225,16 +225,9 @@ pub fn drive(rx: &mpsc::Receiver<PtyEvent>, mut send: impl FnMut(&[u8]), t: Timi
             Ok(PtyEvent::Exit(_)) | Err(mpsc::RecvTimeoutError::Disconnected) => {
                 return Outcome::Exited;
             }
-            Err(mpsc::RecvTimeoutError::Timeout) if typed_at.is_some() => return Outcome::TimedOut,
-            Err(mpsc::RecvTimeoutError::Timeout) => {
-                if is_prompt(&text(&bytes)) {
-                    return Outcome::Prompt;
-                }
-                // No input box seen in time: type anyway (no prompt is showing).
-                type_usage(&mut send);
-                typed_at = Some(Instant::now());
-                continue;
-            }
+            // No input box in time (or no numbers after typing): give up.
+            // Never type blind: Enter could accept an unknown prompt.
+            Err(mpsc::RecvTimeoutError::Timeout) => return Outcome::TimedOut,
         }
         let screen = text(&bytes);
         if typed_at.is_none() {
@@ -254,7 +247,7 @@ pub fn drive(rx: &mpsc::Receiver<PtyEvent>, mut send: impl FnMut(&[u8]), t: Timi
 /// Time between rounds.
 const INTERVAL: Duration = Duration::from_secs(5 * 60);
 
-/// Waits of a real probe: about 6 s for the input box, 15 s for the numbers.
+/// Waits of a real probe: 6 s for the input box, 15 s for the numbers.
 const REAL: Timing = Timing {
     ready: Duration::from_secs(6),
     read: Duration::from_secs(15),
@@ -515,11 +508,11 @@ mod tests {
     }
 
     #[test]
-    fn driver_times_out_and_types_after_the_ready_wait() {
-        let (out, typed) = run(vec!["starting…"], false);
+    fn driver_never_types_without_the_input_box() {
+        // No ready marker and no known prompt: an unknown screen gets no keys.
+        let (out, typed) = run(vec!["starting…", "Something new\r\n❯ 1. Accept"], false);
         assert_eq!(out, Outcome::TimedOut);
-        // No input box seen: typed anyway after the ready wait, then gave up.
-        assert_eq!(typed, "/usage\r");
+        assert_eq!(typed, "");
     }
 
     #[test]
