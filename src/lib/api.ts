@@ -336,9 +336,9 @@ export const projectsAdd = (path: string) => call<Project>("projects_add", { pat
 /** The code editors installed on this machine. */
 export const listEditors = () => call<{ id: string; name: string }[]>("editors_list");
 
-/** Opens a session's worktree or a project's folder in the editor `editorId`. */
-export const openInEditor = (target: GitTarget, editorId: string) =>
-  call<void>("editor_open", { ...target, editorId });
+/** Opens a session's worktree or a project's folder in the editor `editorId`, on `path` (relative to it) if given. */
+export const openInEditor = (target: GitTarget, editorId: string, path?: string) =>
+  call<void>("editor_open", { ...target, editorId, path });
 
 export const projectsRemove = (id: string) => call<void>("projects_remove", { id });
 

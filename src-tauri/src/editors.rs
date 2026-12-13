@@ -1,19 +1,20 @@
 //! Detects the code editors installed on this machine and opens a project
-//! folder in one. Detection only checks that an app bundle or an executable
+//! folder (optionally on one of its files) in one. Detection only checks that an app bundle or an executable
 //! exists (never reads editor config), and the editor is started with an
 //! argument list, never a shell string.
 
 use crate::adapters::discovery::find_in;
 use crate::commands::ApiError;
+use crate::files;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 /// How an editor is started.
 #[derive(Debug, Clone)]
 enum Launch {
-    /// macOS: `open -a <bundle> <folder>`.
+    /// macOS: `open -a <bundle> <folder>`, or `open -a <bundle> <file>`.
     MacApp(PathBuf),
-    /// Elsewhere: `<command> <folder>`.
+    /// Elsewhere: `<command> <folder> [<file>]`.
     Command(PathBuf),
 }
 
@@ -62,15 +63,26 @@ pub fn detect(app_dirs: &[PathBuf], path: Option<&OsStr>) -> Vec<Editor> {
         .collect()
 }
 
-/// The program and arguments that open `folder` in `editor`. The folder is
-/// always one argument, so spaces or `;` in it are harmless.
-pub fn launch_args(editor: &Editor, folder: &Path) -> (PathBuf, Vec<OsString>) {
+/// The program and arguments that open `folder` in `editor`, on `file` when
+/// given. Each path is always one argument, so spaces or `;` in it are harmless.
+pub fn launch_args(
+    editor: &Editor,
+    folder: &Path,
+    file: Option<&Path>,
+) -> (PathBuf, Vec<OsString>) {
     match &editor.launch {
         Launch::MacApp(bundle) => (
             PathBuf::from("open"),
-            vec!["-a".into(), bundle.into(), folder.into()],
+            vec!["-a".into(), bundle.into(), file.unwrap_or(folder).into()],
         ),
-        Launch::Command(cmd) => (cmd.clone(), vec![folder.into()]),
+        // The folder first: editor CLIs open it as the workspace and the file in it.
+        Launch::Command(cmd) => (
+            cmd.clone(),
+            std::iter::once(folder)
+                .chain(file)
+                .map(OsString::from)
+                .collect(),
+        ),
     }
 }
 
@@ -88,18 +100,37 @@ pub fn detect_here() -> Vec<Editor> {
     detect(&app_dirs, std::env::var_os("PATH").as_deref())
 }
 
-/// Starts editor `id` on `folder`; `editor.not_found` if it isn't installed.
-pub fn open(id: &str, folder: &Path) -> Result<(), ApiError> {
-    open_with(detect_here(), id, folder)
+/// Starts editor `id` on `folder`, and on `file` (relative to it) when given;
+/// `editor.not_found` if it isn't installed. `file` passes the same guard as
+/// the preview's reads: inside the folder, private folders (`extra` and the
+/// CLIs' own under `home`) refused.
+pub fn open(
+    id: &str,
+    folder: &Path,
+    file: Option<&str>,
+    home: &Path,
+    extra: &[PathBuf],
+) -> Result<(), ApiError> {
+    open_with(detect_here(), id, folder, file, home, extra)
 }
 
 /// Testable core of [`open`]: the detected editors are a parameter.
-fn open_with(editors: Vec<Editor>, id: &str, folder: &Path) -> Result<(), ApiError> {
+fn open_with(
+    editors: Vec<Editor>,
+    id: &str,
+    folder: &Path,
+    file: Option<&str>,
+    home: &Path,
+    extra: &[PathBuf],
+) -> Result<(), ApiError> {
+    let file = file
+        .map(|rel| files::resolve(folder, rel, home, extra))
+        .transpose()?;
     let editor = editors
         .iter()
         .find(|e| e.id == id)
         .ok_or_else(|| ApiError::new("editor.not_found", format!("editor {id} not installed")))?;
-    let (program, args) = launch_args(editor, folder);
+    let (program, args) = launch_args(editor, folder, file.as_deref());
     let mut cmd = std::process::Command::new(program);
     cmd.args(args);
     #[cfg(windows)]
@@ -174,14 +205,70 @@ mod tests {
             },
         };
         let folder = Path::new("/tmp/my project; rm -rf");
-        let (_, args) = launch_args(&editor, folder);
+        let (_, args) = launch_args(&editor, folder, None);
         assert_eq!(args.last().unwrap(), folder.as_os_str());
         assert_eq!(args.len(), if cfg!(target_os = "macos") { 3 } else { 1 });
     }
 
     #[test]
+    fn launch_args_add_the_file_after_the_folder() {
+        let file = Path::new("/tmp/my project/src/a b.rs");
+        let folder = Path::new("/tmp/my project");
+        let cli = Editor {
+            id: "vscode",
+            name: "VS Code",
+            launch: Launch::Command(PathBuf::from("code")),
+        };
+        let (program, args) = launch_args(&cli, folder, Some(file));
+        assert_eq!(program, PathBuf::from("code"));
+        assert_eq!(args, [folder.as_os_str(), file.as_os_str()]);
+        let app = Editor {
+            launch: Launch::MacApp(PathBuf::from("/Applications/Cursor.app")),
+            ..cli
+        };
+        let (program, args) = launch_args(&app, folder, Some(file));
+        assert_eq!(program, PathBuf::from("open"));
+        assert_eq!(
+            args,
+            [
+                OsStr::new("-a"),
+                OsStr::new("/Applications/Cursor.app"),
+                file.as_os_str()
+            ]
+        );
+    }
+
+    #[test]
+    fn editor_open_refuses_a_file_outside_the_folder() {
+        let t = tempfile::tempdir().unwrap();
+        let folder = t.path().join("project");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(t.path().join("secret.txt"), "").unwrap();
+        let home = t.path().join("home");
+        // Checked before the editor is even looked up, so nothing is started.
+        let err =
+            open_with(vec![], "vscode", &folder, Some("../secret.txt"), &home, &[]).unwrap_err();
+        assert_eq!(err.code, "command.bad_path");
+        // An account's folder inside the project is private like the CLIs' own.
+        let private = folder.join("account");
+        std::fs::create_dir_all(&private).unwrap();
+        std::fs::write(private.join("settings.json"), "").unwrap();
+        let err = open_with(
+            vec![],
+            "vscode",
+            &folder,
+            Some("account/settings.json"),
+            &home,
+            &[private],
+        )
+        .unwrap_err();
+        assert_eq!(err.code, "file.private");
+    }
+
+    #[test]
     fn editor_open_rejects_unknown_id() {
-        let err = open_with(vec![], "nope", Path::new("/tmp")).unwrap_err();
+        let err =
+            open_with(vec![], "nope", Path::new("/tmp"), None, Path::new("/"), &[]).unwrap_err();
         assert_eq!(err.code, "editor.not_found");
     }
 }

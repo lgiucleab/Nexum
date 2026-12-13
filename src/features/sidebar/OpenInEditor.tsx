@@ -31,7 +31,7 @@ export function forgetEditors() {
 /**
  * The installed editors, the one "Open in" uses (the saved choice if still
  * installed, else the first found, else null) and `open` for a project or a
- * session (its worktree).
+ * session (its worktree), on one of its files when given a relative path.
  * `loaded` is false until the first read finishes, so callers never show
  * "none found" for a list that has not arrived. Failures go to the error bar.
  */
@@ -39,7 +39,7 @@ export function useEditor(): {
   editors: Editor[];
   current: Editor | null;
   loaded: boolean;
-  open: (target: api.GitTarget) => Promise<void>;
+  open: (target: api.GitTarget, path?: string) => Promise<void>;
 } {
   const [list, setList] = useState(cache);
   const pref = useEditorPref();
@@ -52,10 +52,10 @@ export function useEditor(): {
   }, []);
   const editors = list ?? [];
   const current = editors.find((e) => e.id === pref) ?? editors[0] ?? null;
-  const open = async (target: api.GitTarget) => {
+  const open = async (target: api.GitTarget, path?: string) => {
     if (!current) return;
     await api
-      .openInEditor(target, current.id)
+      .openInEditor(target, current.id, path)
       .catch((e: api.ApiError) => useApp.setState({ error: e }));
   };
   return { editors, current, loaded: list !== null, open };
