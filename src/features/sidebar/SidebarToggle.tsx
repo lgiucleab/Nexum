@@ -33,7 +33,8 @@ export function SidebarToggle({ show }: { show?: boolean }) {
 export function useSidebarShortcut() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!modHeld(e) || e.key.toLowerCase() !== "b") return;
+      // ⇧⌘B (Ctrl+Shift+B) belongs to the right panel's Browser.
+      if (!modHeld(e) || e.shiftKey || e.key.toLowerCase() !== "b") return;
       if ((e.target as Element | null)?.closest?.(".xterm")) return;
       e.preventDefault();
       useSidebar.getState().toggle();
