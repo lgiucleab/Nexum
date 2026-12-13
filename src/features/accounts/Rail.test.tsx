@@ -1,5 +1,5 @@
 /** Tests for the rail: the account menu and the avatar that opens Settings. */
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
 vi.mock("../terminals/registry", () => ({
@@ -44,20 +44,16 @@ test("the avatar opens Settings on Profile and closes it again", () => {
   expect(useSettings.getState().open).toBe(false);
 });
 
-test("a collapsed sidebar can be restored from the rail on any screen", async () => {
+test("the rail has no sidebar toggle, even with the sidebar collapsed (the chat header has it)", async () => {
   const { useSidebar } = await import("../../stores/sidebar");
-  useSettings.setState({ open: true, section: "about" });
+  useSidebar.setState({ collapsed: true });
   render(
     <TooltipProvider>
       <Rail />
     </TooltipProvider>,
   );
   expect(screen.queryByRole("button", { name: en.sidebar.show })).toBeNull();
-  act(() => useSidebar.setState({ collapsed: true }));
-  fireEvent.click(screen.getByRole("button", { name: en.sidebar.show }));
-  expect(useSidebar.getState().collapsed).toBe(false);
-  expect(screen.queryByRole("button", { name: en.sidebar.show })).toBeNull();
-  useSettings.setState({ open: false });
+  useSidebar.setState({ collapsed: false });
 });
 
 test("an account with no limits reading yet does not claim 0%", async () => {
