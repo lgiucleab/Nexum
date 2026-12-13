@@ -49,6 +49,7 @@ pub fn run() {
             sync::commands::start(app.handle());
             relay::client::start_saved(app.handle());
             teams::commands::start_watcher(app.handle());
+            usage::probe::start(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
