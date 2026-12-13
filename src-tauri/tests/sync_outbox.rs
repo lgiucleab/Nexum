@@ -79,6 +79,7 @@ fn session(db: &Db) -> sessions::Session {
             effort: None,
             permission_mode: None,
             use_worktree: false,
+            parent_session_id: None,
         },
     )
     .unwrap()
@@ -115,6 +116,7 @@ fn each_synced_write_enqueues_once() {
             effort: None,
             permission_mode: None,
             use_worktree: false,
+            parent_session_id: None,
         },
     )
     .unwrap();

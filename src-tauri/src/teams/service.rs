@@ -132,6 +132,7 @@ pub async fn create(
             effort: new.effort.clone(),
             permission_mode: a.permission_mode.clone(),
             use_worktree: false,
+            parent_session_id: None,
         }
     };
     let planner = svc

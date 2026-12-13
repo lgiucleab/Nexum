@@ -141,6 +141,16 @@ pub const HAND_OFF_PROMPT: &str = "The conversation on stdin happened with anoth
 /// Starts the first message of a handed-off session.
 pub const HAND_OFF_PREFIX: &str = "Context from a conversation on another account:";
 
+/// The one-shot prompt for a side chat's "Ask about this chat"; the main chat comes on stdin.
+pub const SIDE_PROMPT: &str = "The conversation on stdin is the main chat the user is working in. Summarize it so a side conversation can answer questions about it: the goal, what was decided, what was done (files and commands), and where it stands. Be concise and concrete. Reply with the summary only.";
+
+/// Starts the "Ask about this chat" text in a side chat's composer.
+pub const SIDE_PREFIX: &str = "Context from the main chat:";
+
+/// The permission mode a side chat starts in: read only, so it can't edit
+/// files beside its main chat. Both Claude and OpenCode call it `plan`.
+const SIDE_MODE: &str = "plan";
+
 /// Most recent history characters sent for a summary.
 // shortcut: a very long chat keeps only its tail; summarize in chunks if users miss early context.
 const HISTORY_MAX: usize = 200_000;
@@ -227,11 +237,23 @@ impl SessionService {
     /// Creates a session. With `use_worktree`, it first gets its own git
     /// worktree at `<data_dir>/worktrees/<id>` on a new `nexum/` branch;
     /// if anything fails, nothing is left behind.
+    ///
+    /// A side chat (`parent_session_id` set) works in its main chat's folder
+    /// (its worktree, if any, never one of its own) and starts in Plan mode
+    /// unless another mode was picked.
     pub async fn create(
         &self,
         mut new: sessions::NewSession,
         data_dir: &Path,
     ) -> Result<Session, ServiceError> {
+        if let Some(parent) = new.parent_session_id {
+            let main = sessions::get(&self.db, parent)?.ok_or(ServiceError::NotFound(parent))?;
+            new.project_id = main.project_id;
+            new.worktree_path = main.worktree_path;
+            new.branch = main.branch;
+            new.use_worktree = false;
+            new.permission_mode = new.permission_mode.or(Some(SIDE_MODE.into()));
+        }
         if !new.use_worktree {
             return Ok(sessions::create(&self.db, new)?);
         }
@@ -326,6 +348,41 @@ impl SessionService {
         Ok((new, text))
     }
 
+    /// "Ask about this chat": a one-shot run of `account_id`'s CLI (the side
+    /// chat's, picked by the user) summarizes the main chat `session_id`.
+    /// Returns the text for the side composer; no session is made.
+    pub async fn side_context(
+        &self,
+        session_id: Uuid,
+        account_id: Uuid,
+    ) -> Result<String, ServiceError> {
+        self.summarize(session_id, account_id, SIDE_PROMPT, SIDE_PREFIX)
+            .await
+    }
+
+    /// Summarizes `session_id`'s history with `account_id`'s CLI under `prompt`,
+    /// and returns the summary below `prefix`.
+    async fn summarize(
+        &self,
+        session_id: Uuid,
+        account_id: Uuid,
+        prompt: &str,
+        prefix: &str,
+    ) -> Result<String, ServiceError> {
+        let old = sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+        let account =
+            accounts::get(&self.db, account_id)?.ok_or(ServiceError::NotFound(account_id))?;
+        let dir = projects::get(&self.db, old.project_id)?
+            .and_then(|p| p.path)
+            .ok_or(ServiceError::NotFound(old.project_id))?;
+        let history = history_text(&messages::list(&self.db, session_id)?);
+        let adapter = (self.adapters)(account.client)?;
+        let summary = adapter
+            .one_shot(&account.to_ref(), &dir, prompt, &history)
+            .await?;
+        Ok(format!("{prefix}\n\n{}", summary.trim()))
+    }
+
     /// Summarizes `session_id`'s history with `account_id`'s CLI and creates
     /// the session that continues it. `hand_off` picks the wording and keeps
     /// the worktree.
@@ -335,27 +392,20 @@ impl SessionService {
         account_id: Uuid,
         hand_off: bool,
     ) -> Result<(Session, String), ServiceError> {
-        let old = sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
-        let account =
-            accounts::get(&self.db, account_id)?.ok_or(ServiceError::NotFound(account_id))?;
-        let dir = projects::get(&self.db, old.project_id)?
-            .and_then(|p| p.path)
-            .ok_or(ServiceError::NotFound(old.project_id))?;
-        let history = history_text(&messages::list(&self.db, session_id)?);
-        let adapter = (self.adapters)(account.client)?;
         let (prompt, prefix) = if hand_off {
             (HAND_OFF_PROMPT, HAND_OFF_PREFIX)
         } else {
             (SUMMARY_PROMPT, CONTEXT_PREFIX)
         };
-        let summary = adapter
-            .one_shot(&account.to_ref(), &dir, prompt, &history)
+        let text = self
+            .summarize(session_id, account_id, prompt, prefix)
             .await?;
+        // Read after the summary: the worktree may have been deleted while it ran.
+        let old = sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+        let account =
+            accounts::get(&self.db, account_id)?.ok_or(ServiceError::NotFound(account_id))?;
         let (worktree_path, branch) = if hand_off {
-            // Read again: the worktree may have been deleted while the summary ran.
-            let now =
-                sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
-            (now.worktree_path, now.branch)
+            (old.worktree_path, old.branch)
         } else {
             (None, None)
         };
@@ -372,9 +422,10 @@ impl SessionService {
                 effort: None,
                 permission_mode: None,
                 use_worktree: false,
+                parent_session_id: None,
             },
         )?;
-        Ok((session, format!("{prefix}\n\n{}", summary.trim())))
+        Ok((session, text))
     }
 
     /// Removes a session's worktree and branch, uncommitted work included.

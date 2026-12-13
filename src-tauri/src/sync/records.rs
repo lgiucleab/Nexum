@@ -119,6 +119,9 @@ struct SessionFields {
     /// Missing in records from before hand-offs.
     #[serde(default)]
     handed_to: Option<Uuid>,
+    /// A side chat's main chat. Missing in records from before side chats.
+    #[serde(default)]
+    parent_session_id: Option<Uuid>,
 }
 
 /// Message body: one stored event, append-only.
@@ -224,7 +227,8 @@ pub fn encode(
         RecordKind::Session => one(
             conn,
             "SELECT project_id, account_id, client, title, model, mode, branch, effort,
-                    permission_mode, created_at, origin_device, handed_to FROM sessions WHERE id = ?1",
+                    permission_mode, created_at, origin_device, handed_to, parent_session_id
+             FROM sessions WHERE id = ?1",
             id,
             |r| {
                 Ok(SessionFields {
@@ -244,6 +248,10 @@ pub fn encode(
                     },
                     handed_to: r
                         .get::<_, Option<String>>(11)?
+                        .map(|t| uuid_from(&t))
+                        .transpose()?,
+                    parent_session_id: r
+                        .get::<_, Option<String>>(12)?
                         .map(|t| uuid_from(&t))
                         .transpose()?,
                 })
@@ -656,7 +664,7 @@ fn put_session(
         Some(_) => conn.execute(
             "UPDATE sessions SET project_id = ?2, account_id = ?3, client = ?4, title = ?5,
                  model = ?6, mode = ?7, branch = ?8, effort = ?9, permission_mode = ?10,
-                 updated_at = ?11, handed_to = ?12 WHERE id = ?1",
+                 updated_at = ?11, handed_to = ?12, parent_session_id = ?13 WHERE id = ?1",
             params![
                 id.to_string(),
                 f.project_id.to_string(),
@@ -669,14 +677,15 @@ fn put_session(
                 f.effort,
                 f.permission_mode,
                 t,
-                f.handed_to.map(|u| u.to_string())
+                f.handed_to.map(|u| u.to_string()),
+                f.parent_session_id.map(|u| u.to_string())
             ],
         )?,
         None => conn.execute(
             "INSERT INTO sessions (id, project_id, account_id, client, title, model, mode,
                  worktree_path, branch, cli_session_id, status, created_at, effort,
-                 permission_mode, updated_at, origin_device, handed_to)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, NULL, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                 permission_mode, updated_at, origin_device, handed_to, parent_session_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, NULL, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
             params![
                 id.to_string(),
                 f.project_id.to_string(),
@@ -692,7 +701,8 @@ fn put_session(
                 f.permission_mode,
                 t,
                 f.origin_device.to_string(),
-                f.handed_to.map(|u| u.to_string())
+                f.handed_to.map(|u| u.to_string()),
+                f.parent_session_id.map(|u| u.to_string())
             ],
         )?,
     };

@@ -63,6 +63,8 @@ pub struct Session {
     pub origin_device: Option<Uuid>,
     /// The session this one was handed off to, if any.
     pub handed_to: Option<Uuid>,
+    /// A side chat's main chat; None = an ordinary chat.
+    pub parent_session_id: Option<Uuid>,
     /// When the newest stored message was written (Unix ms); None = no messages yet.
     /// Computed on read, never stored.
     pub last_activity_at: Option<i64>,
@@ -88,14 +90,17 @@ pub struct NewSession {
     /// Work in a new git worktree on its own `nexum/` branch.
     #[serde(default)]
     pub use_worktree: bool,
+    /// Makes a side chat of this main chat (see `SessionService::create`).
+    #[serde(default)]
+    pub parent_session_id: Option<Uuid>,
 }
 
-const COLUMNS: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode, origin_device, handed_to";
+const COLUMNS: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode, origin_device, handed_to, parent_session_id";
 
 /// `COLUMNS` plus the computed last-activity time, for reads (not for INSERT).
 /// The newest message by `seq` walks the UNIQUE(session_id, seq) index instead
 /// of scanning every message of the session.
-const SELECT: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode, origin_device, handed_to, (SELECT created_at FROM messages WHERE session_id = sessions.id ORDER BY seq DESC LIMIT 1)";
+const SELECT: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode, origin_device, handed_to, parent_session_id, (SELECT created_at FROM messages WHERE session_id = sessions.id ORDER BY seq DESC LIMIT 1)";
 
 /// Maps a row of `SELECT {SELECT}`.
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Session> {
@@ -122,7 +127,11 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Session> {
             .get::<_, Option<String>>(15)?
             .map(|t| uuid_from(&t))
             .transpose()?,
-        last_activity_at: r.get(16)?,
+        parent_session_id: r
+            .get::<_, Option<String>>(16)?
+            .map(|t| uuid_from(&t))
+            .transpose()?,
+        last_activity_at: r.get(17)?,
     })
 }
 
@@ -145,12 +154,13 @@ pub fn create(db: &Db, new: NewSession) -> Result<Session, StorageError> {
         permission_mode: new.permission_mode,
         origin_device: None,
         handed_to: None,
+        parent_session_id: new.parent_session_id,
         last_activity_at: None,
     };
     db.tx(|c| {
         let wt = s.worktree_path.as_deref().map(path_text).transpose()?;
         c.execute(
-            &format!("INSERT INTO sessions ({COLUMNS}, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, NULL, NULL, ?12)"),
+            &format!("INSERT INTO sessions ({COLUMNS}, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, NULL, NULL, ?15, ?12)"),
             params![
                 s.id.to_string(),
                 s.project_id.to_string(),
@@ -165,7 +175,8 @@ pub fn create(db: &Db, new: NewSession) -> Result<Session, StorageError> {
                 enum_text(&s.status),
                 s.created_at,
                 s.effort,
-                s.permission_mode
+                s.permission_mode,
+                s.parent_session_id.map(|u| u.to_string())
             ],
         )?;
         outbox::enqueue(c, s.id, RecordKind::Session, false)
@@ -224,6 +235,11 @@ pub fn set_status(db: &Db, id: Uuid, status: SessionStatus) -> Result<(), Storag
 /// Records that the session was handed off to `to`. Synced.
 pub fn set_handed_to(db: &Db, id: Uuid, to: Uuid) -> Result<(), StorageError> {
     set(db, id, "handed_to", Some(to.to_string()), true)
+}
+
+/// Turns a side chat into an ordinary chat ("Open as chat"). Synced.
+pub fn clear_parent(db: &Db, id: Uuid) -> Result<(), StorageError> {
+    set(db, id, "parent_session_id", None, true)
 }
 
 /// Renames the session.
@@ -326,6 +342,7 @@ pub(crate) mod fixture {
                 effort: None,
                 permission_mode: None,
                 use_worktree: false,
+                parent_session_id: None,
             },
         )
         .unwrap()
@@ -377,6 +394,37 @@ mod tests {
         assert_eq!(got.model.as_deref(), Some("opus"));
         assert_eq!(got.effort.as_deref(), Some("high"));
         assert_eq!(got.permission_mode.as_deref(), Some("acceptEdits"));
+    }
+
+    #[test]
+    fn a_side_chat_keeps_its_parent_until_opened_as_chat() {
+        let (_d, db) = test_db();
+        let main = fixture::session(&db);
+        assert_eq!(main.parent_session_id, None);
+        let side = create(
+            &db,
+            NewSession {
+                project_id: main.project_id,
+                account_id: main.account_id,
+                client: ClientKind::Claude,
+                title: "q".into(),
+                model: None,
+                worktree_path: None,
+                branch: None,
+                effort: None,
+                permission_mode: None,
+                use_worktree: false,
+                parent_session_id: Some(main.id),
+            },
+        )
+        .unwrap();
+        assert_eq!(side.parent_session_id, Some(main.id));
+        assert_eq!(
+            get(&db, side.id).unwrap().unwrap().parent_session_id,
+            Some(main.id)
+        );
+        clear_parent(&db, side.id).unwrap();
+        assert_eq!(get(&db, side.id).unwrap().unwrap().parent_session_id, None);
     }
 
     #[test]

@@ -119,6 +119,7 @@ impl Device {
                 effort: None,
                 permission_mode: None,
                 use_worktree: false,
+                parent_session_id: None,
             },
         )
         .unwrap()
@@ -595,6 +596,7 @@ fn account_icon_and_hand_off_link_travel() {
             effort: None,
             permission_mode: None,
             use_worktree: false,
+            parent_session_id: None,
         },
     )
     .unwrap();
@@ -664,4 +666,41 @@ fn messages_without_attachments_sync_unchanged() {
     a.ship(&b, m, RecordKind::Message);
     let got = messages::list(&b.db, s.id).expect("history still loads");
     assert!(matches!(&got[0].event, AgentEvent::UserMessage { text, .. } if text == "hi"));
+}
+
+#[test]
+fn a_side_chats_link_travels_and_its_clearing_too() {
+    let a = Device::new();
+    let b = Device::new();
+    let main = a.session();
+    let side = sessions::create(
+        &a.db,
+        NewSession {
+            project_id: main.project_id,
+            account_id: main.account_id,
+            client: ClientKind::Claude,
+            title: "side".into(),
+            model: None,
+            worktree_path: None,
+            branch: None,
+            effort: None,
+            permission_mode: None,
+            use_worktree: false,
+            parent_session_id: Some(main.id),
+        },
+    )
+    .unwrap();
+    for (id, kind) in [
+        (main.account_id, RecordKind::Account),
+        (main.project_id, RecordKind::Project),
+        (main.id, RecordKind::Session),
+        (side.id, RecordKind::Session),
+    ] {
+        a.ship(&b, id, kind);
+    }
+    let got = |b: &Device| sessions::get(&b.db, side.id).unwrap().unwrap();
+    assert_eq!(got(&b).parent_session_id, Some(main.id));
+    sessions::clear_parent(&a.db, side.id).unwrap();
+    a.ship(&b, side.id, RecordKind::Session);
+    assert_eq!(got(&b).parent_session_id, None);
 }
