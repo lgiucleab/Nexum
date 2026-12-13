@@ -1,10 +1,17 @@
 /**
- * The right panel beside the pane grid: a vertical menu (Changes, Files,
- * Terminal, Agent) with each item's info and shortcut, the open item (or a
+ * The right panel beside the pane grid: a vertical menu (Changes, Browser,
+ * Files, Terminal, Agent) with each item's info and shortcut, the open item (or a
  * file preview) below it, the item shortcuts, and the button that shows or
  * hides the panel.
  */
-import { BotIcon, FileDiffIcon, FolderIcon, PanelRightIcon, type LucideIcon } from "lucide-react";
+import {
+  BotIcon,
+  FileDiffIcon,
+  FolderIcon,
+  GlobeIcon,
+  PanelRightIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
@@ -13,6 +20,7 @@ import { Tip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
 import { isMac, modHeld, modLabel } from "../../lib/platform";
 import { panelTarget, targetKey, useApp, type State } from "../../stores/app";
+import { BrowserTab } from "../browser/BrowserTab";
 import { useTargetCounts } from "./counts";
 import { AgentTab } from "./AgentTab";
 import { ChangesTab } from "./ChangesTab";
@@ -28,6 +36,7 @@ const SHIFT = isMac ? "⇧" : "Shift+";
 /** Each item's key and whether it takes Shift; Agent has no shortcut. */
 const KEYS: Partial<Record<Tab, { key: string; shift: boolean }>> = {
   changes: { key: "d", shift: true },
+  browser: { key: "b", shift: true },
   files: { key: "f", shift: true },
   terminal: { key: "j", shift: false },
 };
@@ -51,6 +60,7 @@ const SLIDE_MS = 300;
 
 const ITEMS: [Tab, LucideIcon | typeof TerminalIcon][] = [
   ["changes", FileDiffIcon],
+  ["browser", GlobeIcon],
   ["files", FolderIcon],
   ["terminal", TerminalIcon],
   ["agent", BotIcon],
@@ -134,6 +144,8 @@ export function RightPanel() {
             <AgentTab />
           ) : tab === "changes" ? (
             <ChangesTab />
+          ) : tab === "browser" ? (
+            <BrowserTab />
           ) : tab === "terminal" ? (
             <PanelTerminal />
           ) : (
@@ -146,7 +158,7 @@ export function RightPanel() {
 }
 
 /**
- * The item shortcuts (⇧⌘D, ⇧⌘F, ⌘J; Ctrl on Windows and Linux): open the
+ * The item shortcuts (⇧⌘D, ⇧⌘B, ⇧⌘F, ⌘J; Ctrl on Windows and Linux): open the
  * panel on the item, or close it when that item is already shown.
  */
 function usePanelShortcuts() {

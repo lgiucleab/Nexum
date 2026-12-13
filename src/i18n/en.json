@@ -400,6 +400,7 @@
   "changes": {
     "agent": "Agent",
     "changes": "Changes",
+    "browser": "Browser",
     "files": "Files",
     "terminal": "Terminal",
     "back": "Back",
@@ -463,6 +464,19 @@
     "openFile": "Open in default app",
     "filesNotRepo": "This folder isn't a git repository, so its files can't be listed here.",
     "noComposer": "Open this session's chat to add files to a message."
+  },
+  "browser": {
+    "address": "Address",
+    "back": "Back",
+    "forward": "Forward",
+    "reload": "Reload",
+    "openExternal": "Open in your browser",
+    "frame": "Dev server preview",
+    "refused": "Only local addresses show here. Opened in your browser.",
+    "emptyTitle": "No dev server yet",
+    "emptyHint": "Start the project's dev server and its local address shows here, or type one above.",
+    "run": "Run",
+    "addCommand": "Add a command"
   },
   "market": {
     "title": "Plugins",

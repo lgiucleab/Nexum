@@ -8,6 +8,7 @@ vi.mock("./AgentTab", () => ({ AgentTab: () => <p data-testid="agent" /> }));
 vi.mock("./ChangesTab", () => ({ ChangesTab: () => <p data-testid="changes" /> }));
 vi.mock("./FilesTab", () => ({ FilesTab: () => <p data-testid="files" /> }));
 vi.mock("./PanelTerminal", () => ({ PanelTerminal: () => <p data-testid="terminal" /> }));
+vi.mock("../browser/BrowserTab", () => ({ BrowserTab: () => <p data-testid="browser" /> }));
 vi.mock("./FilePreview", () => ({ FilePreview: () => <p data-testid="preview" /> }));
 const { useApp, initialState } = await import("../../stores/app");
 const { RightPanel } = await import("./RightPanel");
@@ -46,6 +47,7 @@ test("the menu lists Changes with the target's +/− counts, Files, Terminal and
 
 test.each([
   ["d", true, "changes", "changes"],
+  ["b", true, "browser", "browser"],
   ["f", true, "files", "files"],
   ["j", false, "terminal", "terminal"],
 ] as const)(
@@ -61,6 +63,17 @@ test.each([
     expect(useApp.getState().rightPanel).toBe(false);
   },
 );
+
+test("Browser sits between Changes and Files with Ctrl+Shift+B", () => {
+  render(<RightPanel />);
+  const labels = screen.getAllByRole("button").map((b) => b.textContent ?? "");
+  const at = (label: string) => labels.findIndex((l) => l.startsWith(label));
+  expect(at(en.changes.browser)).toBe(at(en.changes.changes) + 1);
+  expect(at(en.changes.files)).toBe(at(en.changes.browser) + 1);
+  expect(row(en.changes.browser)).toHaveTextContent("Ctrl+Shift+B");
+  fireEvent.click(row(en.changes.browser));
+  expect(screen.getByTestId("browser")).toBeInTheDocument();
+});
 
 test("showChanges selects Changes even when the panel is open on another item", () => {
   render(<RightPanel />);
