@@ -467,7 +467,8 @@
     "fileCount_other": "{{count}} files",
     "openFile": "Open in default app",
     "filesNotRepo": "This folder isn't a git repository, so its files can't be listed here.",
-    "noComposer": "Open this session's chat to add files to a message."
+    "noComposer": "Open this session's chat to add files to a message.",
+    "resizePanel": "Resize panel"
   },
   "browser": {
     "address": "Address",
