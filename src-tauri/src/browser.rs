@@ -22,6 +22,18 @@ pub fn allowed(url: &Url, app: Option<&Url>) -> bool {
     web && !tauri_host && !own
 }
 
+/// Whether a navigation inside the Browser may go on: what `allowed` loads,
+/// plus the blank, `data:` and `blob:` frames pages make for themselves
+/// (the check sees sub-frames too, and those carry no origin of Nexum's).
+pub fn navigable(url: &Url, app: Option<&Url>) -> bool {
+    match url.scheme() {
+        "about" | "data" => true,
+        // `blob:<origin>/<id>` belongs to the origin it was made on.
+        "blob" => Url::parse(url.path()).is_ok_and(|inner| allowed(&inner, app)),
+        _ => allowed(url, app),
+    }
+}
+
 /// The event that tells the main webview the page's current address.
 const URL_EVENT: &str = "browser://url";
 
@@ -67,8 +79,8 @@ pub async fn browser_open(app: AppHandle, url: String, rect: Rect) -> Result<(),
     let own = app_url(&app);
     let (nav, popup, load) = (own.clone(), own, app.clone());
     let builder = WebviewBuilder::new(LABEL, WebviewUrl::External(url))
-        // Every navigation, the first included, passes the same check as typed addresses.
-        .on_navigation(move |u| allowed(u, nav.as_ref()))
+        // Every navigation, the first included, is checked again.
+        .on_navigation(move |u| navigable(u, nav.as_ref()))
         // A link that opens a new window loads here instead.
         .on_new_window(move |u, _| {
             if allowed(&u, popup.as_ref())
@@ -79,7 +91,9 @@ pub async fn browser_open(app: AppHandle, url: String, rect: Rect) -> Result<(),
             NewWindowResponse::Deny
         })
         .on_page_load(|view, payload| {
-            if payload.event() == PageLoadEvent::Started {
+            // Only web addresses reach the field (not a page's own `about:blank`).
+            let web = matches!(payload.url().scheme(), "http" | "https");
+            if payload.event() == PageLoadEvent::Started && web {
                 let _ = view.emit_to("main", URL_EVENT, payload.url().as_str());
             }
         });
@@ -168,5 +182,23 @@ mod tests {
             assert!(!ok(url, dev), "{url}");
         }
         assert!(!allowed(&Url::parse("tauri://localhost/").unwrap(), None));
+    }
+
+    #[test]
+    fn a_page_may_still_make_its_own_blank_data_and_blob_frames() {
+        let app = Url::parse("tauri://localhost/").unwrap();
+        let nav = |u: &str| navigable(&Url::parse(u).unwrap(), Some(&app));
+        // The navigation check sees sub-frames too; these carry no origin of Nexum's.
+        assert!(nav("about:blank"));
+        assert!(nav("about:srcdoc"));
+        assert!(nav("data:text/html,hi"));
+        assert!(nav("blob:https://example.com/0b6e"));
+        assert!(nav("https://example.com/"));
+        assert!(!nav("tauri://localhost/"));
+        assert!(!nav("file:///etc/passwd"));
+        assert!(!nav("http://tauri.localhost/"));
+        // A blob takes the origin it was made on: never Nexum's.
+        assert!(!nav("blob:tauri://localhost/0b6e"));
+        assert!(!nav("blob:http://tauri.localhost/0b6e"));
     }
 }
