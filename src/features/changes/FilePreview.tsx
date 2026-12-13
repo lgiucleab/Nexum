@@ -38,7 +38,6 @@ export function FilePreview({ target, path }: Props) {
 
   useEffect(() => {
     let live = true;
-    setBody(undefined);
     const read: Promise<Body> = changed
       ? api.reviewDiff(target, path).then((d) => (d.binary ? null : { diff: unified(d) }))
       : api.filesRead(target, path).then((text) => ({ text }));

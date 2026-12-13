@@ -4,11 +4,11 @@ import { beforeEach, expect, test, vi } from "vitest";
 import "../../i18n";
 import en from "../../i18n/en.json";
 
-vi.mock("./AgentTab", () => ({ AgentTab: () => <p>agent body</p> }));
-vi.mock("./ChangesTab", () => ({ ChangesTab: () => <p>changes body</p> }));
-vi.mock("./FilesTab", () => ({ FilesTab: () => <p>files body</p> }));
-vi.mock("./PanelTerminal", () => ({ PanelTerminal: () => <p>terminal body</p> }));
-vi.mock("./FilePreview", () => ({ FilePreview: () => <p>preview body</p> }));
+vi.mock("./AgentTab", () => ({ AgentTab: () => <p data-testid="agent" /> }));
+vi.mock("./ChangesTab", () => ({ ChangesTab: () => <p data-testid="changes" /> }));
+vi.mock("./FilesTab", () => ({ FilesTab: () => <p data-testid="files" /> }));
+vi.mock("./PanelTerminal", () => ({ PanelTerminal: () => <p data-testid="terminal" /> }));
+vi.mock("./FilePreview", () => ({ FilePreview: () => <p data-testid="preview" /> }));
 const { useApp, initialState } = await import("../../stores/app");
 const { RightPanel } = await import("./RightPanel");
 
@@ -40,13 +40,13 @@ test("the menu lists Changes with the target's +/− counts, Files, Terminal and
   expect(row(en.changes.agent)).toBeInTheDocument();
   expect(row(en.changes.changes)).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(row(en.changes.agent));
-  expect(screen.getByText("agent body")).toBeInTheDocument();
+  expect(screen.getByTestId("agent")).toBeInTheDocument();
 });
 
 test.each([
-  ["d", true, "changes", "changes body"],
-  ["f", true, "files", "files body"],
-  ["j", false, "terminal", "terminal body"],
+  ["d", true, "changes", "changes"],
+  ["f", true, "files", "files"],
+  ["j", false, "terminal", "terminal"],
 ] as const)(
   "the %s shortcut opens its item, and closes the panel there",
   (key, shift, tab, body) => {
@@ -54,9 +54,9 @@ test.each([
     render(<RightPanel />);
     press(key, shift);
     expect(useApp.getState().rightTab).toBe(tab);
-    expect(screen.getByText(body)).toBeInTheDocument();
+    expect(screen.getByTestId(body)).toBeInTheDocument();
     press(key, shift);
-    expect(screen.queryByText(body)).toBeNull();
+    expect(screen.queryByTestId(body)).toBeNull();
     expect(useApp.getState().rightPanel).toBe(false);
   },
 );
@@ -73,8 +73,8 @@ test("a preview replaces the item's content without leaving the work screen", ()
   render(<RightPanel />);
   fireEvent.click(row(en.changes.files));
   act(() => useApp.getState().openPreview({ projectId: "p1" }, "src/a.ts"));
-  expect(screen.getByText("preview body")).toBeInTheDocument();
-  expect(screen.queryByText("files body")).toBeNull();
+  expect(screen.getByTestId("preview")).toBeInTheDocument();
+  expect(screen.queryByTestId("files")).toBeNull();
   expect(useApp.getState().screen).toBe("work");
 });
 

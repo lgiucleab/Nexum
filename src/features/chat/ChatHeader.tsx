@@ -1,12 +1,14 @@
 /**
  * The chat's header: CLI badge, "project / title" breadcrumb, account and branch chips, and the
- * Chat/CLI switch when the chat is a saved session, plus actions (Compare).
+ * Chat/CLI switch when the chat is a saved session with the right panel's
+ * toggle right after it, plus actions (Compare).
  */
 import type { ReactNode } from "react";
 import { ClientBadge } from "../../components/ClientBadge";
 import { BranchIcon } from "../../components/icons";
 import type { Account, ClientKind } from "../../lib/api";
 import { useSidebar } from "../../stores/sidebar";
+import { PanelToggle } from "../changes/RightPanel";
 import { SidebarToggle } from "../sidebar/SidebarToggle";
 import { accountMark } from "../accounts/mark";
 
@@ -64,6 +66,7 @@ export function ChatHeader({
       <div className="ml-auto flex items-center gap-1.5">
         {actions}
         {viewSwitch}
+        <PanelToggle />
       </div>
     </header>
   );

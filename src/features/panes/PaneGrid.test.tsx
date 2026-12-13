@@ -62,3 +62,35 @@ test("single layout shows the full chat header and no pane header", () => {
   expect(screen.queryByTestId("pane-header")).toBeNull();
   expect(screen.getAllByTestId("pane")[0]).not.toHaveClass("ring-primary");
 });
+
+test("the panel toggle sits right after the view switch, once per header line", () => {
+  useApp.setState({
+    layouts: {
+      p1: { kind: "single", panes: [{ kind: "session", id: "s1", view: "chat" }], focus: 0 },
+    },
+  });
+  render(<PaneGrid />);
+  const toggles = screen.getAllByRole("button", { name: "Toggle the right panel" });
+  expect(toggles).toHaveLength(1);
+  expect(screen.getByRole("group", { name: "Chat or CLI" }).nextElementSibling).toBe(toggles[0]);
+});
+
+test("in split panes each footer's view switch is followed by the panel toggle", () => {
+  useApp.setState({
+    layouts: {
+      p1: {
+        kind: "two",
+        panes: [
+          { kind: "session", id: "s1", view: "chat" },
+          { kind: "session", id: "s2", view: "chat" },
+        ],
+        focus: 0,
+      },
+    },
+  });
+  render(<PaneGrid />);
+  const switches = screen.getAllByRole("group", { name: "Chat or CLI" });
+  const toggles = screen.getAllByRole("button", { name: "Toggle the right panel" });
+  expect(toggles).toHaveLength(2);
+  switches.forEach((s, i) => expect(s.nextElementSibling).toBe(toggles[i]));
+});

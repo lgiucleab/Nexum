@@ -1,6 +1,9 @@
 /** Tests for the chat header's "project / title" breadcrumb. */
 import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
+import "../../i18n";
+import en from "../../i18n/en.json";
+import { initialState, useApp } from "../../stores/app";
 import { TooltipProvider } from "../../components/ui/tooltip";
 import type { Account } from "../../lib/api";
 import { ChatHeader } from "./ChatHeader";
@@ -36,4 +39,12 @@ test("no project means no separator, and long names truncate", () => {
   const { container } = setup("", "A very long title");
   expect(container.querySelector("header")!.textContent).not.toContain("/");
   expect(screen.getByText("A very long title").className).toContain("truncate");
+});
+
+test("the panel toggle comes right after the view switch", () => {
+  useApp.setState({ ...initialState, activeProject: "p1" });
+  setup("nexum");
+  expect(screen.getByTestId("switch").nextElementSibling).toBe(
+    screen.getByRole("button", { name: en.changes.togglePanel }),
+  );
 });

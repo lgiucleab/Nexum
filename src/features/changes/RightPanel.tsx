@@ -11,7 +11,7 @@ import { useShallow } from "zustand/react/shallow";
 import { PanelIcon, TerminalIcon } from "../../components/icons";
 import { cn } from "../../lib/cn";
 import { isMac, modHeld, modLabel } from "../../lib/platform";
-import { panelTarget, useApp, type State } from "../../stores/app";
+import { panelTarget, targetKey, useApp, type State } from "../../stores/app";
 import { useTargetCounts } from "../chat/GitCard";
 import { AgentTab } from "./AgentTab";
 import { ChangesTab } from "./ChangesTab";
@@ -102,7 +102,12 @@ export function RightPanel() {
         })}
       </nav>
       {preview ? (
-        <FilePreview target={preview.target} path={preview.path} />
+        // Keyed, so another file starts from "loading" instead of the last one's text.
+        <FilePreview
+          key={`${targetKey(preview.target)}:${preview.path}`}
+          target={preview.target}
+          path={preview.path}
+        />
       ) : tab === "agent" ? (
         <AgentTab />
       ) : tab === "changes" ? (
