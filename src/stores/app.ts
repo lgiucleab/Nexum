@@ -28,6 +28,7 @@ import type {
   QueueWindow,
   SavedCommand,
   Session,
+  Task,
   NewTeam,
   Team,
   TeamRole,
@@ -166,6 +167,8 @@ export type State = {
     string,
     { failedAt: number; sessionId?: string; text?: string; lost?: boolean }
   >;
+  /** The backend's background tasks (one-shot runs, limits readings), as `tasks://changed` sent them. */
+  tasks: Task[];
 };
 
 /** What the window can do. */
@@ -262,6 +265,14 @@ export type Actions = {
    * chat, whose second press moves focus instead; see `SideChatTab`).
    */
   panelShortcut(kind: ItemKind): void;
+  /** Shows project `projectId`'s panel tab `tabId` (a Terminal tab's shell, from Background tasks). */
+  showPanelTab(projectId: string, tabId: string): void;
+  /** Kills a terminal (shell, saved command or panel shell) by its registry key. */
+  killTerminal(key: string): Promise<void>;
+  /** Stops a running one-shot (Background tasks' Stop). */
+  stopTask(id: string): Promise<void>;
+  /** Removes a finished task's row. */
+  dismissTask(id: string): Promise<void>;
   /** Sends from the side composer of main chat `key` (`sideKey`), creating the
    * side chat with `options` on the first message. False when it failed. */
   sendSide(
@@ -376,6 +387,7 @@ export const initialState: State = {
   compare: null,
   queue: [],
   queueRetry: {},
+  tasks: [],
   review: null,
   reviewComments: {},
   prUrls: {},
@@ -526,7 +538,8 @@ export const useApp = create<State & Actions>()((set, get) => {
     try {
       return await run();
     } catch (e) {
-      set({ error: e as ApiError });
+      // A run the user stopped from Background tasks is no error to report.
+      if ((e as ApiError).code !== "task.stopped") set({ error: e as ApiError });
       return undefined;
     }
   }
@@ -734,6 +747,8 @@ export const useApp = create<State & Actions>()((set, get) => {
   let teamsListening = false;
   /** Whether `load` already listens for background limits readings. */
   let usageListening = false;
+  /** Whether `load` already listens for background task changes. */
+  let tasksListening = false;
 
   /** Stores one live event for its own session, whichever session is on screen. */
   function onEvent(sessionId: string, event: AgentEvent) {
@@ -931,6 +946,12 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (!usageListening) {
         usageListening = true;
         void listen<string>("usage://updated", (e) => void get().refreshAccount(e.payload));
+      }
+      // One-shot runs and limits readings, for Background tasks.
+      if (!tasksListening) {
+        tasksListening = true;
+        void listen<Task[]>("tasks://changed", (e) => set({ tasks: e.payload }));
+        void attempt(() => api.tasksList()).then((tasks) => tasks && set({ tasks }));
       }
       // Turns the phone starts stream here, so an open chat shows them live.
       if (!remoteListening) {
@@ -1472,7 +1493,9 @@ export const useApp = create<State & Actions>()((set, get) => {
       try {
         return await api.gitWriteMessage(sessionId);
       } catch (e) {
-        set((s) => ({ gitOutput: { ...s.gitOutput, [`s:${sessionId}`]: e as ApiError } }));
+        // Stopped from Background tasks: nothing to report.
+        if ((e as ApiError).code !== "task.stopped")
+          set((s) => ({ gitOutput: { ...s.gitOutput, [`s:${sessionId}`]: e as ApiError } }));
         return null;
       }
     },
@@ -1515,6 +1538,23 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (kind !== "sidechat" && s.rightPanel && activeTab(s).kind === kind)
         return s.toggleRightPanel();
       showKind(kind);
+    },
+
+    showPanelTab(projectId, tabId) {
+      set({ activeProject: projectId, screen: "work" });
+      editTabs((p) => ({ ...p, active: tabId }), projectId);
+    },
+
+    async killTerminal(key) {
+      await terminals.kill(key);
+    },
+
+    async stopTask(id) {
+      await attempt(() => api.tasksStop(id));
+    },
+
+    async dismissTask(id) {
+      await attempt(() => api.tasksDismiss(id));
     },
 
     async sendSide(key, options, text, attachments = []) {
