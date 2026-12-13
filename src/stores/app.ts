@@ -96,6 +96,8 @@ export type State = {
   counts: Record<string, DiffCounts | null>;
   /** Whether the right (Changes) panel is open. */
   rightPanel: boolean;
+  /** The right panel's tab. */
+  rightTab: "agent" | "changes" | "files";
   /** A chat to scroll to one of its events (a search hit), until the chat has done it. */
   jump: { sessionId: string; index: number } | null;
   /** Which screen fills the window: the work grid, the plugin marketplace or the limits. */
@@ -220,6 +222,10 @@ export type Actions = {
   writeMessage(sessionId: string): Promise<string | null>;
   deleteWorktree(sessionId: string): Promise<void>;
   toggleRightPanel(): void;
+  /** Picks a right panel tab. */
+  setRightTab(tab: State["rightTab"]): void;
+  /** Opens the right panel on its Changes tab ("Open diff"). */
+  showChanges(): void;
   /** Shows the work grid or the plugin marketplace. */
   setScreen(screen: State["screen"]): void;
   refreshQueue(): Promise<void>;
@@ -289,6 +295,7 @@ export const initialState: State = {
   gitOutput: {},
   counts: {},
   rightPanel: localStorage.getItem(RIGHT_PANEL_KEY) !== "false",
+  rightTab: "changes",
   jump: null,
   screen: "work",
   error: null,
@@ -1320,6 +1327,15 @@ export const useApp = create<State & Actions>()((set, get) => {
       const open = !get().rightPanel;
       localStorage.setItem(RIGHT_PANEL_KEY, String(open));
       set({ rightPanel: open });
+    },
+
+    setRightTab(rightTab) {
+      set({ rightTab });
+    },
+
+    showChanges() {
+      localStorage.setItem(RIGHT_PANEL_KEY, "true");
+      set({ rightPanel: true, rightTab: "changes" });
     },
 
     setScreen(screen) {

@@ -76,11 +76,12 @@ test("a turn's tool calls share one fold, results fill their call", () => {
   ]);
 });
 
-test("a diff ends the current text", () => {
+test("a diff goes into the turn's fold and ends the current text", () => {
   const items = buildTranscript(
     timed(delta("a"), { type: "diff", path: "x.rs", unified: "+1" }, delta("b")),
   );
-  expect(items.map((i) => i.kind)).toEqual(["text", "diff", "text", "changes"]);
+  expect(items.map((i) => i.kind)).toEqual(["text", "worked", "text", "changes"]);
+  expect(workedOf(items).diffs.map((d) => d.path)).toEqual(["x.rs"]);
 });
 
 test("permission states follow answers", () => {
@@ -127,8 +128,18 @@ test("turn item carries cost, duration and last five-hour pct", () => {
     timed(usage(20), usage(31), turnEnd({ cost_usd: 0.04, duration_ms: 18000 })),
   );
   expect(items).toEqual([
-    { kind: "turn", key: "2", costUsd: 0.04, durationMs: 18000, fiveHourPct: 31, isError: false },
+    {
+      kind: "turn",
+      key: "2",
+      costUsd: 0.04,
+      durationMs: 18000,
+      fiveHourPct: 31,
+      isError: false,
+      folded: false,
+    },
   ]);
+  const withTools = buildTranscript(timed(call("t1", "Read", {}), turnEnd()));
+  expect(withTools[1]).toMatchObject({ kind: "turn", folded: true });
 });
 
 test("resumed divider appears only after an exit", () => {
@@ -278,8 +289,9 @@ test("changes sums the turn's diffs", () => {
       turnEnd(),
     ),
   );
-  expect(items.map((i) => i.kind)).toEqual(["user", "diff", "diff", "text", "changes", "turn"]);
-  expect(items[4]).toMatchObject({ kind: "changes", files: 2, added: 5, removed: 1 });
+  expect(items.map((i) => i.kind)).toEqual(["user", "worked", "text", "changes", "turn"]);
+  expect(workedOf(items).diffs.map((d) => d.path)).toEqual(["a.rs", "b.rs"]);
+  expect(items[3]).toMatchObject({ kind: "changes", files: 2, added: 5, removed: 1 });
   // A turn without diffs gets no card.
   const plain = buildTranscript(timed(user("go"), delta("Hi."), turnEnd()));
   expect(plain.some((i) => i.kind === "changes")).toBe(false);
@@ -290,4 +302,46 @@ test("diffCounts ignores headers", () => {
   // "--- dashes" after the hunk header is a removed line "-- dashes", not a header.
   expect(diffCounts(unified)).toEqual({ added: 1, removed: 2 });
   expect(diffCounts("+1")).toEqual({ added: 1, removed: 0 });
+});
+
+test("turns survive a send while one is running", () => {
+  const items = buildTranscript(
+    timed(
+      user("first"),
+      call("a", "Edit", { file_path: "/p/a.rs" }),
+      diff("a.rs", "+1"),
+      user("second"),
+      call("b", "Read", { file_path: "/p/b.rs" }),
+      turnEnd({ duration_ms: 1000 }),
+      call("c", "Edit", { file_path: "/p/c.rs" }),
+      diff("c.rs", "+1\n+2"),
+      turnEnd({ duration_ms: 2000 }),
+    ),
+  );
+  expect(items.map((i) => i.kind)).toEqual([
+    "user",
+    "worked",
+    "user",
+    "changes",
+    "turn",
+    "worked",
+    "changes",
+    "turn",
+  ]);
+  const [one, two] = items.filter((i) => i.kind === "worked");
+  expect(one).toMatchObject({ running: false, durationMs: 1000 });
+  expect(one.tools.map((t) => t.id)).toEqual(["a", "b"]);
+  expect(two).toMatchObject({ running: false, durationMs: 2000 });
+  expect(two.tools.map((t) => t.id)).toEqual(["c"]);
+  const [c1, c2] = items.filter((i) => i.kind === "changes");
+  expect(c1).toMatchObject({ files: 1, added: 1 });
+  expect(c2).toMatchObject({ files: 1, added: 2 });
+});
+
+test("a send ends a turn that never got its end when no turn is open", () => {
+  // Events before any user message (old history): the next send closes them.
+  const items = buildTranscript(timed(call("a", "Read", {}), user("next"), call("b", "Read", {})));
+  const [one, two] = items.filter((i) => i.kind === "worked");
+  expect(one).toMatchObject({ running: false });
+  expect(two).toMatchObject({ running: true });
 });

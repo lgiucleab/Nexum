@@ -2,7 +2,6 @@
  * The right panel beside the pane grid: tabs Agent · Changes · Files, and the
  * button that shows or hides it.
  */
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PanelIcon } from "../../components/icons";
 import { cn } from "../../lib/cn";
@@ -17,7 +16,8 @@ const TABS = ["agent", "changes", "files"] as const;
 export function RightPanel() {
   const { t } = useTranslation();
   const open = useApp((s) => s.rightPanel && s.activeProject !== null);
-  const [tab, setTab] = useState<(typeof TABS)[number]>("changes");
+  const tab = useApp((s) => s.rightTab);
+  const setTab = useApp((s) => s.setRightTab);
   if (!open) return null;
   return (
     <aside className="flex w-[300px] flex-none flex-col border-l border-border bg-card">

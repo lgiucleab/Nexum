@@ -196,11 +196,7 @@ export function ChatView({ content, compact }: Props) {
           onJumped={clearJump}
           client={session?.client ?? "claude"}
           onAnswer={(id, d) => session && void answer(session.id, id, d)}
-          onOpenDiff={() => {
-            // The store only toggles the Changes panel; open it, never close it.
-            const app = useApp.getState();
-            if (!app.rightPanel) app.toggleRightPanel();
-          }}
+          onOpenDiff={() => useApp.getState().showChanges()}
         />
       )}
       {draftProject && <WorktreeNotice projectId={draftProject} />}

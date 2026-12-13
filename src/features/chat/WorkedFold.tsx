@@ -1,11 +1,13 @@
 /**
  * A turn's tool uses folded into one line, "Worked for 2m 14s ›". Open while
- * the turn runs, closed once it ended; a click opens it to every tool row.
+ * the turn runs, closed once it ended; a click opens it to every tool row and
+ * the diff of every edit.
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronIcon } from "../../components/icons";
 import { cn } from "../../lib/cn";
+import { DiffBlock } from "./CodeBlock";
 import { duration } from "./format";
 import { ToolRow } from "./ToolRow";
 import type { Item } from "./transcript";
@@ -36,6 +38,11 @@ export function WorkedFold({ item }: { item: Extract<Item, { kind: "worked" }> }
         <div className="mt-1.5 flex flex-col gap-1 border-l border-border pl-3">
           {item.tools.map((tool) => (
             <ToolRow key={tool.id} tool={tool} />
+          ))}
+          {item.diffs.map((d) => (
+            <div key={d.key} className="max-w-[78%]">
+              <DiffBlock path={d.path} unified={d.unified} />
+            </div>
           ))}
         </div>
       )}

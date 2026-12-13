@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next";
 import type { ClientKind, PermissionDecision } from "../../lib/api";
 import { SentChips } from "./Attachments";
 import { ChangedFiles } from "./ChangedFiles";
-import { DiffBlock } from "./CodeBlock";
 import { Markdown } from "./Markdown";
 import { PermissionCard } from "./PermissionCard";
 import { TurnFooter } from "./TurnFooter";
@@ -59,12 +58,6 @@ function Entry({ item, client, onAnswer, onOpenDiff }: { item: Item } & Omit<Pro
       return <WorkedFold item={item} />;
     case "changes":
       return <ChangedFiles item={item} onOpenDiff={onOpenDiff} />;
-    case "diff":
-      return (
-        <div className="max-w-[78%]">
-          <DiffBlock path={item.path} unified={item.unified} />
-        </div>
-      );
     case "permission":
       return <PermissionCard item={item} client={client} onAnswer={onAnswer} />;
     case "turn":

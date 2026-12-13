@@ -13,6 +13,7 @@ test("transcript renders a turn footer without missing parts", () => {
         durationMs: 18000,
         fiveHourPct: 31,
         isError: false,
+        folded: false,
       }}
     />,
   );
@@ -29,6 +30,7 @@ test("turn footer shows cost, and nothing for an empty turn", () => {
         durationMs: null,
         fiveHourPct: null,
         isError: false,
+        folded: false,
       }}
     />,
   );
@@ -42,8 +44,26 @@ test("turn footer shows cost, and nothing for an empty turn", () => {
         durationMs: null,
         fiveHourPct: null,
         isError: false,
+        folded: false,
       }}
     />,
   );
   expect(container).toBeEmptyDOMElement();
+});
+
+test("a folded turn leaves its duration to the fold", () => {
+  render(
+    <TurnFooter
+      item={{
+        kind: "turn",
+        key: "0",
+        costUsd: null,
+        durationMs: 18000,
+        fiveHourPct: 31,
+        isError: false,
+        folded: true,
+      }}
+    />,
+  );
+  expect(screen.getByText("5-hour limit 31%")).toBeInTheDocument();
 });

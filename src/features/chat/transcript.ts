@@ -42,8 +42,9 @@ export type Item =
       /** The turn has not ended yet. */
       running: boolean;
       tools: ToolEntry[];
+      /** The files the turn's tools changed, one diff per edit, after the tool rows. */
+      diffs: { key: string; path: string; unified: string }[];
     }
-  | { kind: "diff"; key: string; path: string; unified: string }
   | {
       kind: "permission";
       key: string;
@@ -61,6 +62,8 @@ export type Item =
       durationMs: number | null;
       fiveHourPct: number | null;
       isError: boolean;
+      /** The turn has a "Worked for" fold, which already says how long it took. */
+      folded: boolean;
     }
   /** The files a turn changed, summed from its diffs; right after its answer. */
   | { kind: "changes"; key: string; files: number; added: number; removed: number }
@@ -117,14 +120,16 @@ export function buildTranscript(events: TimedEvent[]): Item[] {
   // The turn being built: where its items start, its fold, its diffs and its event times.
   let turnStart = 0;
   let worked: Extract<Item, { kind: "worked" }> | null = null;
-  let diffs: Extract<Item, { kind: "diff" }>[] = [];
+  // Sent messages the CLI has not ended a turn for yet: a send during a turn queues.
+  let openTurns = 0;
   let firstAt: number | null = null;
   let lastAt: number | null = null;
   // A tool call since the last text: the next text starts a new paragraph item.
   let afterTool = false;
 
-  /** Ends the current turn: settles its fold and adds its changed-files card. */
-  const endTurn = (durationMs: number | null) => {
+  /** Ends the current turn: settles its fold and adds its changed-files card. Says if it had a fold. */
+  const endTurn = (durationMs: number | null): boolean => {
+    const folded = worked !== null;
     if (worked) {
       worked.running = false;
       worked.durationMs =
@@ -134,12 +139,22 @@ export function buildTranscript(events: TimedEvent[]): Item[] {
     addChanges();
     turnStart = items.length;
     worked = null;
-    diffs = [];
     firstAt = lastAt = null;
+    return folded;
+  };
+
+  /** The current turn's fold, made where the turn's first tool use or diff shows up. */
+  const fold = (key: string) => {
+    if (!worked) {
+      worked = { kind: "worked", key, durationMs: null, running: true, tools: [], diffs: [] };
+      items.push(worked);
+    }
+    return worked;
   };
 
   /** Puts the turn's changed-files card right after its last text (or at its end). */
   const addChanges = () => {
+    const diffs = worked?.diffs ?? [];
     if (!diffs.length) return;
     let at = items.length;
     for (let i = items.length - 1; i >= turnStart; i--) {
@@ -160,7 +175,9 @@ export function buildTranscript(events: TimedEvent[]): Item[] {
 
   events.forEach(({ event: e, at }, index) => {
     const key = String(index);
-    if (e.type === "user_message") endTurn(null);
+    // A send closes the previous turn only when the CLI owes no turn end
+    // (events before any send, or old history without turn ends).
+    if (e.type === "user_message" && openTurns++ === 0) endTurn(null);
     firstAt ??= at;
     lastAt = at;
     switch (e.type) {
@@ -192,11 +209,7 @@ export function buildTranscript(events: TimedEvent[]): Item[] {
         };
         tools.set(e.id, entry);
         afterTool = true;
-        if (worked) worked.tools.push(entry);
-        else {
-          worked = { kind: "worked", key, durationMs: null, running: true, tools: [entry] };
-          items.push(worked);
-        }
+        fold(key).tools.push(entry);
         break;
       }
       case "tool_result": {
@@ -207,12 +220,10 @@ export function buildTranscript(events: TimedEvent[]): Item[] {
         }
         break;
       }
-      case "diff": {
-        const item = { kind: "diff" as const, key, path: e.path, unified: e.unified };
-        diffs.push(item);
-        items.push(item);
+      case "diff":
+        afterTool = true;
+        fold(key).diffs.push({ key, path: e.path, unified: e.unified });
         break;
-      }
       case "permission_request": {
         const item = {
           kind: "permission" as const,
@@ -239,8 +250,9 @@ export function buildTranscript(events: TimedEvent[]): Item[] {
       case "usage":
         if (e.five_hour_pct !== null) fiveHourPct = e.five_hour_pct;
         break;
-      case "turn_end":
-        endTurn(e.duration_ms ?? null);
+      case "turn_end": {
+        openTurns = Math.max(0, openTurns - 1);
+        const folded = endTurn(e.duration_ms ?? null);
         items.push({
           kind: "turn",
           key,
@@ -248,8 +260,10 @@ export function buildTranscript(events: TimedEvent[]): Item[] {
           durationMs: e.duration_ms ?? null,
           fiveHourPct,
           isError: e.is_error,
+          folded,
         });
         break;
+      }
       case "error":
         items.push({ kind: "notice", key, text: e.message });
         break;
@@ -257,12 +271,14 @@ export function buildTranscript(events: TimedEvent[]): Item[] {
         // The CLI is gone: nobody can answer what it asked anymore.
         for (const p of permissions.values()) if (p.state === "open") p.state = "expired";
         endTurn(null);
+        openTurns = 0;
         exited = true;
         break;
       case "cli_view":
         // The conversation goes on in the CLI; its turns are not redrawn here.
         for (const p of permissions.values()) if (p.state === "open") p.state = "expired";
         endTurn(null);
+        openTurns = 0;
         items.push({ kind: "cliView", key });
         exited = false;
         break;
