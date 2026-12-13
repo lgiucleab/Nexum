@@ -65,7 +65,10 @@ fn a_second_limits_reading_replaces_the_accounts_last_one() {
     let list = tasks.list();
     assert_eq!(list.len(), 2);
     assert!(list.iter().any(|t| t.id == other));
-    assert!(list.iter().any(|t| t.id == second && t.state == TaskState::Running));
+    assert!(
+        list.iter()
+            .any(|t| t.id == second && t.state == TaskState::Running)
+    );
 }
 
 #[test]
@@ -95,8 +98,9 @@ fn dismiss_removes_only_finished_entries() {
 #[tokio::test]
 async fn run_records_the_outcome() {
     let tasks = Tasks::default();
-    let ok: Result<Result<u8, String>, Stopped> =
-        tasks.run(one_shot(TaskKind::ContinueHere), async { Ok(1) }, |_| None).await;
+    let ok: Result<Result<u8, String>, Stopped> = tasks
+        .run(one_shot(TaskKind::ContinueHere), async { Ok(1) }, |_| None)
+        .await;
     assert_eq!(ok, Ok(Ok(1)));
     let failed: Result<Result<u8, String>, Stopped> = tasks
         .run(
@@ -108,8 +112,13 @@ async fn run_records_the_outcome() {
     assert_eq!(failed, Ok(Err("boom".into())));
     let list = tasks.list();
     assert_eq!(
-        list.iter().map(|t| (t.state, t.note.clone())).collect::<Vec<_>>(),
-        [(TaskState::Done, None), (TaskState::Failed, Some("boom".into()))]
+        list.iter()
+            .map(|t| (t.state, t.note.clone()))
+            .collect::<Vec<_>>(),
+        [
+            (TaskState::Done, None),
+            (TaskState::Failed, Some("boom".into()))
+        ]
     );
 }
 
