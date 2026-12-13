@@ -50,6 +50,8 @@ export interface EffortSliderProps extends Omit<React.ComponentProps<"div">, "de
   onValueInput?: (value: EffortLevel) => void;
   /** The stops, from fastest to smartest. The last one gets the Ultracode effects. */
   levels: readonly EffortLevelInfo[];
+  /** The Ultracode glow's colour (any CSS colour); defaults to the theme's `primary`. */
+  accent?: string;
   /** The level that gets the taller tick and the "Recommended" caption. */
   recommended?: EffortLevel;
   /** Dims the slider and blocks pointer and keyboard changes. The track and the help button leave the tab order. */
@@ -73,7 +75,9 @@ export function EffortSlider({
   levels,
   recommended,
   disabled = false,
+  accent,
   className,
+  style,
   ...props
 }: EffortSliderProps) {
   const { t } = useTranslation();
@@ -361,6 +365,8 @@ export function EffortSlider({
         "inline-block w-[248px] max-w-full [-webkit-tap-highlight-color:transparent] data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className,
       )}
+      // Every Ultracode effect (CSS and canvas) reads `--color-primary`, so one override recolours them all.
+      style={accent ? ({ ...style, "--color-primary": accent } as React.CSSProperties) : style}
       {...props}
     >
       <div
@@ -383,7 +389,7 @@ export function EffortSlider({
             aria-controls={noteId}
             disabled={disabled}
             onClick={() => setNoteOpen((open) => !open)}
-            className="ml-auto grid size-[22px] cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary focus-visible:outline-solid aria-expanded:bg-foreground/8 aria-expanded:text-foreground"
+            className="ml-auto grid size-[22px] cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-attention focus-visible:outline-solid aria-expanded:bg-foreground/8 aria-expanded:text-foreground"
           >
             <svg
               viewBox="0 0 16 16"
@@ -427,7 +433,7 @@ export function EffortSlider({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onKeyDown={handleKeyDown}
-          className="group/track relative h-[22px] cursor-pointer touch-none rounded-lg bg-muted outline-none focus-visible:shadow-[0_0_0_2px_var(--color-card),0_0_0_4px_var(--color-primary)] data-[dragging]:cursor-grabbing"
+          className="group/track relative h-[22px] cursor-pointer touch-none rounded-lg bg-muted outline-none focus-visible:shadow-[0_0_0_2px_var(--color-card),0_0_0_4px_var(--color-attention)] data-[dragging]:cursor-grabbing"
         >
           <canvas
             ref={dotsRef}
@@ -671,8 +677,8 @@ const FX_X = 32;
 const FX_Y = 40;
 
 const SLIDER_COLORS = {
-  accent: ["--color-primary", "#6219f3"],
-  glint: ["--color-glint", "#c9bdff"],
+  accent: ["--color-primary", "#1a1a19"],
+  glint: ["--color-glint", "#b5b2a8"],
   muted: ["--color-muted-foreground", "#71717b"],
   card: ["--color-card", "#ffffff"],
 } as const satisfies Record<string, ColorToken>;

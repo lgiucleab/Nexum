@@ -2,8 +2,14 @@
  * One project in the sidebar: a collapsible heading with the folder's diff
  * counts, "New session", and the project's session rows.
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
+} from "../../components/ui/context-menu";
+import { loadEditors, OpenInEditorItem } from "./OpenInEditor";
 import { ChevronIcon, PlusIcon } from "../../components/icons";
 import type { Project } from "../../lib/api";
 import { cn } from "../../lib/cn";
@@ -17,19 +23,28 @@ export function ProjectGroup({ project, drafting, onNewSession, children }: Prop
   const { t } = useTranslation();
   const [open, setOpen] = useState(true);
   const chooseFolder = useApp((s) => s.chooseFolder);
+  // Warm the editor list so the right-click menu already has it when it opens.
+  useEffect(() => void loadEditors(), []);
   return (
     <section>
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        className="flex w-full items-center gap-1 px-3.5 pt-2 pb-1 text-left font-semibold"
-        title={project.path ?? undefined}
-      >
-        <ChevronIcon className={cn("text-faint transition-transform", open && "rotate-90")} />
-        <span className="truncate">{project.name}</span>
-        <Counts projectId={project.id} />
-      </button>
+      <ContextMenu>
+        <ContextMenuTrigger asChild>
+          <button
+            type="button"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            className="flex w-full items-center gap-1 px-3.5 pt-2 pb-1 text-left font-semibold"
+            title={project.path ?? undefined}
+          >
+            <ChevronIcon className={cn("text-faint transition-transform", open && "rotate-90")} />
+            <span className="truncate">{project.name}</span>
+            <Counts projectId={project.id} />
+          </button>
+        </ContextMenuTrigger>
+        <ContextMenuContent>
+          <OpenInEditorItem projectId={project.id} />
+        </ContextMenuContent>
+      </ContextMenu>
       {open && !project.path && (
         <p className="mt-0.5 mr-3.5 mb-1.5 ml-7 text-[12px] text-faint">
           {t("sidebar.notHere")}{" "}
@@ -80,5 +95,28 @@ function Counts({ projectId }: { projectId: string }) {
       <span className="text-green">{t("sidebar.added", { count: c.added })}</span>
       <span className="text-red">{t("sidebar.removed", { count: c.removed })}</span>
     </span>
+  );
+}
+
+/**
+ * The "Settled N ›" row that folds a project's old sessions. Clicking it
+ * shows them; they stay open until clicked again.
+ */
+export function SettledFold({ rows }: { rows: ReactNode[] }) {
+  const { t } = useTranslation();
+  const [shown, setShown] = useState(false);
+  if (rows.length === 0) return null;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setShown(!shown)}
+        aria-expanded={shown}
+        className="mx-2 my-px flex w-[calc(100%-16px)] items-center rounded-[7px] px-2.5 py-1 text-left text-[11.5px] text-faint hover:bg-muted/60"
+      >
+        {t("sidebar.settled", { count: rows.length })}
+      </button>
+      {shown && rows}
+    </>
   );
 }

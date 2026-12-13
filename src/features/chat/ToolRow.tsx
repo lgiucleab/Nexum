@@ -1,13 +1,13 @@
 /**
- * A group of tool uses in one dim line ("✓ Read a.rs, b.rs · 2 tools"),
- * expandable to each tool's input and output.
+ * One tool use in one dim line ("✓ Read a.rs"), expandable to its input and
+ * output. The rows of a turn sit inside its "Worked for" fold.
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckIcon, ChevronIcon, XIcon } from "../../components/icons";
 import { cn } from "../../lib/cn";
-import { clock, DOT } from "./format";
-import type { Item, ToolEntry } from "./transcript";
+import { DOT } from "./format";
+import type { ToolEntry } from "./transcript";
 
 /** Output longer than this is folded behind "Show all". */
 const FOLD_LINES = 40;
@@ -52,14 +52,8 @@ function ToolDetail({ tool }: { tool: ToolEntry }) {
 }
 
 /** The collapsible tool line. */
-export function ToolRow({ item }: { item: Extract<Item, { kind: "tools" }> }) {
-  const { t, i18n } = useTranslation();
+export function ToolRow({ tool }: { tool: ToolEntry }) {
   const [open, setOpen] = useState(false);
-  const failed = item.tools.some((x) => x.isError);
-  const names = item.tools
-    .map((x) => x.summary)
-    .filter(Boolean)
-    .slice(0, 3);
   return (
     <div>
       <button
@@ -68,16 +62,12 @@ export function ToolRow({ item }: { item: Extract<Item, { kind: "tools" }> }) {
         aria-expanded={open}
         className="flex w-full items-center gap-2 text-left text-[12px] text-muted-foreground hover:text-foreground"
       >
-        {failed ? <XIcon className="text-red" /> : <CheckIcon className="text-green" />}
-        <span>{item.tools[0].name}</span>
-        <code className="truncate font-mono text-[12px] text-foreground">{names.join(", ")}</code>
-        <span className="text-faint">{DOT + t("chat.tools", { count: item.tools.length })}</span>
+        {tool.isError ? <XIcon className="text-red" /> : <CheckIcon className="text-green" />}
+        <span>{tool.name}</span>
+        <code className="truncate font-mono text-[12px] text-foreground">{tool.summary}</code>
         <ChevronIcon className={cn("text-faint transition-transform", open && "rotate-90")} />
-        <span className="ml-auto font-mono text-[11px] text-faint">
-          {clock(item.at, i18n.language)}
-        </span>
       </button>
-      {open && item.tools.map((tool) => <ToolDetail key={tool.id} tool={tool} />)}
+      {open && <ToolDetail tool={tool} />}
     </div>
   );
 }

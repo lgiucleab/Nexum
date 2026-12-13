@@ -96,6 +96,10 @@ export type State = {
   counts: Record<string, DiffCounts | null>;
   /** Whether the right (Changes) panel is open. */
   rightPanel: boolean;
+  /** The right panel's selected menu item. */
+  rightTab: "changes" | "files" | "terminal" | "agent";
+  /** A file shown over the right panel's item (back returns to `rightTab`). */
+  preview: { target: GitTarget; path: string } | null;
   /** A chat to scroll to one of its events (a search hit), until the chat has done it. */
   jump: { sessionId: string; index: number } | null;
   /** Which screen fills the window: the work grid, the plugin marketplace or the limits. */
@@ -174,8 +178,6 @@ export type Actions = {
   openCli(sessionId: string): Promise<void>;
   /** Ends the CLI view and goes back to the chat. */
   closeCli(sessionId: string): Promise<void>;
-  /** Shows a session as its chat or its IDE view, closing its CLI view first if it has one. */
-  showView(sessionId: string, view: "chat" | "ide"): Promise<void>;
   /** Sends a message (creating the session from the draft first). False when it failed. */
   send(target: SendTarget, text: string, attachments?: api.AttachmentSource[]): Promise<boolean>;
   answer(sessionId: string, requestId: string, decision: PermissionDecision): Promise<void>;
@@ -220,6 +222,18 @@ export type Actions = {
   writeMessage(sessionId: string): Promise<string | null>;
   deleteWorktree(sessionId: string): Promise<void>;
   toggleRightPanel(): void;
+  /** Picks a right panel menu item (and leaves a file preview). */
+  setRightTab(tab: State["rightTab"]): void;
+  /** A menu item's shortcut: opens the panel on it, or closes the panel when it is already shown. */
+  panelShortcut(tab: State["rightTab"]): void;
+  /** Shows `path` of `target` in the right panel (opening it), over the chat, never instead of it. */
+  openPreview(target: GitTarget, path: string): void;
+  /** Back from the preview to the menu item it was opened from. */
+  closePreview(): void;
+  /** Starts the right panel's shell in the target's folder (once; it keeps running). */
+  startPanelShell(target: GitTarget): Promise<void>;
+  /** Opens the right panel on its Changes tab ("Open diff"). */
+  showChanges(): void;
   /** Shows the work grid or the plugin marketplace. */
   setScreen(screen: State["screen"]): void;
   refreshQueue(): Promise<void>;
@@ -289,6 +303,8 @@ export const initialState: State = {
   gitOutput: {},
   counts: {},
   rightPanel: localStorage.getItem(RIGHT_PANEL_KEY) !== "false",
+  rightTab: "changes",
+  preview: null,
   jump: null,
   screen: "work",
   error: null,
@@ -471,7 +487,7 @@ export const useApp = create<State & Actions>()((set, get) => {
   }
 
   /** Sets which view the panes showing a session use. */
-  function setView(sessionId: string, view: "chat" | "cli" | "ide") {
+  function setView(sessionId: string, view: "chat" | "cli") {
     mapPanes((p) =>
       p?.kind === "session" && p.id === sessionId && p.view !== view ? { ...p, view } : p,
     );
@@ -597,6 +613,8 @@ export const useApp = create<State & Actions>()((set, get) => {
   let remoteListening = false;
   /** Whether `load` already listens for team changes. */
   let teamsListening = false;
+  /** Whether `load` already listens for background limits readings. */
+  let usageListening = false;
 
   /** Stores one live event for its own session, whichever session is on screen. */
   function onEvent(sessionId: string, event: AgentEvent) {
@@ -775,6 +793,11 @@ export const useApp = create<State & Actions>()((set, get) => {
         teamsListening = true;
         void listen("team://changed", () => void get().refreshTeams());
       }
+      // The backend read an account's limits in the background.
+      if (!usageListening) {
+        usageListening = true;
+        void listen<string>("usage://updated", (e) => void get().refreshAccount(e.payload));
+      }
       // Turns the phone starts stream here, so an open chat shows them live.
       if (!remoteListening) {
         remoteListening = true;
@@ -925,7 +948,7 @@ export const useApp = create<State & Actions>()((set, get) => {
       await get().open({ kind: "terminal", id });
       await terminals.start(
         `terminal:${id}`,
-        reported((c, r, ch) => api.ptyOpenShell(projectId, c, r, ch)),
+        reported((c, r, ch) => api.ptyOpenShell({ projectId }, c, r, ch)),
       );
     },
 
@@ -1019,11 +1042,6 @@ export const useApp = create<State & Actions>()((set, get) => {
       await attempt(() => api.sessionsCloseCli(sessionId));
       const session = findSession(get(), sessionId);
       if (session) await refreshSessions(session.projectId);
-    },
-
-    async showView(sessionId, view) {
-      if (terminals.isRunning(`cli:${sessionId}`)) await get().closeCli(sessionId);
-      setView(sessionId, view);
     },
 
     async send(target, text, attachments = []) {
@@ -1309,8 +1327,6 @@ export const useApp = create<State & Actions>()((set, get) => {
       const sharers = (session ? (get().sessions[session.projectId] ?? []) : []).filter(
         (x) => x.id === sessionId || (!!x.worktreePath && x.worktreePath === session?.worktreePath),
       );
-      // An IDE shell in the folder would keep it open (Windows refuses to remove it then).
-      await Promise.all(sharers.map((x) => terminals.kill(`ide:${x.id}`)));
       const done = await attempt(() => api.sessionsDeleteWorktree(sessionId).then(() => true));
       if (!done || !session) return;
       // A team ends with its worktree.
@@ -1322,6 +1338,38 @@ export const useApp = create<State & Actions>()((set, get) => {
       const open = !get().rightPanel;
       localStorage.setItem(RIGHT_PANEL_KEY, String(open));
       set({ rightPanel: open });
+    },
+
+    setRightTab(rightTab) {
+      set({ rightTab, preview: null });
+    },
+
+    panelShortcut(tab) {
+      const s = get();
+      if (s.rightPanel && s.rightTab === tab && !s.preview) return s.toggleRightPanel();
+      localStorage.setItem(RIGHT_PANEL_KEY, "true");
+      set({ rightPanel: true, rightTab: tab, preview: null });
+    },
+
+    openPreview(target, path) {
+      localStorage.setItem(RIGHT_PANEL_KEY, "true");
+      set({ rightPanel: true, preview: { target, path } });
+    },
+
+    closePreview() {
+      set({ preview: null });
+    },
+
+    async startPanelShell(target) {
+      await terminals.start(
+        `panel:${targetKey(target)}`,
+        reported((c, r, ch) => api.ptyOpenShell(target, c, r, ch)),
+      );
+    },
+
+    showChanges() {
+      localStorage.setItem(RIGHT_PANEL_KEY, "true");
+      set({ rightPanel: true, rightTab: "changes", preview: null });
     },
 
     setScreen(screen) {

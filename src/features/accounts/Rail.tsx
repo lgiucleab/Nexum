@@ -17,8 +17,6 @@ import {
 import { Tip } from "../../components/ui/tooltip";
 import type { Account } from "../../lib/api";
 import { useApp } from "../../stores/app";
-import { useSidebar } from "../../stores/sidebar";
-import { SidebarToggle } from "../sidebar/SidebarToggle";
 import { AccountDialog } from "./AccountDialog";
 import { AccountRing } from "./AccountRing";
 import { useSetup } from "../../stores/setup";
@@ -30,7 +28,6 @@ import { SignInDialog } from "./SignInDialog";
 export function Rail() {
   const { t } = useTranslation();
   const accounts = useApp((s) => s.accounts);
-  const collapsed = useSidebar((s) => s.collapsed);
   const status = useApp((s) => s.status);
   const usage = useApp((s) => s.usage);
   const refreshAccount = useApp((s) => s.refreshAccount);
@@ -67,10 +64,14 @@ export function Rail() {
         : s.signedIn
           ? "accounts.signedIn"
           : "accounts.signedOutHere";
-    const pct = Math.round(usage[a.id]?.usage.five_hour_pct ?? 0);
+    // No reading yet (limits arrive with a Claude turn) is not the same as 0%.
+    const pct = usage[a.id]?.usage.five_hour_pct;
+    const client = t(`clients.${a.client}`);
     return (
       <>
-        {t("accounts.ring", { name: a.name, client: t(`clients.${a.client}`), pct })}
+        {pct == null
+          ? t("accounts.ringNoUsage", { name: a.name, client })
+          : t("accounts.ring", { name: a.name, client, pct: Math.round(pct) })}
         <span className="block text-faint">{t(state)}</span>
       </>
     );
@@ -81,12 +82,10 @@ export function Rail() {
       aria-label={t("shell.rail")}
       className="flex w-14 flex-none flex-col items-center gap-3 border-r border-border bg-background py-2.5"
     >
-      <div className="grid h-8 w-8 place-items-center rounded-[9px] bg-gradient-to-br from-primary to-[#c2410c] font-bold text-[#111]">
+      <div className="grid h-8 w-8 place-items-center rounded-[9px] bg-primary font-bold text-primary-foreground">
         {t("app.title").slice(0, 1)}
       </div>
       <div className="h-1.5" />
-      {/* The rail is always visible at tablet and desktop width, so it is the way back from any screen. */}
-      {collapsed && <SidebarToggle show />}
       {accounts.map((a) => (
         <DropdownMenu key={a.id}>
           <Tip label={label(a)}>

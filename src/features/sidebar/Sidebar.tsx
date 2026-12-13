@@ -14,13 +14,14 @@ import { Kbd } from "../../components/Kbd";
 import { PlusIcon, SearchIcon } from "../../components/icons";
 import { messagesSearch, type SavedCommand, type Session, type Team } from "../../lib/api";
 import { modHeld, searchShortcut } from "../../lib/platform";
-import { chatAccounts, focusedContent, noRepo, useApp } from "../../stores/app";
+import { chatAccounts, focusedContent, noRepo, targetKey, useApp } from "../../stores/app";
 import { NewTeamDialog } from "../teams/NewTeamDialog";
 import { TeamsSection, teamSessionIds } from "../teams/TeamsSection";
 import { dragContent } from "../panes/drag";
 import { buildTranscript, sessionLine, type TimedEvent } from "../chat/transcript";
 import { MessageHits } from "./MessageHits";
-import { ProjectGroup } from "./ProjectGroup";
+import { ProjectGroup, SettledFold } from "./ProjectGroup";
+import { isSettled, useNow } from "./settled";
 import { AddCommandDialog } from "./AddCommandDialog";
 import { SessionRow } from "./SessionRow";
 import { CommandRow, TerminalRow } from "./TermRow";
@@ -36,6 +37,25 @@ function useLine(events: TimedEvent[] | undefined) {
   return useMemo(() => (events ? sessionLine(buildTranscript(events)) : null), [events]);
 }
 
+/** Whether a loaded history has an open permission question, cached per events array. */
+const askingCache = new WeakMap<TimedEvent[], boolean>();
+function asking(events: TimedEvent[] | undefined): boolean {
+  if (!events) return false;
+  let v = askingCache.get(events);
+  if (v === undefined) {
+    v = sessionLine(buildTranscript(events))?.kind === "needs";
+    askingCache.set(events, v);
+  }
+  return v;
+}
+
+/** The time of the last turn end in a loaded history, if any. */
+function lastTurnEnd(events: TimedEvent[] | undefined): number | null {
+  for (let i = (events?.length ?? 0) - 1; i >= 0; i--)
+    if (events![i].event.type === "turn_end") return events![i].at;
+  return null;
+}
+
 /** A row with its own memoized status line. */
 function Row(props: { session: Session; shortcut: number | null }) {
   // Narrow selectors: a row re-renders only when its own session's events change.
@@ -49,6 +69,15 @@ function Row(props: { session: Session; shortcut: number | null }) {
   // The queue is sorted by send time, so the first match is the earliest.
   const queuedAt = useApp((s) => s.queue.find((q) => q.sessionId === props.session.id)?.runAfter);
   const line = useLine(sessionEvents);
+  // The branch Nexum already reads for the project, for sessions in the main checkout.
+  const projectBranch = useApp((s) => {
+    const g = s.git[targetKey({ projectId: props.session.projectId })];
+    return g && g !== "loading" ? g.branch : null;
+  });
+  // No loaded history: an idle session's last activity is the best end time we have.
+  const endedAt =
+    lastTurnEnd(sessionEvents) ??
+    (props.session.status !== "running" ? props.session.lastActivityAt : null);
   return (
     <SessionRow
       session={props.session}
@@ -56,6 +85,8 @@ function Row(props: { session: Session; shortcut: number | null }) {
       line={line}
       shortcut={props.shortcut}
       queuedAt={queuedAt}
+      projectBranch={projectBranch}
+      lastTurnEndedAt={endedAt}
       active={active}
       onSelect={() => void open({ kind: "session", id: props.session.id, view: "chat" })}
       onDragStart={(e) => dragContent(e, { kind: "session", id: props.session.id, view: "chat" })}
@@ -165,22 +196,53 @@ export function Sidebar() {
   const phone = useBreakpoint() === "phone";
   const collapsed = useSidebar((s) => s.collapsed) && !phone;
 
+  const now = useNow();
+  // Sessions that must stay visible: open in any pane (focused or not) or with a queued prompt
+  // (folding would hide its clock).
+  const pinned = useApp(
+    useShallow((s) => [
+      ...Object.values(s.layouts).flatMap((l) =>
+        l.panes.flatMap((c) => (c?.kind === "session" ? [c.id] : [])),
+      ),
+      ...s.queue.map((q) => q.sessionId),
+    ]),
+  );
+  // Idle sessions over 24 h old; only these need an open-question check before folding.
+  const stale = useMemo(
+    () =>
+      Object.values(sessions)
+        .flat()
+        .filter((s) => isSettled(s, false, now))
+        .map((s) => s.id),
+    [sessions, now],
+  );
+  const askingIds = useApp(useShallow((s) => stale.filter((id) => asking(s.events[id]))));
+  // Make sure every project's branch is known for the cards' second line.
+  useEffect(() => {
+    for (const p of projects) if (p.path) void useApp.getState().refreshGit({ projectId: p.id });
+  }, [projects]);
+
   // Rows in the order shown, filtered by the search text (terminals have no text to match).
+  // Old idle sessions fold into "Settled" unless searching or selected.
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return projects.map((p) => {
       // Team agents show under their team, not again as plain sessions.
       const inTeams = teamSessionIds(teams[p.id] ?? []);
+      const all = (sessions[p.id] ?? []).filter(
+        (s) => !inTeams.has(s.id) && (!q || s.title.toLowerCase().includes(q)),
+      );
+      const folds = (s: Session) =>
+        !q && !pinned.includes(s.id) && isSettled(s, askingIds.includes(s.id), now);
       return {
         project: p,
-        rows: (sessions[p.id] ?? []).filter(
-          (s) => !inTeams.has(s.id) && (!q || s.title.toLowerCase().includes(q)),
-        ),
+        rows: all.filter((s) => !folds(s)),
+        settled: all.filter(folds),
         commands: (commands[p.id] ?? []).filter((c) => !q || c.command.toLowerCase().includes(q)),
         terminals: q ? [] : (terminals[p.id] ?? []),
       };
     });
-  }, [projects, sessions, commands, terminals, teams, query]);
+  }, [projects, sessions, commands, terminals, teams, query, pinned, askingIds, now]);
   // ⌘1–9: every session shown first, then terminals and commands.
   const firstNine = useMemo<Target[]>(
     () =>
@@ -223,13 +285,13 @@ export function Sidebar() {
     <aside
       inert={collapsed}
       className={cn(
-        "flex-none overflow-hidden border-r border-border bg-card transition-[width] duration-[250ms] motion-reduce:transition-none max-sm:min-w-0 max-sm:flex-1 max-sm:border-r-0",
+        "flex-none overflow-hidden border-r border-border bg-panel transition-[width] duration-[250ms] motion-reduce:transition-none max-sm:min-w-0 max-sm:flex-1 max-sm:border-r-0",
         collapsed ? "w-0 border-r-0" : "w-[268px] max-lg:w-[200px] max-sm:w-auto",
       )}
     >
       <div className="flex h-full w-[268px] flex-col max-lg:w-[200px] max-sm:w-full">
         <div className="flex items-center gap-1 pr-2.5">
-          <label className="my-2.5 ml-2.5 flex min-w-0 flex-1 items-center gap-2 rounded-[7px] border border-input px-2.5 py-1.5 text-faint focus-within:border-primary">
+          <label className="my-2.5 ml-2.5 flex min-w-0 flex-1 items-center gap-2 rounded-[7px] border border-input px-2.5 py-1.5 text-faint focus-within:border-attention">
             <SearchIcon />
             <input
               ref={search}
@@ -244,7 +306,7 @@ export function Sidebar() {
           <SidebarToggle />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-          {shown.map(({ project, rows, commands: saved, terminals: shells }) => (
+          {shown.map(({ project, rows, settled, commands: saved, terminals: shells }) => (
             <ProjectGroup
               key={project.id}
               project={project}
@@ -257,6 +319,11 @@ export function Sidebar() {
               {rows.map((s) => (
                 <Row key={s.id} session={s} shortcut={shortcut("session", s.id)} />
               ))}
+              <SettledFold
+                rows={settled.map((s) => (
+                  <Row key={s.id} session={s} shortcut={null} />
+                ))}
+              />
               <TermsSection
                 commands={saved}
                 terminals={shells}

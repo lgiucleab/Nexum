@@ -27,6 +27,7 @@ function Harness() {
       <Sidebar />
       <ChatHeader
         client="claude"
+        projectName=""
         title={TITLE}
         account={undefined}
         branch={null}

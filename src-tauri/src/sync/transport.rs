@@ -229,6 +229,10 @@ pub trait SyncTransport: Send + Sync {
     /// Claims queued prompt `item` for `device`: true if this device may send
     /// it (first claimer, or the same device again).
     async fn queue_claim(&self, item: Uuid, device: Uuid) -> Result<bool, SyncError>;
+    /// Deletes the account: every stored row and the sign-in, leaving a
+    /// tombstone that refuses later calls with `AccountDeleted`. Deleting a
+    /// deleted account succeeds.
+    async fn account_delete(&self) -> Result<(), SyncError>;
 }
 
 /// Serde for byte fields as standard base64 (Postgres `decode(.., 'base64')`).
@@ -299,7 +303,8 @@ impl CloudflareTransport {
 
     /// Calls server function `f` with named `args` and parses its JSON result
     /// (an empty body reads as `null`). Errors map from the HTTP status:
-    /// 400 `Invalid`, 401/403 `Unauthorized`, 409 `Conflict`, 410 `Wiped`,
+    /// 400 `Invalid`, 401 `account deleted` `AccountDeleted` (the deleted
+    /// account's tombstone), other 401/403 `Unauthorized`, 409 `Conflict`, 410 `Wiped`,
     /// anything else `Server`. That includes 429 and 5xx from Cloudflare when
     /// the free plan's daily limit is used up: the engine retries later and
     /// the user stays signed in.
@@ -327,6 +332,7 @@ impl CloudflareTransport {
                 .unwrap_or_else(|| String::from_utf8_lossy(&body).into_owned());
             return Err(match status.as_u16() {
                 400 => SyncError::Invalid(format!("{f}: {msg}")),
+                401 if msg == "account deleted" => SyncError::AccountDeleted,
                 401 | 403 => SyncError::Unauthorized,
                 409 => SyncError::Conflict(msg),
                 410 => SyncError::Wiped,
@@ -494,6 +500,11 @@ impl SyncTransport for CloudflareTransport {
             .await?;
         Ok(r.won)
     }
+
+    /// `POST /v1/account_delete` (204).
+    async fn account_delete(&self) -> Result<(), SyncError> {
+        self.call("account_delete", json!({})).await
+    }
 }
 
 #[cfg(test)]
@@ -574,6 +585,24 @@ mod tests {
         let (url, _) = fake_worker(409, r#"{"message":"trust list is at version 3"}"#).await;
         let e = transport(&url).trust_get().await.unwrap_err();
         assert!(matches!(e, SyncError::Conflict(m) if m == "trust list is at version 3"));
+    }
+
+    /// The tombstone's 401 is a deletion; any other 401 is a plain sign-out.
+    #[tokio::test]
+    async fn status_401_account_deleted_maps_to_account_deleted() {
+        let (url, mut seen) = fake_worker(401, r#"{"message":"account deleted"}"#).await;
+        let t = transport(&url);
+        assert!(matches!(t.state().await, Err(SyncError::AccountDeleted)));
+        t.account_delete().await.unwrap_err();
+        let head = seen.recv().await.unwrap();
+        assert!(head.starts_with("post /v1/state "), "{head}");
+        let head = seen.recv().await.unwrap();
+        assert!(head.starts_with("post /v1/account_delete "), "{head}");
+        let (url, _) = fake_worker(401, r#"{"message":"unauthorized"}"#).await;
+        assert!(matches!(
+            transport(&url).state().await,
+            Err(SyncError::Unauthorized)
+        ));
     }
 
     /// Empty values (the committed `sync.toml`) mean "not configured".

@@ -128,14 +128,6 @@ export const DotsIcon = (p: SVGProps<SVGSVGElement>) => (
   </Icon>
 );
 
-/** A window with a right sidebar, for the right panel toggle. */
-export const PanelIcon = (p: SVGProps<SVGSVGElement>) => (
-  <Icon {...p}>
-    <rect x="2" y="3" width="12" height="10" rx="1.5" />
-    <path d="M10 3v10" />
-  </Icon>
-);
-
 /** A puzzle piece, for plugins. */
 export const PuzzleIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>

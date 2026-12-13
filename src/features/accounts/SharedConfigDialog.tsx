@@ -24,7 +24,7 @@ import { accountMark } from "./mark";
 
 const STATE_CLASS: Record<ItemState, string> = {
   same: "text-faint",
-  differs: "text-primary",
+  differs: "text-caution",
   missing: "text-muted-foreground",
 };
 
@@ -130,7 +130,7 @@ export function SharedConfigPanel({ onClose }: { onClose?: () => void }) {
         </Select>
       </label>
       {status && status.targets.length === 0 && (
-        <p className="text-[12px] text-primary">{t("shared.noTargets")}</p>
+        <p className="text-[12px] text-caution">{t("shared.noTargets")}</p>
       )}
       {status && status.targets.length > 0 && (
         <table className="w-full border-collapse text-[12.5px]">
@@ -201,8 +201,8 @@ export function SharedConfigPanel({ onClose }: { onClose?: () => void }) {
         </table>
       )}
       {status && status.hooks.length > 0 && (
-        <div className="rounded-lg border border-primary/35 bg-primary-soft px-3 py-2.5 text-[12px] text-muted-foreground">
-          <b className="text-primary">
+        <div className="rounded-lg border border-warn-line bg-warn-bg px-3 py-2.5 text-[12px] text-muted-foreground">
+          <b className="text-warn-text">
             {t("shared.hooksTitle", { count: status.hooks.length, account: sourceName })}
           </b>
           {status.hooks.map((h) => (

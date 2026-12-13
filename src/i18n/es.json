@@ -60,6 +60,8 @@
       "wiped": "Tus datos sincronizados se borraron desde otro dispositivo.",
       "removed": "Este dispositivo se quitó de la sincronización.",
       "server": "El servidor de sincronización no pudo hacerlo. Inténtalo más tarde.",
+      "cancelled": "Se canceló el inicio de sesión.",
+      "account_deleted": "Tu cuenta de Nexum fue eliminada.",
       "sign_in_failed": "El inicio de sesión no terminó. Inténtalo de nuevo.",
       "wrong_recovery_key": "Esa no es la clave de recuperación de esta cuenta. Revísala e inténtalo de nuevo.",
       "code_mismatch": "Los códigos no coinciden. No apruebes este dispositivo."
@@ -78,12 +80,14 @@
       "same_folder": "Esas dos cuentas usan la misma carpeta.",
       "copy_failed": "No se pudo copiar la configuración."
     },
+    "editor": {
+      "not_found": "Ese editor de código ya no está instalado.",
+      "failed": "No se pudo abrir el editor de código."
+    },
     "file": {
       "private": "Nexum no abre archivos de la carpeta de ajustes de una CLI.",
-      "too_big": "Este archivo es demasiado grande para abrirlo aquí (más de 2 MB).",
-      "not_text": "Este archivo no es texto, así que no se puede abrir en el editor.",
       "failed": "No se pudo leer ni guardar el archivo.",
-      "exists": "Ya existe un archivo o carpeta con ese nombre."
+      "no_preview": "No se puede previsualizar este archivo."
     },
     "update": {
       "failed": "No se pudo buscar o instalar la actualización."
@@ -126,6 +130,7 @@
     "edit": "Editar",
     "remove": "Eliminar",
     "ring": "{{name}} · {{client}} · {{pct}} %",
+    "ringNoUsage": "{{name}} · {{client}} · aún sin límites leídos",
     "signedIn": "Sesión iniciada",
     "signedOut": "Sin sesión iniciada",
     "statusUnknown": "Estado desconocido",
@@ -150,6 +155,7 @@
     "sections": {
       "profile": "Perfil",
       "appearance": "Apariencia",
+      "editor": "Editor",
       "language": "Idioma",
       "accounts": "Cuentas",
       "sync": "Sincronización y dispositivos",
@@ -158,6 +164,10 @@
       "updates": "Actualizaciones",
       "about": "Acerca de"
     },
+    "editor": {
+      "body": "El editor de código que usa «Abrir en…». Se guarda solo en este dispositivo.",
+      "none": "No se encontró ningún editor de código en este equipo."
+    },
     "profile": {
       "noName": "Aún sin nombre",
       "signedOut": "Inicia sesión en la sincronización para ver aquí tu nombre y tu foto.",
@@ -165,6 +175,17 @@
       "choosePhoto": "Elegir foto",
       "removePhoto": "Quitar foto",
       "fromSignIn": "Foto de tu inicio de sesión"
+    },
+    "deleteAccount": {
+      "button": "Eliminar cuenta",
+      "body": "Elimina de forma permanente tu cuenta de Nexum y todo lo que el servidor guarda de ella.",
+      "title": "¿Eliminar tu cuenta de Nexum?",
+      "goes": "Se elimina tu inicio de sesión, tus datos sincronizados cifrados, y tus dispositivos y teléfonos vinculados.",
+      "stays": "Todo lo que hay en este ordenador y tus inicios de sesión en las CLI se quedan.",
+      "irreversible": "No se puede deshacer.",
+      "hint": "Escribe la palabra delete para confirmar.",
+      "confirm": "Eliminar cuenta",
+      "cancel": "Cancelar"
     },
     "accounts": {
       "setupBody": "Instala las CLI que faltan en este dispositivo e inicia sesión en cada cuenta."
@@ -188,10 +209,15 @@
     "grid": "Cuadrícula 2 × 2"
   },
   "sidebar": {
+    "approval": "Por aprobar",
+    "done": "Listo",
+    "settled": "Inactivas {{count}} ›",
     "hide": "Ocultar barra lateral",
     "show": "Mostrar barra lateral",
     "search": "Buscar",
     "sessions": "Sesiones",
+    "openIn": "Abrir en {{name}}",
+    "noEditor": "No se encontró ningún editor de código",
     "newSession": "Nueva sesión",
     "addProject": "Añadir proyecto",
     "wantsToUse": "● Quiere usar {{tool}}",
@@ -220,7 +246,13 @@
     "chooseFolder": "Elegir carpeta…",
     "fromOther": "De otro dispositivo",
     "inMessages": "En los mensajes",
-    "showMore": "Ver {{count}} más"
+    "showMore": "Ver {{count}} más",
+    "age": {
+      "now": "ahora",
+      "m": "{{n}} min",
+      "h": "{{n}} h",
+      "d": "{{n}} d"
+    }
   },
   "shell": {
     "startupFailed": "Nexum no se pudo iniciar",
@@ -233,13 +265,13 @@
     "failed": "No se pudo abrir el terminal"
   },
   "chat": {
-    "placeholder": "Escribe / para comandos",
+    "placeholder": "Pregunta lo que sea. @ archivos, / comandos",
     "send": "Enviar",
     "stop": "Detener",
     "pickAccount": "Elige una cuenta",
     "context": "{{pct}} % de contexto",
     "chat": "Chat",
-    "cli": "CLI",
+    "cli": "Terminal",
     "newSession": "Nueva sesión",
     "emptyNoProjects": "Añade un proyecto para empezar",
     "emptyPick": "Elige una sesión o empieza una nueva",
@@ -249,15 +281,17 @@
     "turnFailed": "El turno terminó con un error",
     "seconds": "{{value}} s",
     "fiveHour": "límite de 5 horas {{pct}} %",
-    "tools_one": "{{count}} herramienta",
-    "tools_other": "{{count}} herramientas",
+    "workedFor": "Trabajó {{duration}}",
+    "worked": "Trabajó",
+    "changedFiles_one": "{{count}} archivo cambiado",
+    "changedFiles_other": "{{count}} archivos cambiados",
+    "openDiff": "Ver cambios",
     "showAll": "Ver todo ({{count}} líneas)",
     "input": "Entrada",
     "output": "Salida",
     "copy": "Copiar",
     "copied": "Copiado",
     "permission": {
-      "title": "{{client}} quiere usar {{tool}}",
       "allow": "Permitir",
       "always": "Permitir siempre en este proyecto",
       "deny": "Denegar",
@@ -265,7 +299,18 @@
       "alwaysAllowed": "Permitido siempre en este proyecto",
       "denied": "Denegaste",
       "automatic": "Permitido automáticamente",
-      "expired": "Caducado: la CLI se detuvo antes de recibir respuesta"
+      "expired": "Caducado: la CLI se detuvo antes de recibir respuesta",
+      "run": "{{client}} quiere ejecutar",
+      "edit": "{{client}} quiere editar",
+      "open": "{{client}} quiere abrir",
+      "use": "{{client}} quiere usar {{tool}}",
+      "askRun": "¿Permitir que {{client}} ejecute este comando?",
+      "askEdit": "¿Permitir que {{client}} haga esta edición?",
+      "askOpen": "¿Permitir que {{client}} abra esta página?",
+      "askUse": "¿Permitir que {{client}} use {{tool}}?",
+      "reason": "— {{reason}}",
+      "more": "Más formas de permitir",
+      "answered": "{{decision}}:"
     },
     "options": {
       "model": "Modelo",
@@ -322,7 +367,6 @@
       "skill": "skill",
       "loading": "Cargando archivos…"
     },
-    "ide": "IDE",
     "attach": {
       "button": "Adjuntar archivos",
       "remove": "Quitar {{name}}",
@@ -357,6 +401,10 @@
     "agent": "Agente",
     "changes": "Cambios",
     "files": "Archivos",
+    "terminal": "Terminal",
+    "back": "Atrás",
+    "mention": "Añadir al mensaje",
+    "noPreview": "No se puede previsualizar este archivo.",
     "notRepo": "Esta carpeta no es un repositorio git, así que las sesiones no pueden tener su propio worktree. Las sesiones compartirán la carpeta.",
     "init": "Inicializar git",
     "detached": "HEAD separado",
@@ -577,6 +625,7 @@
     "deleteData": "Borrar los datos sincronizados…",
     "done": "Listo",
     "signOut": "Cerrar sesión",
+    "notNow": "Ahora no",
     "wipeTitle": "¿Borrar los datos sincronizados?",
     "wipeBody": "Esto elimina todo lo que Nexum guardó en el servidor de sincronización. Los datos de este equipo se conservan. Tus otros dispositivos dejarán de sincronizar.",
     "wipeType": "Escribe {{word}} para confirmar",
@@ -825,48 +874,6 @@
     "tools": "Herramientas usadas",
     "noTools": "Aún no se han usado herramientas."
   },
-  "ide": {
-    "unsaved": "Cambios sin guardar",
-    "close": "Cerrar {{name}}",
-    "conflict": "El agente cambió {{name}} mientras tenías cambios sin guardar.",
-    "loadTheirs": "Cargar los suyos",
-    "keepMine": "Mantener los míos",
-    "empty": "Elige un archivo para abrirlo. {{key}} guarda.",
-    "terminal": "Terminal",
-    "preview": "Vista previa",
-    "url": "Dirección de la vista previa",
-    "reload": "Recargar la vista previa",
-    "openBrowser": "Abrir en el navegador",
-    "previewEmpty": "Inicia un servidor de desarrollo en el terminal, o escribe una dirección localhost.",
-    "onlyLocal": "Solo se pueden previsualizar direcciones localhost y 127.0.0.1.",
-    "urlExample": "http://localhost:3000",
-    "waiting": "El agente espera tu permiso para usar {{tool}}.",
-    "toChat": "Responder en el chat",
-    "files": "Archivos",
-    "search": "Buscar",
-    "searchPlaceholder": "Buscar en los archivos…",
-    "noMatches": "Sin resultados.",
-    "matches_one": "{{count}} resultado",
-    "matches_other": "{{count}} resultados",
-    "capped": "Se muestran los primeros {{count}} resultados.",
-    "new": "Nuevo archivo o carpeta",
-    "newFile": "Nuevo archivo…",
-    "newFolder": "Nueva carpeta…",
-    "rename": "Renombrar…",
-    "copyPath": "Copiar ruta",
-    "trash": "Mover a la Papelera",
-    "trash_win": "Mover a la Papelera de reciclaje",
-    "more": "Más acciones para {{name}}",
-    "name": "Nombre",
-    "trashTitle": "¿Mover «{{name}}» a la Papelera?",
-    "trashTitle_win": "¿Mover «{{name}}» a la Papelera de reciclaje?",
-    "trashText": "Puedes recuperarlo desde la Papelera. Se pierden los cambios sin guardar de sus pestañas abiertas.",
-    "trashText_win": "Puedes recuperarlo desde la Papelera de reciclaje. Se pierden los cambios sin guardar de sus pestañas abiertas.",
-    "cancel": "Cancelar",
-    "resize": "Cambiar el tamaño de la terminal y la vista previa",
-    "inFiles_one": "en {{count}} archivo",
-    "inFiles_other": "en {{count}} archivos"
-  },
   "updates": {
     "ready": "Nexum {{version}} está listo",
     "restart": "Reiniciar para actualizar",
@@ -985,6 +992,22 @@
       "max": "Máx",
       "standard": "Estándar",
       "ultracode": "Ultracode"
+    }
+  },
+  "signin": {
+    "headline": "Todos tus agentes, en un solo lugar",
+    "tagline": "Tus CLI de IA para programar, lado a lado, en cada ordenador",
+    "github": "Continuar con GitHub",
+    "google": "Continuar con Google",
+    "legal": "El inicio de sesión termina en tu navegador. Al continuar aceptas la <privacy>Política de privacidad</privacy> de Nexum.",
+    "footer": "Tus inicios de sesión de Claude Code, Codex, Gemini y OpenCode se quedan en este ordenador y nunca se sincronizan.",
+    "waitTitle": "Termina de iniciar sesión en tu navegador",
+    "waitBody": "Abrimos una página de {{provider}}. Vuelve aquí cuando diga que terminaste.",
+    "waiting": "Esperando a tu navegador",
+    "cancel": "Cancelar",
+    "providers": {
+      "github": "GitHub",
+      "google": "Google"
     }
   }
 }

@@ -9,7 +9,10 @@ export function TurnFooter({ item }: { item: Extract<Item, { kind: "turn" }> }) 
   const { t, i18n } = useTranslation();
   const parts = [
     item.costUsd !== null && money(item.costUsd, "USD", i18n.language),
-    item.durationMs !== null && t("chat.seconds", { value: Math.round(item.durationMs / 1000) }),
+    // A folded turn's fold already reads "Worked for …".
+    !item.folded &&
+      item.durationMs !== null &&
+      t("chat.seconds", { value: Math.round(item.durationMs / 1000) }),
     item.fiveHourPct !== null && t("chat.fiveHour", { pct: Math.round(item.fiveHourPct) }),
   ].filter(Boolean);
   if (item.isError) parts.unshift(t("chat.turnFailed"));

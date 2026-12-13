@@ -6,12 +6,12 @@ import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ClientKind, PermissionDecision } from "../../lib/api";
 import { SentChips } from "./Attachments";
-import { DiffBlock } from "./CodeBlock";
+import { ChangedFiles } from "./ChangedFiles";
 import { Markdown } from "./Markdown";
 import { PermissionCard } from "./PermissionCard";
-import { ToolRow } from "./ToolRow";
 import { TurnFooter } from "./TurnFooter";
 import type { Item } from "./transcript";
+import { WorkedFold } from "./WorkedFold";
 
 /** How close to the bottom (px) still counts as "following". */
 const STICK_PX = 40;
@@ -25,10 +25,12 @@ type Props = {
   jumpTo?: number;
   /** Called once the jump happened. */
   onJumped?: () => void;
+  /** Opens the Changes view; without it the changed-files card has no "Open diff". */
+  onOpenDiff?: () => void;
 };
 
 /** One item. */
-function Entry({ item, client, onAnswer }: { item: Item } & Omit<Props, "items">) {
+function Entry({ item, client, onAnswer, onOpenDiff }: { item: Item } & Omit<Props, "items">) {
   const { t } = useTranslation();
   switch (item.kind) {
     case "user":
@@ -39,32 +41,29 @@ function Entry({ item, client, onAnswer }: { item: Item } & Omit<Props, "items">
               {t("teams.from", { role: t(`teams.roles.${item.from}`) })}
             </span>
           )}
-          <div className="rounded-xl border border-input bg-muted px-3 py-2 whitespace-pre-wrap select-text">
+          <div className="rounded-xl bg-bubble px-3 py-2 whitespace-pre-wrap select-text">
             {item.text}
           </div>
           <SentChips items={item.attachments} />
         </div>
       );
     case "text":
+      // The agent's answer is plain text; only the user's messages keep a bubble.
       return (
-        <div className="max-w-[78%] rounded-[14px] bg-bubble px-4 py-3">
+        <div className="max-w-[78%]">
           <Markdown text={item.text} />
         </div>
       );
-    case "tools":
-      return <ToolRow item={item} />;
-    case "diff":
-      return (
-        <div className="max-w-[78%]">
-          <DiffBlock path={item.path} unified={item.unified} />
-        </div>
-      );
+    case "worked":
+      return <WorkedFold item={item} />;
+    case "changes":
+      return <ChangedFiles item={item} onOpenDiff={onOpenDiff} />;
     case "permission":
       return <PermissionCard item={item} client={client} onAnswer={onAnswer} />;
     case "turn":
       return <TurnFooter item={item} />;
     case "notice":
-      return <div className="text-[12px] text-primary select-text">{item.text}</div>;
+      return <div className="text-[12px] text-caution select-text">{item.text}</div>;
     case "resumed":
       return (
         <div className="flex items-center gap-2.5 text-[12px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
@@ -81,7 +80,7 @@ function Entry({ item, client, onAnswer }: { item: Item } & Omit<Props, "items">
 }
 
 /** The scrolling chat. */
-export function ChatTranscript({ items, client, onAnswer, jumpTo, onJumped }: Props) {
+export function ChatTranscript({ items, client, onAnswer, jumpTo, onJumped, onOpenDiff }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const following = useRef(true);
 
@@ -120,9 +119,10 @@ export function ChatTranscript({ items, client, onAnswer, jumpTo, onJumped }: Pr
         <div
           key={item.key}
           data-key={item.key}
-          className="flex flex-col rounded-xl transition-shadow data-jumped:ring-2 data-jumped:ring-primary/60"
+          // Capped and centred so a full-screen chat reads like a column, not a wall.
+          className="mx-auto flex w-full max-w-[760px] flex-col rounded-xl transition-shadow data-jumped:ring-2 data-jumped:ring-primary/60"
         >
-          <Entry item={item} client={client} onAnswer={onAnswer} />
+          <Entry item={item} client={client} onAnswer={onAnswer} onOpenDiff={onOpenDiff} />
         </div>
       ))}
     </div>

@@ -4,9 +4,9 @@
 
 Nexum is an open source desktop app for coding with several AI coding clients and several accounts at once, from a single interface.
 
-It does not talk to any model provider itself. It launches the official CLIs you already have installed (Claude Code, Codex CLI, Gemini CLI, OpenCode) and shows them as a chat, an IDE or a terminal. Each account lives in its own config folder, so two accounts can work at the same time, on different projects or on the same one (each session gets its own git worktree).
+It does not talk to any model provider itself. It launches the official CLIs you already have installed (Claude Code, Codex CLI, Gemini CLI, OpenCode) and shows them as a chat or a terminal. Each account lives in its own config folder, so two accounts can work at the same time, on different projects or on the same one (each session gets its own git worktree).
 
-> **Status:** first release, 0.1.0. Built so far: the core app (chat, IDE and terminal views, several accounts at once, split panes), a plugin marketplace for each provider, end-to-end encrypted sync between your devices, phone control, prompt queues for usage limits, agent teams and self-updating installers. See [docs/DESIGN.md](docs/DESIGN.md) and [docs/SPIKES.md](docs/SPIKES.md).
+> **Status:** first release, 0.1.0. Built so far: the core app (chat and terminal views, several accounts at once, split panes), a plugin marketplace for each provider, end-to-end encrypted sync between your devices, phone control, prompt queues for usage limits, agent teams and self-updating installers. See [docs/DESIGN.md](docs/DESIGN.md) and [docs/SPIKES.md](docs/SPIKES.md).
 
 ## Principles
 
@@ -24,6 +24,8 @@ Early builds are not code-signed yet, so the first open needs one extra step:
 
 - **macOS:** right-click Nexum in Applications, choose **Open**, then **Open** again.
 - **Windows:** if SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**.
+
+On first launch Nexum asks you to sign in with GitHub or Google; sign-in finishes in your browser. Your AI CLI logins stay on your computer and never sync. See the [privacy policy](docs/PRIVACY.md).
 
 ## Build from source
 

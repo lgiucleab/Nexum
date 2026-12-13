@@ -1,4 +1,4 @@
-/** Tests for the Files tab: tree, git letters, filter, @ into the composer, open. */
+/** Tests for the Files tab: tree, git letters, filter, preview, @ into the composer, open. */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import "../../i18n";
@@ -51,7 +51,14 @@ test("shows the tree with git letters; folders open on click", async () => {
   expect(screen.getByText("3 files")).toBeInTheDocument();
 });
 
-test("a file click adds @path to the focused composer; ↗ opens it", async () => {
+test("a file click opens its preview in the panel, the work screen stays", async () => {
+  render(<FilesTab />);
+  fireEvent.click(await screen.findByRole("button", { name: "README.md" }));
+  expect(useApp.getState().preview).toEqual({ target: { sessionId: "s1" }, path: "README.md" });
+  expect(useApp.getState().screen).toBe("work");
+});
+
+test("@ adds the path to the focused composer; ↗ opens it", async () => {
   const got: unknown[] = [];
   const listen = (e: Event) => {
     const d = (e as CustomEvent).detail;
@@ -60,7 +67,7 @@ test("a file click adds @path to the focused composer; ↗ opens it", async () =
   };
   window.addEventListener("nexum:mention", listen);
   render(<FilesTab />);
-  fireEvent.click(await screen.findByRole("button", { name: "README.md" }));
+  fireEvent.click(await screen.findByRole("button", { name: `${en.changes.mention} README.md` }));
   expect(got).toEqual([{ id: "s1", path: "README.md" }]);
   expect(screen.queryByText(en.changes.noComposer)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: `${en.changes.openFile} README.md` }));
@@ -84,8 +91,8 @@ test("a folder that isn't a git repository says so", async () => {
   expect(await screen.findByText(en.changes.filesNotRepo)).toBeInTheDocument();
 });
 
-test("a file click with no chat composer showing says so", async () => {
+test("@ with no chat composer showing says so", async () => {
   render(<FilesTab />);
-  fireEvent.click(await screen.findByRole("button", { name: "README.md" }));
+  fireEvent.click(await screen.findByRole("button", { name: `${en.changes.mention} README.md` }));
   expect(screen.getByText(en.changes.noComposer)).toBeInTheDocument();
 });

@@ -60,6 +60,8 @@
       "wiped": "Your synced data was deleted from another device.",
       "removed": "This device was removed from sync.",
       "server": "The sync server couldn't do that. Try again later.",
+      "cancelled": "Sign-in was cancelled.",
+      "account_deleted": "Your Nexum account was deleted.",
       "sign_in_failed": "Sign-in didn't finish. Try again.",
       "wrong_recovery_key": "That isn't this account's recovery key. Check it and try again.",
       "code_mismatch": "The codes don't match. Don't approve this device."
@@ -78,12 +80,14 @@
       "same_folder": "Those two accounts use the same folder.",
       "copy_failed": "Copying the config failed."
     },
+    "editor": {
+      "not_found": "That code editor is no longer installed.",
+      "failed": "The code editor couldn't be opened."
+    },
     "file": {
       "private": "Nexum doesn't open files from a CLI's own settings folder.",
-      "too_big": "This file is too big to open here (over 2 MB).",
-      "not_text": "This file isn't text, so it can't be opened in the editor.",
       "failed": "The file couldn't be read or saved.",
-      "exists": "A file or folder with that name already exists."
+      "no_preview": "Can't preview this file."
     },
     "update": {
       "failed": "Couldn't check for or install the update."
@@ -126,6 +130,7 @@
     "edit": "Edit",
     "remove": "Remove",
     "ring": "{{name}} · {{client}} · {{pct}}%",
+    "ringNoUsage": "{{name}} · {{client}} · no limits read yet",
     "signedIn": "Signed in",
     "signedOut": "Not signed in",
     "statusUnknown": "Status unknown",
@@ -150,6 +155,7 @@
     "sections": {
       "profile": "Profile",
       "appearance": "Appearance",
+      "editor": "Editor",
       "language": "Language",
       "accounts": "Accounts",
       "sync": "Sync and devices",
@@ -158,6 +164,10 @@
       "updates": "Updates",
       "about": "About"
     },
+    "editor": {
+      "body": "The code editor that \"Open in…\" uses. Saved on this device only.",
+      "none": "No code editor found on this computer."
+    },
     "profile": {
       "noName": "No name yet",
       "signedOut": "Sign in to sync to show your name and picture here.",
@@ -165,6 +175,17 @@
       "choosePhoto": "Choose photo",
       "removePhoto": "Remove photo",
       "fromSignIn": "Picture from your sign-in"
+    },
+    "deleteAccount": {
+      "button": "Delete account",
+      "body": "Permanently delete your Nexum account and everything the server holds for it.",
+      "title": "Delete your Nexum account?",
+      "goes": "This removes your sign-in, your encrypted synced data, and your paired devices and phones.",
+      "stays": "Everything on this computer and your CLI logins stay.",
+      "irreversible": "This can't be undone.",
+      "hint": "Type delete to confirm.",
+      "confirm": "Delete account",
+      "cancel": "Cancel"
     },
     "accounts": {
       "setupBody": "Install the CLIs this device is missing and sign each account in."
@@ -188,10 +209,15 @@
     "grid": "2 × 2 grid"
   },
   "sidebar": {
+    "approval": "Approval",
+    "done": "Done",
+    "settled": "Settled {{count}} ›",
     "hide": "Hide sidebar",
     "show": "Show sidebar",
     "search": "Search",
     "sessions": "Sessions",
+    "openIn": "Open in {{name}}",
+    "noEditor": "No code editor found",
     "newSession": "New session",
     "addProject": "Add project",
     "wantsToUse": "● Wants to use {{tool}}",
@@ -220,7 +246,13 @@
     "chooseFolder": "Choose folder…",
     "fromOther": "From another device",
     "inMessages": "In messages",
-    "showMore": "Show {{count}} more"
+    "showMore": "Show {{count}} more",
+    "age": {
+      "now": "now",
+      "m": "{{n}}m",
+      "h": "{{n}}h",
+      "d": "{{n}}d"
+    }
   },
   "shell": {
     "startupFailed": "Nexum could not start",
@@ -233,13 +265,13 @@
     "failed": "Could not open the terminal"
   },
   "chat": {
-    "placeholder": "Type / for commands",
+    "placeholder": "Ask anything. @ files, / commands",
     "send": "Send",
     "stop": "Stop",
     "pickAccount": "Choose account",
     "context": "{{pct}}% context",
     "chat": "Chat",
-    "cli": "CLI",
+    "cli": "Terminal",
     "newSession": "New session",
     "emptyNoProjects": "Add a project to start",
     "emptyPick": "Pick a session or start a new one",
@@ -249,15 +281,17 @@
     "turnFailed": "The turn ended with an error",
     "seconds": "{{value}} s",
     "fiveHour": "5-hour limit {{pct}}%",
-    "tools_one": "{{count}} tool",
-    "tools_other": "{{count}} tools",
+    "workedFor": "Worked for {{duration}}",
+    "worked": "Worked",
+    "changedFiles_one": "{{count}} changed file",
+    "changedFiles_other": "{{count}} changed files",
+    "openDiff": "Open diff",
     "showAll": "Show all ({{count}} lines)",
     "input": "Input",
     "output": "Output",
     "copy": "Copy",
     "copied": "Copied",
     "permission": {
-      "title": "{{client}} wants to use {{tool}}",
       "allow": "Allow",
       "always": "Always allow in this project",
       "deny": "Deny",
@@ -265,7 +299,18 @@
       "alwaysAllowed": "Always allowed in this project",
       "denied": "You denied",
       "automatic": "Allowed automatically",
-      "expired": "Expired: the CLI stopped before an answer"
+      "expired": "Expired: the CLI stopped before an answer",
+      "run": "{{client}} wants to run",
+      "edit": "{{client}} wants to edit",
+      "open": "{{client}} wants to open",
+      "use": "{{client}} wants to use {{tool}}",
+      "askRun": "Allow {{client}} to run this command?",
+      "askEdit": "Allow {{client}} to make this edit?",
+      "askOpen": "Allow {{client}} to open this page?",
+      "askUse": "Allow {{client}} to use {{tool}}?",
+      "reason": "— {{reason}}",
+      "more": "More ways to allow",
+      "answered": "{{decision}}:"
     },
     "options": {
       "model": "Model",
@@ -322,7 +367,6 @@
       "skill": "skill",
       "loading": "Loading files…"
     },
-    "ide": "IDE",
     "attach": {
       "button": "Attach files",
       "remove": "Remove {{name}}",
@@ -357,6 +401,10 @@
     "agent": "Agent",
     "changes": "Changes",
     "files": "Files",
+    "terminal": "Terminal",
+    "back": "Back",
+    "mention": "Add to the message",
+    "noPreview": "Can't preview this file.",
     "notRepo": "This folder isn't a git repository, so sessions can't get their own worktree. Sessions will share the folder.",
     "init": "Initialize git",
     "detached": "Detached HEAD",
@@ -577,6 +625,7 @@
     "deleteData": "Delete synced data…",
     "done": "Done",
     "signOut": "Sign out",
+    "notNow": "Not now",
     "wipeTitle": "Delete synced data?",
     "wipeBody": "This removes everything Nexum stored on the sync server. Data on this computer stays. Your other devices stop syncing.",
     "wipeType": "Type {{word}} to confirm",
@@ -825,48 +874,6 @@
     "tools": "Tools used",
     "noTools": "No tools used yet."
   },
-  "ide": {
-    "unsaved": "Unsaved changes",
-    "close": "Close {{name}}",
-    "conflict": "The agent changed {{name}} while you had unsaved edits.",
-    "loadTheirs": "Load theirs",
-    "keepMine": "Keep mine",
-    "empty": "Pick a file to open it. {{key}} saves.",
-    "terminal": "Terminal",
-    "preview": "Preview",
-    "url": "Preview address",
-    "reload": "Reload the preview",
-    "openBrowser": "Open in the browser",
-    "previewEmpty": "Start a dev server in the terminal, or type a localhost address.",
-    "onlyLocal": "Only localhost and 127.0.0.1 addresses can be previewed.",
-    "urlExample": "http://localhost:3000",
-    "waiting": "The agent is waiting for your OK to use {{tool}}.",
-    "toChat": "Answer in Chat",
-    "files": "Files",
-    "search": "Search",
-    "searchPlaceholder": "Search in files…",
-    "noMatches": "No matches.",
-    "matches_one": "{{count}} match",
-    "matches_other": "{{count}} matches",
-    "capped": "Showing the first {{count}} matches.",
-    "new": "New file or folder",
-    "newFile": "New file…",
-    "newFolder": "New folder…",
-    "rename": "Rename…",
-    "copyPath": "Copy path",
-    "trash": "Move to Trash",
-    "trash_win": "Move to Recycle Bin",
-    "more": "More actions for {{name}}",
-    "name": "Name",
-    "trashTitle": "Move “{{name}}” to the Trash?",
-    "trashTitle_win": "Move “{{name}}” to the Recycle Bin?",
-    "trashText": "You can put it back from the Trash. Unsaved edits in its open tabs are lost.",
-    "trashText_win": "You can put it back from the Recycle Bin. Unsaved edits in its open tabs are lost.",
-    "cancel": "Cancel",
-    "resize": "Resize the terminal and preview",
-    "inFiles_one": "in {{count}} file",
-    "inFiles_other": "in {{count}} files"
-  },
   "updates": {
     "ready": "Nexum {{version}} is ready",
     "restart": "Restart to update",
@@ -985,6 +992,22 @@
       "max": "Max",
       "standard": "Standard",
       "ultracode": "Ultracode"
+    }
+  },
+  "signin": {
+    "headline": "Every agent, one place",
+    "tagline": "Your AI coding CLIs, side by side, on every computer",
+    "github": "Continue with GitHub",
+    "google": "Continue with Google",
+    "legal": "Sign-in finishes in your browser. By continuing you accept Nexum's <privacy>Privacy Policy</privacy>.",
+    "footer": "Your Claude Code, Codex, Gemini and OpenCode logins stay on this computer and never sync.",
+    "waitTitle": "Finish signing in in your browser",
+    "waitBody": "We opened a page for {{provider}}. Come back here when it says you're done.",
+    "waiting": "Waiting for your browser",
+    "cancel": "Cancel",
+    "providers": {
+      "github": "GitHub",
+      "google": "Google"
     }
   }
 }

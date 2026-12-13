@@ -1,11 +1,15 @@
 /**
  * One session's chat (or its CLI view), or a new-session draft. Wires the
  * store to the header, transcript and composer, and Ultracode to the team
- * the chat belongs to or to the dialog that turns it into one.
+ * the chat belongs to or to the dialog that turns it into one. ⌘↵ (Ctrl+Enter)
+ * allows and Esc denies the newest open permission card.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as api from "../../lib/api";
+import { useSettings } from "../../stores/settings";
+import { useBreakpoint } from "../../lib/breakpoint";
+import { modHeld } from "../../lib/platform";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import {
   anotherActive,
@@ -13,11 +17,11 @@ import {
   chatAccounts,
   compareOpen,
   findSession,
+  focusedContent,
   noRepo,
   useApp,
   worktreeDefault,
 } from "../../stores/app";
-import { IdeView } from "../ide/IdeView";
 import { ViewSwitch } from "../panes/ViewSwitch";
 import { dueItems } from "../queue/due";
 import { QueuedCard } from "../queue/QueuedCard";
@@ -86,14 +90,13 @@ function WorktreeNotice({ projectId }: { projectId: string }) {
       </div>
     );
   if (worktreeOn(state, projectId) || !anotherActive(state, projectId)) return null;
-  return <p className="mx-[18px] mb-2 text-[11.5px] text-primary">{t("chat.sharedWarning")}</p>;
+  return <p className="mx-[18px] mb-2 text-[11.5px] text-caution">{t("chat.sharedWarning")}</p>;
 }
 
 /** Props: the session or draft to show, and whether it sits in a smaller pane. */
 type Props = {
   content:
-    | { kind: "session"; id: string; view: "chat" | "cli" | "ide" }
-    | { kind: "draft"; projectId: string };
+    { kind: "session"; id: string; view: "chat" | "cli" } | { kind: "draft"; projectId: string };
   /** In a split pane: no full header (the pane has its own header and footer). */
   compact: boolean;
 };
@@ -119,6 +122,7 @@ export function ChatView({ content, compact }: Props) {
   const [comparing, setComparing] = useState(false);
   // Ultracode picked outside a team: the dialog that turns this chat into one.
   const [teaming, setTeaming] = useState(false);
+  const phone = useBreakpoint() === "phone";
   const draftProject = content.kind === "draft" ? content.projectId : null;
   const refreshGit = state.refreshGit;
   // The worktree choice depends on the project's git state; read it now.
@@ -126,12 +130,63 @@ export function ChatView({ content, compact }: Props) {
     if (draftProject) void refreshGit({ projectId: draftProject });
   }, [draftProject, refreshGit]);
 
+  // The newest open permission card, which the shortcuts answer.
+  const openRequest = useMemo(() => {
+    const open = [...items].reverse().find((i) => i.kind === "permission" && i.state === "open");
+    return open?.kind === "permission" ? open.id : undefined;
+  }, [items]);
+  const sessionId = content.kind === "session" && content.view === "chat" ? content.id : null;
+  // In a split, only the focused pane's chat takes the shortcuts.
+  const focused = focusedContent(state);
+  const takesKeys = !compact || (focused?.kind === "session" && focused.id === sessionId);
+  const root = useRef<HTMLDivElement>(null);
+  // Cards already answered by a shortcut (the CLI confirms later), and when the
+  // newest card last changed to one that was underneath an answered card.
+  const keys = useRef({
+    answered: new Set<string>(),
+    prev: undefined as string | undefined,
+    since: 0,
+  });
+  useEffect(() => {
+    const k = keys.current;
+    if (k.prev && openRequest && k.prev !== openRequest) k.since = Date.now();
+    k.prev = openRequest;
+    if (!sessionId || !openRequest || !takesKeys) return;
+    /** ⌘↵ / Ctrl+Enter allows, Esc denies, unless something else owns the key. */
+    const onKey = (e: KeyboardEvent) => {
+      const allow = e.key === "Enter" && modHeld(e) && !e.shiftKey;
+      if ((!allow && e.key !== "Escape") || e.isComposing || e.repeat) return;
+      // Settings or another screen hides the chat (it stays mounted): its card is out of sight.
+      if (useApp.getState().screen !== "work" || useSettings.getState().open) return;
+      // An open Radix menu or dialog owns these keys (Esc closes it).
+      if (document.querySelector('[role="menu"],[role="dialog"]')) return;
+      const el = e.target instanceof Element ? e.target : null;
+      // In a text field other than this chat's composer, the keys belong to the field.
+      if (
+        el?.closest("input, textarea, select, [contenteditable]") &&
+        !(el.closest("[data-composer]") && root.current?.contains(el))
+      )
+        return;
+      // The composer's open @ or / menu owns Esc.
+      if (e.key === "Escape" && el?.getAttribute("aria-controls")) return;
+      // Capture phase, so the composer never sends the ⌘↵ meant for the card.
+      e.preventDefault();
+      e.stopPropagation();
+      // Answered already, or just slid into view after the card above it was
+      // answered: a quick second press must not answer it unseen.
+      if (k.answered.has(openRequest) || Date.now() - k.since < 300) return;
+      k.answered.add(openRequest);
+      void answer(sessionId, openRequest, allow ? "allow" : "deny");
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [sessionId, openRequest, takesKeys, answer]);
+
   if (content.kind === "session" && !session) return <Empty text={t("chat.emptyPick")} />;
 
   const isDraft = content.kind === "draft";
-  const ide = content.kind === "session" && content.view === "ide";
-  // The CLI and IDE views replace the transcript and the composer alike.
-  const cli = (content.kind === "session" && content.view === "cli") || ide;
+  // The CLI view replaces the transcript and the composer alike.
+  const cli = content.kind === "session" && content.view === "cli";
   const account = accounts.find((a) => a.id === (session ? session.accountId : draft.accountId));
   const running = session?.status === "running";
   const handingOff = !!session && state.continuing === session.id;
@@ -163,10 +218,11 @@ export function ChatView({ content, compact }: Props) {
   const client = account?.client ?? "claude";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div ref={root} className="flex min-h-0 flex-1 flex-col">
       {!compact && (
         <ChatHeader
           client={account?.client ?? "claude"}
+          projectName={state.projects.find((p) => p.id === projectId)?.name ?? ""}
           title={session?.title ?? t("chat.newSession")}
           account={account}
           branch={session?.branch ?? null}
@@ -187,20 +243,22 @@ export function ChatView({ content, compact }: Props) {
           }
         />
       )}
-      {ide && session ? (
-        <IdeView session={session} />
-      ) : cli ? (
+      {cli ? (
         <TerminalView termKey={`cli:${content.id}`} />
       ) : isDraft ? (
         <Empty text={t("chat.emptyDraft")} />
       ) : (
-        <ChatTranscript
-          items={items}
-          jumpTo={jump?.sessionId === content.id ? jump.index : undefined}
-          onJumped={clearJump}
-          client={session?.client ?? "claude"}
-          onAnswer={(id, d) => session && void answer(session.id, id, d)}
-        />
+        <div className="flex min-h-0 flex-1">
+          <ChatTranscript
+            items={items}
+            jumpTo={jump?.sessionId === content.id ? jump.index : undefined}
+            onJumped={clearJump}
+            client={session?.client ?? "claude"}
+            onAnswer={(id, d) => session && void answer(session.id, id, d)}
+            // The right panel the diff opens in is not drawn at phone width.
+            onOpenDiff={phone ? undefined : () => useApp.getState().showChanges()}
+          />
+        </div>
       )}
       {draftProject && <WorktreeNotice projectId={draftProject} />}
       {!cli && team && handOver && (

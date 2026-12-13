@@ -3,6 +3,8 @@
 //! limits screen also reads a week of snapshots (for forecasts) and the
 //! summed per-turn cost of each account's sessions.
 
+pub mod probe;
+
 use crate::events::UsageInfo;
 use crate::storage::{Db, StorageError, now_ms};
 use chrono::{DateTime, TimeZone, Utc};

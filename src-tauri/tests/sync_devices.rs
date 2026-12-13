@@ -5,22 +5,29 @@
 mod sync_support;
 
 use std::path::PathBuf;
+use std::sync::atomic::AtomicU8;
 use std::sync::{Arc, RwLock};
 
 use async_trait::async_trait;
 use nexum_lib::projects;
 use nexum_lib::storage::Db;
-use nexum_lib::sync::SyncError;
+use nexum_lib::sync::auth::AppAuth;
+use nexum_lib::sync::commands::{
+    SyncParts, bind_signed_in, delete_account, forget_account_locally,
+};
 use nexum_lib::sync::crypto::{
     DevicePublic, KemKeyPair, PairingNonce, SignKeyPair, SignPublic, commitment,
 };
-use nexum_lib::sync::devices::{Devices, JoinStep};
+use nexum_lib::sync::devices::{Devices, JoinStep, bind_account};
 use nexum_lib::sync::engine::{Engine, KeyHandle, RecordingSink};
 use nexum_lib::sync::fake_server::{FakeServer, FakeUser};
 use nexum_lib::sync::keys::{Handout, TrustList};
 use nexum_lib::sync::records::RemoteRecord;
-use nexum_lib::sync::transport::{DeviceRequest, PullPage, PushResult, SyncState, SyncTransport};
-use sync_support::{KEY, tmp_path};
+use nexum_lib::sync::transport::{
+    DeviceRequest, PullPage, PushResult, SyncConfig, SyncState, SyncTransport,
+};
+use nexum_lib::sync::{SyncError, secret_put};
+use sync_support::{Flaky, KEY, NORMAL, SERVER_ERROR, tmp_path};
 use uuid::Uuid;
 
 /// One device: its database, device flows and engine on a shared server.
@@ -58,7 +65,21 @@ fn node(server: &Arc<FakeServer>) -> Node {
 
 /// The first device, set up and confirmed. Returns it and the recovery key text.
 async fn first(server: &Arc<FakeServer>) -> (Node, String) {
+    set_up(node(server)).await
+}
+
+/// The first device, signed in to account `sub` (bound) before its setup.
+async fn first_bound(server: &Arc<FakeServer>, sub: &str) -> Node {
     let a = node(server);
+    assert!(
+        !bind_account(&a.db, sub).unwrap(),
+        "no keys yet: just binds"
+    );
+    set_up(a).await.0
+}
+
+/// Sets up `a` as the first device and confirms the recovery key.
+async fn set_up(a: Node) -> (Node, String) {
     let text = a.devices.setup().await.unwrap();
     let last = text.rsplit('-').next().unwrap().to_lowercase();
     a.devices.setup_confirm(&last).unwrap();
@@ -236,6 +257,9 @@ impl SyncTransport for Mitm {
     }
     async fn queue_claim(&self, item: Uuid, device: Uuid) -> Result<bool, SyncError> {
         self.inner.queue_claim(item, device).await
+    }
+    async fn account_delete(&self) -> Result<(), SyncError> {
+        self.inner.account_delete().await
     }
 }
 
@@ -458,4 +482,149 @@ async fn data_from_before_setup_uploads() {
     pair(&a, &b).await;
     b.engine.pull_once().await.unwrap();
     assert!(project_names(&b.db).contains(&name));
+}
+
+/// A Nexum sign-in for account `sub`, stored straight in `db` (fresh access
+/// token, no refresh token, so nothing calls the network).
+fn store_sign_in(db: &Db, sub: &str) {
+    let t = serde_json::json!({"access": "a", "refresh": null, "expires_at": i64::MAX / 2,
+                               "email": "user@example.com", "sub": sub});
+    secret_put(db, "session_tokens", t.to_string().as_bytes()).unwrap();
+}
+
+/// The app's sync parts on `n`'s database, talking through `transport`.
+fn parts_for(n: &Node, transport: Arc<dyn SyncTransport>) -> SyncParts {
+    let cfg = SyncConfig {
+        sync_url: "http://127.0.0.1:9".into(),
+        client_id: "nexum-desktop".into(),
+    };
+    let auth = Arc::new(AppAuth::new(cfg, n.db.clone()).unwrap());
+    SyncParts::build(n.db.clone(), n._dir.path().to_path_buf(), auth, transport)
+}
+
+/// Whether the database still holds sync keys.
+fn has_keys(db: &Arc<Db>, server: &Arc<FakeServer>) -> bool {
+    Devices::new(db.clone(), Arc::new(server.user("u")), KeyHandle::default())
+        .load()
+        .unwrap()
+}
+
+/// The `sync_state` value of `account`, if any.
+fn bound_account(db: &Db) -> Option<String> {
+    use rusqlite::OptionalExtension;
+    db.with(|c| {
+        c.query_row(
+            "SELECT value FROM sync_state WHERE key = 'account'",
+            [],
+            |r| r.get(0),
+        )
+        .optional()
+    })
+    .unwrap()
+}
+
+#[tokio::test]
+async fn new_account_drops_old_keys() {
+    let server = FakeServer::new();
+    let a = first_bound(&server, "a").await;
+    assert!(!bind_account(&a.db, "a").unwrap());
+    add_project(&a.db, "queued");
+
+    assert!(bind_account(&a.db, "b").unwrap(), "another account");
+    a.devices.forget().unwrap();
+    assert!(!has_keys(&a.db, &server));
+    let queued: i64 =
+        a.db.with(|c| c.query_row("SELECT count(*) FROM sync_outbox", [], |r| r.get(0)))
+            .unwrap();
+    assert_eq!(queued, 0);
+    assert!(!bind_account(&a.db, "b").unwrap());
+    assert_eq!(bound_account(&a.db).as_deref(), Some("b"));
+}
+
+#[tokio::test]
+async fn account_deleted_forgets_locally() {
+    let server = FakeServer::new();
+    let a = first_bound(&server, "u").await;
+    store_sign_in(&a.db, "u");
+    let name = add_project(&a.db, "kept");
+    let parts = parts_for(&a, Arc::new(server.user("u")));
+
+    // Deleted from another computer.
+    server.user("u").account_delete().await.unwrap();
+    let err = a.engine.push_once().await.unwrap_err();
+    assert!(matches!(err, SyncError::AccountDeleted), "{err:?}");
+    assert_eq!(err.code(), "sync.account_deleted");
+
+    forget_account_locally(&parts).await.unwrap();
+    assert!(!parts.auth.status().await.unwrap().signed_in);
+    assert!(!has_keys(&a.db, &server));
+    assert_eq!(bound_account(&a.db), None);
+    assert!(project_names(&a.db).contains(&name));
+}
+
+#[tokio::test]
+async fn delete_account_failure_changes_nothing() {
+    let server = FakeServer::new();
+    let a = first_bound(&server, "u").await;
+    store_sign_in(&a.db, "u");
+    let flaky = Arc::new(Flaky {
+        inner: server.user("u"),
+        mode: AtomicU8::new(SERVER_ERROR),
+    });
+    let parts = parts_for(&a, flaky.clone());
+
+    assert!(matches!(
+        delete_account(&parts).await,
+        Err(SyncError::Server(_))
+    ));
+    assert!(parts.auth.status().await.unwrap().signed_in);
+    assert!(has_keys(&a.db, &server));
+    assert_eq!(bound_account(&a.db).as_deref(), Some("u"));
+
+    // Retried once the server is back: gone there, forgotten here.
+    flaky
+        .mode
+        .store(NORMAL, std::sync::atomic::Ordering::SeqCst);
+    delete_account(&parts).await.unwrap();
+    assert!(!parts.auth.status().await.unwrap().signed_in);
+    assert!(!has_keys(&a.db, &server));
+    assert!(matches!(
+        server.user("u").trust_get().await,
+        Err(SyncError::AccountDeleted)
+    ));
+}
+
+#[tokio::test]
+async fn no_keys_no_binding_just_binds() {
+    let a = node(&FakeServer::new());
+    assert!(!bind_account(&a.db, "a").unwrap());
+    assert_eq!(bound_account(&a.db).as_deref(), Some("a"));
+    // Without keys there is nothing to protect: another account just rebinds.
+    assert!(!bind_account(&a.db, "b").unwrap());
+    assert_eq!(bound_account(&a.db).as_deref(), Some("b"));
+}
+
+/// Keys from before account binding existed belong to an unknown account:
+/// sign-in must drop them, even for the same account.
+#[tokio::test]
+async fn unbound_keys_are_dropped_on_sign_in() {
+    let server = FakeServer::new();
+    let (a, _) = first(&server).await;
+    add_project(&a.db, "queued");
+    assert!(
+        bind_account(&a.db, "u").unwrap(),
+        "unbound keys: must forget"
+    );
+    assert_eq!(
+        bound_account(&a.db),
+        None,
+        "nothing stored until the keys are gone"
+    );
+    let parts = parts_for(&a, Arc::new(server.user("u")));
+    bind_signed_in(&parts, Some("u")).unwrap();
+    assert!(!has_keys(&a.db, &server));
+    assert_eq!(bound_account(&a.db).as_deref(), Some("u"));
+    // Old stores without an account id skip the check entirely.
+    bind_signed_in(&parts, None).unwrap();
+    assert_eq!(bound_account(&a.db).as_deref(), Some("u"));
 }

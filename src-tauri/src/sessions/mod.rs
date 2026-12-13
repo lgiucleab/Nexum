@@ -63,6 +63,9 @@ pub struct Session {
     pub origin_device: Option<Uuid>,
     /// The session this one was handed off to, if any.
     pub handed_to: Option<Uuid>,
+    /// When the newest stored message was written (Unix ms); None = no messages yet.
+    /// Computed on read, never stored.
+    pub last_activity_at: Option<i64>,
 }
 
 /// What the caller chooses when creating a session.
@@ -89,7 +92,12 @@ pub struct NewSession {
 
 const COLUMNS: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode, origin_device, handed_to";
 
-/// Maps a row of `SELECT {COLUMNS}`.
+/// `COLUMNS` plus the computed last-activity time, for reads (not for INSERT).
+/// The newest message by `seq` walks the UNIQUE(session_id, seq) index instead
+/// of scanning every message of the session.
+const SELECT: &str = "id, project_id, account_id, client, title, model, mode, worktree_path, branch, cli_session_id, status, created_at, effort, permission_mode, origin_device, handed_to, (SELECT created_at FROM messages WHERE session_id = sessions.id ORDER BY seq DESC LIMIT 1)";
+
+/// Maps a row of `SELECT {SELECT}`.
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Session> {
     Ok(Session {
         id: uuid_from(&r.get::<_, String>(0)?)?,
@@ -114,6 +122,7 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Session> {
             .get::<_, Option<String>>(15)?
             .map(|t| uuid_from(&t))
             .transpose()?,
+        last_activity_at: r.get(16)?,
     })
 }
 
@@ -136,6 +145,7 @@ pub fn create(db: &Db, new: NewSession) -> Result<Session, StorageError> {
         permission_mode: new.permission_mode,
         origin_device: None,
         handed_to: None,
+        last_activity_at: None,
     };
     db.tx(|c| {
         let wt = s.worktree_path.as_deref().map(path_text).transpose()?;
@@ -176,7 +186,7 @@ pub fn delete(db: &Db, id: Uuid) -> Result<(), StorageError> {
 pub fn list(db: &Db, project_id: Uuid) -> Result<Vec<Session>, StorageError> {
     db.with(|c| {
         let mut st = c.prepare(&format!(
-            "SELECT {COLUMNS} FROM sessions WHERE project_id = ?1 ORDER BY created_at, id"
+            "SELECT {SELECT} FROM sessions WHERE project_id = ?1 ORDER BY created_at, id"
         ))?;
         st.query_map([project_id.to_string()], row)?.collect()
     })
@@ -186,7 +196,7 @@ pub fn list(db: &Db, project_id: Uuid) -> Result<Vec<Session>, StorageError> {
 pub fn get(db: &Db, id: Uuid) -> Result<Option<Session>, StorageError> {
     db.with(|c| {
         c.query_row(
-            &format!("SELECT {COLUMNS} FROM sessions WHERE id = ?1"),
+            &format!("SELECT {SELECT} FROM sessions WHERE id = ?1"),
             [id.to_string()],
             row,
         )
@@ -326,6 +336,26 @@ pub(crate) mod fixture {
 mod tests {
     use super::*;
     use crate::storage::test_db;
+
+    #[test]
+    fn list_reports_last_activity() {
+        let (_d, db) = test_db();
+        let s = fixture::session(&db);
+        let none = list(&db, s.project_id).unwrap();
+        assert_eq!(none[0].last_activity_at, None);
+        db.with(|c| {
+            c.execute_batch(&format!(
+                "INSERT INTO messages VALUES ('m1','{id}',1,'assistant','text','{{}}',100);
+                 INSERT INTO messages VALUES ('m2','{id}',2,'assistant','text','{{}}',250);",
+                id = s.id
+            ))
+        })
+        .unwrap();
+        assert_eq!(
+            list(&db, s.project_id).unwrap()[0].last_activity_at,
+            Some(250)
+        );
+    }
 
     #[test]
     fn set_options_round_trips() {

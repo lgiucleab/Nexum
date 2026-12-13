@@ -50,7 +50,7 @@ export function HandOverCard({ handOver, team, onSend, onDismiss }: Props) {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           rows={5}
-          className="mb-1.5 w-full rounded-[7px] border border-border bg-background px-2 py-1.5 text-[12.5px] text-foreground outline-none focus:border-primary"
+          className="mb-1.5 w-full rounded-[7px] border border-border bg-background px-2 py-1.5 text-[12.5px] text-foreground outline-none focus:border-attention"
         />
       ) : (
         <p className="mb-1.5 line-clamp-4 rounded-[7px] border border-border bg-background px-2 py-1.5 text-[12.5px] whitespace-pre-wrap text-muted-foreground">

@@ -37,6 +37,7 @@ const running: Session = {
   permissionMode: null,
   originDevice: null,
   handedTo: null,
+  lastActivityAt: null,
 };
 const draft = <ChatView content={{ kind: "draft", projectId: "p1" }} compact={false} />;
 let inits: string[] = [];

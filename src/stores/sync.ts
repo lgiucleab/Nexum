@@ -3,7 +3,9 @@
  * device status, the one-time recovery key, the join, pending approvals,
  * devices, merge pairs and upload progress. It listens to the engine's
  * `sync://*` events. Errors go to the app store's error bar, except the
- * ones that stop sync (wiped, removed), which the dialog shows itself.
+ * ones that stop sync (wiped, removed), which the dialog shows itself, and
+ * the sign-in's, which the sign-in screen shows. A deletion of the account on
+ * another computer signs this one out, back to the sign-in screen.
  */
 import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
@@ -30,6 +32,12 @@ export type SyncState = {
   /** Settings → Sync and devices is on screen: it shows what the dialog would. */
   pageOpen: boolean;
   status: SyncStatus | null;
+  /** The first status read finished (or failed): the sign-in gate can decide. */
+  checked: boolean;
+  /** The provider whose browser sign-in is being waited for. */
+  signingIn: "github" | "google" | null;
+  /** An error code the sign-in screen shows above its buttons. */
+  signInNotice: string | null;
   /** Shown once right after setup, until the last group is typed back. */
   recoveryKey: string | null;
   joinState: JoinState | null;
@@ -57,8 +65,13 @@ export type SyncActions = {
   setPageOpen(open: boolean): void;
   /** Re-reads the status (and the device list when set up). */
   refresh(): Promise<void>;
-  signIn(): Promise<void>;
+  /** Signs in in the browser; `provider` skips the server's provider choice. */
+  signIn(provider?: "github" | "google"): Promise<void>;
+  /** Stops waiting for the browser, then re-reads the status (the exchange may have won). */
+  cancelSignIn(): Promise<void>;
   signOut(): Promise<void>;
+  /** Deletes the account on the server; the backend has already signed out here. Throws on failure. */
+  deleteAccount(): Promise<void>;
   setup(): Promise<void>;
   /** Resolves false when the typed group is wrong. */
   confirmSetup(lastGroup: string): Promise<boolean>;
@@ -86,6 +99,9 @@ export const initialSync: SyncState = {
   dialogOpen: false,
   pageOpen: false,
   status: null,
+  checked: false,
+  signingIn: null,
+  signInNotice: null,
   recoveryKey: null,
   joinState: null,
   pending: [],
@@ -107,11 +123,32 @@ const STOPPING: Record<string, SyncState["stopped"]> = {
 };
 
 export const useSync = create<SyncState & SyncActions>()((set, get) => {
+  /** Counts sign-in attempts, so an older one ending late leaves a newer one alone. */
+  let attempt = 0;
+  /**
+   * The account was deleted (here or elsewhere): the backend has already
+   * forgotten it, so only this store and the profile reset; the gate then
+   * shows the sign-in screen, with the notice unless the user chose it here.
+   */
+  const accountDeleted = async (notice = true) => {
+    const s = get().status;
+    // Signed out at once, so the gate never flashes the app before the refresh answers.
+    const status = s && { ...s, signedIn: false, email: null, enabled: false, deviceReady: false };
+    set({
+      ...initialSync,
+      status,
+      checked: true,
+      signInNotice: notice ? "sync.account_deleted" : null,
+    });
+    await useSettings.getState().loadProfile();
+    await get().refresh();
+  };
   /** Shows `e` where it belongs and returns its code. */
   const fail = (e: unknown): string => {
     const err = e as ApiError;
     const stop = STOPPING[err.code];
-    if (stop) set({ stopped: stop });
+    if (err.code === "sync.account_deleted") void accountDeleted();
+    else if (stop) set({ stopped: stop });
     else useApp.setState({ error: err });
     return err.code;
   };
@@ -158,24 +195,46 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
         }
       } catch (e) {
         fail(e);
+      } finally {
+        set({ checked: true });
       }
     },
 
-    async signIn() {
-      const status = await busy(() =>
-        api.syncSignIn({
+    async signIn(provider) {
+      const mine = ++attempt;
+      set({ busy: true, signingIn: provider ?? null, signInNotice: null });
+      try {
+        const status = await api.syncSignIn({
+          provider,
           approvedText: i18n.t("sync.result.approved"),
           closeText: i18n.t("sync.result.close"),
           refusedText: i18n.t("sync.result.refused"),
           retryText: i18n.t("sync.result.retry"),
-        }),
-      );
-      if (status) {
+        });
+        if (mine !== attempt) return;
         set({ status });
         // The avatar and Profile switch to the synced name, email and photo.
         await useSettings.getState().loadProfile();
         await get().refresh();
+        // The gate now shows the app; sync setup (or "Not now") comes first.
+        if (!get().status?.deviceReady) set({ dialogOpen: true });
+      } catch (e) {
+        const code = (e as ApiError).code;
+        // A cancel is the user's own choice: back to the buttons, no error.
+        if (mine === attempt && code !== "sync.cancelled") set({ signInNotice: code });
+      } finally {
+        if (mine === attempt) set({ busy: false, signingIn: null });
       }
+    },
+
+    async cancelSignIn() {
+      // The buttons come back at once; the pending sign-in ends on its own.
+      attempt++;
+      set({ busy: false, signingIn: null });
+      await api.syncSignInCancel().catch(fail);
+      // A cancel that came after the browser answered may lose to the
+      // exchange, whose late result is dropped: show the backend's real state.
+      await get().refresh();
     },
 
     async signOut() {
@@ -183,10 +242,21 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
         await api.syncSignOut();
         return true;
       });
-      set({ ...initialSync, dialogOpen: get().dialogOpen, pageOpen: get().pageOpen });
+      set({
+        ...initialSync,
+        checked: true,
+        dialogOpen: get().dialogOpen,
+        pageOpen: get().pageOpen,
+      });
       // The synced identity must not stay on screen after signing out.
       if (done) await useSettings.getState().loadProfile();
       await get().refresh();
+    },
+
+    async deleteAccount() {
+      await api.syncDeleteAccount();
+      // The backend already forgot tokens and keys: reset only, no syncSignOut, no notice.
+      await accountDeleted(false);
     },
 
     async setup() {
@@ -235,7 +305,9 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
       try {
         set({ pending: await api.syncPending() });
       } catch (e) {
-        fail(e);
+        // Signed out by a refused refresh: the gate shows, not the error bar.
+        if ((e as ApiError).code === "sync.signed_out") void get().refresh();
+        else fail(e);
       }
     },
 
@@ -318,9 +390,11 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
         ),
         listen("sync://warning", () => set({ clockSkew: true })),
         listen<ApiError>("sync://error", (e) => {
-          // Not signed in is shown by the dialog's own state, not the error bar.
-          if (e.payload.code === "sync.signed_out") return;
-          fail(e.payload);
+          // A refused refresh signed this computer out: re-read the status so
+          // the gate shows the sign-in screen. Not the error bar. The engine
+          // emits at most once per cycle, so this doesn't loop.
+          if (e.payload.code === "sync.signed_out") void get().refresh();
+          else fail(e.payload);
         }),
         listen("sync://changed", () => void useApp.getState().load()),
         listen("sync://synced", () => void get().synced()),

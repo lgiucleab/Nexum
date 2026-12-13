@@ -45,7 +45,7 @@ export function AddCommandDialog({ projectId, open, onOpenChange }: Props) {
               onChange={(e) => setText(e.target.value)}
               placeholder={t("sidebar.commandPlaceholder")}
               spellCheck={false}
-              className="rounded-md border border-input bg-background px-2 py-1.5 font-mono text-[12.5px] text-foreground outline-none focus:border-primary"
+              className="rounded-md border border-input bg-background px-2 py-1.5 font-mono text-[12.5px] text-foreground outline-none focus:border-attention"
             />
           </label>
           <button

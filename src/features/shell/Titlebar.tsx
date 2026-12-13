@@ -9,7 +9,6 @@ import { MenuIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
 import { isMac } from "../../lib/platform";
-import { PanelToggle } from "../changes/RightPanel";
 import { LayoutSwitch } from "../panes/LayoutSwitch";
 
 /** The draggable strip with the app name and the layout switch; `onMenu` adds the drawer's menu button. */
@@ -37,7 +36,6 @@ export function Titlebar({ onMenu }: { onMenu?: () => void }) {
       <div className="ml-auto flex items-center gap-2 pr-3">
         {/* Panes stack at phone width, so there is no layout to pick. */}
         {!onMenu && <LayoutSwitch />}
-        <PanelToggle />
       </div>
     </header>
   );

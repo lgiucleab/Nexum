@@ -100,7 +100,7 @@ export function CompareDialog({ projectId, accountId, onClose }: Props) {
             {picker(t("compare.a"), a, setA)}
             {picker(t("compare.b"), b, setB)}
           </div>
-          {same && <p className="text-[12px] text-primary">{t("compare.same")}</p>}
+          {same && <p className="text-[12px] text-caution">{t("compare.same")}</p>}
           <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
             {t("compare.prompt")}
             <textarea
@@ -109,7 +109,7 @@ export function CompareDialog({ projectId, accountId, onClose }: Props) {
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={t("compare.placeholder")}
-              className="resize-none rounded-md border border-input bg-background px-2 py-1.5 text-[13px] text-foreground outline-none focus:border-primary"
+              className="resize-none rounded-md border border-input bg-background px-2 py-1.5 text-[13px] text-foreground outline-none focus:border-attention"
             />
           </label>
           <button

@@ -1,0 +1,21 @@
+Restart without --safe-mode to turn customizations back on
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+Settings
+ Status   Config
+ Usage 
+Stats
+Current session
+███████████████████████████▌         
+┃
+55%
+used
+Resets 12:50pm (Europe/Madrid) · 3h 42m of 5h
+Current week (all models)
+██████████████
+┃
+███████████▌                       
+53%
+used
+Resets Dec 18 at 12pm (Europe/Madrid) · day 2 of 7
+What's contributing to your usage?
+Approximate · sessions on this computer only

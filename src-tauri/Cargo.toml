@@ -34,9 +34,10 @@ getrandom = "0.4.3"
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
 tauri-plugin-dialog = "2"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+# Named directly only to pick its crypto provider at start-up (see `lib.rs`).
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "gzip"] }
 tauri-plugin-opener = "2"
-trash = "5"
 # Sync crypto: aws-lc-rs for the classical half and AES-GCM/HKDF, RustCrypto
 # for seeded ML-KEM-768 and ML-DSA-65 (aws-lc-rs has no seeded ML-KEM keygen).
 aws-lc-rs = "1.19.0"

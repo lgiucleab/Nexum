@@ -11,6 +11,7 @@ import type { Profile } from "../lib/api";
 export type SectionId =
   | "profile"
   | "appearance"
+  | "editor"
   | "language"
   | "accounts"
   | "sync"
@@ -23,6 +24,7 @@ export type SectionId =
 export const SECTIONS: SectionId[] = [
   "profile",
   "appearance",
+  "editor",
   "language",
   "accounts",
   "sync",

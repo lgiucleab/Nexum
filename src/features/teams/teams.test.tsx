@@ -42,6 +42,7 @@ const session = (id: string, status: Session["status"] = "idle"): Session => ({
   permissionMode: null,
   originDevice: null,
   handedTo: null,
+  lastActivityAt: null,
 });
 const hand = (over: Partial<HandOver> = {}): HandOver => ({
   id: "h1",

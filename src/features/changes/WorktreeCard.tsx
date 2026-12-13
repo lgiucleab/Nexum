@@ -2,6 +2,7 @@
  * The card at the bottom of the Changes tab: for a session in its own
  * worktree, where it works and a way to delete it; for a session sharing the
  * project folder with another active one, a warning. Nothing otherwise.
+ * `useLanding` holds its landing rules.
  */
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,20 +11,38 @@ import { openLink } from "../../lib/api";
 import { anotherActive, findSession, isBusy, useApp } from "../../stores/app";
 import { DeleteWorktreeDialog } from "./DeleteWorktreeDialog";
 
-/** The card for one session. */
-export function WorktreeCard({ sessionId }: { sessionId: string }) {
-  const { t } = useTranslation();
-  const session = useApp((s) => findSession(s, sessionId));
-  const busy = useApp((s) => (session ? isBusy(s, session) : false));
-  const shared = useApp((s) => (session ? anotherActive(s, session.projectId, sessionId) : false));
-  const [asking, setAsking] = useState(false);
-  const [pending, setPending] = useState<"pr" | "merge" | null>(null);
-  const projectId = session?.projectId;
+/**
+ * What landing a worktree session's branch (Open PR, Merge) waits on: the
+ * session running, uncommitted work, or another landing action in flight.
+ * The PR call and the rules for when a worktree can land.
+ */
+export function useLanding(sessionId: string) {
+  const busy = useApp((s) => {
+    const session = findSession(s, sessionId);
+    return session ? isBusy(s, session) : false;
+  });
   // The worktree has uncommitted work: landing it would leave that behind.
   const dirty = useApp((s) => {
     const st = s.git[`s:${sessionId}`];
     return !st || st === "loading" || st.files.length > 0;
   });
+  const [pending, setPending] = useState<"pr" | "merge" | null>(null);
+  /** Runs one landing action at a time. */
+  const land = (which: "pr" | "merge", action: () => Promise<void>) => {
+    setPending(which);
+    void action().finally(() => setPending(null));
+  };
+  return { busy, dirty, pending, land };
+}
+
+/** The card for one session. */
+export function WorktreeCard({ sessionId }: { sessionId: string }) {
+  const { t } = useTranslation();
+  const session = useApp((s) => findSession(s, sessionId));
+  const { busy, dirty, pending, land } = useLanding(sessionId);
+  const shared = useApp((s) => (session ? anotherActive(s, session.projectId, sessionId) : false));
+  const [asking, setAsking] = useState(false);
+  const projectId = session?.projectId;
   // The branch the worktree started from: the project folder's own.
   const base = useApp((s) => {
     const st = projectId ? s.git[`p:${projectId}`] : undefined;
@@ -58,11 +77,6 @@ export function WorktreeCard({ sessionId }: { sessionId: string }) {
         {t("changes.deleteWorktree")}
       </button>
     );
-    /** Runs one landing action at a time. */
-    const land = (which: "pr" | "merge", action: () => Promise<void>) => {
-      setPending(which);
-      void action().finally(() => setPending(null));
-    };
     // A chat working in the project folder would have files rewritten under it.
     const off = busy || dirty || pending !== null;
     const offMerge = off || projectBusy;

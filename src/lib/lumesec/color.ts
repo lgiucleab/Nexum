@@ -60,7 +60,7 @@ export const THEME_TOKENS = {
   track: ["--muted", "#f4f4f5"],
   border: ["--border", "#e4e4e7"],
   destructive: ["--destructive", "#e5484d"],
-  accent: ["--lumesec", "#6219f3"],
+  accent: ["--lumesec", "#1a1a19"],
   accentForeground: ["--lumesec-foreground", "#fafafa"],
   accentSoft: ["--lumesec-soft", "#a685ff"],
   glint: ["--lumesec-glint", "#c9bdff"],

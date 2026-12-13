@@ -4,9 +4,9 @@
 
 Nexum es una aplicación de escritorio de código abierto para programar con varios clientes de IA y varias cuentas a la vez, desde una sola interfaz.
 
-No habla con ningún proveedor de modelos por su cuenta. Lanza las CLI oficiales que ya tienes instaladas (Claude Code, Codex CLI, Gemini CLI, OpenCode) y las muestra como un chat, un IDE o una terminal. Cada cuenta vive en su propia carpeta de configuración, así que dos cuentas pueden trabajar a la vez, en proyectos distintos o en el mismo (cada sesión tiene su propio git worktree).
+No habla con ningún proveedor de modelos por su cuenta. Lanza las CLI oficiales que ya tienes instaladas (Claude Code, Codex CLI, Gemini CLI, OpenCode) y las muestra como un chat o una terminal. Cada cuenta vive en su propia carpeta de configuración, así que dos cuentas pueden trabajar a la vez, en proyectos distintos o en el mismo (cada sesión tiene su propio git worktree).
 
-> **Estado:** primera versión, 0.1.0. Ya incluye: la app principal (vistas de chat, IDE y terminal, varias cuentas a la vez, paneles divididos), un marketplace de plugins para cada proveedor, sincronización cifrada de extremo a extremo entre tus dispositivos, control desde el móvil, colas de mensajes para los límites de uso, equipos de agentes e instaladores que se actualizan solos. Consulta [docs/DESIGN.md](docs/DESIGN.md) y [docs/SPIKES.md](docs/SPIKES.md) (en inglés).
+> **Estado:** primera versión, 0.1.0. Ya incluye: la app principal (vistas de chat y terminal, varias cuentas a la vez, paneles divididos), un marketplace de plugins para cada proveedor, sincronización cifrada de extremo a extremo entre tus dispositivos, control desde el móvil, colas de mensajes para los límites de uso, equipos de agentes e instaladores que se actualizan solos. Consulta [docs/DESIGN.md](docs/DESIGN.md) y [docs/SPIKES.md](docs/SPIKES.md) (en inglés).
 
 ## Principios
 
@@ -24,6 +24,8 @@ Las primeras versiones aún no están firmadas, así que la primera vez hace fal
 
 - **macOS:** clic derecho sobre Nexum en Aplicaciones, elige **Abrir** y luego **Abrir** otra vez.
 - **Windows:** si SmartScreen dice «Windows protegió su PC», pulsa **Más información** y luego **Ejecutar de todas formas**.
+
+En el primer arranque Nexum te pide iniciar sesión con GitHub o Google; el inicio de sesión termina en tu navegador. Los inicios de sesión de tus CLI de IA se quedan en tu equipo y nunca se sincronizan. Consulta la [política de privacidad](docs/PRIVACY.es.md).
 
 ## Compilar desde el código
 

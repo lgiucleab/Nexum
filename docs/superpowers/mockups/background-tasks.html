@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Background tasks</title>
+    <!-- Static mockup for the Background tasks draft (docs/superpowers/specs/drafts). Blend dark palette, no external resources. Not product code. -->
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        background: #141413;
+        color: #f2f1ec;
+        font:
+          13px/1.45 Inter,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        padding: 24px;
+      }
+      .note {
+        color: #706e67;
+        font-size: 12px;
+        margin-bottom: 12px;
+      }
+      .win {
+        display: flex;
+        height: 640px;
+        border: 1px solid rgba(255, 250, 235, 0.07);
+        border-radius: 10px;
+        overflow: hidden;
+        max-width: 1060px;
+      }
+      .chat {
+        flex: 0 0 380px;
+        display: flex;
+        flex-direction: column;
+        border-right: 1px solid rgba(255, 250, 235, 0.07);
+      }
+      .crumb {
+        padding: 10px 14px;
+        border-bottom: 1px solid rgba(255, 250, 235, 0.07);
+        color: #a6a49b;
+        display: flex;
+        justify-content: space-between;
+      }
+      .crumb b {
+        color: #f2f1ec;
+        font-weight: 500;
+      }
+      .seg {
+        display: flex;
+        gap: 2px;
+        background: #1c1c1b;
+        border-radius: 6px;
+        padding: 2px;
+        font-size: 11px;
+      }
+      .seg span {
+        padding: 1px 8px;
+        border-radius: 4px;
+        color: #a6a49b;
+      }
+      .seg .on {
+        background: #3a3a38;
+        color: #f2f1ec;
+      }
+      .msgs {
+        flex: 1;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        overflow: hidden;
+      }
+      .bub {
+        align-self: flex-end;
+        background: #1f1f1d;
+        border-radius: 12px;
+        padding: 8px 12px;
+        max-width: 85%;
+      }
+      .fold {
+        color: #706e67;
+        font-size: 12px;
+      }
+      .ans {
+        color: #f2f1ec;
+      }
+      code,
+      .mono {
+        font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 12px;
+      }
+      code {
+        background: #1c1c1b;
+        padding: 0 4px;
+        border-radius: 4px;
+      }
+      .composer {
+        margin: 12px;
+        border: 1px solid rgba(255, 250, 235, 0.12);
+        border-radius: 14px;
+        padding: 10px 12px;
+        color: #706e67;
+        min-height: 62px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .composer .bar {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        align-items: center;
+        font-size: 11px;
+        color: #a6a49b;
+      }
+      .send {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #f2f1ec;
+      }
+      .panel {
+        flex: 1;
+        background: #191918;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .menu {
+        display: flex;
+        gap: 2px;
+        padding: 8px;
+        border-bottom: 1px solid rgba(255, 250, 235, 0.07);
+        flex-wrap: nowrap;
+        overflow: hidden;
+      }
+      .menu .it {
+        padding: 4px 8px;
+        border-radius: 6px;
+        color: #a6a49b;
+        white-space: nowrap;
+        font-size: 12px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .menu .it.on {
+        background: #1c1c1b;
+        color: #f2f1ec;
+      }
+      .kbd {
+        color: #706e67;
+        font-size: 10.5px;
+        display: none;
+      }
+      .it.on .kbd {
+        display: inline;
+      }
+      .g {
+        color: #7fbf8a;
+      }
+      .r {
+        color: #e07a6e;
+      }
+      .c {
+        color: #d97757;
+      }
+      .m {
+        color: #a6a49b;
+      }
+      .f {
+        color: #706e67;
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        display: inline-block;
+        flex: none;
+      }
+      .dot.c {
+        background: #d97757;
+      }
+      .dot.g {
+        background: #7fbf8a;
+      }
+      .dot.r {
+        background: #e07a6e;
+      }
+      .dot.f {
+        background: #706e67;
+      }
+      .btn {
+        border: 1px solid rgba(255, 250, 235, 0.12);
+        border-radius: 6px;
+        padding: 2px 8px;
+        font-size: 11.5px;
+        color: #f2f1ec;
+        background: transparent;
+      }
+      .btn.p {
+        background: #f2f1ec;
+        color: #141413;
+        border-color: #f2f1ec;
+      }
+      .card {
+        background: #1c1c1b;
+        border: 1px solid rgba(255, 250, 235, 0.07);
+        border-radius: 8px;
+      }
+      .sec {
+        font-size: 11px;
+        color: #706e67;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        padding: 12px 12px 6px;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        padding: 8px 12px;
+        border-top: 1px solid rgba(255, 250, 235, 0.04);
+      }
+      .row .main {
+        flex: 1;
+        min-width: 0;
+      }
+      .row .t {
+        color: #f2f1ec;
+      }
+      .row .s {
+        font-size: 11.5px;
+        color: #706e67;
+      }
+      .row .acts {
+        display: flex;
+        gap: 6px;
+        flex: none;
+      }
+      .row .dot {
+        margin-top: 6px;
+      }
+      .ph {
+        display: flex;
+        justify-content: space-between;
+        padding: 12px 12px 4px;
+        font-size: 12px;
+        color: #a6a49b;
+      }
+      .st {
+        font-size: 11.5px;
+        white-space: nowrap;
+      }
+      .count {
+        background: rgba(217, 119, 87, 0.13);
+        color: #e8a088;
+        border-radius: 999px;
+        padding: 0 6px;
+        font-size: 10.5px;
+      }
+    </style>
+  </head>
+  <body>
+    <p class="note">
+      Mockup: right panel → Background tasks. Work that runs or waits without being on screen,
+      grouped by project. Clay only for running and needs you; the badge counts those two.
+    </p>
+    <div class="win">
+      <section class="chat">
+        <div class="crumb">
+          <span>nexum-web / <b>Landing copy</b></span>
+          <div class="seg"><span class="on">Chat</span><span>Terminal</span></div>
+        </div>
+        <div class="msgs">
+          <div class="bub">Tighten the landing page copy.</div>
+          <div class="fold">Worked for 52s ›</div>
+          <div class="ans">Done. Three headlines are shorter and the footer links are grouped.</div>
+        </div>
+        <div class="composer">
+          <span>Ask anything. @ files, / commands</span>
+          <div class="bar"><span>Sonnet ⌄</span><span class="send"></span></div>
+        </div>
+      </section>
+      <aside class="panel">
+        <nav class="menu" role="tablist">
+          <span class="it" role="tab"
+            >Changes <span class="g">+42</span> <span class="r">−7</span></span
+          ><span class="it" role="tab">Browser <span class="kbd">⇧⌘B</span></span
+          ><span class="it" role="tab">Files <span class="kbd">⇧⌘F</span></span
+          ><span class="it" role="tab">Terminal <span class="kbd">⌘J</span></span
+          ><span class="it" role="tab">Side chat <span class="kbd">⌘;</span></span
+          ><span class="it on" role="tab">Background tasks <span class="count">4</span></span>
+        </nav>
+        <div class="ph">
+          <b style="color: #f2f1ec; font-weight: 500">nexum-web</b><span>active project</span>
+        </div>
+        <div class="row">
+          <span class="dot c"></span>
+          <div class="main">
+            <div class="t">Auth refactor · Builder</div>
+            <div class="s">Team agent · wants to run <code>bun run test</code></div>
+          </div>
+          <span class="st c">Needs you</span>
+          <div class="acts"><span class="btn p">Open</span></div>
+        </div>
+        <div class="row">
+          <span class="dot c"></span>
+          <div class="main">
+            <div class="t">Migrate date utils</div>
+            <div class="s">Chat off screen · Work (Claude) · 4m</div>
+          </div>
+          <span class="st c">Running</span>
+          <div class="acts"><span class="btn">Open</span><span class="btn">Stop</span></div>
+        </div>
+        <div class="row">
+          <span class="dot c"></span>
+          <div class="main">
+            <div class="t">bun run dev</div>
+            <div class="s">Saved command · 1h 12m</div>
+          </div>
+          <span class="st c">Running</span>
+          <div class="acts"><span class="btn">Open</span><span class="btn">Stop</span></div>
+        </div>
+        <div class="row">
+          <span class="dot f"></span>
+          <div class="main">
+            <div class="t">“Continue with the e2e fixes…”</div>
+            <div class="s">Queued prompt · after the 5-hour reset · 18:40</div>
+          </div>
+          <span class="st f">Queued</span>
+          <div class="acts"><span class="btn">Send now</span><span class="btn">Cancel</span></div>
+        </div>
+        <div class="row">
+          <span class="dot r"></span>
+          <div class="main">
+            <div class="t">“Write the release notes”</div>
+            <div class="s">Queued prompt · send failed: account signed out</div>
+          </div>
+          <span class="st r">Failed</span>
+          <div class="acts"><span class="btn">Retry</span><span class="btn">Dismiss</span></div>
+        </div>
+        <div class="ph">
+          <b style="color: #f2f1ec; font-weight: 500">billing-api</b><span></span>
+        </div>
+        <div class="row">
+          <span class="dot f"></span>
+          <div class="main">
+            <div class="t">“Bump the SDK and rerun CI”</div>
+            <div class="s">Queued prompt · from MacBook Air · tomorrow 09:00</div>
+          </div>
+          <span class="st f">Queued</span>
+          <div class="acts"><span class="btn">Cancel</span></div>
+        </div>
+        <div class="row">
+          <span class="dot g"></span>
+          <div class="main">
+            <div class="t">Commit message</div>
+            <div class="s">Write with Claude · Personal</div>
+          </div>
+          <span class="st g">Done 2m</span>
+          <div class="acts"><span class="btn">Dismiss</span></div>
+        </div>
+        <div class="ph"><b style="color: #f2f1ec; font-weight: 500">Nexum</b><span></span></div>
+        <div class="row">
+          <span class="dot c"></span>
+          <div class="main">
+            <div class="t">Reading Claude limits</div>
+            <div class="s">Background /usage · Personal</div>
+          </div>
+          <span class="st c">Running</span>
+          <div class="acts"></div>
+        </div>
+        <div class="row">
+          <span class="dot f"></span>
+          <div class="main">
+            <div class="t">Reading Claude limits</div>
+            <div class="s">Work · skipped: folder not trusted</div>
+          </div>
+          <span class="st f">4m ago</span>
+          <div class="acts"></div>
+        </div>
+      </aside>
+    </div>
+  </body>
+</html>

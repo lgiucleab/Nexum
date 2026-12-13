@@ -1,11 +1,15 @@
 /**
- * The two small pages the browser shows during sign-in, in English or
- * Spanish (from Accept-Language): the GitHub/Google chooser (Better Auth's
- * `loginPage`) and the consent step (`consentPage`). Plain HTML in Nexum's
- * palette (dark or light, following the system) with everything inline, so
- * nothing loads from another site, and one inline script each; the script posts the signed query Better Auth put in
- * the URL back to it, which resumes the authorize flow.
+ * The three small pages the Worker serves, in English or Spanish (from
+ * Accept-Language): the two the browser shows during sign-in, the
+ * GitHub/Google chooser (Better Auth's `loginPage`) and the consent step
+ * (`consentPage`), plus the privacy policy (`privacyPage`). Plain HTML in
+ * Nexum's palette (dark or light, following the system) with everything
+ * inline, so nothing loads from another site. The two sign-in pages have one
+ * inline script each; it posts the signed query Better Auth put in the URL
+ * back to it, which resumes the authorize flow.
  */
+
+import { PRIVACY_HTML } from "./privacy";
 
 /** Supported page languages. */
 export type Lang = "en" | "es";
@@ -13,8 +17,11 @@ export type Lang = "en" | "es";
 const TEXT = {
   en: {
     title: "Sign in to Nexum",
+    privacy: "Privacy Policy",
     github: "Continue with GitHub",
     google: "Continue with Google",
+    openingGithub: "Opening GitHub…",
+    openingGoogle: "Opening Google…",
     consentTitle: "Allow Nexum to sync?",
     consentBody: "Nexum on this computer wants to sync with your account.",
     allow: "Allow",
@@ -23,8 +30,11 @@ const TEXT = {
   },
   es: {
     title: "Inicia sesión en Nexum",
+    privacy: "Política de privacidad",
     github: "Continuar con GitHub",
     google: "Continuar con Google",
+    openingGithub: "Abriendo GitHub…",
+    openingGoogle: "Abriendo Google…",
     consentTitle: "¿Permitir que Nexum sincronice?",
     consentBody: "Nexum en este ordenador quiere sincronizar con tu cuenta.",
     allow: "Permitir",
@@ -42,8 +52,8 @@ const GOOGLE_MARK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.48
  * The pages' styles: the app's tokens (dark by default, light when the system
  * asks), the system UI font, and a centered card that fades in.
  */
-const STYLE = `:root{color-scheme:dark;--bg:#08090a;--card:#0f1011;--muted:#161718;--border:rgba(255,255,255,.06);--input:rgba(255,255,255,.10);--fg:#f7f8f8;--dim:#8a8f98;--primary:#8654fb;--red:#f87171}
-@media (prefers-color-scheme: light){:root{color-scheme:light;--bg:#f7f8f8;--card:#fff;--muted:#f1f2f4;--border:#e6e6e9;--input:#dcdde1;--fg:#1b1c1f;--dim:#6b6f76;--primary:#6219f3;--red:#dc2626}}
+const STYLE = `:root{color-scheme:dark;--bg:#141413;--card:#1c1c1b;--muted:#3a3a38;--border:rgba(255,250,235,.07);--input:rgba(255,250,235,.12);--fg:#f2f1ec;--dim:#a6a49b;--primary:#f2f1ec;--on-primary:#141413;--focus:#d97757;--link:#e8a088;--red:#e07a6e}
+@media (prefers-color-scheme: light){:root{color-scheme:light;--bg:#fbfaf7;--card:#fff;--muted:#e7e5de;--border:#e7e5de;--input:#d9d6cc;--fg:#1a1a19;--dim:#66655f;--primary:#1a1a19;--on-primary:#fbfaf7;--focus:#c6613f;--link:#a64d2f;--red:#c2463a}}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 main{display:flex;flex-direction:column;align-items:center;gap:14px;box-sizing:border-box;width:min(340px,calc(100% - 32px));padding:28px 24px;border:1px solid var(--border);border-radius:12px;background:var(--card);text-align:center;animation:in .4s ease-out}
 @keyframes in{from{opacity:0;transform:translateY(4px)}}
@@ -52,8 +62,11 @@ main{display:flex;flex-direction:column;align-items:center;gap:14px;box-sizing:b
 h1{margin:0;font-size:18px;font-weight:500}p{margin:0;color:var(--dim)}
 .actions{display:flex;flex-direction:column;gap:8px;width:100%}.actions.row{flex-direction:row}.row button{flex:1}
 button{display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;padding:8px 12px;border-radius:7px;border:1px solid var(--input);background:var(--muted);color:var(--fg);cursor:pointer}
-button:hover{border-color:var(--dim)}button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
-button.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+button:hover{border-color:var(--dim)}button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button.primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+main:has(.doc){width:min(640px,calc(100% - 32px));margin:24px 0;text-align:left;align-items:stretch}
+.doc h1{font-size:20px}.doc h2{margin:14px 0 0;font-size:15px;font-weight:500}.doc p,.doc li{color:var(--dim)}.doc ul{margin:0;padding-left:20px}.doc a,a.small{color:var(--link)}
+a.small{font-size:12px}
 svg{width:15px;height:15px;flex:none;fill:currentColor}#err{color:var(--red)}`;
 
 /** The first of en/es in `accept` (an Accept-Language header), else en. */
@@ -95,16 +108,29 @@ ${script}
   });
 }
 
-/** The GitHub/Google chooser. */
+/**
+ * The GitHub/Google chooser. When the app opens it with `?provider=github|google`
+ * the script starts that sign-in at once; the buttons stay as a fallback.
+ */
 export function loginPage(lang: Lang): Response {
   const t = TEXT[lang];
   return page(
     lang,
     t.title,
     `<div class="mark" aria-hidden="true">N</div><h1>${t.title}</h1>
-<div class="actions"><button id="gh">${GITHUB_MARK}${t.github}</button><button id="gg">${GOOGLE_MARK}${t.google}</button></div>`,
+<p id="opening" role="status" aria-live="polite" hidden></p>
+<div class="actions"><button id="gh">${GITHUB_MARK}${t.github}</button><button id="gg">${GOOGLE_MARK}${t.google}</button></div>
+<a class="small" href="/privacy">${t.privacy}</a>`,
     `document.getElementById("gh").onclick = () => post("/api/auth/sign-in/social", { provider: "github" });
-document.getElementById("gg").onclick = () => post("/api/auth/sign-in/social", { provider: "google" });`,
+document.getElementById("gg").onclick = () => post("/api/auth/sign-in/social", { provider: "google" });
+const opening = { github: ${JSON.stringify(t.openingGithub)}, google: ${JSON.stringify(t.openingGoogle)} };
+const provider = new URLSearchParams(location.search).get("provider");
+if (["github", "google"].includes(provider)) {
+  const o = document.getElementById("opening");
+  o.textContent = opening[provider];
+  o.hidden = false;
+  post("/api/auth/sign-in/social", { provider });
+}`,
   );
 }
 
@@ -119,4 +145,9 @@ export function consentPage(lang: Lang): Response {
     `document.getElementById("ok").onclick = () => post("/api/auth/oauth2/consent", { accept: true });
 document.getElementById("no").onclick = () => post("/api/auth/oauth2/consent", { accept: false });`,
   );
+}
+
+/** The privacy policy, bundled from docs/PRIVACY*.md (see scripts/privacy.ts). */
+export function privacyPage(lang: Lang): Response {
+  return page(lang, TEXT[lang].privacy, `<div class="doc">${PRIVACY_HTML[lang]}</div>`, "");
 }

@@ -38,7 +38,10 @@ pub const LOSE_REPLY_ONCE: u8 = 1;
 /// Refuse the whole batch, as an HTTP 400 does.
 pub const INVALID: u8 = 2;
 
-/// A `FakeUser` whose `push` can misbehave; every other call is forwarded.
+/// Answer `account_delete` as an HTTP 500 does.
+pub const SERVER_ERROR: u8 = 3;
+
+/// A `FakeUser` whose `push` (or `account_delete`) can misbehave; every other call is forwarded.
 pub struct Flaky {
     pub inner: FakeUser,
     pub mode: AtomicU8,
@@ -116,6 +119,12 @@ impl SyncTransport for Flaky {
     }
     async fn queue_claim(&self, item: Uuid, device: Uuid) -> Result<bool, SyncError> {
         self.inner.queue_claim(item, device).await
+    }
+    async fn account_delete(&self) -> Result<(), SyncError> {
+        if self.mode.load(Ordering::SeqCst) == SERVER_ERROR {
+            return Err(SyncError::Server("account_delete: 500".into()));
+        }
+        self.inner.account_delete().await
     }
 }
 

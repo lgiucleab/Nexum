@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSync } from "../../stores/sync";
-import { card, formatCode, heading } from "./ui";
+import { card, footer, formatCode, heading } from "./ui";
 
-/** The two ways in, side by side. */
-export function JoinOrRecover() {
+/** The two ways in, side by side. `onNotNow` (dialog only) skips joining. */
+export function JoinOrRecover({ onNotNow }: { onNotNow?: () => void }) {
   const { t } = useTranslation();
   const state = useSync((s) => s.joinState);
   const join = useSync((s) => s.join);
@@ -88,6 +88,13 @@ export function JoinOrRecover() {
           </Button>
         </div>
       </div>
+      {onNotNow && (
+        <div className={footer}>
+          <Button type="button" variant="ghost" onClick={onNotNow}>
+            {t("sync.notNow")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

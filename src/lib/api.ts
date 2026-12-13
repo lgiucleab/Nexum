@@ -44,15 +44,16 @@ export const ERROR_CODES = [
   "sync.removed",
   "sync.server",
   "sync.sign_in_failed",
+  "sync.cancelled",
+  "sync.account_deleted",
   "sync.wrong_recovery_key",
   "sync.code_mismatch",
   "command.bad_icon",
   "command.bad_path",
   "file.private",
-  "file.too_big",
-  "file.not_text",
   "file.failed",
-  "file.exists",
+  "editor.not_found",
+  "editor.failed",
   "shared.not_claude",
   "shared.same_folder",
   "shared.copy_failed",
@@ -102,6 +103,8 @@ export type Session = {
   originDevice: string | null;
   /** The session this one was handed off to, if any. */
   handedTo: string | null;
+  /** When the newest stored message was written (Unix ms); null = none yet. */
+  lastActivityAt: number | null;
 };
 
 /** What a new session needs. */
@@ -330,6 +333,13 @@ export const accountsLogin = (
 
 export const projectsList = () => call<Project[]>("projects_list");
 export const projectsAdd = (path: string) => call<Project>("projects_add", { path });
+/** The code editors installed on this machine. */
+export const listEditors = () => call<{ id: string; name: string }[]>("editors_list");
+
+/** Opens a session's worktree or a project's folder in the editor `editorId`. */
+export const openInEditor = (target: GitTarget, editorId: string) =>
+  call<void>("editor_open", { ...target, editorId });
+
 export const projectsRemove = (id: string) => call<void>("projects_remove", { id });
 
 export const sessionsList = (projectId: string) => call<Session[]>("sessions_list", { projectId });
@@ -459,21 +469,16 @@ export const sessionsContinueHere = (sessionId: string, accountId: string) =>
 export const sessionsHandOff = (sessionId: string, accountId: string) =>
   call<{ session: Session; text: string }>("sessions_hand_off", { sessionId, accountId });
 
-/** Opens the user's shell in a terminal, in the project's folder (else home); returns the PTY id. */
+/**
+ * Opens the user's shell in a terminal, in the target's folder (a session's
+ * worktree, else the project's; home with none); returns the PTY id.
+ */
 export const ptyOpenShell = (
-  projectId: string | null,
+  target: GitTarget | null,
   cols: number,
   rows: number,
   onOutput: Channel<PtyMessage>,
-) => call<string>("pty_open_shell", { projectId, cols, rows, onOutput });
-
-/** Opens the user's shell in a session's folder (its worktree, if any); returns the PTY id. */
-export const ptyOpenSessionShell = (
-  sessionId: string,
-  cols: number,
-  rows: number,
-  onOutput: Channel<PtyMessage>,
-) => call<string>("pty_open_shell", { sessionId, cols, rows, onOutput });
+) => call<string>("pty_open_shell", { ...target, cols, rows, onOutput });
 
 /** Opens the session in the CLI view (the interactive CLI in a PTY); returns the PTY id. */
 export const sessionsOpenCli = (
@@ -539,6 +544,9 @@ export type DiffCounts = { added: number; removed: number; untracked: number };
 export type GitTarget = { sessionId: string } | { projectId: string };
 /** The folder's git state; null when it is not a repository. */
 export const gitStatus = (target: GitTarget) => call<GitStatus | null>("git_status", target);
+/** A project file's text for the right panel's preview (at most 1 MiB, UTF-8 only). */
+export const filesRead = (target: GitTarget, path: string) =>
+  call<string>("files_read", { ...target, path });
 /** Project files for the composer's `@` picker; null when not a repository. */
 export const gitFiles = (target: GitTarget) => call<string[] | null>("git_files", target);
 export const gitCounts = (projectId: string) =>
@@ -592,32 +600,6 @@ export const conflictRestart = (target: GitTarget, path: string) =>
   call<void>("conflict_restart", { ...target, path });
 /** Opens an https link in the browser. */
 export const openLink = (url: string) => call<void>("open_link", { url });
-/** A project file's text (`path` relative to the target's folder). */
-export const readProjectFile = (
-  target: { sessionId: string } | { projectId: string },
-  path: string,
-) => call<string>("read_project_file", { ...target, path });
-/** Saves text over an existing project file. */
-/** Creates an empty file, or a folder, at `path` (never over an existing one). */
-export const createProjectFile = (
-  target: { sessionId: string } | { projectId: string },
-  path: string,
-  folder: boolean,
-) => call<void>("create_project_file", { ...target, path, folder });
-
-/** Renames or moves a file or folder inside the project. */
-export const renameProjectFile = (
-  target: { sessionId: string } | { projectId: string },
-  from: string,
-  to: string,
-) => call<void>("rename_project_file", { ...target, from, to });
-
-/** Moves a file or folder to the system Trash / Recycle Bin. */
-export const trashProjectFile = (
-  target: { sessionId: string } | { projectId: string },
-  path: string,
-) => call<void>("trash_project_file", { ...target, path });
-
 /** One line a search matched. */
 export type SearchMatch = { path: string; line: number; text: string };
 
@@ -627,11 +609,6 @@ export const searchProject = (
   query: string,
 ) => call<SearchMatch[] | null>("search_project", { ...target, query });
 
-export const writeProjectFile = (
-  target: { sessionId: string } | { projectId: string },
-  path: string,
-  text: string,
-) => call<void>("write_project_file", { ...target, path, text });
 /** Opens a file of the target's folder (`path` relative to it) in the default app. */
 export const openProjectFile = (
   target: { sessionId: string } | { projectId: string },
@@ -689,6 +666,8 @@ export type SyncStatus = {
   deviceReady: boolean;
   /** Not set up here: whether the account already syncs elsewhere. */
   accountHasData: boolean | null;
+  /** The sync server's base URL (its `/privacy` is linked); null when not configured. */
+  syncUrl: string | null;
 };
 /** The joining device's progress (`sync::devices::JoinState`). */
 export type JoinState = {
@@ -708,12 +687,18 @@ export type MergePair = {
 };
 
 export const syncStatus = () => call<SyncStatus>("sync_status");
-export const syncSignIn = (texts: {
+/** Signs in in the browser; `provider` goes straight to GitHub or Google. */
+export const syncSignIn = (args: {
+  provider?: "github" | "google";
   approvedText: string;
   closeText: string;
   refusedText: string;
   retryText: string;
-}) => call<SyncStatus>("sync_sign_in", texts);
+}) => call<SyncStatus>("sync_sign_in", args);
+/** Aborts the sign-in waiting for the browser; it then fails with `sync.cancelled`. */
+export const syncSignInCancel = () => call<void>("sync_sign_in_cancel");
+/** Deletes the Nexum account on the server, then forgets it here. */
+export const syncDeleteAccount = () => call<void>("sync_delete_account");
 export const syncSignOut = () => call<void>("sync_sign_out");
 export const syncSetup = () => call<string>("sync_setup");
 export const syncSetupConfirm = (lastGroup: string) =>

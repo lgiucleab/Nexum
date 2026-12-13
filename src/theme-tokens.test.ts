@@ -1,6 +1,7 @@
 /**
- * Guards the redesign's theme tokens: no code may still use a pre-redesign
- * colour name, and the stylesheet must carry the violet accent.
+ * Guards the theme tokens: no code may still use a pre-redesign colour name,
+ * the stylesheet carries the Blend palette (monochrome primary, clay
+ * attention), every listed text pair meets WCAG AA, and no serif is left.
  */
 /// <reference types="node" />
 import { expect, test } from "vitest";
@@ -16,11 +17,12 @@ const sources = import.meta.glob(["/src/**/*.{ts,tsx}", "!/src/**/*.test.{ts,tsx
   eager: true,
 }) as Record<string, string>;
 
+// `panel` is a current token again (sidebar and composer), so only `panel2` stays banned.
 const OLD_UTILITY =
-  /\b(?:bg|text|border|ring|outline|fill|stroke|from|to|divide|placeholder|decoration|accent|shadow)-(?:panel2?|line2?|amber(?:-bg)?|on-amber|dim|ink)\b/;
+  /\b(?:bg|text|border|ring|outline|fill|stroke|from|to|divide|placeholder|decoration|accent|shadow)-(?:panel2|line2?|amber(?:-bg)?|on-amber|dim|ink)\b/;
 // `bg-bg` and `text-text` are the old background and text colours.
 const OLD_PLAIN = /\b(?:bg-bg|text-text|text-bg|border-bg|ring-text)\b/;
-const OLD_VAR = /--color-(?:bg|panel2?|line2?|text|dim|amber(?:-bg)?|on-amber|ink)\b/;
+const OLD_VAR = /--color-(?:bg|panel2|line2?|text|dim|amber(?:-bg)?|on-amber|ink)\b/;
 
 test("no old theme token remains", () => {
   const hits: string[] = [];
@@ -33,11 +35,122 @@ test("no old theme token remains", () => {
   expect(hits).toEqual([]);
 });
 
-test("accent is lumesec violet", () => {
-  const light = css.slice(css.indexOf(':root[data-theme="light"]'));
-  const dark = css.slice(0, css.indexOf(':root[data-theme="light"]'));
-  expect(dark).toContain("--color-primary: #8654fb");
-  expect(dark).toContain("--color-background: #08090a");
-  expect(light).toContain("#6219f3");
-  expect(light).toContain("#f7f8f8");
+/** The `--color-*` declarations inside the block that starts at `start`. */
+function block(start: string): Record<string, string> {
+  const from = css.indexOf(start);
+  const body = css.slice(css.indexOf("{", from) + 1, css.indexOf("}", from));
+  const out: Record<string, string> = {};
+  for (const m of body.matchAll(/--color-([\w-]+):\s*([^;]+);/g)) out[m[1]] = m[2].trim();
+  return out;
+}
+
+const darkDecl = block("@theme");
+// The light theme overrides only some tokens; the rest come from `@theme`.
+const lightDecl = { ...darkDecl, ...block(':root[data-theme="light"]') };
+
+/** A token's value with `var(--color-*)` references followed. */
+function resolve(decl: Record<string, string>, name: string): string {
+  const value = decl[name];
+  if (value === undefined) throw new Error(`missing --color-${name}`);
+  const ref = /^var\(--color-([\w-]+)\)$/.exec(value);
+  return ref ? resolve(decl, ref[1]) : value.toLowerCase();
+}
+
+type Rgba = [number, number, number, number];
+
+/** Parses `#rrggbb` or `rgba(r, g, b, a)`. */
+function parse(color: string): Rgba {
+  const hex = /^#([0-9a-f]{6})$/i.exec(color);
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    return [n >> 16, (n >> 8) & 255, n & 255, 1];
+  }
+  const rgba = /^rgba\(([^)]+)\)$/.exec(color);
+  if (!rgba) throw new Error(`cannot parse ${color}`);
+  const [r, g, b, a] = rgba[1].split(",").map(Number);
+  return [r, g, b, a];
+}
+
+/** `top` composited over the opaque `under`. */
+function over([r, g, b, a]: Rgba, [R, G, B]: Rgba): Rgba {
+  return [r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a), 1];
+}
+
+/** WCAG relative luminance. */
+function luminance([r, g, b]: Rgba): number {
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** WCAG contrast of text `fg` on `bg`; translucent colours sit on the theme background. */
+function contrast(decl: Record<string, string>, fg: string, bg: string): number {
+  const base = parse(resolve(decl, "background"));
+  const back = over(parse(resolve(decl, bg)), base);
+  const front = over(parse(resolve(decl, fg)), back);
+  const [hi, lo] = [luminance(front), luminance(back)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const themes = { dark: darkDecl, light: lightDecl };
+
+test("primary is monochrome", () => {
+  for (const decl of Object.values(themes)) {
+    expect(resolve(decl, "primary")).toBe(resolve(decl, "foreground"));
+    expect(resolve(decl, "primary-foreground")).toBe(resolve(decl, "background"));
+  }
+});
+
+test("attention is clay", () => {
+  expect(resolve(darkDecl, "attention")).toBe("#d97757");
+  expect(resolve(lightDecl, "attention")).toBe("#c6613f");
+  for (const decl of Object.values(themes)) {
+    expect(resolve(decl, "ring")).toBe(resolve(decl, "attention"));
+  }
+});
+
+test("no violet remains", () => {
+  const hits = Object.entries({ ...sources, "/src/index.css": css })
+    .filter(([, text]) => /8654fb|6219f3/i.test(text))
+    .map(([file]) => file);
+  expect(hits).toEqual([]);
+});
+
+test("contrast meets AA", () => {
+  const pairs: [string, string, number][] = [
+    ["foreground", "background", 4.5],
+    ["muted-foreground", "background", 4.5],
+    ["muted-foreground", "card", 4.5],
+    ["attention-text", "background", 4.5],
+    ["foreground", "secondary", 4.5],
+    ["primary-foreground", "primary", 4.5],
+    ["faint", "background", 3],
+    ["attention", "background", 3],
+    ["green", "background", 4.5],
+    ["green", "panel", 4.5],
+    ["red", "background", 3],
+    ["caution", "background", 4.5],
+    ["warn-text", "warn-bg", 4.5],
+    ["faint", "panel", 3],
+    ["muted-foreground", "panel", 4.5],
+    ["faint", "muted", 3],
+    ["attention-text", "attention-soft", 4.5],
+  ];
+  const fails: string[] = [];
+  for (const [theme, decl] of Object.entries(themes)) {
+    for (const [fg, bg, min] of pairs) {
+      const ratio = contrast(decl, fg, bg);
+      if (ratio < min) fails.push(`${theme} ${fg}/${bg}: ${ratio.toFixed(2)} < ${min}`);
+    }
+  }
+  expect(fails).toEqual([]);
+});
+
+test("no serif", () => {
+  const signin = readFileSync("src/features/signin/SignInScreen.tsx", "utf8");
+  expect(signin).not.toMatch(/serif/);
+  // Strip the allowed `sans-serif` fallbacks; any `serif` left is a serif family.
+  expect(css.replace(/(?:ui-)?sans-serif/g, "")).not.toMatch(/serif/);
 });

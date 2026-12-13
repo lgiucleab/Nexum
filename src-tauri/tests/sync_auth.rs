@@ -10,8 +10,12 @@ use std::time::Duration;
 use nexum_lib::projects;
 use nexum_lib::storage::Db;
 use nexum_lib::sync::SyncError;
-use nexum_lib::sync::auth::{AppAuth, ResultTexts, listen_once, pkce, sign_in_url};
-use nexum_lib::sync::transport::{SyncConfig, TokenSource};
+use nexum_lib::sync::auth::{
+    AppAuth, Provider as SignInProvider, ResultTexts, await_callback, clear_if_closed, listen_once,
+    pkce, sign_in_url,
+};
+use nexum_lib::sync::commands::{SyncParts, status_of, sync_status_of};
+use nexum_lib::sync::transport::{CloudflareTransport, SyncConfig, TokenSource};
 use nexum_lib::sync::{secret_get, secret_put};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -32,6 +36,8 @@ struct Provider {
     revoke_fails: bool,
     /// Answer userinfo with 500.
     userinfo_fails: bool,
+    /// How long the refresh-token grant waits before answering.
+    refresh_delay: Duration,
 }
 
 /// Starts a fake provider (Better Auth's token, userinfo and revoke paths) and returns its base URL.
@@ -54,6 +60,12 @@ async fn fake_provider(state: Arc<Mutex<Provider>>) -> String {
                         .query_pairs()
                         .into_owned()
                         .collect();
+                let delay = state.lock().unwrap().refresh_delay;
+                if path == "/api/auth/oauth2/token"
+                    && form.get("grant_type").map(String::as_str) == Some("refresh_token")
+                {
+                    tokio::time::sleep(delay).await;
+                }
                 let reply = {
                     let mut c = state.lock().unwrap();
                     // Token grants must name the sync API as their resource.
@@ -77,7 +89,9 @@ async fn fake_provider(state: Arc<Mutex<Provider>>) -> String {
                                    "expires_in": 3600, "token_type": "bearer"})
                         }
                         ("/api/auth/oauth2/userinfo", _) if c.userinfo_fails => json!("fail"),
-                        ("/api/auth/oauth2/userinfo", _) => json!({"email": "user@example.com"}),
+                        ("/api/auth/oauth2/userinfo", _) => {
+                            json!({"email": "user@example.com", "sub": "user-1"})
+                        }
                         ("/api/auth/oauth2/revoke", _) if c.revoke_fails => json!("fail"),
                         ("/api/auth/oauth2/revoke", _) => {
                             c.revoked
@@ -157,7 +171,9 @@ async fn signed_in(
     let base = fake_provider(state.clone()).await;
     let (d, db) = db();
     let auth = AppAuth::new(config(&base), db.clone()).unwrap();
-    auth.exchange("good", "verifier", 1234).await.unwrap();
+    auth.exchange("good", "verifier", 1234, |_| Ok(()))
+        .await
+        .unwrap();
     (d, db, auth, state)
 }
 
@@ -248,7 +264,13 @@ fn sign_in_url_carries_pkce_resource_and_loopback_redirect() {
     let (verifier, challenge) = pkce();
     assert!(verifier.len() >= 43, "RFC 7636 minimum");
     assert_ne!(verifier, challenge);
-    let url = sign_in_url(&config("https://sync.example.com/"), &challenge, "st", 4321);
+    let url = sign_in_url(
+        &config("https://sync.example.com/"),
+        &challenge,
+        "st",
+        4321,
+        None,
+    );
     let q: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
     assert_eq!(url.host_str(), Some("sync.example.com"));
     assert_eq!(url.path(), "/api/auth/oauth2/authorize");
@@ -308,6 +330,12 @@ async fn refresh_does_not_depend_on_userinfo_and_keeps_the_email() {
     assert_eq!(
         again.status().await.unwrap().email.as_deref(),
         Some("user@example.com")
+    );
+    let id = again.identity().await.unwrap().unwrap();
+    assert_eq!(
+        id.sub.as_deref(),
+        Some("user-1"),
+        "the account id survives a refresh"
     );
 }
 
@@ -382,4 +410,224 @@ async fn sign_out_clears_tokens_and_keeps_local_data() {
         secret_get(&db, "device_keys").unwrap().as_deref(),
         Some(&b"k"[..])
     );
+}
+
+#[test]
+fn sign_in_url_with_provider_adds_hint_and_prompt_login() {
+    let url = sign_in_url(
+        &config("https://sync.example.com/"),
+        "c",
+        "st",
+        4321,
+        Some(SignInProvider::Github),
+    );
+    let q: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+    assert_eq!(q["provider"], "github");
+    assert_eq!(q["prompt"], "login");
+}
+
+#[test]
+fn sign_in_url_without_provider_has_neither() {
+    let url = sign_in_url(&config("https://sync.example.com/"), "c", "st", 4321, None);
+    let q: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+    assert!(!q.contains_key("provider") && !q.contains_key("prompt"));
+}
+
+#[tokio::test]
+async fn cancelled_sign_in_ignores_late_code() {
+    let (addr, rx) = listen_once(0..=0, texts("ok")).await.unwrap();
+    let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel();
+    cancel_tx.send(()).unwrap();
+    let r = await_callback(rx, cancel_rx).await;
+    assert!(matches!(r, Err(SyncError::Cancelled)));
+    // The receiver is gone: a late callback is never approved. Give the
+    // listener task a moment to notice, then the connect fails or the socket
+    // closes without the approved page.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    if let Ok(mut sock) = tokio::net::TcpStream::connect(addr).await {
+        let _ = sock
+            .write_all(b"GET /callback?code=late&state=s1 HTTP/1.1\r\nhost: x\r\n\r\n")
+            .await;
+        let mut out = String::new();
+        let _ = tokio::time::timeout(Duration::from_secs(2), sock.read_to_string(&mut out)).await;
+        assert!(!out.contains("Signed in"), "{out}");
+    }
+}
+
+#[tokio::test]
+async fn dropped_cancel_sender_is_not_a_cancel() {
+    let (addr, rx) = listen_once(0..=0, texts("ok")).await.unwrap();
+    let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel::<()>();
+    drop(cancel_tx);
+    let page = tokio::spawn(hit(addr, "/callback?code=good&state=s1"));
+    let (cb, answer) = await_callback(rx, cancel_rx).await.unwrap();
+    assert_eq!(cb.code_for("s1").unwrap(), "good");
+    answer.send(true).unwrap();
+    page.await.unwrap();
+}
+
+#[test]
+fn finished_sign_in_clears_only_its_own_cancel() {
+    // A's receiver is gone (A finished); B replaced A's sender in the slot.
+    let (a_tx, a_rx) = tokio::sync::oneshot::channel::<()>();
+    let (b_tx, _b_rx) = tokio::sync::oneshot::channel::<()>();
+    drop(a_tx);
+    drop(a_rx);
+    let mut slot = Some(b_tx);
+    clear_if_closed(&mut slot);
+    assert!(slot.is_some(), "B's sender must survive A finishing");
+    // B finishes too: its receiver is dropped, so the slot is cleared.
+    let (c_tx, c_rx) = tokio::sync::oneshot::channel::<()>();
+    drop(c_rx);
+    let mut slot = Some(c_tx);
+    clear_if_closed(&mut slot);
+    assert!(slot.is_none());
+}
+
+/// Offline (the sync server can't be reached), a signed-in device that isn't
+/// set up still gets its status, with "has data" unknown.
+#[tokio::test]
+async fn status_without_server_is_local() {
+    let closed = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        format!("http://{}", l.local_addr().unwrap())
+    };
+    let (d, db) = db();
+    let tokens = json!({"access": "a", "refresh": null, "expires_at": i64::MAX / 2,
+                        "email": "user@example.com", "sub": "user-1"});
+    secret_put(&db, "session_tokens", tokens.to_string().as_bytes()).unwrap();
+    let auth = Arc::new(AppAuth::new(config(&closed), db.clone()).unwrap());
+    let transport =
+        Arc::new(CloudflareTransport::new(auth.config(), Box::new(auth.clone())).unwrap());
+    let parts = SyncParts::build(db, d.path().to_path_buf(), auth, transport);
+
+    let s = status_of(&parts).await.unwrap();
+    assert!(s.auth.signed_in);
+    assert!(!s.device_ready);
+    assert_eq!(s.account_has_data, None);
+    // The sign-in screen links to the server's privacy page.
+    assert_eq!(s.sync_url.as_deref(), Some(closed.as_str()));
+}
+
+/// The account check runs with the new account id before the new tokens are
+/// stored or readable, so no sync cycle can pair them with the old keys; a
+/// failed check leaves the user signed out.
+#[tokio::test]
+async fn bind_runs_before_tokens_are_visible() {
+    let state = Arc::new(Mutex::new(Provider {
+        first_expires_in: 3600,
+        ..Default::default()
+    }));
+    let base = fake_provider(state).await;
+    let (_d, db) = db();
+    let auth = AppAuth::new(config(&base), db.clone()).unwrap();
+
+    let failed = auth
+        .exchange("good", "verifier", 1234, |sub| {
+            assert_eq!(sub, Some("user-1"));
+            assert!(secret_get(&db, "session_tokens").unwrap().is_none());
+            Err(SyncError::Invalid("check failed".into()))
+        })
+        .await;
+    assert!(failed.is_err());
+    assert!(!auth.status().await.unwrap().signed_in);
+    assert!(secret_get(&db, "session_tokens").unwrap().is_none());
+
+    let mut ran = false;
+    auth.exchange("good", "verifier", 1234, |_| {
+        ran = true;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    assert!(ran);
+    assert!(auth.status().await.unwrap().signed_in);
+}
+
+/// Parts for a signed-in device that isn't set up, with `tokens` stored and
+/// both the provider and the sync API at `base`.
+fn parts_with(base: &str, tokens: Value) -> (tempfile::TempDir, Arc<Db>, SyncParts) {
+    let (d, db) = db();
+    secret_put(&db, "session_tokens", tokens.to_string().as_bytes()).unwrap();
+    let auth = Arc::new(AppAuth::new(config(base), db.clone()).unwrap());
+    let transport =
+        Arc::new(CloudflareTransport::new(auth.config(), Box::new(auth.clone())).unwrap());
+    let parts = SyncParts::build(db.clone(), d.path().to_path_buf(), auth, transport);
+    (d, db, parts)
+}
+
+/// A refused refresh (the account was deleted elsewhere, or the refresh token
+/// expired) makes the status signed out, so the sign-in screen shows.
+#[tokio::test]
+async fn sync_status_after_a_refused_refresh_is_signed_out() {
+    let base = fake_provider(Arc::new(Mutex::new(Provider::default()))).await;
+    // Expired access token; the provider refuses this refresh token.
+    let tokens = json!({"access": "a", "refresh": "refused", "expires_at": 0,
+                        "email": "user@example.com", "sub": "user-1"});
+    let (_d, _db, parts) = parts_with(&base, tokens);
+
+    let s = sync_status_of(&parts).await.unwrap();
+    assert!(!s.auth.signed_in);
+    assert!(!s.auth.enabled);
+    assert_eq!(s.account_has_data, None);
+}
+
+/// A sync server that accepts but never answers doesn't hold the status (and
+/// the window, which waits for it) for long: "has data" is then unknown.
+#[tokio::test]
+async fn status_with_a_hanging_server_returns_soon() {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", l.local_addr().unwrap());
+    tokio::spawn(async move {
+        let mut held = Vec::new();
+        loop {
+            let (s, _) = l.accept().await.unwrap();
+            held.push(s);
+        }
+    });
+    let tokens = json!({"access": "a", "refresh": null, "expires_at": i64::MAX / 2,
+                        "email": "user@example.com", "sub": "user-1"});
+    let (_d, _db, parts) = parts_with(&base, tokens);
+
+    let started = std::time::Instant::now();
+    let s = status_of(&parts).await.unwrap();
+    assert!(
+        started.elapsed() < Duration::from_secs(6),
+        "{:?}",
+        started.elapsed()
+    );
+    assert!(s.auth.signed_in);
+    assert_eq!(s.account_has_data, None);
+}
+
+/// A refresh that answers after the status stopped waiting still saves the
+/// rotated tokens: the server has already replaced the old refresh token, so
+/// dropping the answer would sign the user out at the next refresh.
+#[tokio::test]
+async fn status_timeout_never_interrupts_a_token_refresh() {
+    let state = Arc::new(Mutex::new(Provider {
+        refresh_delay: Duration::from_secs(4),
+        ..Default::default()
+    }));
+    let base = fake_provider(state.clone()).await;
+    // Expired access token, so the account check refreshes first.
+    let tokens = json!({"access": "a", "refresh": "r1", "expires_at": 0,
+                        "email": "user@example.com", "sub": "user-1"});
+    let (_d, db, parts) = parts_with(&base, tokens);
+
+    let started = std::time::Instant::now();
+    let s = status_of(&parts).await.unwrap();
+    assert!(
+        started.elapsed() < Duration::from_secs(4),
+        "{:?}",
+        started.elapsed()
+    );
+    assert_eq!(s.account_has_data, None);
+
+    // The refresh finishes after the deadline and is saved.
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert_eq!(state.lock().unwrap().refreshes, 1);
+    let stored: Value =
+        serde_json::from_slice(&secret_get(&db, "session_tokens").unwrap().unwrap()).unwrap();
+    assert_eq!(stored["refresh"], "r2", "{stored}");
 }

@@ -6,6 +6,7 @@ pub mod accounts;
 pub mod adapters;
 pub mod attachments;
 pub mod commands;
+pub mod editors;
 pub mod events;
 pub mod files;
 pub mod git;
@@ -26,9 +27,18 @@ pub mod usage;
 /// Builds and runs the Tauri application. Called from `main.rs`, and as the
 /// mobile entry point (unused today, kept because Tauri expects it).
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// Picks rustls' crypto provider once. reqwest brings aws-lc-rs and the updater
+/// brings ring; with both enabled rustls cannot choose and panics on the first
+/// TLS connection (relay, sync, sign-in).
+pub fn install_tls_provider() {
+    // An error only means a provider is already installed, which is fine.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+}
+
 pub fn run() {
     // Before anything else: Finder and desktop launchers give a bare PATH.
     adapters::discovery::adopt_login_shell_path();
+    install_tls_provider();
     tauri::Builder::default()
         // Only Rust calls it (`projects_pick_folder`); no JS permission is granted.
         .plugin(tauri_plugin_dialog::init())
@@ -48,6 +58,7 @@ pub fn run() {
             sync::commands::start(app.handle());
             relay::client::start_saved(app.handle());
             teams::commands::start_watcher(app.handle());
+            usage::probe::start(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -77,6 +88,8 @@ pub fn run() {
             commands::projects_list,
             commands::projects_add,
             commands::projects_remove,
+            commands::editors_list,
+            commands::editor_open,
             commands::queue_list,
             commands::queue_add,
             commands::queue_remove,
@@ -137,14 +150,11 @@ pub fn run() {
             commands::conflict_mark_resolved,
             commands::open_link,
             commands::open_project_file,
-            commands::read_project_file,
-            commands::write_project_file,
-            commands::create_project_file,
-            commands::rename_project_file,
-            commands::trash_project_file,
+            commands::files_read,
             commands::search_project,
             sync::commands::sync_sign_in,
             sync::commands::sync_sign_out,
+            sync::commands::sync_sign_in_cancel,
             sync::commands::sync_status,
             sync::commands::sync_setup,
             sync::commands::sync_setup_confirm,
@@ -158,6 +168,7 @@ pub fn run() {
             sync::commands::sync_devices,
             sync::commands::sync_remove_device,
             sync::commands::sync_wipe,
+            sync::commands::sync_delete_account,
             sync::commands::sync_start_again,
             sync::commands::sync_merge_candidates,
             sync::commands::sync_merge,

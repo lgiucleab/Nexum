@@ -65,7 +65,11 @@ CREATE TABLE IF NOT EXISTS device_keys (
 );
 CREATE TABLE IF NOT EXISTS recovery (id INTEGER PRIMARY KEY CHECK (id = 1), public_key TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS queue_claims (id TEXT PRIMARY KEY, device TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS tombstone (deleted_at INTEGER NOT NULL);
 `;
+
+/** Message of the 401 a deleted account gets. */
+const DELETED = "account deleted";
 
 /** The counters row. */
 type State = { generation: number; current_epoch: number; seq: number; bytes: number };
@@ -94,6 +98,7 @@ export class UserSync extends DurableObject<Env> {
    * passes its expiry in `x-token-exp` (unix seconds).
    */
   async fetch(req: Request): Promise<Response> {
+    if (this.deleted()) return Response.json({ message: DELETED }, { status: 401 });
     if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket")
       return new Response("expected a WebSocket upgrade", { status: 426 });
     const exp = Number(req.headers.get("x-token-exp"));
@@ -141,6 +146,7 @@ export class UserSync extends DurableObject<Env> {
     const method = Object.hasOwn(METHODS, fn) ? METHODS[fn] : undefined;
     if (!method) return Response.json({ message: "no such function" }, { status: 404 });
     try {
+      this.refuseIfDeleted();
       const a = args === undefined || args === null ? {} : obj(args, "arguments");
       if (fn !== "push" && JSON.stringify(a).length > ARGS_MAX)
         throw invalid("arguments too large");
@@ -155,6 +161,46 @@ export class UserSync extends DurableObject<Env> {
       if (e instanceof HttpError)
         return Response.json({ message: e.message }, { status: e.status });
       throw e;
+    }
+  }
+
+  /** Whether the account was deleted (the tombstone row exists). */
+  private deleted(): boolean {
+    return this.sql.exec("SELECT 1 FROM tombstone").toArray().length > 0;
+  }
+
+  /** Throws the 401 every request to a deleted account gets. */
+  private refuseIfDeleted() {
+    if (this.deleted()) throw new HttpError(401, DELETED);
+  }
+
+  /**
+   * Deletes everything this user stored, leaves a tombstone and closes live
+   * sockets with 4401, so tokens that are still valid get 401 (not 410, which
+   * means "wiped"). Idempotent: erasing again keeps the tombstone, so a retry
+   * after a failed auth-row cleanup can finish the deletion.
+   */
+  async erase(): Promise<void> {
+    this.ctx.storage.transactionSync(() => {
+      for (const t of [
+        "records",
+        "trust",
+        "devices",
+        "device_keys",
+        "recovery",
+        "queue_claims",
+        "state",
+      ])
+        this.sql.exec(`DELETE FROM ${t}`);
+      if (!this.deleted())
+        this.sql.exec("INSERT INTO tombstone (deleted_at) VALUES (?)", Date.now());
+    });
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.close(4401, DELETED);
+      } catch {
+        // Already closed.
+      }
     }
   }
 

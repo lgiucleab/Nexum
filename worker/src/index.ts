@@ -2,8 +2,9 @@
  * The Nexum sync Worker. Routes:
  * - `/api/auth/*`: Better Auth (GitHub/Google sign-in, the OAuth provider
  *   the desktop app signs in through, JWKS).
- * - `GET /login`, `GET /consent`: the pages Better Auth sends the browser to.
+ * - `GET /login`, `GET /consent`, `GET /privacy`: the pages Better Auth sends the browser to.
  * - `POST /v1/<fn>`: a sync call, forwarded to the caller's `UserSync`.
+ * - `POST /v1/account_delete`: erases the caller's data and sign-in rows, leaving a tombstone.
  * - `GET /v1/live`: the caller's "pull now" WebSocket.
  * - `GET /v1/relay/desktop|phone?channel=`, `POST /v1/relay/register|forget?channel=`:
  *   phone control (see `relay.ts`); only `phone` needs no token.
@@ -13,7 +14,7 @@ import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { issuerOf, makeAuth, resourceOf, type Auth } from "./auth";
 import type { Env } from "./env";
 import { HttpError } from "./errors";
-import { consentPage, loginPage, pickLang } from "./pages";
+import { consentPage, loginPage, pickLang, privacyPage } from "./pages";
 import { verifyAccess, type Claims } from "./verify";
 
 export { Relay } from "./relay";
@@ -43,6 +44,8 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (path.startsWith("/api/auth/")) return authFor(env).handler(req);
   if (req.method === "GET" && path === "/login")
     return loginPage(pickLang(req.headers.get("accept-language")));
+  if (req.method === "GET" && path === "/privacy")
+    return privacyPage(pickLang(req.headers.get("accept-language")));
   if (req.method === "GET" && path === "/consent") {
     // Render only for a query Better Auth signed (it posts it back on Allow).
     const ctx = await authFor(env).$context;
@@ -71,6 +74,19 @@ async function route(req: Request, env: Env): Promise<Response> {
     }
     const stub = env.RELAY.get(env.RELAY.idFromName(channel));
     return stub.fetch(new Request(`http://relay/${relayWho}`, { method: req.method, headers }));
+  }
+  if (req.method === "POST" && path === "/v1/account_delete") {
+    const { sub } = await caller(req, env);
+    await stubFor(env, sub).erase();
+    // Auth rows after the erase: the tombstone already refuses the access token.
+    const d = env.AUTH_DB;
+    await d.batch([
+      ...["oauthAccessToken", "oauthRefreshToken", "oauthConsent", "session", "account"].map((t) =>
+        d.prepare(`DELETE FROM "${t}" WHERE "userId" = ?`).bind(sub),
+      ),
+      d.prepare('DELETE FROM "user" WHERE id = ?').bind(sub),
+    ]);
+    return new Response(null, { status: 204 });
   }
   const fn = path.match(/^\/v1\/([a-z_]+)$/)?.[1];
   if (req.method === "POST" && fn) {

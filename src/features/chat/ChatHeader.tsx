@@ -1,18 +1,25 @@
 /**
- * The chat's header: CLI badge, title, account and branch chips, and the
- * Chat/CLI switch when the chat is a saved session, plus actions (Compare).
+ * The chat's header: CLI badge, "project / title" breadcrumb, account and branch chips, and the
+ * Chat/CLI switch when the chat is a saved session with the right panel's
+ * toggle right after it, plus actions (Compare).
  */
 import type { ReactNode } from "react";
 import { ClientBadge } from "../../components/ClientBadge";
 import { BranchIcon } from "../../components/icons";
 import type { Account, ClientKind } from "../../lib/api";
 import { useSidebar } from "../../stores/sidebar";
+import { PanelToggle } from "../changes/RightPanel";
 import { SidebarToggle } from "../sidebar/SidebarToggle";
 import { accountMark } from "../accounts/mark";
+
+/** Breadcrumb separator: punctuation, not a translatable string. */
+const SEP = "/";
 
 /** Props: what the header shows. */
 type Props = {
   client: ClientKind;
+  /** Project name for the breadcrumb; empty when the session has no project. */
+  projectName: string;
   title: string;
   account: Account | undefined;
   branch: string | null;
@@ -23,13 +30,27 @@ type Props = {
 };
 
 /** The 46px header bar. */
-export function ChatHeader({ client, title, account, branch, viewSwitch, actions }: Props) {
+export function ChatHeader({
+  client,
+  projectName,
+  title,
+  account,
+  branch,
+  viewSwitch,
+  actions,
+}: Props) {
   const collapsed = useSidebar((s) => s.collapsed);
   return (
     <header className="flex h-[46px] flex-none items-center gap-2.5 border-b border-border px-3.5 whitespace-nowrap">
       {collapsed && <SidebarToggle show />}
       <ClientBadge client={client} />
-      <b className="truncate font-semibold">{title}</b>
+      {projectName && (
+        <>
+          <span className="min-w-0 max-w-[30%] truncate text-muted-foreground">{projectName}</span>
+          <span className="text-faint">{SEP}</span>
+        </>
+      )}
+      <b className="min-w-0 truncate font-medium text-foreground">{title}</b>
       {account && (
         <span className="flex items-center gap-1.5 rounded-md border border-input px-2 py-px font-mono text-[11.5px] text-muted-foreground">
           <span style={{ color: account.color }}>{accountMark(account)}</span>
@@ -45,6 +66,7 @@ export function ChatHeader({ client, title, account, branch, viewSwitch, actions
       <div className="ml-auto flex items-center gap-1.5">
         {actions}
         {viewSwitch}
+        <PanelToggle />
       </div>
     </header>
   );

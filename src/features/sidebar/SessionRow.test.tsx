@@ -1,6 +1,6 @@
 /** Tests for a session row in the sidebar. */
-import { render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
 import i18n from "../../i18n";
 import type { Account, Session } from "../../lib/api";
 import { SessionRow } from "./SessionRow";
@@ -31,9 +31,31 @@ const session: Session = {
   permissionMode: null,
   originDevice: null,
   handedTo: null,
+  lastActivityAt: null,
 };
 
-test("session row shows amber line when a permission is pending", () => {
+afterEach(() => act(() => void i18n.changeLanguage("en")));
+
+test("the age slot is localised", async () => {
+  await act(() => i18n.changeLanguage("es"));
+  const row = (now: number) => (
+    <SessionRow
+      session={{ ...session, lastActivityAt: 1 }}
+      now={now}
+      account={account}
+      line={null}
+      shortcut={null}
+      active={false}
+      onSelect={() => {}}
+    />
+  );
+  const { rerender } = render(row(1));
+  expect(screen.getByText("ahora")).toBeInTheDocument();
+  rerender(row(1 + 5 * 60_000));
+  expect(screen.getByText("5 min")).toBeInTheDocument();
+});
+
+test("session row shows the attention line when a permission is pending", () => {
   render(
     <SessionRow
       session={session}
@@ -45,7 +67,7 @@ test("session row shows amber line when a permission is pending", () => {
     />,
   );
   const line = screen.getByText(i18n.t("sidebar.wantsToUse", { tool: "Edit" }));
-  expect(line).toHaveClass("text-primary");
+  expect(line).toHaveClass("text-attention-text");
 });
 
 test("session row shows the last reply line otherwise", () => {
@@ -101,4 +123,38 @@ test("session row shows a clock badge with the earliest send time", () => {
     />,
   );
   expect(screen.getByLabelText(/^Queued, sends at (14|2):05/)).toBeInTheDocument();
+});
+
+test("card shows title, state, branch and agent on two lines", () => {
+  const now = 100 * 3_600_000;
+  render(
+    <SessionRow
+      session={{ ...session, branch: "nexum/fix", lastActivityAt: now - 3_600_000 }}
+      account={account}
+      line={null}
+      shortcut={null}
+      active={false}
+      onSelect={() => {}}
+      lastTurnEndedAt={now - 3_600_000}
+      now={now}
+    />,
+  );
+  expect(screen.getByText("Fix PATH on Finder launch")).toBeInTheDocument();
+  expect(screen.getByText("Done")).toHaveClass("text-green");
+  expect(screen.getByText("nexum/fix · Claude")).toHaveClass("text-faint");
+});
+
+test("main-checkout session shows the project branch", () => {
+  render(
+    <SessionRow
+      session={session}
+      account={account}
+      line={null}
+      shortcut={null}
+      active={false}
+      onSelect={() => {}}
+      projectBranch="main"
+    />,
+  );
+  expect(screen.getByText("main · Claude")).toBeInTheDocument();
 });

@@ -76,8 +76,34 @@ fn endpoint(cfg: &SyncConfig, name: &str) -> String {
     format!("{}/api/auth/oauth2/{name}", cfg.base())
 }
 
-/// The browser URL that starts sign-in.
-pub fn sign_in_url(cfg: &SyncConfig, challenge: &str, state: &str, port: u16) -> Url {
+/// The identity provider the user picked in the app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Provider {
+    Github,
+    Google,
+}
+
+impl Provider {
+    /// The value the login page's `provider` query takes.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Github => "github",
+            Self::Google => "google",
+        }
+    }
+}
+
+/// The browser URL that starts sign-in. With a `provider` the login page
+/// skips its chooser, and `prompt=login` makes the provider ask for the
+/// account again instead of reusing the browser's session.
+pub fn sign_in_url(
+    cfg: &SyncConfig,
+    challenge: &str,
+    state: &str,
+    port: u16,
+    provider: Option<Provider>,
+) -> Url {
     let mut url = Url::parse(&endpoint(cfg, "authorize")).expect("sync URL is a URL");
     url.query_pairs_mut()
         .append_pair("response_type", "code")
@@ -89,7 +115,40 @@ pub fn sign_in_url(cfg: &SyncConfig, challenge: &str, state: &str, port: u16) ->
         .append_pair("state", state)
         .append_pair("code_challenge", challenge)
         .append_pair("code_challenge_method", "S256");
+    if let Some(p) = provider {
+        url.query_pairs_mut()
+            .append_pair("provider", p.as_str())
+            .append_pair("prompt", "login");
+    }
     url
+}
+
+/// Empties `slot` only if its sender's receiver is gone, i.e. it belongs to the
+/// sign-in that just finished. A newer sign-in's sender (still listened to)
+/// stays, so Cancel keeps working for it.
+pub fn clear_if_closed(slot: &mut Option<oneshot::Sender<()>>) {
+    if slot.as_ref().is_some_and(|tx| tx.is_closed()) {
+        *slot = None;
+    }
+}
+
+/// Waits for the browser callback, or for an explicit cancel. A dropped
+/// cancel sender is not a cancel (a newer sign-in replaced it). On cancel
+/// `rx` is dropped, which stops the loopback listener.
+pub async fn await_callback(
+    rx: oneshot::Receiver<(Callback, oneshot::Sender<bool>)>,
+    cancel: oneshot::Receiver<()>,
+) -> Result<(Callback, oneshot::Sender<bool>), SyncError> {
+    let cancelled = async {
+        if cancel.await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    };
+    tokio::select! {
+        // The listener drops the sender when it times out.
+        r = rx => r.map_err(|_| SyncError::SignInFailed("timed out".into())),
+        () = cancelled => Err(SyncError::Cancelled),
+    }
 }
 
 /// The query of the redirect the browser sent back.
@@ -171,17 +230,24 @@ pub async fn listen_once(
     }
     let listener = listener.ok_or_else(|| SyncError::SignInFailed("no free port".into()))?;
     let addr = listener.local_addr()?;
-    let (tx, rx) = oneshot::channel();
+    let (mut tx, rx) = oneshot::channel();
     tokio::spawn(async move {
         let first = tokio::time::timeout(SIGN_IN_TIMEOUT, async {
             loop {
-                if let Some(hit) = accept_callback(&listener).await {
+                // Stop (freeing the port) as soon as the app stops waiting.
+                let hit = tokio::select! {
+                    h = accept_callback(&listener) => h,
+                    () = tx.closed() => return None,
+                };
+                if hit.is_some() {
                     return hit;
                 }
             }
         })
         .await;
-        let Ok((mut sock, cb)) = first else { return };
+        let Ok(Some((mut sock, cb))) = first else {
+            return;
+        };
         let (answer_tx, answer_rx) = oneshot::channel();
         if tx.send((cb, answer_tx)).is_err() {
             return;
@@ -287,10 +353,14 @@ pub struct Tokens {
     pub picture: Option<String>,
     /// Userinfo was read with the `profile` scope (false for tokens stored by older versions).
     pub profile_known: bool,
+    /// The account id (userinfo `sub`); `None` for tokens stored by older versions.
+    pub sub: Option<String>,
 }
 
 /// The signed-in user's profile fields.
 pub struct Identity {
+    /// The account id; `None` for tokens stored by older versions.
+    pub sub: Option<String>,
     pub name: Option<String>,
     pub email: Option<String>,
     pub picture: Option<String>,
@@ -303,7 +373,7 @@ impl Tokens {
         json!({
             "access": self.access, "refresh": self.refresh, "expires_at": self.expires_at,
             "email": self.email, "name": self.name, "picture": self.picture,
-            "profile": self.profile_known,
+            "profile": self.profile_known, "sub": self.sub,
         })
         .to_string()
         .into_bytes()
@@ -321,6 +391,7 @@ impl Tokens {
             picture: v["picture"].as_str().map(String::from),
             // Absent in stores written before the profile scope existed.
             profile_known: v["profile"].as_bool().unwrap_or(false),
+            sub: v["sub"].as_str().map(String::from),
         })
     }
 }
@@ -371,8 +442,18 @@ impl AppAuth {
     }
 
     /// Trades the callback's `code` for tokens (redirect on `port`), reads the
-    /// user's email, and stores them: the user is signed in.
-    pub async fn exchange(&self, code: &str, verifier: &str, port: u16) -> Result<(), SyncError> {
+    /// user's email, and stores them: the user is signed in. `before_save`
+    /// gets the account id (`None` from older servers) under the token lock,
+    /// before the tokens are stored or readable: a sync cycle can't pair the
+    /// new account's token with keys the check is about to drop. If it fails,
+    /// nothing is stored.
+    pub async fn exchange(
+        &self,
+        code: &str,
+        verifier: &str,
+        port: u16,
+        before_save: impl FnOnce(Option<&str>) -> Result<(), SyncError>,
+    ) -> Result<(), SyncError> {
         let redirect = redirect_uri(port);
         let tokens = self
             .token_call(
@@ -389,6 +470,7 @@ impl AppAuth {
             .await?
             .ok_or_else(|| SyncError::SignInFailed("code refused".into()))?;
         let mut cache = self.cache.lock().await;
+        before_save(tokens.sub.as_deref())?;
         self.save(&tokens)?;
         *cache = Some(tokens);
         Ok(())
@@ -407,6 +489,7 @@ impl AppAuth {
     /// The signed-in user's name, email and picture URL; `None` when signed out.
     pub async fn identity(&self) -> Result<Option<Identity>, SyncError> {
         Ok(self.load().await?.map(|t| Identity {
+            sub: t.sub,
             name: t.name,
             email: t.email,
             picture: t.picture,
@@ -507,6 +590,7 @@ impl AppAuth {
                 name: None,
                 picture: None,
                 profile_known: false,
+                sub: None,
             }));
         }
         let info: Value = self
@@ -532,6 +616,7 @@ impl AppAuth {
             name: info["name"].as_str().map(String::from),
             picture: info["picture"].as_str().map(String::from),
             profile_known: true,
+            sub: info["sub"].as_str().map(String::from),
         }))
     }
 }
@@ -552,11 +637,12 @@ impl TokenSource for AppAuth {
         };
         let client_id = self.cfg.client_id.clone();
         let resource = self.cfg.resource();
-        let (email, name, picture, profile_known) = (
+        let (email, name, picture, profile_known, sub) = (
             t.email.clone(),
             t.name.clone(),
             t.picture.clone(),
             t.profile_known,
+            t.sub.clone(),
         );
         // No userinfo here: the server has already rotated the refresh token,
         // so nothing may stand between its answer and saving the new tokens.
@@ -582,6 +668,7 @@ impl TokenSource for AppAuth {
         fresh.name = name;
         fresh.picture = picture;
         fresh.profile_known = profile_known;
+        fresh.sub = sub;
         self.save(&fresh)?;
         let access = fresh.access.clone();
         *cache = Some(fresh);
@@ -598,7 +685,7 @@ mod tests {
         let t =
             Tokens::from_bytes(br#"{"access":"a","refresh":null,"expires_at":5,"email":"e@x"}"#)
                 .unwrap();
-        assert!(t.name.is_none() && t.picture.is_none() && !t.profile_known);
+        assert!(t.name.is_none() && t.picture.is_none() && !t.profile_known && t.sub.is_none());
         // A re-save (the hourly refresh) must not make an old store look current.
         let again = Tokens::from_bytes(&t.to_bytes()).unwrap();
         assert!(!again.profile_known);

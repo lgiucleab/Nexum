@@ -57,7 +57,12 @@ export function SyncSettings({ onClose }: { onClose?: () => void }) {
     );
   if (s.mergePairs?.length)
     return <MergeScreen pairs={s.mergePairs} busy={s.busy} onMerge={(p) => void s.merge(p)} />;
-  if (!status.deviceReady) return status.accountHasData ? <JoinOrRecover /> : <SetupFirst />;
+  if (!status.deviceReady)
+    return status.accountHasData ? (
+      <JoinOrRecover onNotNow={onClose} />
+    ) : (
+      <SetupFirst onNotNow={onClose} />
+    );
   return <Synced onClose={onClose} />;
 }
 
@@ -90,8 +95,8 @@ function SignedOut() {
   );
 }
 
-/** First device of the account: make the keys and the recovery key. */
-function SetupFirst() {
+/** First device of the account: make the keys and the recovery key. `onNotNow` (dialog only) skips setup. */
+function SetupFirst({ onNotNow }: { onNotNow?: () => void }) {
   const { t } = useTranslation();
   const setup = useSync((s) => s.setup);
   const signOut = useSync((s) => s.signOut);
@@ -101,6 +106,11 @@ function SetupFirst() {
       <h3 className={heading}>{t("sync.setupTitle")}</h3>
       <p className="text-muted-foreground">{t("sync.setupBody")}</p>
       <div className={footer}>
+        {onNotNow && (
+          <Button type="button" variant="ghost" onClick={onNotNow}>
+            {t("sync.notNow")}
+          </Button>
+        )}
         <Button type="button" variant="ghost" onClick={() => void signOut()}>
           {t("sync.signOut")}
         </Button>
@@ -187,7 +197,7 @@ function Synced({ onClose }: { onClose?: () => void }) {
           </div>
         </div>
       )}
-      {s.clockSkew && <p className="text-[12px] text-primary">{t("sync.clockSkew")}</p>}
+      {s.clockSkew && <p className="text-[12px] text-caution">{t("sync.clockSkew")}</p>}
       <Devices />
       <p className="text-[12px] text-faint">{t("sync.removeNote")}</p>
       <Button
@@ -223,7 +233,7 @@ function Stopped() {
   return (
     <div className="flex flex-col gap-3">
       <h3 className={heading}>{t("sync.stoppedTitle")}</h3>
-      <p className="rounded-[10px] border border-primary/30 bg-primary-soft px-3 py-2.5 text-[12px] text-primary">
+      <p className="rounded-[10px] border border-warn-line bg-warn-bg px-3 py-2.5 text-[12px] text-warn-text">
         {t(wiped ? "sync.wiped" : "sync.removed")}
       </p>
       {wiped && <p className="text-[12px] text-faint">{t("sync.startAgainNote")}</p>}

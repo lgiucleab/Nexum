@@ -8,6 +8,7 @@
 import {
   BellIcon,
   ChevronLeftIcon,
+  CodeIcon,
   DownloadIcon,
   GlobeIcon,
   InfoIcon,
@@ -28,6 +29,7 @@ import { SECTIONS, useSettings, type SectionId } from "../../stores/settings";
 import { AboutSection } from "./sections/About";
 import { AccountsSection } from "./sections/Accounts";
 import { AppearanceSection } from "./sections/Appearance";
+import { EditorSection } from "./sections/Editor";
 import { LanguageSection } from "./sections/Language";
 import { NotificationsSection } from "./sections/Notifications";
 import { PhoneSection } from "./sections/Phone";
@@ -39,6 +41,7 @@ import { UpdatesSection } from "./sections/Updates";
 const SECTION: Record<SectionId, { icon: LucideIcon; body: ComponentType }> = {
   profile: { icon: UserIcon, body: ProfileSection },
   appearance: { icon: SunIcon, body: AppearanceSection },
+  editor: { icon: CodeIcon, body: EditorSection },
   language: { icon: GlobeIcon, body: LanguageSection },
   accounts: { icon: UsersIcon, body: AccountsSection },
   sync: { icon: RefreshCwIcon, body: SyncSection },

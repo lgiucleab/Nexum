@@ -52,5 +52,5 @@ test("cli switch is disabled while a turn runs", () => {
       session={session("s1", { status: "running" })}
     />,
   );
-  expect(screen.getByRole("button", { name: "CLI" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Terminal" })).toBeDisabled();
 });

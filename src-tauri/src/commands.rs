@@ -79,9 +79,7 @@ impl From<files::FileError> for ApiError {
         let code = match e {
             files::FileError::Outside => "command.bad_path",
             files::FileError::Private => "file.private",
-            files::FileError::TooBig => "file.too_big",
-            files::FileError::NotText => "file.not_text",
-            files::FileError::Exists => "file.exists",
+            files::FileError::TooLarge | files::FileError::NotText => "file.no_preview",
             files::FileError::Io(_) => "file.failed",
         };
         Self::new(code, e)
@@ -161,19 +159,20 @@ pub const ERROR_CODES: &[&str] = &[
     "sync.removed",
     "sync.server",
     "sync.sign_in_failed",
+    "sync.cancelled",
+    "sync.account_deleted",
     "sync.wrong_recovery_key",
     "sync.code_mismatch",
     "command.bad_icon",
     "command.bad_path",
     "file.private",
-    "file.too_big",
-    "file.not_text",
     "file.failed",
-    "file.exists",
     "shared.not_claude",
     "shared.same_folder",
     "shared.copy_failed",
     "profile.invalid_photo",
+    "editor.not_found",
+    "editor.failed",
 ];
 
 /// What the commands work with once the database is open.
@@ -203,7 +202,7 @@ impl AppState {
         let _ = std::fs::remove_dir_all(data_dir.join("attachments").join("staging"));
         let db = Arc::new(open_or_create(&data_dir.join("nexum.db"), &OsKeyStore)?);
         let sessions = SessionService::new(db.clone(), Arc::new(adapter_for));
-        let sync = SyncParts::new(db.clone());
+        let sync = SyncParts::new(db.clone(), data_dir.clone());
         Ok(Ready {
             db,
             data_dir,
@@ -324,23 +323,22 @@ fn project_dir(ready: &Ready, id: Uuid) -> Result<PathBuf, ApiError> {
         .ok_or(ServiceError::NotFound(id))?)
 }
 
-/// Opens the user's shell in a PTY: in a session's folder (its worktree, if
-/// any), else the project's folder, else the home folder.
+/// Opens the user's shell in a PTY: in a session's worktree (else its
+/// project's folder), in a project's folder, else in the home folder.
 #[tauri::command]
 pub fn pty_open_shell(
     state: State<'_, AppState>,
     pty: State<'_, PtyService>,
-    project_id: Option<Uuid>,
     session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
     cols: u16,
     rows: u16,
     on_output: Channel<PtyMessage>,
 ) -> Result<String, ApiError> {
-    // A session's shell (IDE view) runs in its worktree, if it has one.
-    let cwd = match (session_id, project_id) {
-        (Some(_), _) => git_dir(state.ready()?, session_id, None)?,
-        (None, Some(id)) => project_dir(state.ready()?, id)?,
-        (None, None) => home_dir(),
+    let cwd = if session_id.is_some() || project_id.is_some() {
+        git_dir(state.ready()?, session_id, project_id)?
+    } else {
+        home_dir()
     };
     open_pty(
         &pty,
@@ -696,6 +694,39 @@ pub fn projects_add(state: State<'_, AppState>, path: PathBuf) -> Result<Project
         ));
     }
     Ok(projects::add(&state.ready()?.db, &path)?)
+}
+
+/// A code editor installed on this machine, as the UI lists it.
+#[derive(Serialize)]
+pub struct EditorInfo {
+    pub id: &'static str,
+    pub name: &'static str,
+}
+
+/// The code editors installed on this machine.
+#[tauri::command]
+pub fn editors_list() -> Vec<EditorInfo> {
+    crate::editors::detect_here()
+        .iter()
+        .map(|e| EditorInfo {
+            id: e.id,
+            name: e.name,
+        })
+        .collect()
+}
+
+/// Opens a session's worktree (or a project's folder) in a code editor. The folder comes from storage,
+/// never from the frontend.
+#[tauri::command]
+pub fn editor_open(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    editor_id: String,
+) -> Result<(), ApiError> {
+    // Same folder the git commands use: a session's worktree, else the project's folder.
+    let dir = git_dir(state.ready()?, session_id, project_id)?;
+    crate::editors::open(&editor_id, &dir)
 }
 
 /// Forgets a project (the folder is untouched).
@@ -1289,7 +1320,7 @@ fn link_allowed(url: &str) -> bool {
         .any(|p| url.starts_with(p))
 }
 
-/// Opens a web link (a PR, or the IDE view's preview) in the default browser.
+/// Opens a web link (a pull request, or a release page) in the default browser.
 #[tauri::command]
 pub fn open_link(app: tauri::AppHandle, url: String) -> Result<(), ApiError> {
     use tauri_plugin_opener::OpenerExt;
@@ -1333,58 +1364,6 @@ fn project_folder(
     Ok((dir, extra))
 }
 
-/// Root-level paths can't be renamed or trashed: that would be the folder itself.
-fn not_root(path: &str) -> Result<(), ApiError> {
-    if path.trim_matches(['/', '\\', '.']).is_empty() {
-        return Err(files::FileError::Outside.into());
-    }
-    Ok(())
-}
-
-/// Creates an empty file, or a folder, in a session's or project's folder.
-#[tauri::command]
-pub fn create_project_file(
-    state: State<'_, AppState>,
-    session_id: Option<Uuid>,
-    project_id: Option<Uuid>,
-    path: String,
-    folder: bool,
-) -> Result<(), ApiError> {
-    let (dir, extra) = project_folder(state.ready()?, session_id, project_id)?;
-    let to = files::new_path(&dir, &path, &home_dir(), &extra)?;
-    Ok(files::create(&to, folder)?)
-}
-
-/// Renames (or moves) a file or folder within a session's or project's folder.
-#[tauri::command]
-pub fn rename_project_file(
-    state: State<'_, AppState>,
-    session_id: Option<Uuid>,
-    project_id: Option<Uuid>,
-    from: String,
-    to: String,
-) -> Result<(), ApiError> {
-    not_root(&from)?;
-    let (dir, extra) = project_folder(state.ready()?, session_id, project_id)?;
-    let home = home_dir();
-    let from = files::resolve(&dir, &from, &home, &extra)?;
-    let to = files::rename_target(&dir, &to, &from, &home, &extra)?;
-    Ok(files::rename(&from, &to)?)
-}
-
-/// Moves a project file or folder to the system Trash / Recycle Bin.
-#[tauri::command(async)]
-pub fn trash_project_file(
-    state: State<'_, AppState>,
-    session_id: Option<Uuid>,
-    project_id: Option<Uuid>,
-    path: String,
-) -> Result<(), ApiError> {
-    not_root(&path)?;
-    let file = project_file(state.ready()?, session_id, project_id, &path)?;
-    Ok(files::trash(&file)?)
-}
-
 /// Lines containing `query` in a session's or project's files (not in private
 /// ones); None when the folder isn't a repository.
 #[tauri::command]
@@ -1420,6 +1399,18 @@ pub async fn search_project(
     ))
 }
 
+/// One of a session's or project's files as text, for the right panel's preview.
+#[tauri::command]
+pub fn files_read(
+    state: State<'_, AppState>,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
+    path: String,
+) -> Result<String, ApiError> {
+    let (dir, extra) = project_folder(state.ready()?, session_id, project_id)?;
+    Ok(files::read_text(&dir, &path, &home_dir(), &extra)?)
+}
+
 /// Opens one of a session's or project's files in the OS default app.
 #[tauri::command]
 pub fn open_project_file(
@@ -1434,31 +1425,6 @@ pub fn open_project_file(
     app.opener()
         .open_path(file.to_string_lossy(), None::<&str>)
         .map_err(|e| ApiError::new("unknown", e.to_string()))
-}
-
-/// A project file's text, for the IDE view's editor.
-#[tauri::command(async)]
-pub fn read_project_file(
-    state: State<'_, AppState>,
-    session_id: Option<Uuid>,
-    project_id: Option<Uuid>,
-    path: String,
-) -> Result<String, ApiError> {
-    let file = project_file(state.ready()?, session_id, project_id, &path)?;
-    Ok(files::read_text(&file)?)
-}
-
-/// Saves the IDE view's text over an existing project file.
-#[tauri::command(async)]
-pub fn write_project_file(
-    state: State<'_, AppState>,
-    session_id: Option<Uuid>,
-    project_id: Option<Uuid>,
-    path: String,
-    text: String,
-) -> Result<(), ApiError> {
-    let file = project_file(state.ready()?, session_id, project_id, &path)?;
-    Ok(files::write_text(&file, &text)?)
 }
 
 /// Marks a conflicted file resolved as it is now.
@@ -1602,14 +1568,6 @@ pub fn usage_history(
 mod tests {
     use super::*;
     use crate::storage::test_db;
-
-    #[test]
-    fn the_folder_itself_is_never_renamed_or_trashed() {
-        for p in ["", "/", ".", "./", "\\"] {
-            assert!(not_root(p).is_err(), "{p:?}");
-        }
-        assert!(not_root("src/a.ts").is_ok());
-    }
 
     #[test]
     fn links_open_for_https_and_local_dev_servers_only() {

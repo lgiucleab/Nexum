@@ -162,6 +162,7 @@ const session = (id: string, extra: Partial<Session> = {}): Session => ({
   permissionMode: null,
   originDevice: null,
   handedTo: null,
+  lastActivityAt: null,
   ...extra,
 });
 const delta = (text: string): AgentEvent => ({ type: "text_delta", text });
@@ -586,6 +587,7 @@ const queued = (sessionId: string) => ({
   window: "five_hour" as const,
   originDevice: null,
   handedTo: null,
+  lastActivityAt: null,
   createdAt: 0,
 });
 
@@ -1025,25 +1027,6 @@ test("a permission request whose turn ended before the delay doesn't notify", as
   expect(calls.notify).toBeUndefined();
 });
 
-test("showView switches a session to the IDE and back; from the CLI view it closes the CLI", async () => {
-  await useApp.getState().load();
-  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
-  await useApp.getState().showView("s1", "ide");
-  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "ide" });
-  await useApp.getState().showView("s1", "chat");
-  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "chat" });
-  await useApp.getState().openCli("s1");
-  await useApp.getState().showView("s1", "ide");
-  expect(term.killed).toContain("cli:s1");
-  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "s1", view: "ide" });
-});
-
-test("deleting a worktree stops the session's IDE shell, which would hold the folder open", async () => {
-  await useApp.getState().load();
-  await useApp.getState().deleteWorktree("s1");
-  expect(term.killed).toContain("ide:s1");
-});
-
 test("opening a session from the sidebar leaves the Limits or Plugins screen", async () => {
   await useApp.getState().load();
   useApp.getState().setScreen("limits");
@@ -1120,4 +1103,47 @@ test("a team change from the backend reloads the teams", async () => {
   impl.teamsList = () => [{ ...team, reviews: 1 }];
   listeners.get("team://changed")?.({ payload: null });
   await vi.waitFor(() => expect(useApp.getState().teams["p1"]?.[0]?.reviews).toBe(1));
+});
+
+test("a background limits reading reloads that account's usage", async () => {
+  await useApp.getState().load();
+  impl.usageLatest = () => ({ ts: 2, status: "probe", usage: { fiveHourPct: 55 }, costUsd: null });
+  listeners.get("usage://updated")?.({ payload: "a1" });
+  await vi.waitFor(() => expect(useApp.getState().usage.a1?.status).toBe("probe"));
+});
+
+test("openPreview opens the panel on the file without leaving the work screen", () => {
+  useApp.setState({ rightPanel: false, rightTab: "files", screen: "work" });
+  useApp.getState().openPreview({ sessionId: "s1" }, "src/a.rs");
+  const s = useApp.getState();
+  expect(s.screen).toBe("work");
+  expect(s.rightPanel).toBe(true);
+  expect(s.preview).toEqual({ target: { sessionId: "s1" }, path: "src/a.rs" });
+  // Back: the menu item it came from is still the selected one.
+  s.closePreview();
+  expect(useApp.getState().preview).toBeNull();
+  expect(useApp.getState().rightTab).toBe("files");
+});
+
+test("panelShortcut opens its item, and closes the panel when that item is open", () => {
+  useApp.setState({ rightPanel: false, rightTab: "agent", preview: null });
+  useApp.getState().panelShortcut("changes");
+  expect(useApp.getState()).toMatchObject({ rightPanel: true, rightTab: "changes" });
+  useApp.getState().panelShortcut("files");
+  expect(useApp.getState()).toMatchObject({ rightPanel: true, rightTab: "files" });
+  useApp.getState().panelShortcut("files");
+  expect(useApp.getState().rightPanel).toBe(false);
+  // A preview open over an item: the shortcut goes back to the item, not closed.
+  useApp.setState({
+    rightPanel: true,
+    rightTab: "files",
+    preview: { target: { projectId: "p1" }, path: "a" },
+  });
+  useApp.getState().panelShortcut("files");
+  expect(useApp.getState()).toMatchObject({ rightPanel: true, preview: null });
+});
+
+test("the panel's shell opens in the target's folder", async () => {
+  await useApp.getState().startPanelShell({ sessionId: "s1" });
+  expect(calls.ptyOpenShell?.[0]?.[0]).toEqual({ sessionId: "s1" });
 });

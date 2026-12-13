@@ -151,3 +151,11 @@ test("available accounts show their 5-hour usage, highlighted from 90 %", async 
   expect(high).toHaveClass("text-warn-text");
   expect(screen.getByText("40% used")).not.toHaveClass("text-warn-text");
 });
+
+test("on a wide window the panes open to the left, toward the composer, not off-screen", async () => {
+  // The model chip sits at the composer's right edge, so a pane to its right would leave the window.
+  render(<ModelMenu {...props()} />);
+  await userEvent.click(screen.getByRole("button", { name: "Model" }));
+  fireEvent.mouseEnter(screen.getByRole("menuitem", { name: /More models/ }));
+  expect(screen.getByText("Switch account or provider").parentElement).toHaveClass("right-full");
+});

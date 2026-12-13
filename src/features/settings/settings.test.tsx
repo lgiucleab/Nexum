@@ -9,9 +9,11 @@ import type { Profile } from "../../lib/api";
 import type { SectionId } from "../../stores/settings";
 
 let profile: Profile;
+let editors: { id: string; name: string }[] = [];
 vi.mock("../../lib/api", async (orig) => ({
   ...(await orig<object>()),
   profileGet: async () => profile,
+  listEditors: async () => editors,
   sharedConfigStatus: async () => ({ items: [], targets: [], hooks: [] }),
   syncMergeCandidates: async () => [{ kind: "project", local: "l", remote: "r", name: "nexum" }],
 }));
@@ -20,6 +22,7 @@ vi.mock("../terminals/registry", () => ({
   terminals: { subscribe: () => () => {}, isRunning: () => false, attach() {}, detach() {} },
 }));
 const { default: en } = await import("../../i18n/en.json");
+const { forgetEditors } = await import("../sidebar/OpenInEditor");
 const { useSettings } = await import("../../stores/settings");
 const { useApp, initialState } = await import("../../stores/app");
 const { useUpdates } = await import("../updates/store");
@@ -39,6 +42,7 @@ const synced = {
   enabled: true,
   deviceReady: true,
   accountHasData: null,
+  syncUrl: "https://sync.example.dev",
 };
 
 const base: Profile = {
@@ -51,6 +55,7 @@ const base: Profile = {
 
 beforeEach(() => {
   profile = { ...base };
+  forgetEditors();
   useApp.setState({ ...initialState });
   useSettings.setState({ open: true, section: "profile", profile: null });
 });
@@ -216,4 +221,83 @@ test("accounts section lists each account and offers edit and remove", async () 
 test("about shows the app version", async () => {
   page("about");
   expect(await screen.findByText(/9\.8\.7/)).toBeInTheDocument();
+});
+
+/** Opens the Delete account dialog from the Profile section. */
+const openDelete = async () => {
+  page("profile");
+  fireEvent.click(await screen.findByRole("button", { name: en.settings.deleteAccount.button }));
+  return screen.findByRole("dialog");
+};
+
+test("delete account stays disabled until 'delete' is typed", async () => {
+  useSync.setState({ ...initialSync, status: synced });
+  const dialog = await openDelete();
+  const confirm = within(dialog).getByRole("button", { name: en.settings.deleteAccount.confirm });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "delete" } });
+  expect(confirm).toBeEnabled();
+});
+
+test("deleting calls the server and signs out", async () => {
+  const del = vi.spyOn(await import("../../lib/api"), "syncDeleteAccount").mockResolvedValue();
+  const signOut = vi.spyOn(await import("../../lib/api"), "syncSignOut");
+  const status = vi
+    .spyOn(await import("../../lib/api"), "syncStatus")
+    .mockResolvedValue({ ...synced, signedIn: false, email: null, enabled: false });
+  useSync.setState({ ...initialSync, status: synced });
+  const dialog = await openDelete();
+  fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "delete" } });
+  await act(async () =>
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: en.settings.deleteAccount.confirm }),
+    ),
+  );
+  expect(del).toHaveBeenCalled();
+  expect(signOut).not.toHaveBeenCalled();
+  expect(useSync.getState().status?.signedIn).toBe(false);
+  expect(useSync.getState().signInNotice).toBeNull();
+  del.mockRestore();
+  status.mockRestore();
+});
+
+test("a failed delete shows the error and keeps the user signed in", async () => {
+  const del = vi
+    .spyOn(await import("../../lib/api"), "syncDeleteAccount")
+    .mockRejectedValue({ code: "sync.network", message: "" });
+  useSync.setState({ ...initialSync, status: synced });
+  const dialog = await openDelete();
+  fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "delete" } });
+  await act(async () =>
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: en.settings.deleteAccount.confirm }),
+    ),
+  );
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent(en.errors.sync.network);
+  expect(useSync.getState().status?.signedIn).toBe(true);
+  del.mockRestore();
+});
+
+test("no delete row when signed out", async () => {
+  useSync.setState({ ...initialSync, status: { ...synced, signedIn: false } });
+  page("profile");
+  await screen.findByText(en.settings.profile.noName);
+  expect(screen.queryByRole("button", { name: en.settings.deleteAccount.button })).toBeNull();
+});
+
+test("editor section lists editors and saves the choice", async () => {
+  editors = [
+    { id: "cursor", name: "Cursor" },
+    { id: "zed", name: "Zed" },
+  ];
+  page("editor");
+  fireEvent.click(await screen.findByRole("combobox"));
+  fireEvent.click(await screen.findByRole("option", { name: "Zed" }));
+  expect(localStorage.getItem("nexum.editor")).toBe("zed");
+});
+
+test("editor section says when no editor is found", async () => {
+  editors = [];
+  page("editor");
+  expect(await screen.findByText("No code editor found on this computer.")).toBeInTheDocument();
 });

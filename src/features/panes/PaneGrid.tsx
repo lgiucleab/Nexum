@@ -9,7 +9,6 @@ import { isMac } from "../../lib/platform";
 import { activeLayout, compareOpen, useApp } from "../../stores/app";
 import { Empty } from "../chat/ChatView";
 import { CompareBar } from "../compare/CompareBar";
-import { PanelToggle } from "../changes/RightPanel";
 import { LayoutSwitch } from "./LayoutSwitch";
 import { Pane } from "./Pane";
 
@@ -40,7 +39,6 @@ export function PaneGrid() {
       {!isMac && (
         <div className="flex h-8 flex-none items-center justify-end gap-2 border-b border-border px-2 max-sm:hidden">
           <LayoutSwitch />
-          <PanelToggle />
         </div>
       )}
       <div

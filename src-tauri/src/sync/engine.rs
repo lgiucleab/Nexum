@@ -221,8 +221,10 @@ impl Engine {
     }
 
     /// Syncs on every signal until the channel closes (`Ok`) or the data was
-    /// wiped or this device removed (`Err`). Other errors are reported to the
-    /// sink and the loop waits for the next signal. A failed push still pulls,
+    /// wiped, this device removed or the account deleted (`Err`). Other
+    /// errors are reported to the sink and the loop waits for the next signal.
+    /// A deleted account is not reported here: the caller forgets the account
+    /// locally first, then reports it, so the UI never sees it half done. A failed push still pulls,
     /// so a push problem never stops this device from receiving changes.
     pub async fn run(&self, signals: &mut mpsc::Receiver<Signal>) -> Result<(), SyncError> {
         loop {
@@ -238,6 +240,9 @@ impl Engine {
             for result in [pushed, self.pull_once().await.map(|_| ())] {
                 if let Err(e) = result {
                     ok = false;
+                    if matches!(e, SyncError::AccountDeleted) {
+                        return Err(e);
+                    }
                     self.sink.error(&e);
                     if matches!(e, SyncError::Wiped | SyncError::Removed) {
                         return Err(e);

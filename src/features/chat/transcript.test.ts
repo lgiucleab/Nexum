@@ -4,6 +4,7 @@ import type { AgentEvent, StoredMessage } from "../../lib/api";
 import {
   buildTranscript,
   contextUse,
+  diffCounts,
   fromStored,
   sessionLine,
   type Item,
@@ -55,7 +56,7 @@ test("text deltas merge into one text item", () => {
   expect(items[1]).toMatchObject({ kind: "text", text: "Hello" });
 });
 
-test("tool calls group until text arrives, results fill their call", () => {
+test("a turn's tool calls share one fold, results fill their call", () => {
   const items = buildTranscript(
     timed(
       call("t1", "Read", { file_path: "/p/src/a.rs" }),
@@ -66,21 +67,21 @@ test("tool calls group until text arrives, results fill their call", () => {
       call("t3", "Bash", { command: "cargo test" }),
     ),
   );
-  expect(items.map((i) => i.kind)).toEqual(["tools", "text", "tools"]);
-  const first = items[0] as Extract<Item, { kind: "tools" }>;
+  expect(items.map((i) => i.kind)).toEqual(["worked", "text"]);
+  const first = items[0] as Extract<Item, { kind: "worked" }>;
   expect(first.tools.map((t) => [t.summary, t.output, t.isError])).toEqual([
     ["a.rs", "fn a()", false],
     ["b.rs", "nope", true],
+    ["cargo test", null, false],
   ]);
-  expect(first.at).toBe(1000);
-  expect((items[2] as Extract<Item, { kind: "tools" }>).tools[0].summary).toBe("cargo test");
 });
 
-test("a diff ends the current text and tool group", () => {
+test("a diff goes into the turn's fold and ends the current text", () => {
   const items = buildTranscript(
     timed(delta("a"), { type: "diff", path: "x.rs", unified: "+1" }, delta("b")),
   );
-  expect(items.map((i) => i.kind)).toEqual(["text", "diff", "text"]);
+  expect(items.map((i) => i.kind)).toEqual(["text", "worked", "text", "changes"]);
+  expect(workedOf(items).diffs.map((d) => d.path)).toEqual(["x.rs"]);
 });
 
 test("permission states follow answers", () => {
@@ -127,8 +128,18 @@ test("turn item carries cost, duration and last five-hour pct", () => {
     timed(usage(20), usage(31), turnEnd({ cost_usd: 0.04, duration_ms: 18000 })),
   );
   expect(items).toEqual([
-    { kind: "turn", key: "2", costUsd: 0.04, durationMs: 18000, fiveHourPct: 31, isError: false },
+    {
+      kind: "turn",
+      key: "2",
+      costUsd: 0.04,
+      durationMs: 18000,
+      fiveHourPct: 31,
+      isError: false,
+      folded: false,
+    },
   ]);
+  const withTools = buildTranscript(timed(call("t1", "Read", {}), turnEnd()));
+  expect(withTools[1]).toMatchObject({ kind: "turn", folded: true });
 });
 
 test("resumed divider appears only after an exit", () => {
@@ -160,8 +171,8 @@ test("odd_events_do_not_break_transcript", () => {
       turnEnd({ duration_ms: null, context_tokens: null, context_window: null }),
     ),
   );
-  expect(items.map((i) => i.kind)).toEqual(["tools", "turn"]);
-  const tools = (items[0] as Extract<Item, { kind: "tools" }>).tools;
+  expect(items.map((i) => i.kind)).toEqual(["worked", "turn"]);
+  const tools = (items[0] as Extract<Item, { kind: "worked" }>).tools;
   expect(tools.map((t) => t.summary)).toEqual(["", ""]);
   expect(JSON.stringify(items)).not.toContain("undefined");
   expect(items[1]).toMatchObject({ costUsd: null, durationMs: null, fiveHourPct: null });
@@ -212,4 +223,125 @@ test("cli_view events become a divider", () => {
   // One divider for the switch; resuming after it is not a second "resumed" one.
   expect(items.map((i) => i.kind)).toEqual(["permission", "cliView", "user"]);
   expect(items[0]).toMatchObject({ state: "expired" });
+});
+
+const diff = (path: string, unified: string): AgentEvent => ({ type: "diff", path, unified });
+/** The one `worked` item in `items`. */
+const workedOf = (items: Item[]) =>
+  items.find((i) => i.kind === "worked") as Extract<Item, { kind: "worked" }>;
+
+test("tools of one turn fold into one worked item", () => {
+  const items = buildTranscript(
+    timed(
+      user("go"),
+      call("t1", "Read", { file_path: "/p/a.rs" }),
+      delta("Checking."),
+      call("t2", "Bash", { command: "cargo test" }),
+      result("t2", "ok"),
+      delta("All green."),
+      turnEnd(),
+    ),
+  );
+  expect(items.map((i) => i.kind)).toEqual(["user", "worked", "text", "text", "turn"]);
+  expect(workedOf(items).tools.map((t) => [t.summary, t.output])).toEqual([
+    ["a.rs", null],
+    ["cargo test", "ok"],
+  ]);
+  expect(workedOf(items).key).toBe("1");
+});
+
+test("worked duration comes from turn end, else timestamps, else null", () => {
+  const fromEnd = buildTranscript(
+    timed(user("go"), call("t1", "Read", {}), turnEnd({ duration_ms: 134000 })),
+  );
+  expect(workedOf(fromEnd).durationMs).toBe(134000);
+  const fromTimes = buildTranscript([
+    { event: user("go"), at: 1000 },
+    { event: call("t1", "Read", {}), at: 2000 },
+    { event: turnEnd(), at: 6000 },
+  ]);
+  expect(workedOf(fromTimes).durationMs).toBe(5000);
+  const unknown = buildTranscript([
+    { event: call("t1", "Read", {}), at: 7 },
+    { event: turnEnd(), at: 7 },
+  ]);
+  expect(workedOf(unknown).durationMs).toBeNull();
+});
+
+test("running turn's fold is marked running", () => {
+  const running = buildTranscript(timed(user("go"), call("t1", "Read", {})));
+  expect(workedOf(running).running).toBe(true);
+  const ended = buildTranscript(timed(user("go"), call("t1", "Read", {}), turnEnd()));
+  expect(workedOf(ended).running).toBe(false);
+  const exited = buildTranscript(
+    timed(user("go"), call("t1", "Read", {}), { type: "exited", code: 0 }),
+  );
+  expect(workedOf(exited).running).toBe(false);
+});
+
+test("changes sums the turn's diffs", () => {
+  const items = buildTranscript(
+    timed(
+      user("go"),
+      diff("a.rs", "@@ -1,1 +1,3 @@\n+a\n+b\n+c\n-d"),
+      diff("b.rs", "@@ -0,0 +1,2 @@\n+x\n+y"),
+      delta("Done."),
+      turnEnd(),
+    ),
+  );
+  expect(items.map((i) => i.kind)).toEqual(["user", "worked", "text", "changes", "turn"]);
+  expect(workedOf(items).diffs.map((d) => d.path)).toEqual(["a.rs", "b.rs"]);
+  expect(items[3]).toMatchObject({ kind: "changes", files: 2, added: 5, removed: 1 });
+  // A turn without diffs gets no card.
+  const plain = buildTranscript(timed(user("go"), delta("Hi."), turnEnd()));
+  expect(plain.some((i) => i.kind === "changes")).toBe(false);
+});
+
+test("diffCounts ignores headers", () => {
+  const unified = "--- a/x.rs\n+++ b/x.rs\n@@ -1,3 +1,2 @@\n-old\n+new\n--- dashes\n same";
+  // "--- dashes" after the hunk header is a removed line "-- dashes", not a header.
+  expect(diffCounts(unified)).toEqual({ added: 1, removed: 2 });
+  expect(diffCounts("+1")).toEqual({ added: 1, removed: 0 });
+});
+
+test("turns survive a send while one is running", () => {
+  const items = buildTranscript(
+    timed(
+      user("first"),
+      call("a", "Edit", { file_path: "/p/a.rs" }),
+      diff("a.rs", "+1"),
+      user("second"),
+      call("b", "Read", { file_path: "/p/b.rs" }),
+      turnEnd({ duration_ms: 1000 }),
+      call("c", "Edit", { file_path: "/p/c.rs" }),
+      diff("c.rs", "+1\n+2"),
+      turnEnd({ duration_ms: 2000 }),
+    ),
+  );
+  expect(items.map((i) => i.kind)).toEqual([
+    "user",
+    "worked",
+    "user",
+    "changes",
+    "turn",
+    "worked",
+    "changes",
+    "turn",
+  ]);
+  const [one, two] = items.filter((i) => i.kind === "worked");
+  expect(one).toMatchObject({ running: false, durationMs: 1000 });
+  expect(one.tools.map((t) => t.id)).toEqual(["a", "b"]);
+  expect(two).toMatchObject({ running: false, durationMs: 2000 });
+  expect(two.tools.map((t) => t.id)).toEqual(["c"]);
+  const [c1, c2] = items.filter((i) => i.kind === "changes");
+  expect(c1).toMatchObject({ files: 1, added: 1 });
+  expect(c2).toMatchObject({ files: 1, added: 2 });
+});
+
+test("a send ends a turn that never got its end when no turn is open", () => {
+  // Events before any user message (old history): the next send closes them.
+  const items = buildTranscript(timed(call("a", "Read", {}), user("next"), call("b", "Read", {})));
+  const [one, two] = items.filter((i) => i.kind === "worked");
+  expect(one).toMatchObject({ running: false });
+  expect(two).toMatchObject({ running: true });
 });

@@ -6,7 +6,7 @@ import type { StoredLayout } from "../lib/api";
 
 /** What one pane shows; null is an empty pane. */
 export type PaneContent =
-  | { kind: "session"; id: string; view: "chat" | "cli" | "ide" }
+  | { kind: "session"; id: string; view: "chat" | "cli" }
   | { kind: "draft"; projectId: string }
   | { kind: "terminal"; id: string }
   | { kind: "command"; id: string }
