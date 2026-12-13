@@ -11,6 +11,7 @@ vi.mock("./PanelTerminal", () => ({ PanelTerminal: () => <p data-testid="termina
 vi.mock("./FilePreview", () => ({ FilePreview: () => <p data-testid="preview" /> }));
 const { useApp, initialState } = await import("../../stores/app");
 const { RightPanel } = await import("./RightPanel");
+const { TooltipProvider } = await import("../../components/ui/tooltip");
 
 /** A menu row by its label (the row's name also holds its info and shortcut). */
 const row = (label: string) => screen.getByRole("button", { name: new RegExp(`^${label}`) });
@@ -80,7 +81,11 @@ test("a preview replaces the item's content without leaving the work screen", ()
 
 test("the panel toggle uses the foreground color when open, never the accent", async () => {
   const { PanelToggle } = await import("./RightPanel");
-  render(<PanelToggle />);
+  render(
+    <TooltipProvider>
+      <PanelToggle />
+    </TooltipProvider>,
+  );
   const button = screen.getByRole("button", { name: en.changes.togglePanel });
   expect(button).toHaveAttribute("aria-pressed", "true");
   expect(button.className).toContain("text-foreground");
@@ -103,4 +108,16 @@ test("closing slides the panel shut and keeps its content until the slide ends",
   expect(aside).toHaveClass("w-[300px]");
   expect(screen.getByTestId("changes")).toBeInTheDocument();
   vi.useRealTimers();
+});
+
+test("the panel button mirrors the sidebar's: same box and the panel-right icon", async () => {
+  const { PanelToggle } = await import("./RightPanel");
+  render(
+    <TooltipProvider>
+      <PanelToggle />
+    </TooltipProvider>,
+  );
+  const b = screen.getByRole("button", { name: en.changes.togglePanel });
+  expect(b).toHaveClass("h-7", "w-7", "hover:bg-muted");
+  expect(b.querySelector("svg")).toHaveClass("lucide-panel-right");
 });

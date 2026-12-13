@@ -4,11 +4,12 @@
  * file preview) below it, the item shortcuts, and the button that shows or
  * hides the panel.
  */
-import { BotIcon, FileDiffIcon, FolderIcon, type LucideIcon } from "lucide-react";
+import { BotIcon, FileDiffIcon, FolderIcon, PanelRightIcon, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
-import { PanelIcon, TerminalIcon } from "../../components/icons";
+import { TerminalIcon } from "../../components/icons";
+import { Tip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
 import { isMac, modHeld, modLabel } from "../../lib/platform";
 import { panelTarget, targetKey, useApp, type State } from "../../stores/app";
@@ -173,18 +174,21 @@ export function PanelToggle() {
   const toggle = useApp((s) => s.toggleRightPanel);
   const hasProject = useApp((s) => s.activeProject !== null);
   if (!hasProject) return null;
+  // The mirror of the sidebar's button (SidebarToggle): same box, same icon family.
   return (
-    <button
-      type="button"
-      aria-label={t("changes.togglePanel")}
-      aria-pressed={open}
-      onClick={toggle}
-      className={cn(
-        "rounded-md p-1 max-sm:hidden",
-        open ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-      )}
-    >
-      <PanelIcon />
-    </button>
+    <Tip label={t("changes.togglePanel")}>
+      <button
+        type="button"
+        aria-label={t("changes.togglePanel")}
+        aria-pressed={open}
+        onClick={toggle}
+        className={cn(
+          "grid h-7 w-7 flex-none place-items-center rounded-md hover:bg-muted hover:text-foreground max-sm:hidden",
+          open ? "text-foreground" : "text-muted-foreground",
+        )}
+      >
+        <PanelRightIcon aria-hidden size={16} />
+      </button>
+    </Tip>
   );
 }
