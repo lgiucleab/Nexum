@@ -27,9 +27,18 @@ pub mod usage;
 /// Builds and runs the Tauri application. Called from `main.rs`, and as the
 /// mobile entry point (unused today, kept because Tauri expects it).
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// Picks rustls' crypto provider once. reqwest brings aws-lc-rs and the updater
+/// brings ring; with both enabled rustls cannot choose and panics on the first
+/// TLS connection (relay, sync, sign-in).
+pub fn install_tls_provider() {
+    // An error only means a provider is already installed, which is fine.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+}
+
 pub fn run() {
     // Before anything else: Finder and desktop launchers give a bare PATH.
     adapters::discovery::adopt_login_shell_path();
+    install_tls_provider();
     tauri::Builder::default()
         // Only Rust calls it (`projects_pick_folder`); no JS permission is granted.
         .plugin(tauri_plugin_dialog::init())

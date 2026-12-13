@@ -2706,6 +2706,7 @@ dependencies = [
  "qrcode",
  "reqwest",
  "rusqlite",
+ "rustls",
  "serde",
  "serde_json",
  "tauri",
