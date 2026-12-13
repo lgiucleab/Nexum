@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 /// How an editor is started.
 #[derive(Debug, Clone)]
 enum Launch {
-    /// macOS: `open -a <bundle> <folder>`, or `open -a <bundle> <file>`.
+    /// macOS: `open -a <bundle> <folder> [<file>]`.
     MacApp(PathBuf),
     /// Elsewhere: `<command> <folder> [<file>]`.
     Command(PathBuf),
@@ -70,19 +70,17 @@ pub fn launch_args(
     folder: &Path,
     file: Option<&Path>,
 ) -> (PathBuf, Vec<OsString>) {
+    // The folder first: the editor opens it as the workspace and the file in that window.
+    let paths = std::iter::once(folder).chain(file).map(OsString::from);
     match &editor.launch {
         Launch::MacApp(bundle) => (
             PathBuf::from("open"),
-            vec!["-a".into(), bundle.into(), file.unwrap_or(folder).into()],
-        ),
-        // The folder first: editor CLIs open it as the workspace and the file in it.
-        Launch::Command(cmd) => (
-            cmd.clone(),
-            std::iter::once(folder)
-                .chain(file)
-                .map(OsString::from)
+            ["-a".into(), bundle.into()]
+                .into_iter()
+                .chain(paths)
                 .collect(),
         ),
+        Launch::Command(cmd) => (cmd.clone(), paths.collect()),
     }
 }
 
@@ -233,6 +231,7 @@ mod tests {
             [
                 OsStr::new("-a"),
                 OsStr::new("/Applications/Cursor.app"),
+                folder.as_os_str(),
                 file.as_os_str()
             ]
         );
