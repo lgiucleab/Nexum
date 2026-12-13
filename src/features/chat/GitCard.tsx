@@ -4,13 +4,14 @@
  * request". It sits in its own column so it never covers the transcript;
  * on narrow windows and split panes it folds into an icon button.
  */
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { BranchIcon } from "../../components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import { openLink } from "../../lib/api";
 import { useBreakpoint } from "../../lib/breakpoint";
 import { findSession, useApp } from "../../stores/app";
+import { errorText } from "../changes/ChangesTab";
 import { useLanding } from "../changes/WorktreeCard";
 import { useEditor } from "../sidebar/OpenInEditor";
 import { diffCounts } from "./transcript";
@@ -26,6 +27,12 @@ export function GitCard({ sessionId, compact }: Props) {
     const session = findSession(s, sessionId);
     return session ? s.git[`p:${session.projectId}`] : undefined;
   });
+  const worktree = useApp((s) => !!findSession(s, sessionId)?.worktreePath);
+  const refreshGit = useApp((s) => s.refreshGit);
+  // Open PR waits on the worktree's status (uncommitted work), which nothing else may have read yet.
+  useEffect(() => {
+    if (worktree) void refreshGit({ sessionId });
+  }, [worktree, sessionId, refreshGit]);
   // Not a repository (null), or not read yet: there is nothing to act on.
   if (!project || project === "loading") return null;
   if (desktop && !compact)
@@ -60,7 +67,10 @@ function Rows({ sessionId }: { sessionId: string }) {
   const project = useApp((s) => (session ? s.git[`p:${session.projectId}`] : undefined));
   const counts = useApp((s) => (session ? s.counts[session.projectId] : undefined));
   const events = useApp((s) => s.events[sessionId]);
+  const own = useApp((s) => s.git[`s:${sessionId}`]);
   const prUrl = useApp((s) => s.prUrls[sessionId]);
+  // The PR action's failure lands here (gitAction); the Changes tab may not be open to show it.
+  const error = useApp((s) => s.gitOutput[`s:${sessionId}`]);
   const openPr = useApp((s) => s.openPr);
   const { busy, dirty, pending, land } = useLanding(sessionId);
   const editor = useEditor();
@@ -81,8 +91,10 @@ function Rows({ sessionId }: { sessionId: string }) {
   if (!session || !project || project === "loading") return null;
   const base = project.branch;
   const branch = worktree ? session.branch : base;
+  // Main checkout: undefined = not read yet, null = unreadable; neither is "No changes".
   const c = worktree ? agentCounts : counts;
-  const changed = !!c && c.added + c.removed + c.untracked > 0;
+  const dirtyTree = worktree && !!own && own !== "loading" && own.files.length > 0;
+  const changed = dirtyTree || (!!c && c.added + c.removed + c.untracked > 0);
   const row = "flex w-full items-center gap-2 rounded-[7px] px-2 py-1.5 text-left";
   const action = `${row} text-foreground hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent`;
   return (
@@ -91,7 +103,9 @@ function Rows({ sessionId }: { sessionId: string }) {
         <button
           type="button"
           disabled={!editor.current}
-          onClick={() => void editor.open(session.projectId)}
+          onClick={() =>
+            void editor.open(worktree ? { sessionId } : { projectId: session.projectId })
+          }
           className={action}
         >
           {editor.current
@@ -121,21 +135,28 @@ function Rows({ sessionId }: { sessionId: string }) {
             {pending === "pr" ? t("changes.opening") : t("git.openPr")}
           </button>
         ))}
-      <div className={`${row} text-muted-foreground`}>
-        <span className="flex-1 truncate">
-          {!changed
-            ? t("git.noChanges")
-            : worktree && base
-              ? t("git.changesVs", { base })
-              : t("git.uncommitted")}
-        </span>
-        {changed && c && (
-          <span className="flex gap-1.5 font-mono text-[11px]">
-            <span className="text-green">{t("sidebar.added", { count: c.added })}</span>
-            <span className="text-red">{t("sidebar.removed", { count: c.removed })}</span>
+      {worktree && error && (
+        <p className="px-2 py-1 text-[11.5px] break-words text-red select-text">
+          {errorText(error, t)}
+        </p>
+      )}
+      {c && (
+        <div className={`${row} text-muted-foreground`}>
+          <span className="flex-1 truncate">
+            {!changed
+              ? t("git.noChanges")
+              : worktree && base
+                ? t("git.changesVs", { base })
+                : t("git.uncommitted")}
           </span>
-        )}
-      </div>
+          {c.added + c.removed > 0 && (
+            <span className="flex gap-1.5 font-mono text-[11px]">
+              <span className="text-green">{t("sidebar.added", { count: c.added })}</span>
+              <span className="text-red">{t("sidebar.removed", { count: c.removed })}</span>
+            </span>
+          )}
+        </div>
+      )}
     </>
   );
 }

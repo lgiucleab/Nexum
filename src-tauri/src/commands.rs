@@ -721,15 +721,17 @@ pub fn editors_list() -> Vec<EditorInfo> {
         .collect()
 }
 
-/// Opens a project's folder in a code editor. The folder comes from storage,
+/// Opens a session's worktree (or a project's folder) in a code editor. The folder comes from storage,
 /// never from the frontend.
 #[tauri::command]
 pub fn editor_open(
     state: State<'_, AppState>,
-    project_id: Uuid,
+    session_id: Option<Uuid>,
+    project_id: Option<Uuid>,
     editor_id: String,
 ) -> Result<(), ApiError> {
-    let dir = project_dir(state.ready()?, project_id)?;
+    // Same folder the git commands use: a session's worktree, else the project's folder.
+    let dir = git_dir(state.ready()?, session_id, project_id)?;
     crate::editors::open(&editor_id, &dir)
 }
 

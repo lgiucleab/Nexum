@@ -30,7 +30,8 @@ export function forgetEditors() {
 
 /**
  * The installed editors, the one "Open in" uses (the saved choice if still
- * installed, else the first found, else null) and `open` for a project.
+ * installed, else the first found, else null) and `open` for a project or a
+ * session (its worktree).
  * `loaded` is false until the first read finishes, so callers never show
  * "none found" for a list that has not arrived. Failures go to the error bar.
  */
@@ -38,7 +39,7 @@ export function useEditor(): {
   editors: Editor[];
   current: Editor | null;
   loaded: boolean;
-  open: (projectId: string) => Promise<void>;
+  open: (target: api.GitTarget) => Promise<void>;
 } {
   const [list, setList] = useState(cache);
   const pref = useEditorPref();
@@ -51,10 +52,10 @@ export function useEditor(): {
   }, []);
   const editors = list ?? [];
   const current = editors.find((e) => e.id === pref) ?? editors[0] ?? null;
-  const open = async (projectId: string) => {
+  const open = async (target: api.GitTarget) => {
     if (!current) return;
     await api
-      .openInEditor(projectId, current.id)
+      .openInEditor(target, current.id)
       .catch((e: api.ApiError) => useApp.setState({ error: e }));
   };
   return { editors, current, loaded: list !== null, open };
@@ -66,7 +67,7 @@ export function OpenInEditorItem({ projectId }: { projectId: string }) {
   const { current, loaded, open } = useEditor();
   if (!loaded) return null;
   return (
-    <ContextMenuItem disabled={!current} onSelect={() => void open(projectId)}>
+    <ContextMenuItem disabled={!current} onSelect={() => void open({ projectId })}>
       {current ? t("sidebar.openIn", { name: current.name }) : t("sidebar.noEditor")}
     </ContextMenuItem>
   );

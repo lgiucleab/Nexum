@@ -4,11 +4,11 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { GitStatus, Session } from "../../lib/api";
 import { setWidth } from "../../test/width";
 
-const openInEditor = vi.fn<(id: string, editor: string) => Promise<void>>();
+const openInEditor = vi.fn<(target: object, editor: string) => Promise<void>>();
 vi.mock("../../lib/api", async (orig) => ({
   ...(await orig<object>()),
   listEditors: async () => [{ id: "cursor", name: "Cursor" }],
-  openInEditor: (id: string, editor: string) => openInEditor(id, editor),
+  openInEditor: (target: object, editor: string) => openInEditor(target, editor),
 }));
 vi.mock("../terminals/registry", () => ({
   terminals: { subscribe: () => () => {}, isRunning: () => false },
@@ -74,7 +74,7 @@ test("shows open in editor, branch and uncommitted counts for a main-checkout se
   });
   render(<GitCard sessionId="s1" compact={false} />);
   fireEvent.click(await screen.findByRole("button", { name: "Open in Cursor" }));
-  await waitFor(() => expect(openInEditor).toHaveBeenCalledWith("p1", "cursor"));
+  await waitFor(() => expect(openInEditor).toHaveBeenCalledWith({ projectId: "p1" }, "cursor"));
   expect(screen.getByText("dev")).toBeInTheDocument();
   expect(screen.getByText("Uncommitted changes")).toBeInTheDocument();
   expect(screen.getByText("+42")).toHaveClass("text-green");
@@ -128,4 +128,50 @@ test("below the tablet breakpoint it collapses to an icon button that opens the 
   fireEvent.click(screen.getByRole("button", { name: "Git actions" }));
   expect(await screen.findByText("Uncommitted changes")).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: "Open in Cursor" })).toBeInTheDocument();
+});
+
+test("counts still loading or unreadable show no summary, not No changes", () => {
+  useApp.setState({ sessions: { p1: [session()] }, git: { "p:p1": status() }, counts: {} });
+  const { unmount } = render(<GitCard sessionId="s1" compact={false} />);
+  expect(screen.queryByText("No changes")).toBeNull();
+  unmount();
+  useApp.setState({ counts: { p1: null } });
+  render(<GitCard sessionId="s1" compact={false} />);
+  expect(screen.queryByText("No changes")).toBeNull();
+});
+
+test("a worktree session opens its worktree in the editor and reads its status on mount", async () => {
+  const refreshGit = vi.fn(async () => {});
+  useApp.setState({
+    sessions: { p1: [session({ worktreePath: "/w", branch: "nexum/fix" })] },
+    git: { "p:p1": status() },
+    refreshGit,
+  });
+  render(<GitCard sessionId="s1" compact={false} />);
+  expect(refreshGit).toHaveBeenCalledWith({ sessionId: "s1" });
+  fireEvent.click(await screen.findByRole("button", { name: "Open in Cursor" }));
+  await waitFor(() => expect(openInEditor).toHaveBeenCalledWith({ sessionId: "s1" }, "cursor"));
+});
+
+test("a failed pull request shows git's message in the card", () => {
+  useApp.setState({
+    sessions: { p1: [session({ worktreePath: "/w", branch: "nexum/fix" })] },
+    git: { "p:p1": status(), "s:s1": status({ branch: "nexum/fix" }) },
+    gitOutput: { "s:s1": { code: "git.failed", message: "gh: not logged in" } },
+  });
+  render(<GitCard sessionId="s1" compact={false} />);
+  expect(screen.getByText("gh: not logged in")).toBeInTheDocument();
+});
+
+test("a worktree with uncommitted files never reads No changes", () => {
+  useApp.setState({
+    sessions: { p1: [session({ worktreePath: "/w", branch: "nexum/fix" })] },
+    git: {
+      "p:p1": status(),
+      "s:s1": status({ files: [{ path: "a", code: "M", staged: false, unstaged: true }] }),
+    },
+  });
+  render(<GitCard sessionId="s1" compact={false} />);
+  expect(screen.queryByText("No changes")).toBeNull();
+  expect(screen.getByText("Changes vs main")).toBeInTheDocument();
 });

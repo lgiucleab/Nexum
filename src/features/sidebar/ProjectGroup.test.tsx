@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 let editors: { id: string; name: string }[] = [];
 let editorsGate: Promise<void> = Promise.resolve();
-const openInEditor = vi.fn<(id: string, editor: string) => Promise<void>>();
+const openInEditor = vi.fn<(target: object, editor: string) => Promise<void>>();
 vi.mock("../../lib/api", async (orig) => ({
   ...(await orig<object>()),
   gitStatus: async () => null,
@@ -12,7 +12,7 @@ vi.mock("../../lib/api", async (orig) => ({
     await editorsGate;
     return editors;
   },
-  openInEditor: (id: string, editor: string) => openInEditor(id, editor),
+  openInEditor: (target: object, editor: string) => openInEditor(target, editor),
 }));
 vi.mock("../terminals/registry", () => ({
   terminals: { subscribe: () => () => {}, isRunning: () => false },
@@ -85,7 +85,7 @@ test("right-click shows Open in Cursor", async () => {
   await act(async () => {});
   rightClick();
   fireEvent.click(await screen.findByText("Open in Cursor"));
-  expect(openInEditor).toHaveBeenCalledWith("p1", "cursor");
+  expect(openInEditor).toHaveBeenCalledWith({ projectId: "p1" }, "cursor");
 });
 
 test("no editor shows a disabled item", async () => {
