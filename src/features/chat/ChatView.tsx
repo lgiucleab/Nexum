@@ -141,13 +141,17 @@ export function ChatView({ content, compact }: Props) {
   const takesKeys = !compact || (focused?.kind === "session" && focused.id === sessionId);
   const root = useRef<HTMLDivElement>(null);
   // Cards already answered by a shortcut (the CLI confirms later), and when the
-  // newest card last changed to one that was underneath an answered card.
+  // newest card last changed to one that was underneath an answered card; for one session.
   const keys = useRef({
+    session: sessionId,
     answered: new Set<string>(),
     prev: undefined as string | undefined,
     since: 0,
   });
   useEffect(() => {
+    // Another session shown: its cards were never under this one's (request ids may repeat).
+    if (keys.current.session !== sessionId)
+      keys.current = { session: sessionId, answered: new Set(), prev: undefined, since: 0 };
     const k = keys.current;
     if (k.prev && openRequest && k.prev !== openRequest) k.since = Date.now();
     k.prev = openRequest;

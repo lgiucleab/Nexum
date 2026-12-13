@@ -76,12 +76,12 @@ test("a changed file shows its diff", async () => {
   expect(screen.getByText("-old line")).toBeInTheDocument();
 });
 
-test("a file that can't be read says so and still offers the editor", async () => {
+test("a file that can't be read says so and still offers the editor on that file", async () => {
   read = async () => Promise.reject({ code: "file.no_preview", message: "binary" });
   render(<FilePreview target={target} path="src/a.ts" />);
   expect(await screen.findByText(en.changes.noPreview)).toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: "Open in Cursor" }));
-  expect(opened).toEqual([[target, "cursor"]]);
+  expect(opened).toEqual([[target, "cursor", "src/a.ts"]]);
 });
 
 test("back closes the preview and keeps the item it came from", () => {

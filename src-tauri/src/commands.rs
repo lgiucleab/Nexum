@@ -715,18 +715,20 @@ pub fn editors_list() -> Vec<EditorInfo> {
         .collect()
 }
 
-/// Opens a session's worktree (or a project's folder) in a code editor. The folder comes from storage,
-/// never from the frontend.
+/// Opens a session's worktree (or a project's folder) in a code editor, on `path` (relative to the
+/// folder) when given. The folder comes from storage, never from the frontend; `path` is checked
+/// like the preview's `files_read`.
 #[tauri::command]
 pub fn editor_open(
     state: State<'_, AppState>,
     session_id: Option<Uuid>,
     project_id: Option<Uuid>,
     editor_id: String,
+    path: Option<String>,
 ) -> Result<(), ApiError> {
     // Same folder the git commands use: a session's worktree, else the project's folder.
-    let dir = git_dir(state.ready()?, session_id, project_id)?;
-    crate::editors::open(&editor_id, &dir)
+    let (dir, extra) = project_folder(state.ready()?, session_id, project_id)?;
+    crate::editors::open(&editor_id, &dir, path.as_deref(), &home_dir(), &extra)
 }
 
 /// Forgets a project (the folder is untouched).
@@ -1097,7 +1099,26 @@ pub async fn git_counts(
     project_id: Uuid,
 ) -> Result<Option<git::DiffCounts>, ApiError> {
     let dir = project_dir(state.ready()?, project_id)?;
-    Ok(git::diff_counts(&dir).await?)
+    Ok(git::diff_counts(&dir, None).await?)
+}
+
+/// Lines changed in a session's worktree since it left the project folder's
+/// branch: its commits, uncommitted edits and untracked files.
+#[tauri::command]
+pub async fn git_worktree_counts(
+    state: State<'_, AppState>,
+    session_id: Uuid,
+) -> Result<Option<git::DiffCounts>, ApiError> {
+    let ready = state.ready()?;
+    let session =
+        sessions::get(&ready.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+    let dir = ready.sessions.work_dir(&session)?;
+    // The base is the project folder's branch, as for Open PR and Merge. Detached (no branch):
+    // the worktree's own HEAD counts instead, so only uncommitted work shows.
+    let base = git::status(&project_dir(ready, session.project_id)?)
+        .await?
+        .and_then(|s| s.branch);
+    Ok(git::diff_counts(&dir, base.as_deref()).await?)
 }
 
 /// Commits every change in the target folder.

@@ -67,7 +67,7 @@ export function FilePreview({ target, path }: Props) {
         {editor.current && (
           <button
             type="button"
-            onClick={() => void editor.open(target)}
+            onClick={() => void editor.open(target, path)}
             className="flex-none rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             {t("sidebar.openIn", { name: editor.current.name })}

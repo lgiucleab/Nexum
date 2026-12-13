@@ -92,7 +92,8 @@ export type State = {
   git: Record<string, GitStatus | null | "loading">;
   /** The last failed git action per target, shown in the Changes panel. */
   gitOutput: Record<string, ApiError>;
-  /** Lines changed in each project's own folder; null = not a repository. */
+  /** Lines changed in each project's own folder (by project id), and in each worktree
+   * session's worktree against its base (by `targetKey`, `s:<id>`); null = not a repository. */
   counts: Record<string, DiffCounts | null>;
   /** Whether the right (Changes) panel is open. */
   rightPanel: boolean;
@@ -133,6 +134,8 @@ export type State = {
   /** The PR opened for a session's worktree branch, by session id. */
   // shortcut: in memory only, lost on restart; upgrade by asking `gh pr view` when the card shows.
   prUrls: Record<string, string>;
+  /** The landing action (Open PR, Merge) running for a session's worktree, by session id. */
+  landing: Record<string, "pr" | "merge">;
   /** Review comments not sent yet, per target (`targetKey`). */
   reviewComments: Record<string, ReviewComment[]>;
   queueRetry: Record<
@@ -264,9 +267,11 @@ export type Actions = {
   discardComments(): void;
   /** Sends the comments to the reviewed chat as one prompt; clears them when it went out. */
   sendComments(): Promise<void>;
-  /** Merges a session's worktree into its project folder; opens Review on conflicts. */
+  /** Merges a session's worktree into its project folder; opens Review on conflicts.
+   * Does nothing while another landing action runs for the session. */
   mergeWorktree(sessionId: string): Promise<void>;
-  /** Pushes a session's worktree branch and opens a PR with gh. */
+  /** Pushes a session's worktree branch and opens a PR with gh; does nothing while
+   * another landing action runs for the session. */
   openPr(sessionId: string): Promise<void>;
   /** Pull with a merge commit; opens Review on conflicts. */
   pullMerge(target: GitTarget): Promise<void>;
@@ -318,6 +323,7 @@ export const initialState: State = {
   review: null,
   reviewComments: {},
   prUrls: {},
+  landing: {},
 };
 
 /** How long the runner waits before retrying a queued send that failed. */
@@ -750,6 +756,21 @@ export const useApp = create<State & Actions>()((set, get) => {
     return "projectId" in target
       ? target.projectId
       : findSession(get(), target.sessionId)?.projectId;
+  }
+
+  /** Runs a session's landing action unless one already runs for it: `gh pr create` twice opens two PRs. */
+  async function landOnce(sessionId: string, which: "pr" | "merge", run: () => Promise<void>) {
+    if (get().landing[sessionId]) return;
+    set((s) => ({ landing: { ...s.landing, [sessionId]: which } }));
+    try {
+      await run();
+    } finally {
+      set((s) => {
+        const rest = { ...s.landing };
+        delete rest[sessionId];
+        return { landing: rest };
+      });
+    }
   }
 
   /** Runs a git action; a failure is kept for the panel, a success clears
@@ -1274,6 +1295,11 @@ export const useApp = create<State & Actions>()((set, get) => {
           if (stale) delete gitOutput[key];
           return { git: { ...s.git, [key]: st }, gitOutput };
         });
+        // A worktree's right-panel counts are its own vs base, read whenever its status is.
+        if ("sessionId" in target && findSession(get(), target.sessionId)?.worktreePath) {
+          const c = await api.gitWorktreeCounts(target.sessionId).catch(() => null);
+          set((s) => ({ counts: { ...s.counts, [key]: c ?? null } }));
+        }
       } catch (e) {
         statusErrors.add(key);
         // Unknown, not "not a repository": null would offer `git init` for a missing git.
@@ -1466,21 +1492,25 @@ export const useApp = create<State & Actions>()((set, get) => {
       const session = findSession(get(), sessionId);
       if (!session) return;
       const target = { projectId: session.projectId };
-      let conflicts = false;
-      const ok = await gitAction({ sessionId }, async () => {
-        conflicts = await api.gitMergeWorktree(sessionId);
+      await landOnce(sessionId, "merge", async () => {
+        let conflicts = false;
+        const ok = await gitAction({ sessionId }, async () => {
+          conflicts = await api.gitMergeWorktree(sessionId);
+        });
+        if (!ok) return;
+        await get().refreshGit(target);
+        if (conflicts) await get().openReview(target);
       });
-      if (!ok) return;
-      await get().refreshGit(target);
-      if (conflicts) await get().openReview(target);
     },
 
     async openPr(sessionId) {
-      let url = "";
-      const ok = await gitAction({ sessionId }, async () => {
-        url = await api.gitOpenPr(sessionId);
+      await landOnce(sessionId, "pr", async () => {
+        let url = "";
+        const ok = await gitAction({ sessionId }, async () => {
+          url = await api.gitOpenPr(sessionId);
+        });
+        if (ok) set((s) => ({ prUrls: { ...s.prUrls, [sessionId]: url } }));
       });
-      if (ok) set((s) => ({ prUrls: { ...s.prUrls, [sessionId]: url } }));
     },
 
     async pullMerge(target) {

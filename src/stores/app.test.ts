@@ -54,6 +54,7 @@ const NAMES = [
   "reviewFile",
   "gitMergeWorktree",
   "gitOpenPr",
+  "gitWorktreeCounts",
   "gitPullMerge",
   "gitMergeEnd",
   "conflictFile",
@@ -535,6 +536,21 @@ test("a status error is not shown as not a repository", async () => {
   expect(useApp.getState().gitOutput["p:p1"]).toBeUndefined();
 });
 
+test("refreshing a worktree session's git also reads its counts vs base", async () => {
+  impl.sessionsList = () => [
+    session("s1", { worktreePath: "/w/s1", branch: "nexum/x" }),
+    session("s2"),
+  ];
+  impl.gitStatus = () => status();
+  impl.gitWorktreeCounts = () => ({ added: 4, removed: 1, untracked: 2 });
+  await useApp.getState().load();
+  await useApp.getState().refreshGit({ sessionId: "s1" });
+  expect(useApp.getState().counts["s:s1"]).toEqual({ added: 4, removed: 1, untracked: 2 });
+  // A session in the project folder has no counts of its own.
+  await useApp.getState().refreshGit({ sessionId: "s2" });
+  expect(calls.gitWorktreeCounts).toEqual([["s1"]]);
+});
+
 test("refreshAccount maps a null status to unknown and does not ask usage for a gemini account", async () => {
   const gemini: Account = { ...account, id: "g1", client: "gemini" };
   impl.accountsList = () => [gemini];
@@ -770,6 +786,21 @@ test("opening a PR keeps its link for the session", async () => {
   impl.gitOpenPr = () => "https://github.com/o/r/pull/7";
   await useApp.getState().openPr("s1");
   expect(useApp.getState().prUrls.s1).toBe("https://github.com/o/r/pull/7");
+});
+
+test("a second landing action while one runs for the session does nothing", async () => {
+  await useApp.getState().load();
+  let finish: (url: string) => void = () => {};
+  impl.gitOpenPr = () => new Promise<string>((resolve) => (finish = resolve));
+  const first = useApp.getState().openPr("s1");
+  expect(useApp.getState().landing.s1).toBe("pr");
+  await useApp.getState().openPr("s1");
+  await useApp.getState().mergeWorktree("s1");
+  finish("https://github.com/o/r/pull/7");
+  await first;
+  expect(calls.gitOpenPr).toEqual([["s1"]]);
+  expect(calls.gitMergeWorktree).toBeUndefined();
+  expect(useApp.getState().landing.s1).toBeUndefined();
 });
 
 test("Review on a folder mid-merge starts on the first conflicted file", async () => {
