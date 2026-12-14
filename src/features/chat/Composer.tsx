@@ -8,6 +8,7 @@
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CLIENT_ACCENT } from "../../components/ClientBadge";
 import { ArrowUpIcon, BranchIcon, ClipIcon, ClockIcon, StopIcon } from "../../components/icons";
 import {
   DropdownMenu,
@@ -364,6 +365,7 @@ export function Composer(p: ComposerProps) {
           )}
           <span className="ml-auto flex items-center gap-1.5">
             <ModelMenu
+              accent={CLIENT_ACCENT[client]}
               label={
                 p.handingOff ? (
                   t("chat.handOff.working")

@@ -10,6 +10,18 @@ import type { ClientKind } from "../lib/api";
 /** Logo file per CLI; OpenCode is inlined below so it can follow the text color. */
 const LOGO: Record<Exclude<ClientKind, "open_code">, string> = { claude, codex, gemini };
 
+/**
+ * Each CLI's brand colour, taken from its logo (Codex: the blue of its gradient;
+ * OpenCode's logo has none, so it follows the text). Used where the provider is
+ * the point, such as the top-level glow on the effort slider.
+ */
+export const CLIENT_ACCENT: Record<ClientKind, string> = {
+  claude: "#d97757",
+  codex: "#7a9dff",
+  gemini: "#3186ff",
+  open_code: "var(--color-foreground)",
+};
+
 /** A `size`-pixel provider logo (decorative: the CLI name is shown next to it). */
 export function ClientBadge({ client, size = 22 }: { client: ClientKind; size?: number }) {
   if (client === "open_code") {

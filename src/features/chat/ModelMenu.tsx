@@ -26,6 +26,8 @@ export type ModelMenuProps = {
   onModel: (m: string | null) => void;
   /** The effort slider's stops; null hides the Effort row. */
   stops: EffortStops | null;
+  /** The provider's colour for the slider's top-level glow. */
+  accent?: string;
   /** The effort stop shown. */
   effort: string;
   /** While dragging: the stop under the pointer. */
@@ -137,6 +139,7 @@ export function ModelMenu(p: ModelMenuProps) {
           {pane === "effort" && p.stops && (
             <div className={cn("absolute", paneAt)}>
               <EffortSlider
+                accent={p.accent}
                 levels={p.stops.ids.map((id) => ({ id, label: t(`effort.levels.${id}`) }))}
                 recommended={p.stops.recommended}
                 value={p.effort}
