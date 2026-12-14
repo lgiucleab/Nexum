@@ -175,7 +175,11 @@ function seedSidebar(selectedId?: string, extra: Record<string, unknown> = {}) {
       ? {
           activeProject: "p1",
           layouts: {
-            p1: { panes: [{ kind: "session", id: selectedId, view: "chat" }], focus: 0 },
+            p1: {
+              kind: "single",
+              panes: [{ kind: "session", id: selectedId, view: "chat" }],
+              focus: 0,
+            },
           },
         }
       : {}),
@@ -220,6 +224,7 @@ test("a session open in an unfocused pane never folds", () => {
     activeProject: "p1",
     layouts: {
       p1: {
+        kind: "two",
         panes: [
           { kind: "session", id: "s1", view: "chat" },
           { kind: "session", id: "s2", view: "chat" },

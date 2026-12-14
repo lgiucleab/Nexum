@@ -2,7 +2,7 @@
  * Tests for the root component: the sign-in gate, and switching between the
  * work grid and the plugins screen.
  */
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { SyncStatus } from "./lib/api";
 import "./i18n";
@@ -25,6 +25,7 @@ vi.mock("./lib/api", async (real) => ({ ...(await real<object>()), ...api }));
 const { useApp, initialState } = await import("./stores/app");
 const { useMarket, initialMarket } = await import("./stores/market");
 const { useSync, initialSync } = await import("./stores/sync");
+const { useSettings } = await import("./stores/settings");
 const { default: App } = await import("./App");
 
 /** A configured build's status. */
@@ -97,20 +98,10 @@ test("account deleted elsewhere returns to the sign-in screen", async () => {
   expect(api.syncSignOut).not.toHaveBeenCalled();
 });
 
-test("rail button opens the plugins screen and back", () => {
+test("Settings opens as a window over the pane grid, which stays shown", async () => {
   render(<App />);
-  const button = screen.getByRole("button", { name: "Plugins" });
-  expect(button).toHaveAttribute("aria-pressed", "false");
-  fireEvent.click(button);
-  expect(useApp.getState().screen).toBe("plugins");
-  expect(button).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(button);
-  expect(useApp.getState().screen).toBe("work");
-});
-
-test("the pane grid stays mounted while the plugins screen shows", () => {
-  render(<App />);
-  fireEvent.click(screen.getByRole("button", { name: "Plugins" }));
-  expect(screen.getByTestId("pane-grid")).toHaveClass("hidden");
-  expect(screen.getByTestId("grid-stub")).toBeInTheDocument();
+  act(() => useSettings.getState().show("about"));
+  expect(await screen.findByRole("dialog", { name: "Settings" })).toBeInTheDocument();
+  expect(screen.getByTestId("pane-grid")).not.toHaveClass("hidden");
+  act(() => useSettings.getState().close());
 });

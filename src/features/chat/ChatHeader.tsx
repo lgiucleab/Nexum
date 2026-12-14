@@ -1,7 +1,8 @@
 /**
  * The chat's header: CLI badge, "project / title" breadcrumb, account and branch chips, and the
  * Chat/CLI switch when the chat is a saved session with the right panel's
- * toggle right after it, plus actions (Compare).
+ * toggle right after it, plus actions (Compare). While the sidebar is hidden it
+ * also holds the show-sidebar and panes buttons.
  */
 import type { ReactNode } from "react";
 import { ClientBadge } from "../../components/ClientBadge";
@@ -10,6 +11,9 @@ import type { Account, ClientKind } from "../../lib/api";
 import { useSidebar } from "../../stores/sidebar";
 import { PanelToggle } from "../changes/RightPanel";
 import { SidebarToggle } from "../sidebar/SidebarToggle";
+import { LayoutSwitch } from "../panes/LayoutSwitch";
+import { cn } from "../../lib/cn";
+import { isMac } from "../../lib/platform";
 import { accountMark } from "../accounts/mark";
 
 /** Breadcrumb separator: punctuation, not a translatable string. */
@@ -41,8 +45,21 @@ export function ChatHeader({
 }: Props) {
   const collapsed = useSidebar((s) => s.collapsed);
   return (
-    <header className="flex h-[46px] flex-none items-center gap-2.5 border-b border-border px-3.5 whitespace-nowrap">
-      {collapsed && <SidebarToggle show />}
+    <header
+      // With the sidebar hidden this row is the window's top edge: it drags the window and,
+      // on macOS, leaves room for the traffic lights.
+      data-tauri-drag-region={collapsed || undefined}
+      className={cn(
+        "flex h-[46px] flex-none items-center gap-2.5 border-b border-border px-3.5 whitespace-nowrap",
+        collapsed && isMac && "pl-[84px]",
+      )}
+    >
+      {collapsed && (
+        <>
+          <SidebarToggle show />
+          <LayoutSwitch />
+        </>
+      )}
       <ClientBadge client={client} />
       {projectName && (
         <>

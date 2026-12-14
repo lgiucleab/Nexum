@@ -1,8 +1,10 @@
 /**
- * The sidebar: search (⌘K), projects with their teams, sessions (side chats
- * only while searching; their main chat's row counts them), terminals and
- * saved commands (⌘1–9 jumps to the first nine: sessions first, then
- * terminals and commands), and "Add project". Diff counts come in plan 1d.
+ * The sidebar: a top row that drags the window (with room for the macOS
+ * traffic lights) and holds the panes and hide buttons, search (⌘K), a
+ * "Projects" heading with "+" to add one, projects with their teams,
+ * sessions (side chats only while searching; their main chat's row counts
+ * them), terminals and saved commands (⌘1–9 jumps to the first nine:
+ * sessions first, then terminals and commands), and the profile button.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,10 +13,13 @@ import { cn } from "../../lib/cn";
 import { useBreakpoint } from "../../lib/breakpoint";
 import { useSidebar } from "../../stores/sidebar";
 import { SidebarToggle } from "./SidebarToggle";
+import { ProfileMenu } from "./ProfileMenu";
+import { LayoutSwitch } from "../panes/LayoutSwitch";
+import { Tip } from "../../components/ui/tooltip";
+import { isMac, modHeld, searchShortcut } from "../../lib/platform";
 import { Kbd } from "../../components/Kbd";
 import { PlusIcon, SearchIcon } from "../../components/icons";
 import { messagesSearch, type SavedCommand, type Session, type Team } from "../../lib/api";
-import { modHeld, searchShortcut } from "../../lib/platform";
 import { chatAccounts, focusedContent, noRepo, targetKey, useApp } from "../../stores/app";
 import { NewTeamDialog } from "../teams/NewTeamDialog";
 import { TeamsSection, teamSessionIds } from "../teams/TeamsSection";
@@ -306,8 +311,19 @@ export function Sidebar() {
       )}
     >
       <div className="flex h-full w-[268px] flex-col max-lg:w-[200px] max-sm:w-full">
-        <div className="flex items-center gap-1 pr-2.5">
-          <label className="my-2.5 ml-2.5 flex min-w-0 flex-1 items-center gap-2 rounded-[7px] border border-input px-2.5 py-1.5 text-faint focus-within:border-attention">
+        {/* No title strip: this row drags the window. Phone width has the strip instead. */}
+        <div
+          data-tauri-drag-region
+          className={cn(
+            "flex h-10 flex-none items-center justify-end gap-0.5 px-2 max-sm:hidden",
+            isMac && "pl-[78px]",
+          )}
+        >
+          <LayoutSwitch />
+          <SidebarToggle />
+        </div>
+        <div className="flex items-center px-2.5 pb-1 max-sm:pt-2.5">
+          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-[7px] border border-input px-2.5 py-1.5 text-faint focus-within:border-attention">
             <SearchIcon />
             <input
               ref={search}
@@ -319,7 +335,19 @@ export function Sidebar() {
             />
             <Kbd>{searchShortcut}</Kbd>
           </label>
-          <SidebarToggle />
+        </div>
+        <div className="flex items-center px-3.5 pt-2 text-[11px] text-faint">
+          <span className="flex-1">{t("sidebar.projects")}</span>
+          <Tip label={t("sidebar.addProject")}>
+            <button
+              type="button"
+              aria-label={t("sidebar.addProject")}
+              onClick={() => void addProject()}
+              className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <PlusIcon />
+            </button>
+          </Tip>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto pb-2">
           {shown.map(
@@ -376,14 +404,9 @@ export function Sidebar() {
         {adding && (
           <AddCommandDialog projectId={adding} open onOpenChange={(o) => !o && setAdding(null)} />
         )}
-        <button
-          type="button"
-          onClick={() => void addProject()}
-          className="flex items-center gap-2 border-t border-border px-3.5 py-3 text-left text-muted-foreground hover:text-foreground"
-        >
-          <PlusIcon />
-          {t("sidebar.addProject")}
-        </button>
+        <div className="border-t border-border">
+          <ProfileMenu />
+        </div>
       </div>
     </aside>
   );

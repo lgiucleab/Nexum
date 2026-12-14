@@ -16,7 +16,8 @@
       "not_found": "Ese elemento ya no existe.",
       "in_cli_view": "Esa sesión está abierta en la vista CLI. Ciérrala para volver al chat.",
       "busy": "Esa sesión está en marcha. Detenla primero.",
-      "already_answered": "Ya se ha respondido."
+      "already_answered": "Ya se ha respondido.",
+      "bad_nest": "Un chat no se puede anidar bajo sí mismo, bajo un chat anidado en él ni bajo un chat de otro proyecto."
     },
     "cli": {
       "missing": "La CLI no está instalada o Nexum no la encuentra.",
@@ -146,7 +147,9 @@
     "signedOutHere": "Sin sesión iniciada en este dispositivo",
     "signInHere": "Iniciar sesión en este dispositivo…",
     "icon": "Icono",
-    "iconInitial": "Inicial"
+    "iconInitial": "Inicial",
+    "menu": "Opciones de {{name}}",
+    "fiveHour": "Límite de 5 horas {{pct}} %"
   },
   "settings": {
     "back": "Atrás",
@@ -169,7 +172,9 @@
       "phone": "Teléfono",
       "notifications": "Notificaciones",
       "updates": "Actualizaciones",
-      "about": "Acerca de"
+      "about": "Acerca de",
+      "limits": "Uso y límites",
+      "plugins": "Plugins"
     },
     "editor": {
       "body": "El editor de código que usa «Abrir en…». Se guarda solo en este dispositivo.",
@@ -195,7 +200,9 @@
       "cancel": "Cancelar"
     },
     "accounts": {
-      "setupBody": "Instala las CLI que faltan en este dispositivo e inicia sesión en cada cuenta."
+      "setupBody": "Instala las CLI que faltan en este dispositivo e inicia sesión en cada cuenta.",
+      "addBody": "Claude Code, Codex CLI, Gemini CLI u OpenCode.",
+      "addButton": "Añadir"
     },
     "updates": {
       "body": "Nexum busca una versión nueva poco después de arrancar. También puedes buscarla ahora."
@@ -208,7 +215,9 @@
       "simpleIcons": "Simple Icons: CC0, para las marcas de GitHub y Google.",
       "magicUi": "Magic UI: licencia MIT, para la animación BlurFade.",
       "version": "Nexum {{version}}"
-    }
+    },
+    "search": "Buscar",
+    "noMatch": "Ninguna sección coincide."
   },
   "layout": {
     "panes_one": "1 panel",
@@ -261,7 +270,8 @@
       "d": "{{n}} d"
     },
     "sideChats_one": "{{count}} chat lateral",
-    "sideChats_other": "{{count}} chats laterales"
+    "sideChats_other": "{{count}} chats laterales",
+    "projects": "Proyectos"
   },
   "shell": {
     "startupFailed": "Nexum no se pudo iniciar",
@@ -1091,5 +1101,17 @@
     "empty": "Haz una pregunta rápida. El chat principal sigue a lo suyo.",
     "noChat": "Un chat lateral acompaña a un chat. Enfoca un chat o empieza uno en la carpeta del proyecto.",
     "startInFolder": "Empezar en la carpeta del proyecto"
+  },
+  "profileMenu": {
+    "open": "Perfil y ajustes",
+    "help": "Ayuda",
+    "docs": "Documentación",
+    "reportProblem": "Informar de un problema",
+    "releaseNotes": "Notas de la versión",
+    "feedback": "Enviar comentarios",
+    "phoneApp": "Obtener la app para el móvil",
+    "more": "Más",
+    "setUpDevice": "Configurar este dispositivo",
+    "logOut": "Cerrar sesión"
   }
 }

@@ -57,10 +57,10 @@ test("menu button opens sidebar drawer", () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("desktop width keeps the rail and sidebar and has no menu button", () => {
+test("desktop width shows the sidebar, with no rail and no menu button", () => {
   setWidth(1400);
   shell();
-  expect(screen.getByRole("navigation", { name: en.shell.rail })).toBeInTheDocument();
+  expect(screen.queryByRole("navigation", { name: en.shell.rail })).toBeNull();
   expect(screen.getByTestId("sidebar-stub")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: en.shell.menu })).toBeNull();
 });
