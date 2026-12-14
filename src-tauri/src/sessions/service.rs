@@ -638,10 +638,18 @@ impl SessionService {
         text: &str,
         paths: &[PathBuf],
     ) -> Result<Started, ServiceError> {
-        let mut spawned = self.spawn(session, session.cli_session_id.clone()).await?;
+        // A fork's first start resumes its source conversation as a copy.
+        let fork_from = match session.cli_session_id {
+            Some(_) => None,
+            None => sessions::fork_from(&self.db, session.id)?,
+        };
+        let resume = session.cli_session_id.clone().or(fork_from.clone());
+        let mut spawned = self
+            .spawn(session, resume.clone(), fork_from.is_some())
+            .await?;
         spawned.session.send_message(text, paths).await?;
         let mut early = Vec::new();
-        if session.cli_session_id.is_none() {
+        if resume.is_none() {
             return Ok((spawned.session, spawned.events, early));
         }
         loop {
@@ -654,7 +662,8 @@ impl SessionService {
                 messages::append(&self.db, session.id, "system", &e)?;
                 live.emit(&e);
                 sessions::set_cli_session_id(&self.db, session.id, None)?;
-                let mut fresh = self.spawn(session, None).await?;
+                sessions::set_fork_from(&self.db, session.id, None)?;
+                let mut fresh = self.spawn(session, None, false).await?;
                 fresh.session.send_message(text, paths).await?;
                 return Ok((fresh.session, fresh.events, Vec::new()));
             }
@@ -667,11 +676,13 @@ impl SessionService {
         Ok((spawned.session, spawned.events, early))
     }
 
-    /// Launches the session's CLI, resuming `resume` if given.
+    /// Launches the session's CLI, resuming `resume` if given (as a new
+    /// copy of it with `fork`).
     async fn spawn(
         &self,
         session: &Session,
         resume: Option<String>,
+        fork: bool,
     ) -> Result<Spawned, ServiceError> {
         let account = accounts::get(&self.db, session.account_id)?
             .ok_or(ServiceError::NotFound(session.account_id))?;
@@ -679,6 +690,7 @@ impl SessionService {
         let options = SpawnOptions {
             model: session.model.clone(),
             resume,
+            fork,
             effort: session.effort.clone(),
             permission_mode: session.permission_mode.clone(),
             ..Default::default()
@@ -750,9 +762,14 @@ impl SessionService {
             Some(_) => None,
             None => Some(Uuid::now_v7().to_string()),
         };
+        let fork_from = match session.cli_session_id {
+            Some(_) => None,
+            None => sessions::fork_from(&self.db, session_id)?,
+        };
         let options = SpawnOptions {
             model: session.model.clone(),
-            resume: session.cli_session_id.clone(),
+            fork: fork_from.is_some(),
+            resume: session.cli_session_id.clone().or(fork_from),
             effort: session.effort.clone(),
             permission_mode: session.permission_mode.clone(),
             ..Default::default()
@@ -803,6 +820,72 @@ impl SessionService {
             open.remove(&session_id);
         }
         sessions::set_mode(&self.db, session_id, sessions::SessionMode::Chat)?;
+        Ok(())
+    }
+
+    /// "Fork": a new chat in the same project, account, options and folder
+    /// (a shared worktree, like a hand-off), titled "<title> (fork)", with
+    /// the stored messages copied so its transcript shows. A Claude chat
+    /// with a CLI conversation resumes it with `--fork-session` on the first
+    /// send; any other chat starts a fresh conversation (the UI briefs it).
+    pub async fn fork(&self, session_id: Uuid) -> Result<Session, ServiceError> {
+        let old = sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+        let new = sessions::create(
+            &self.db,
+            sessions::NewSession {
+                project_id: old.project_id,
+                account_id: old.account_id,
+                client: old.client,
+                title: format!("{} (fork)", old.title),
+                model: old.model,
+                worktree_path: old.worktree_path,
+                branch: old.branch,
+                effort: old.effort,
+                permission_mode: old.permission_mode,
+                use_worktree: false,
+                parent_session_id: None,
+            },
+        )?;
+        let copied = messages::copy(&self.db, session_id, new.id).and_then(|_| {
+            match (old.client, &old.cli_session_id) {
+                (ClientKind::Claude, Some(cli)) => {
+                    sessions::set_fork_from(&self.db, new.id, Some(cli))
+                }
+                _ => Ok(()),
+            }
+        });
+        if let Err(e) = copied {
+            let _ = sessions::delete(&self.db, new.id);
+            return Err(e.into());
+        }
+        sessions::get(&self.db, new.id)?.ok_or(ServiceError::NotFound(new.id))
+    }
+
+    /// Deletes a chat: stops its CLI, optionally removes its worktree (only
+    /// when no other chat shares it), then deletes the row, its messages and
+    /// queued prompts, un-nests chats nested under it and tells sync.
+    /// Refused while its CLI view is open.
+    pub async fn delete(
+        &self,
+        session_id: Uuid,
+        remove_worktree: bool,
+    ) -> Result<(), ServiceError> {
+        let session =
+            sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+        if self.in_cli.lock().unwrap().contains_key(&session_id) {
+            return Err(ServiceError::InCliView(session_id));
+        }
+        stop_live(&self.db, session_id, &self.live(session_id)).await?;
+        if remove_worktree && let Some(path) = &session.worktree_path {
+            let shared = sessions::list(&self.db, session.project_id)?
+                .iter()
+                .any(|s| s.id != session_id && s.worktree_path.as_ref() == Some(path));
+            if !shared {
+                self.delete_worktree(session_id).await?;
+            }
+        }
+        sessions::delete(&self.db, session_id)?;
+        self.live.lock().unwrap().remove(&session_id);
         Ok(())
     }
 

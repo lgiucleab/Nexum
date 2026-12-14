@@ -20,7 +20,7 @@ use crate::projects::{self, Project};
 use crate::queue;
 use crate::sessions::messages::{self, StoredMessage};
 use crate::sessions::service::{ServiceError, SessionService};
-use crate::sessions::{self, NewSession, Session};
+use crate::sessions::{self, NewSession, Session, sections};
 use crate::storage::key::{OsKeyStore, open_or_create};
 use crate::storage::{Db, StorageError};
 use crate::sync::commands::SyncParts;
@@ -915,6 +915,82 @@ pub async fn sessions_side_context(
 #[tauri::command]
 pub async fn sessions_open_as_chat(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
     sessions::clear_parent(&state.ready()?.db, id)?;
+    Ok(())
+}
+
+/// A chat-menu change: rename, pin, unread, archive, section, nest, keep awake.
+#[tauri::command]
+pub fn sessions_update(
+    state: State<'_, AppState>,
+    id: Uuid,
+    patch: sessions::SessionPatch,
+) -> Result<(), ApiError> {
+    let ready = state.ready()?;
+    sessions::update(&ready.db, id, patch)?;
+    local_change(ready);
+    Ok(())
+}
+
+/// Deletes a chat and its messages (stops its CLI first); with
+/// `remove_worktree`, also its worktree unless another chat shares it.
+#[tauri::command]
+pub async fn sessions_delete(
+    state: State<'_, AppState>,
+    id: Uuid,
+    remove_worktree: bool,
+) -> Result<(), ApiError> {
+    let ready = state.ready()?;
+    ready.sessions.delete(id, remove_worktree).await?;
+    local_change(ready);
+    Ok(())
+}
+
+/// "Fork": a new chat that starts with this chat's conversation.
+#[tauri::command]
+pub async fn sessions_fork(state: State<'_, AppState>, id: Uuid) -> Result<Session, ApiError> {
+    let ready = state.ready()?;
+    let session = ready.sessions.fork(id).await?;
+    local_change(ready);
+    Ok(session)
+}
+
+/// A project's sidebar sections, in order.
+#[tauri::command]
+pub fn sections_list(
+    state: State<'_, AppState>,
+    project_id: Uuid,
+) -> Result<Vec<sections::Section>, ApiError> {
+    Ok(sections::list(&state.ready()?.db, project_id)?)
+}
+
+/// Adds a sidebar section at the end of the project's list.
+#[tauri::command]
+pub fn sections_create(
+    state: State<'_, AppState>,
+    project_id: Uuid,
+    name: String,
+) -> Result<sections::Section, ApiError> {
+    let ready = state.ready()?;
+    let section = sections::create(&ready.db, project_id, &name)?;
+    local_change(ready);
+    Ok(section)
+}
+
+/// Renames a sidebar section.
+#[tauri::command]
+pub fn sections_rename(state: State<'_, AppState>, id: Uuid, name: String) -> Result<(), ApiError> {
+    let ready = state.ready()?;
+    sections::rename(&ready.db, id, &name)?;
+    local_change(ready);
+    Ok(())
+}
+
+/// Deletes a sidebar section; its chats go back to the project.
+#[tauri::command]
+pub fn sections_delete(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
+    let ready = state.ready()?;
+    sections::delete(&ready.db, id)?;
+    local_change(ready);
     Ok(())
 }
 

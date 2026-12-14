@@ -20,6 +20,8 @@ pub enum RecordKind {
     Layout,
     /// A prompt queued until a limit resets (`crate::queue`).
     QueueItem,
+    /// A sidebar section (`crate::sessions::sections`).
+    Section,
     /// The signed device trust list.
     TrustList,
     /// The per-epoch sync keys (see `sync::keys::EpochKeys`).

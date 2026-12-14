@@ -122,6 +122,24 @@ struct SessionFields {
     /// A side chat's main chat. Missing in records from before side chats.
     #[serde(default)]
     parent_session_id: Option<Uuid>,
+    /// The chat-menu fields; missing in records from before the chat menu.
+    #[serde(default)]
+    pinned: bool,
+    #[serde(default)]
+    archived_at: Option<i64>,
+    #[serde(default)]
+    section_id: Option<Uuid>,
+    #[serde(default)]
+    nest_parent_id: Option<Uuid>,
+}
+
+/// Sidebar section body.
+#[derive(Serialize, Deserialize)]
+struct SectionFields {
+    project_id: Uuid,
+    name: String,
+    position: i64,
+    created_at: i64,
 }
 
 /// Message body: one stored event, append-only.
@@ -227,7 +245,8 @@ pub fn encode(
         RecordKind::Session => one(
             conn,
             "SELECT project_id, account_id, client, title, model, mode, branch, effort,
-                    permission_mode, created_at, origin_device, handed_to, parent_session_id
+                    permission_mode, created_at, origin_device, handed_to, parent_session_id,
+                    pinned, archived_at, section_id, nest_parent_id
              FROM sessions WHERE id = ?1",
             id,
             |r| {
@@ -254,6 +273,29 @@ pub fn encode(
                         .get::<_, Option<String>>(12)?
                         .map(|t| uuid_from(&t))
                         .transpose()?,
+                    pinned: r.get(13)?,
+                    archived_at: r.get(14)?,
+                    section_id: r
+                        .get::<_, Option<String>>(15)?
+                        .map(|t| uuid_from(&t))
+                        .transpose()?,
+                    nest_parent_id: r
+                        .get::<_, Option<String>>(16)?
+                        .map(|t| uuid_from(&t))
+                        .transpose()?,
+                })
+            },
+        )?,
+        RecordKind::Section => one(
+            conn,
+            "SELECT project_id, name, position, created_at FROM sidebar_sections WHERE id = ?1",
+            id,
+            |r| {
+                Ok(SectionFields {
+                    project_id: uuid_at(r, 0)?,
+                    name: r.get(1)?,
+                    position: r.get(2)?,
+                    created_at: r.get(3)?,
                 })
             },
         )?,
@@ -370,6 +412,7 @@ pub fn version(conn: &Connection, id: Uuid, kind: RecordKind) -> rusqlite::Resul
         RecordKind::Command => ("commands", "updated_at"),
         RecordKind::Layout => ("layouts", "updated_at"),
         RecordKind::QueueItem => ("queue_items", "updated_at"),
+        RecordKind::Section => ("sidebar_sections", "updated_at"),
         RecordKind::TrustList | RecordKind::EpochKeys | RecordKind::Unknown => return Ok(None),
     };
     conn.query_row(
@@ -409,7 +452,8 @@ pub fn children(
              UNION ALL SELECT id, 'command' FROM commands WHERE project_id = ?1
              UNION ALL SELECT id, 'layout' FROM layouts WHERE project_id = ?1
              UNION ALL SELECT q.id, 'queue_item' FROM queue_items q
-                 JOIN sessions s ON s.id = q.session_id WHERE s.project_id = ?1"
+                 JOIN sessions s ON s.id = q.session_id WHERE s.project_id = ?1
+             UNION ALL SELECT id, 'section' FROM sidebar_sections WHERE project_id = ?1"
         }
         RecordKind::Session => {
             "SELECT id, 'message' FROM messages WHERE session_id = ?1
@@ -461,6 +505,7 @@ pub fn apply(
             RecordKind::Command => fields(&body).map(|f| put_command(conn, id, t, f)),
             RecordKind::Layout => fields(&body).map(|f| put_layout(conn, id, t, f)),
             RecordKind::QueueItem => fields(&body).map(|f| put_queue_item(conn, id, t, f)),
+            RecordKind::Section => fields(&body).map(|f| put_section(conn, id, t, f)),
             RecordKind::TrustList | RecordKind::EpochKeys => {
                 return Err(SyncError::Invalid(format!(
                     "{:?} is applied by sync::keys",
@@ -572,6 +617,7 @@ fn delete(conn: &Connection, id: Uuid) -> Result<Applied, SyncError> {
         "commands",
         "layouts",
         "queue_items",
+        "sidebar_sections",
     ] {
         if conn.execute(
             &format!("DELETE FROM {table} WHERE id = ?1"),
@@ -664,7 +710,8 @@ fn put_session(
         Some(_) => conn.execute(
             "UPDATE sessions SET project_id = ?2, account_id = ?3, client = ?4, title = ?5,
                  model = ?6, mode = ?7, branch = ?8, effort = ?9, permission_mode = ?10,
-                 updated_at = ?11, handed_to = ?12, parent_session_id = ?13 WHERE id = ?1",
+                 updated_at = ?11, handed_to = ?12, parent_session_id = ?13, pinned = ?14,
+                 archived_at = ?15, section_id = ?16, nest_parent_id = ?17 WHERE id = ?1",
             params![
                 id.to_string(),
                 f.project_id.to_string(),
@@ -678,14 +725,20 @@ fn put_session(
                 f.permission_mode,
                 t,
                 f.handed_to.map(|u| u.to_string()),
-                f.parent_session_id.map(|u| u.to_string())
+                f.parent_session_id.map(|u| u.to_string()),
+                f.pinned,
+                f.archived_at,
+                f.section_id.map(|u| u.to_string()),
+                f.nest_parent_id.map(|u| u.to_string())
             ],
         )?,
         None => conn.execute(
             "INSERT INTO sessions (id, project_id, account_id, client, title, model, mode,
                  worktree_path, branch, cli_session_id, status, created_at, effort,
-                 permission_mode, updated_at, origin_device, handed_to, parent_session_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, NULL, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+                 permission_mode, updated_at, origin_device, handed_to, parent_session_id,
+                 pinned, archived_at, section_id, nest_parent_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, NULL, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
+                 ?17, ?18, ?19, ?20)",
             params![
                 id.to_string(),
                 f.project_id.to_string(),
@@ -702,7 +755,11 @@ fn put_session(
                 t,
                 f.origin_device.to_string(),
                 f.handed_to.map(|u| u.to_string()),
-                f.parent_session_id.map(|u| u.to_string())
+                f.parent_session_id.map(|u| u.to_string()),
+                f.pinned,
+                f.archived_at,
+                f.section_id.map(|u| u.to_string()),
+                f.nest_parent_id.map(|u| u.to_string())
             ],
         )?,
     };
@@ -790,6 +847,38 @@ fn put_layout(conn: &Connection, id: Uuid, t: i64, f: LayoutFields) -> Result<Ap
         "INSERT INTO layouts (id, project_id, kind, panes_json, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)",
         params![id, project, f.kind, f.panes.to_string(), t],
     )?;
+    Ok(Applied::Written)
+}
+
+/// Inserts or updates a sidebar section; parked until its project is here.
+fn put_section(
+    conn: &Connection,
+    id: Uuid,
+    t: i64,
+    f: SectionFields,
+) -> Result<Applied, SyncError> {
+    if !exists(conn, "projects", f.project_id)? {
+        return Ok(Applied::Orphaned);
+    }
+    match local_stamp(conn, "sidebar_sections", id)? {
+        Some(local) if local >= t => return Ok(Applied::Unchanged),
+        Some(_) => conn.execute(
+            "UPDATE sidebar_sections SET name = ?2, position = ?3, updated_at = ?4 WHERE id = ?1",
+            params![id.to_string(), f.name, f.position, t],
+        )?,
+        None => conn.execute(
+            "INSERT INTO sidebar_sections (id, project_id, name, position, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                id.to_string(),
+                f.project_id.to_string(),
+                f.name,
+                f.position,
+                f.created_at,
+                t
+            ],
+        )?,
+    };
     Ok(Applied::Written)
 }
 

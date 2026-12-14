@@ -375,6 +375,9 @@ pub fn build_args(opts: &SpawnOptions) -> Vec<OsString> {
     // Claude defaults to medium effort; the other CLIs keep their own default.
     let effort = opts.effort.clone().unwrap_or_else(|| "medium".into());
     flag("--effort", &Some(effort));
+    if opts.fork && opts.resume.is_some() {
+        args.push("--fork-session".into());
+    }
     args.extend(opts.extra_args.iter().map(OsString::from));
     args
 }
@@ -397,6 +400,10 @@ pub fn interactive_args(opts: &SpawnOptions, new_id: Option<&str>) -> Vec<OsStri
     flag("--model", opts.model.as_deref());
     flag("--effort", Some(opts.effort.as_deref().unwrap_or("medium")));
     flag("--permission-mode", opts.permission_mode.as_deref());
+    // A fork starts its copy under `new_id`, so the chat can resume the copy.
+    if let (true, Some(_), Some(id)) = (opts.fork, &opts.resume, new_id) {
+        args.extend(["--fork-session", "--session-id", id].map(OsString::from));
+    }
     args.extend(opts.extra_args.iter().map(OsString::from));
     args
 }
@@ -1090,6 +1097,25 @@ mod tests {
             one_shot_args("Write it"),
             ["-p", "Write it", "--output-format", "text"].map(OsString::from)
         );
+    }
+
+    #[test]
+    fn a_fork_resumes_with_fork_session() {
+        let opts = SpawnOptions {
+            resume: Some("abc".into()),
+            fork: true,
+            ..Default::default()
+        };
+        assert!(build_args(&opts).contains(&OsString::from("--fork-session")));
+        let i = interactive_args(&opts, Some("new"));
+        let s: Vec<_> = i.iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(s[..2], ["--resume", "abc"]);
+        assert_eq!(s[s.len() - 3..], ["--fork-session", "--session-id", "new"]);
+        let plain = SpawnOptions {
+            resume: Some("abc".into()),
+            ..Default::default()
+        };
+        assert!(!build_args(&plain).contains(&OsString::from("--fork-session")));
     }
 
     #[test]
