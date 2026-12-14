@@ -749,8 +749,6 @@
   "tasks": {
     "empty": "No hay nada en marcha en segundo plano.",
     "activeProject": "proyecto activo",
-    "accounts": "Cuentas",
-    "accountsHint": "sin proyecto",
     "badge_one": "{{count}} tarea en marcha o esperándote",
     "badge_other": "{{count}} tareas en marcha o esperándote",
     "state": {
@@ -778,22 +776,12 @@
       "side_context": "Preguntar sobre este chat"
     },
     "shell": "Shell",
-    "limitsTitle": "Leyendo los límites de Claude",
-    "limits": {
-      "read": "Leído",
-      "prompt": "Omitido: carpeta no confiable",
-      "timed_out": "Omitido: sin respuesta a tiempo",
-      "exited": "Omitido: la CLI se cerró",
-      "signed_out": "Sesión cerrada",
-      "no_folder": "Omitido: no hay carpeta del proyecto aquí"
-    },
     "quoted": "«{{text}}»",
     "fromDevice": "desde otro dispositivo",
     "sendsAt": "se envía a las {{time}}",
     "sendFailed": "no se pudo enviar",
     "handOverTo": "a {{role}}",
     "waiting": "esperando tu respuesta",
-    "fiveHour": "{{pct}}% de 5 horas",
     "actions": {
       "open": "Abrir",
       "stop": "Detener",

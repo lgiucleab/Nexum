@@ -46,32 +46,6 @@ fn register_update_finish_and_events_in_order() {
 }
 
 #[test]
-fn a_second_limits_reading_replaces_the_accounts_last_one() {
-    let tasks = Tasks::default();
-    let account = Some(Uuid::now_v7());
-    let limits = || NewTask {
-        kind: TaskKind::Limits,
-        session_id: None,
-        project_id: None,
-        account_id: account,
-    };
-    let first = tasks.register(limits());
-    tasks.finish(first, TaskState::Done, Some("read".into()));
-    let other = tasks.register(NewTask {
-        account_id: Some(Uuid::now_v7()),
-        ..limits()
-    });
-    let second = tasks.register(limits());
-    let list = tasks.list();
-    assert_eq!(list.len(), 2);
-    assert!(list.iter().any(|t| t.id == other));
-    assert!(
-        list.iter()
-            .any(|t| t.id == second && t.state == TaskState::Running)
-    );
-}
-
-#[test]
 fn finished_entries_go_after_an_hour() {
     let tasks = Tasks::default();
     let id = tasks.register(one_shot(TaskKind::CommitMessage));
@@ -153,17 +127,4 @@ async fn stop_cancels_a_running_one_shot() {
     assert_eq!(tasks.list()[0].state, TaskState::Stopped);
     // Only a running one-shot can be stopped.
     assert!(!tasks.stop(id));
-}
-
-#[test]
-fn a_limits_reading_has_no_stop() {
-    let tasks = Tasks::default();
-    let id = tasks.register(NewTask {
-        kind: TaskKind::Limits,
-        session_id: None,
-        project_id: None,
-        account_id: None,
-    });
-    assert!(!tasks.stop(id));
-    assert_eq!(tasks.list()[0].state, TaskState::Running);
 }

@@ -95,25 +95,12 @@ test("commands and shells in a pane are not listed; off-screen ones are, with St
   expect(rows[0].actions).toEqual(["open", "stop"]);
 });
 
-test("groups put the active project first and Accounts last", () => {
+test("groups put the active project first, then the others", () => {
   state.sessions.p2 = [session("o1", { projectId: "p2", status: "running" })];
   state.sessions.p1 = [session("s2", { status: "running" })];
-  const limits: Task = {
-    id: "k1",
-    kind: "limits",
-    sessionId: null,
-    projectId: null,
-    accountId: "a1",
-    state: "done",
-    note: "read",
-    startedAt: 1,
-    endedAt: Date.now(),
-  };
-  state.tasks = [limits];
   expect(keys(state)).toEqual([
     ["p1", ["chat:s2"]],
     ["p2", ["chat:o1"]],
-    [null, ["task:k1"]],
   ]);
 });
 
@@ -217,19 +204,6 @@ test("the badge counts Running and Needs you only, and says when any needs you",
       window: "five_hour",
       originDevice: null,
       createdAt: 1,
-    },
-  ];
-  state.tasks = [
-    {
-      id: "k",
-      kind: "limits",
-      sessionId: null,
-      projectId: null,
-      accountId: "a1",
-      state: "running",
-      note: null,
-      startedAt: 1,
-      endedAt: null,
     },
   ];
   expect(badge(state)).toEqual({ count: 2, needs: false });

@@ -1,6 +1,6 @@
 //! Background task registry: the jobs the frontend can't see on its own (the
 //! one-shot CLI runs behind Continue here, Hand off, Write with and Ask about
-//! this chat, and the background limits reading). A list behind a mutex;
+//! this chat). A list behind a mutex;
 //! every change is announced with the whole list (`tasks://changed` in the
 //! app). One-shots keep a cancel handle so Stop ends them. Finished entries
 //! leave after an hour, and nothing is kept across restarts.
@@ -30,8 +30,6 @@ pub enum TaskKind {
     CommitMessage,
     /// A side chat's "Ask about this chat": a summary of the main chat.
     SideContext,
-    /// The background limits reading of one account.
-    Limits,
 }
 
 /// Where a task stands.
@@ -56,7 +54,7 @@ pub struct Task {
     /// The account whose CLI runs.
     pub account_id: Option<Uuid>,
     pub state: TaskState,
-    /// A failure's error code, or a limits reading's outcome (`read`, `prompt`…).
+    /// A running step (`summarizing`) or a failure's error code.
     pub note: Option<String>,
     pub started_at: i64,
     pub ended_at: Option<i64>,
@@ -109,15 +107,10 @@ impl Tasks {
         out
     }
 
-    /// Adds a running entry. A limits reading replaces its account's last one
-    /// (the tab shows each account's newest outcome).
+    /// Adds a running entry.
     fn add(&self, new: NewTask, cancel: Option<oneshot::Sender<()>>) -> Uuid {
         let id = Uuid::now_v7();
         self.change(|entries| {
-            if new.kind == TaskKind::Limits {
-                entries
-                    .retain(|e| !(e.task.kind == new.kind && e.task.account_id == new.account_id));
-            }
             entries.push(Entry {
                 task: Task {
                     id,
@@ -136,7 +129,8 @@ impl Tasks {
         id
     }
 
-    /// Adds a running entry with no Stop (the limits reading).
+    /// Adds a running entry with no Stop (tests; real runs come with a cancel handle).
+    #[cfg(test)]
     pub fn register(&self, new: NewTask) -> Uuid {
         self.add(new, None)
     }

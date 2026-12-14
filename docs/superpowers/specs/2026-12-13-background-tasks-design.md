@@ -10,8 +10,7 @@ draft where they differ.
 
 Nexum does more and more work that no visible chat shows: prompts queued for
 a reset, chats and team agents running in panes that aren't on screen, saved
-commands and shells left running, one-shot runs, the background limits
-reading. The Background tasks tab lists that work in one place, with its
+commands and shells left running, one-shot runs. The Background tasks tab lists that work in one place, with its
 state and the one or two actions that matter, so nothing runs (or waits for
 the user) unseen.
 
@@ -19,12 +18,11 @@ the user) unseen.
 
 1. **Only off-screen work** is listed: anything Nexum started that runs or
    waits and is in no visible pane. Work already on screen is not listed.
-2. **The limits reading is one quiet row:** shown while a reading runs, then
-   each account's last outcome (read, skipped: folder not trusted, signed
-   out). It never counts in the badge and has no actions.
+2. **The limits reading is not listed.** First chosen as one quiet row;
+   after trying it, the owner asked for it not to show (2026-12-14). The
+   Limits screen stays the only place it appears.
 3. **All projects, grouped:** every project's work, grouped by project, the
-   active project first. The limits rows sit in an "Accounts" group at the
-   end (they belong to no project).
+   active project first.
 4. **Stop on a team agent** stops only that agent's turn; the rest of the
    team keeps working.
 
@@ -47,7 +45,6 @@ the user) unseen.
 | Team agent       | store `teams` + sessions            | an off-screen agent running, or a hand-over waiting      |
 | Command or shell | store `running` (terminal registry) | running, in no visible pane and not shown in a panel tab |
 | One-shot run     | backend registry (new)              | Continue here, Hand off, Write with, Ask about this chat |
-| Limits reading   | backend registry (new)              | while it runs; then the last outcome per account         |
 
 "Visible" means in a pane of the active project's layout, or shown in the
 active panel tab (a Terminal tab's shell, the Side chat tab's side chat).
@@ -77,7 +74,7 @@ Chosen in the draft and confirmed by the owner's answers.
 - **Frontend selector** over what the store already holds (queue, sessions,
   layouts, teams, running terminals) for those kinds. No duplicated state.
 - **A small backend registry** (`src-tauri/src/tasks/`) only for jobs the
-  frontend can't see today: one-shot runs and the limits reading. A `Vec`
+  frontend can't see today: the one-shot runs. A `Vec`
   behind a mutex with register / update / finish, each change emitted as
   `tasks://changed`; one-shots keep a cancel handle so Stop works. Finished
   entries leave the registry after 1 hour.
@@ -90,7 +87,7 @@ Chosen in the draft and confirmed by the owner's answers.
   shortcut (as in the Claude app).
 - **Badge:** the item in the + card and the tab show a count of Running
   plus Needs you rows, and the clay colour when any needs you. No count for
-  Queued, Done, Failed or the limits rows.
+  Queued, Done or Failed.
 - **Empty state:** one line saying nothing is running in the background.
 
 ## Non-goals
@@ -108,10 +105,9 @@ order, and how ages are written.
 
 - Selector: an on-screen running chat is not listed; an off-screen one is; a
   pending permission makes Needs you; a shell shown in a Terminal tab is not
-  listed; groups put the active project first and Accounts last; queued
+  listed; groups put the active project first; queued
   items sort by `run_after`; other devices' items have no Send now.
 - Registry (Rust): register, update, finish, cancel, expiry after 1 hour;
-  the limits reading registers and finishes on every outcome and skip;
   events in order.
 - Stop: a command's whole process tree ends; a chat turn is interrupted; a
   team agent's Stop leaves the other agents running; a one-shot cancels.

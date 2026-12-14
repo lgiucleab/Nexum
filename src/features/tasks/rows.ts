@@ -1,9 +1,9 @@
 /**
  * The Background tasks selector: every project's work that runs or waits in
  * no visible pane, built from what the store already holds (queue, sessions,
- * layouts, teams, running terminals) plus the backend's one-shot runs and
- * limits readings. Grouped by project, the active one first, the limits rows
- * last in a group of their own. Pure; the tab and the badge render it.
+ * layouts, teams, running terminals) plus the backend's one-shot runs.
+ * Grouped by project, the active one first. Pure; the tab and the badge
+ * render it.
  */
 import type { QueueItem, Task, TeamRole } from "../../lib/api";
 import {
@@ -34,8 +34,7 @@ export type RowKind =
   | "shell"
   | "cliView"
   | "panelShell"
-  | "oneShot"
-  | "limits";
+  | "oneShot";
 
 /** One listed task and what its actions need. */
 export type Row = {
@@ -64,8 +63,8 @@ export type Row = {
   fromDevice?: boolean;
 };
 
-/** One project's rows; `projectId` null is the Accounts group (the limits rows). */
-export type Group = { projectId: string | null; rows: Row[] };
+/** One project's rows. */
+export type Group = { projectId: string; rows: Row[] };
 
 /** Rows in a group: Needs you first, then Running, Queued, Failed, Stopped, Done. */
 const RANK: Record<RowState, number> = {
@@ -235,21 +234,19 @@ function queueRows(state: State): Row[] {
 /** How long a finished task stays (`tasks::EXPIRY_MS`). */
 const EXPIRY_MS = 60 * 60_000;
 
-/** Rows for the backend's one-shot runs and limits readings. */
+/** Rows for the backend's one-shot runs. */
 function taskRows(state: State): Row[] {
   const now = Date.now();
   // The backend drops expired entries only when its list changes; a quiet hour must not keep them.
   const live = state.tasks.filter((t) => t.endedAt === null || now - t.endedAt < EXPIRY_MS);
   return live.map((task) => {
-    const limits = task.kind === "limits";
     return {
       key: `task:${task.id}`,
-      kind: limits ? "limits" : "oneShot",
+      kind: "oneShot",
       state: task.state,
-      // The limits row is quiet: no actions.
-      actions: limits ? [] : task.state === "running" ? ["stop"] : ["dismiss"],
+      actions: task.state === "running" ? ["stop"] : ["dismiss"],
       title: "",
-      projectId: limits ? null : task.projectId,
+      projectId: task.projectId,
       sessionId: task.sessionId ?? undefined,
       accountId: task.accountId,
       at: task.endedAt ?? task.startedAt,
@@ -258,7 +255,7 @@ function taskRows(state: State): Row[] {
   });
 }
 
-/** Every background task, grouped: the active project, the others in list order, then Accounts. */
+/** Every background task, grouped: the active project, then the others in list order. */
 export function backgroundTasks(state: State): Group[] {
   const shown = onScreen(state);
   const rows = [
@@ -268,9 +265,8 @@ export function backgroundTasks(state: State): Group[] {
     ...taskRows(state),
   ];
   const order = [
-    state.activeProject,
+    ...(state.activeProject ? [state.activeProject] : []),
     ...state.projects.map((p) => p.id).filter((id) => id !== state.activeProject),
-    null,
   ];
   return order.flatMap((projectId) => {
     const list = rows
@@ -284,10 +280,10 @@ export function backgroundTasks(state: State): Group[] {
   });
 }
 
-/** The tab's badge: how many rows run or need you (never the limits rows), and whether any needs you. */
+/** The tab's badge: how many rows run or need you, and whether any needs you. */
 export function badge(state: State): { count: number; needs: boolean } {
   const rows = backgroundTasks(state)
     .flatMap((g) => g.rows)
-    .filter((r) => r.kind !== "limits" && (r.state === "running" || r.state === "needs"));
+    .filter((r) => r.state === "running" || r.state === "needs");
   return { count: rows.length, needs: rows.some((r) => r.state === "needs") };
 }

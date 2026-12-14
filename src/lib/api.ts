@@ -464,8 +464,8 @@ export const notify = (title: string, body: string) => call<void>("notify", { ti
 /** True if this device may send the item (exactly one device wins). */
 export const queueClaim = (id: string) => call<boolean>("queue_claim", { id });
 /** What a background task is (`tasks::TaskKind`). */
-export type TaskKind = "continue_here" | "hand_off" | "commit_message" | "side_context" | "limits";
-/** A job the backend runs out of sight: a one-shot CLI run or a limits reading (`tasks::Task`). */
+export type TaskKind = "continue_here" | "hand_off" | "commit_message" | "side_context";
+/** A job the backend runs out of sight: a one-shot CLI run (`tasks::Task`). */
 export type Task = {
   id: string;
   kind: TaskKind;
@@ -473,7 +473,7 @@ export type Task = {
   projectId: string | null;
   accountId: string | null;
   state: "running" | "done" | "failed" | "stopped";
-  /** A failure's error code, or a limits reading's outcome (`read`, `prompt`…). */
+  /** A running step (`summarizing`) or a failure's error code. */
   note: string | null;
   startedAt: number;
   endedAt: number | null;

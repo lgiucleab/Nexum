@@ -749,8 +749,6 @@
   "tasks": {
     "empty": "Nothing is running in the background.",
     "activeProject": "active project",
-    "accounts": "Accounts",
-    "accountsHint": "not tied to a project",
     "badge_one": "{{count}} task running or waiting for you",
     "badge_other": "{{count}} tasks running or waiting for you",
     "state": {
@@ -778,22 +776,12 @@
       "side_context": "Ask about this chat"
     },
     "shell": "Shell",
-    "limitsTitle": "Reading Claude limits",
-    "limits": {
-      "read": "Read",
-      "prompt": "Skipped: folder not trusted",
-      "timed_out": "Skipped: no answer in time",
-      "exited": "Skipped: the CLI closed",
-      "signed_out": "Signed out",
-      "no_folder": "Skipped: no project folder here"
-    },
     "quoted": "“{{text}}”",
     "fromDevice": "from another device",
     "sendsAt": "sends at {{time}}",
     "sendFailed": "couldn't send",
     "handOverTo": "to {{role}}",
     "waiting": "waiting for your answer",
-    "fiveHour": "{{pct}}% of 5 hours",
     "actions": {
       "open": "Open",
       "stop": "Stop",

@@ -1194,7 +1194,7 @@ pub async fn git_write_message(
         .await?)
 }
 
-/// The background tasks the frontend can't see itself (one-shots, limits readings).
+/// The background tasks the frontend can't see itself (one-shot runs).
 #[tauri::command]
 pub fn tasks_list(state: State<'_, AppState>) -> Result<Vec<crate::tasks::Task>, ApiError> {
     Ok(state.ready()?.sessions.tasks.list())

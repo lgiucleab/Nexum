@@ -56,16 +56,10 @@ export function TasksTab() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-2">
       {groups.map((g) => {
-        const name = g.projectId
-          ? (projects.find((p) => p.id === g.projectId)?.name ?? "")
-          : t("tasks.accounts");
-        const hint = g.projectId
-          ? g.projectId === active
-            ? t("tasks.activeProject")
-            : ""
-          : t("tasks.accountsHint");
+        const name = projects.find((p) => p.id === g.projectId)?.name ?? "";
+        const hint = g.projectId === active ? t("tasks.activeProject") : "";
         return (
-          <section key={g.projectId ?? "accounts"} aria-label={name}>
+          <section key={g.projectId} aria-label={name}>
             <div className="flex justify-between px-3 pt-2.5 pb-1 text-[11px] text-faint">
               <span className="truncate">{name}</span>
               <span>{hint}</span>
@@ -96,8 +90,6 @@ function useTitle(row: Row): string {
       return t("tasks.shell");
     case "oneShot":
       return t(`tasks.oneShot.${row.task!.kind}`);
-    case "limits":
-      return t("tasks.limitsTitle");
     default:
       return row.title;
   }
@@ -114,9 +106,6 @@ function useMeta(row: Row): string {
           .flat()
           .find((x) => x.id === row.sessionId)?.title
       : undefined,
-  );
-  const pct = useApp((s) =>
-    row.accountId ? s.usage[row.accountId]?.usage.five_hour_pct : undefined,
   );
   const age = (at: number) => {
     const a = formatAge(Math.max(0, now - at));
@@ -142,15 +131,6 @@ function useMeta(row: Row): string {
         t("tasks.handOverTo", { role: t(`teams.roles.${row.to}`) }),
       );
       break;
-    case "limits": {
-      const note = row.task?.note;
-      parts.push(
-        account,
-        note === "read" && pct != null ? t("tasks.fiveHour", { pct: Math.round(pct) }) : null,
-      );
-      if (row.state !== "running" && at !== null) parts.push(age(at));
-      break;
-    }
     case "oneShot":
       parts.push(
         chat,
@@ -206,23 +186,15 @@ function TaskRow({ row }: { row: Row }) {
   const { t } = useTranslation();
   const title = useTitle(row);
   const meta = useMeta(row);
-  // The limits row is quiet: never clay, and its outcome stands in for its state.
-  const quiet = row.kind === "limits";
-  const tone = quiet ? TONE.stopped : TONE[row.state];
-  const state =
-    quiet && row.state !== "running"
-      ? t(`tasks.limits.${row.task?.note ?? "read"}`)
-      : t(`tasks.state.${row.state}`);
+  const tone = TONE[row.state];
+  const state = t(`tasks.state.${row.state}`);
   return (
     <li
       aria-label={title}
       className="mx-1.5 grid grid-cols-[10px_1fr_auto] gap-x-2 rounded-lg px-1.5 py-2 hover:bg-muted/60"
     >
       <span aria-hidden className={cn("mt-1.5 h-[7px] w-[7px] rounded-full", tone.dot)} />
-      <span
-        className={cn("truncate text-[12.5px]", quiet && "text-muted-foreground")}
-        title={title}
-      >
+      <span className="truncate text-[12.5px]" title={title}>
         {title}
       </span>
       <span className={cn("text-[11.5px] whitespace-nowrap", tone.text)}>{state}</span>
