@@ -189,6 +189,18 @@ impl PtyService {
             .remove(id)
             .ok_or_else(|| AdapterError::Protocol(format!("no PTY {id}")))?;
         let mut child = handle.child.lock().unwrap();
+        // The PTY's program leads its own session and process group (setsid),
+        // so killing the group also ends what it started, even a child that
+        // ignores the terminal's hang-up. On Windows, closing the pseudo
+        // console (dropping `handle`) ends the processes attached to it.
+        #[cfg(unix)]
+        if let Some(pid) = child.process_id() {
+            // shortcut: runs `kill` instead of adding a libc dependency for killpg.
+            let _ = std::process::Command::new("kill")
+                .args(["-KILL", "--", &format!("-{pid}")])
+                .stderr(std::process::Stdio::null())
+                .status();
+        }
         match child.kill() {
             Ok(()) => Ok(()),
             // Already exited on its own: nothing left to kill.
@@ -399,6 +411,41 @@ mod tests {
             svc.write(&id, b"x").is_err(),
             "killed PTY should be forgotten"
         );
+    }
+
+    /// Stop on a saved command ends everything it started, even a child that
+    /// ignores the hang-up the terminal sends when the shell dies.
+    #[cfg(unix)]
+    #[test]
+    fn pty_kill_ends_the_whole_tree() {
+        let (svc, id, rx) = open(
+            "/bin/sh",
+            &["-c", "trap '' HUP; sleep 30 & echo pid=$!; wait"],
+        );
+        let mut text = String::new();
+        let pid = loop {
+            let (more, exited) = drain(&svc, &id, &rx, Duration::from_millis(200));
+            text += &more;
+            assert!(!exited, "ended early: {text:?}");
+            if let Some(pid) = text
+                .split("pid=")
+                .nth(1)
+                .and_then(|r| r.split_whitespace().next())
+                .and_then(|p| p.parse::<u32>().ok())
+            {
+                break pid;
+            }
+        };
+        svc.kill(&id).unwrap();
+        let _ = drain(&svc, &id, &rx, Duration::from_secs(3));
+        std::thread::sleep(Duration::from_millis(300));
+        let alive = std::process::Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap()
+            .success();
+        assert!(!alive, "child {pid} survived the kill");
     }
 
     #[test]

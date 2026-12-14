@@ -54,6 +54,7 @@ export const ERROR_CODES = [
   "file.failed",
   "editor.not_found",
   "editor.failed",
+  "task.stopped",
   "shared.not_claude",
   "shared.same_folder",
   "shared.copy_failed",
@@ -462,6 +463,26 @@ export const queueRemove = (id: string) => call<void>("queue_remove", { id });
 export const notify = (title: string, body: string) => call<void>("notify", { title, body });
 /** True if this device may send the item (exactly one device wins). */
 export const queueClaim = (id: string) => call<boolean>("queue_claim", { id });
+/** What a background task is (`tasks::TaskKind`). */
+export type TaskKind = "continue_here" | "hand_off" | "commit_message" | "side_context";
+/** A job the backend runs out of sight: a one-shot CLI run (`tasks::Task`). */
+export type Task = {
+  id: string;
+  kind: TaskKind;
+  sessionId: string | null;
+  projectId: string | null;
+  accountId: string | null;
+  state: "running" | "done" | "failed" | "stopped";
+  /** A running step (`summarizing`) or a failure's error code. */
+  note: string | null;
+  startedAt: number;
+  endedAt: number | null;
+};
+export const tasksList = () => call<Task[]>("tasks_list");
+/** Stops a running one-shot (its CLI's process tree is killed). */
+export const tasksStop = (id: string) => call<void>("tasks_stop", { id });
+/** Removes a finished task's row. */
+export const tasksDismiss = (id: string) => call<void>("tasks_dismiss", { id });
 /** Opens the OS folder picker; null when cancelled. */
 export const projectsPickFolder = () => call<string | null>("projects_pick_folder");
 /** Picks this device's folder for a synced project; false = cancelled. */

@@ -304,3 +304,35 @@ async fn timed_out_run_kills_whole_process_tree() {
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(!process_alive(pid), "grandchild {pid} survived the timeout");
 }
+
+/// A run whose future is dropped (a one-shot the user stopped) must not leave
+/// anything it started running either.
+#[tokio::test]
+async fn dropped_run_kills_whole_process_tree() {
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("pid");
+    let mut cmd = tokio::process::Command::new(fake_cli());
+    cmd.env("FAKE_CLI_MODE", "spawn-child")
+        .env("FAKE_CLI_CHILD_PID_LOG", &log)
+        .current_dir(dir.path());
+    let run = tokio::spawn(nexum_lib::process::output_within(
+        cmd,
+        Some("input".into()),
+        Duration::from_secs(60),
+    ));
+    let start = Instant::now();
+    let pid: u32 = loop {
+        if let Some(pid) = std::fs::read_to_string(&log)
+            .ok()
+            .and_then(|s| s.trim().parse().ok())
+        {
+            break pid;
+        }
+        assert!(start.elapsed() < Duration::from_secs(10), "no child pid");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    run.abort();
+    let _ = run.await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!process_alive(pid), "grandchild {pid} survived the cancel");
+}

@@ -47,10 +47,28 @@ async fn read_all<R: tokio::io::AsyncRead + Unpin>(pipe: Option<R>) -> std::io::
     Ok(buf)
 }
 
+/// A spawned tree that is killed when dropped before it was waited for.
+/// `KillOnDrop` alone ends only the head on macOS and Linux, so a cancelled
+/// run (its future dropped: a one-shot the user stopped) would leave the real
+/// CLI and its helpers running.
+struct Tree {
+    child: Box<dyn ChildWrapper>,
+    waited: bool,
+}
+
+impl Drop for Tree {
+    /// Kills the whole tree unless it already ended.
+    fn drop(&mut self) {
+        if !self.waited {
+            let _ = self.child.start_kill();
+        }
+    }
+}
+
 /// Runs `cmd` to the end and collects its output, writing `stdin` to it when
 /// given. The limit covers everything (writing stdin, waiting, reading the
 /// output, which a helper the child left behind could hold open); past it the
-/// whole tree is killed.
+/// whole tree is killed, and so it is when the returned future is dropped.
 pub async fn output_within(
     mut cmd: tokio::process::Command,
     stdin: Option<String>,
@@ -63,7 +81,11 @@ pub async fn output_within(
     })
     .stdout(Stdio::piped())
     .stderr(Stdio::piped());
-    let mut child = spawn_tree(cmd).map_err(RunError::Spawn)?;
+    let mut tree = Tree {
+        child: spawn_tree(cmd).map_err(RunError::Spawn)?,
+        waited: false,
+    };
+    let child = &mut tree.child;
     let pipe = child.stdin().take();
     let mut out = child.stdout().take();
     let mut err = child.stderr().take();
@@ -82,12 +104,17 @@ pub async fn output_within(
             stderr: stderr?,
         })
     };
-    match tokio::time::timeout(limit, run).await {
+    let result = tokio::time::timeout(limit, run).await;
+    let child = &mut tree.child;
+    let result = match result {
         Ok(result) => result.map_err(RunError::Io),
         Err(_) => {
             let _ = child.start_kill();
             let _ = child.wait().await;
             Err(RunError::Timeout)
         }
-    }
+    };
+    // An I/O error may come before the wait: then the drop still kills the tree.
+    tree.waited = !matches!(result, Err(RunError::Io(_)));
+    result
 }

@@ -9,6 +9,7 @@ use crate::adapters::{
 use crate::events::{AgentEvent, PermissionDecision};
 use crate::git::{self, worktree};
 use crate::storage::{Db, StorageError};
+use crate::tasks::{NewTask, Stopped, TaskKind, Tasks};
 use crate::{accounts, projects, sessions, usage};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -43,6 +44,23 @@ pub enum ServiceError {
     /// Already answered (from another window or the phone) or never asked.
     #[error("no pending request {0}")]
     NotPending(String),
+    /// A one-shot run ended by Stop in Background tasks.
+    #[error("stopped")]
+    Stopped,
+}
+
+impl From<Stopped> for ServiceError {
+    fn from(_: Stopped) -> Self {
+        Self::Stopped
+    }
+}
+
+/// The error code of an adapter failure.
+fn adapter_code(e: &AdapterError) -> &'static str {
+    match e {
+        AdapterError::CliNotFound(_) => "cli.missing",
+        _ => "cli.failed",
+    }
 }
 
 impl ServiceError {
@@ -51,12 +69,12 @@ impl ServiceError {
         match self {
             Self::NotFound(_) => "session.not_found",
             Self::InCliView(_) => "session.in_cli_view",
-            Self::Adapter(AdapterError::CliNotFound(_)) => "cli.missing",
-            Self::Adapter(_) => "cli.failed",
+            Self::Adapter(e) => adapter_code(e),
             Self::Storage(e) => e.code(),
             Self::Git(e) => e.code(),
             Self::Busy(_) => "session.busy",
             Self::NotPending(_) => "session.already_answered",
+            Self::Stopped => "task.stopped",
         }
     }
 }
@@ -194,6 +212,8 @@ pub struct SessionService {
     cli_tokens: AtomicU64,
     /// Every live event, for observers.
     feed: EventFeed,
+    /// The one-shot runs (and the limits reading) for Background tasks.
+    pub tasks: Tasks,
 }
 
 impl SessionService {
@@ -207,6 +227,7 @@ impl SessionService {
             cli_tokens: AtomicU64::new(0),
             // A slow observer loses old events (and resyncs), never blocks a session.
             feed: tokio::sync::broadcast::channel(1024).0,
+            tasks: Tasks::default(),
         }
     }
 
@@ -310,9 +331,26 @@ impl SessionService {
             return Err(git::GitError::NoChanges.into());
         }
         let adapter = (self.adapters)(session.client)?;
-        Ok(adapter
-            .one_shot(&account.to_ref(), &dir, COMMIT_PROMPT, &diff)
-            .await?)
+        let task = NewTask {
+            kind: TaskKind::CommitMessage,
+            session_id: Some(session_id),
+            project_id: Some(session.project_id),
+            account_id: Some(account.id),
+        };
+        let who = account.to_ref();
+        let run = adapter.one_shot(&who, &dir, COMMIT_PROMPT, &diff);
+        self.one_shot(task, run).await
+    }
+
+    /// Runs a one-shot as a Background task: Stop there drops `run`, which
+    /// kills the CLI's process tree (`process::output_within`).
+    async fn one_shot(
+        &self,
+        task: NewTask,
+        run: impl std::future::Future<Output = Result<String, AdapterError>>,
+    ) -> Result<String, ServiceError> {
+        let note = |e: &AdapterError| Some(adapter_code(e).to_string());
+        Ok(self.tasks.run(task, run, note).await??)
     }
 
     /// "Continue here" for a session made on another device: a one-shot run
@@ -356,18 +394,21 @@ impl SessionService {
         session_id: Uuid,
         account_id: Uuid,
     ) -> Result<String, ServiceError> {
-        self.summarize(session_id, account_id, SIDE_PROMPT, SIDE_PREFIX)
-            .await
+        self.summarize(
+            session_id,
+            account_id,
+            (TaskKind::SideContext, SIDE_PROMPT, SIDE_PREFIX),
+        )
+        .await
     }
 
     /// Summarizes `session_id`'s history with `account_id`'s CLI under `prompt`,
-    /// and returns the summary below `prefix`.
+    /// and returns the summary below `prefix`; the run is listed as `kind`.
     async fn summarize(
         &self,
         session_id: Uuid,
         account_id: Uuid,
-        prompt: &str,
-        prefix: &str,
+        (kind, prompt, prefix): (TaskKind, &str, &str),
     ) -> Result<String, ServiceError> {
         let old = sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
         let account =
@@ -377,9 +418,15 @@ impl SessionService {
             .ok_or(ServiceError::NotFound(old.project_id))?;
         let history = history_text(&messages::list(&self.db, session_id)?);
         let adapter = (self.adapters)(account.client)?;
-        let summary = adapter
-            .one_shot(&account.to_ref(), &dir, prompt, &history)
-            .await?;
+        let task = NewTask {
+            kind,
+            session_id: Some(session_id),
+            project_id: Some(old.project_id),
+            account_id: Some(account_id),
+        };
+        let who = account.to_ref();
+        let run = adapter.one_shot(&who, &dir, prompt, &history);
+        let summary = self.one_shot(task, run).await?;
         Ok(format!("{prefix}\n\n{}", summary.trim()))
     }
 
@@ -392,14 +439,12 @@ impl SessionService {
         account_id: Uuid,
         hand_off: bool,
     ) -> Result<(Session, String), ServiceError> {
-        let (prompt, prefix) = if hand_off {
-            (HAND_OFF_PROMPT, HAND_OFF_PREFIX)
+        let how = if hand_off {
+            (TaskKind::HandOff, HAND_OFF_PROMPT, HAND_OFF_PREFIX)
         } else {
-            (SUMMARY_PROMPT, CONTEXT_PREFIX)
+            (TaskKind::ContinueHere, SUMMARY_PROMPT, CONTEXT_PREFIX)
         };
-        let text = self
-            .summarize(session_id, account_id, prompt, prefix)
-            .await?;
+        let text = self.summarize(session_id, account_id, how).await?;
         // Read after the summary: the worktree may have been deleted while it ran.
         let old = sessions::get(&self.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
         let account =

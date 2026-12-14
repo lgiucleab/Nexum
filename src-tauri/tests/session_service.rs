@@ -9,6 +9,7 @@ use nexum_lib::events::{AgentEvent, PermissionDecision};
 use nexum_lib::sessions::service::{EventSink, SessionService};
 use nexum_lib::sessions::{self, NewSession, Session, messages, rules};
 use nexum_lib::storage::Db;
+use nexum_lib::tasks::{TaskKind, TaskState};
 use nexum_lib::{accounts, projects, usage};
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -737,6 +738,41 @@ async fn write_commit_message_returns_cli_text() {
     assert!(stdin.contains("+changed"), "{stdin}");
     let argv = std::fs::read_to_string(&e.argv).unwrap();
     assert!(argv.contains("--output-format text"), "{argv}");
+    // The run is listed in Background tasks, done, under its chat.
+    let task = &e.svc.tasks.list()[0];
+    assert_eq!(task.kind, TaskKind::CommitMessage);
+    assert_eq!(task.state, TaskState::Done);
+    assert_eq!(
+        (task.session_id, task.project_id),
+        (Some(s.id), Some(s.project_id))
+    );
+}
+
+#[tokio::test]
+async fn stop_cancels_a_one_shot() {
+    let e = env(&["hang"]);
+    let s = e
+        .svc
+        .create(e.worktree_request(false), e._dir.path())
+        .await
+        .unwrap();
+    std::fs::write(s.worktree_path.as_ref().unwrap().join("a.txt"), "changed\n").unwrap();
+    let stop = async {
+        loop {
+            if let Some(t) = e.svc.tasks.list().first() {
+                assert!(e.svc.tasks.stop(t.id));
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let (msg, ()) = tokio::time::timeout(Duration::from_secs(10), async {
+        tokio::join!(e.svc.write_commit_message(s.id), stop)
+    })
+    .await
+    .expect("the stop ended the run");
+    assert_eq!(msg.unwrap_err().code(), "task.stopped");
+    assert_eq!(e.svc.tasks.list()[0].state, TaskState::Stopped);
 }
 
 #[tokio::test]

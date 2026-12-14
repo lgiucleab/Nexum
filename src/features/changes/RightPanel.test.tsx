@@ -268,15 +268,19 @@ test("the slide opens to the stored width and closes to nothing", () => {
   expect(aside).toHaveStyle({ width: "0px" });
 });
 
-test("the + card and the menu list Side chat last, below a divider, with Ctrl+;", async () => {
+test("the + card and the menu list Side chat, then Background tasks, below a divider", async () => {
   render(<RightPanel />);
   expect(row(en.changes.sidechat)).toHaveTextContent("Ctrl+;");
+  // Background tasks has no shortcut.
+  expect(row(en.changes.tasks)).not.toHaveTextContent("Ctrl");
   await userEvent.click(screen.getByRole("button", { name: en.changes.newTab }));
   const menu = screen.getByRole("menu");
   const children = Array.from(menu.children);
   const side = screen.getByRole("menuitem", { name: new RegExp(`^${en.changes.sidechat}`) });
+  const tasks = screen.getByRole("menuitem", { name: new RegExp(`^${en.changes.tasks}`) });
   expect(side).toHaveTextContent("Ctrl+;");
-  // The last item, right after the divider.
-  expect(children[children.length - 1]).toBe(side);
-  expect(children[children.length - 2]).toHaveAttribute("role", "separator");
+  // The last two items, right after the divider.
+  const [divider, ...last] = children.slice(-3);
+  expect(last).toEqual([side, tasks]);
+  expect(divider).toHaveAttribute("role", "separator");
 });

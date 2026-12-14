@@ -2,12 +2,13 @@
  * The right panel beside the pane grid, resizable by its left edge: a row of
  * tabs (each a menu item, a browser page or a file preview, kept per
  * project) with + (a small card of the items: Changes, Browser, Files,
- * Terminal, Agent, then Side chat below a divider, with each item's info and
- * shortcut), the active tab below
+ * Terminal, Agent, then Side chat and Background tasks below a divider, with
+ * each item's info, shortcut or badge), the active tab below
  * it (the same items when the last tab was closed), the item shortcuts, and
  * the button that shows or hides the panel.
  */
 import {
+  ActivityIcon,
   BotIcon,
   FileDiffIcon,
   FileIcon,
@@ -52,13 +53,14 @@ import { FilePreview } from "./FilePreview";
 import { FilesTab } from "./FilesTab";
 import { PanelTerminal } from "./PanelTerminal";
 import { SideChatTab, sideChatShortcut } from "./SideChatTab";
+import { TasksBadge, TasksTab } from "../tasks/TasksTab";
 
 type Tab = ItemKind;
 
 /** How Shift is written before a shortcut's key on this OS (keyboard glyphs, not language). */
 const SHIFT = isMac ? "⇧" : "Shift+";
 
-/** Each item's key and whether it takes Shift; Agent has no shortcut. */
+/** Each item's key and whether it takes Shift; Agent and Background tasks have no shortcut. */
 const KEYS: Partial<Record<Tab, { key: string; shift: boolean }>> = {
   changes: { key: "d", shift: true },
   browser: { key: "b", shift: true },
@@ -91,12 +93,16 @@ const ICONS: Record<PanelTab["kind"], LucideIcon | typeof TerminalIcon> = {
   terminal: TerminalIcon,
   agent: BotIcon,
   sidechat: MessagesSquareIcon,
+  tasks: ActivityIcon,
   preview: FileIcon,
   menu: LayoutListIcon,
 };
 
-/** The menu items, top to bottom; Side chat follows them below a divider. */
+/** The menu items, top to bottom; `BELOW` follows them below a divider. */
 const ITEMS: Tab[] = ["changes", "browser", "files", "terminal", "agent"];
+
+/** The items below the divider. */
+const BELOW: Tab[] = ["sidechat", "tasks"];
 
 /** How far an arrow key moves the panel's edge. */
 const KEY_STEP = 16;
@@ -211,7 +217,7 @@ export function RightPanel() {
           <TabRow />
           {tab.kind === "menu" ? (
             <nav className="flex flex-col gap-px border-b border-border p-1.5">
-              {[...ITEMS, "sidechat" as const].map((k) => (
+              {[...ITEMS, ...BELOW].map((k) => (
                 <button
                   key={k}
                   type="button"
@@ -244,6 +250,8 @@ export function RightPanel() {
             <PanelTerminal key={tab.id} tabId={tab.id} />
           ) : tab.kind === "sidechat" ? (
             <SideChatTab />
+          ) : tab.kind === "tasks" ? (
+            <TasksTab />
           ) : (
             <FilesTab />
           )}
@@ -253,7 +261,8 @@ export function RightPanel() {
   );
 }
 
-/** One menu item's insides: its icon, name, extra info (Changes' line counts) and shortcut. */
+/** One menu item's insides: its icon, name, extra info (Changes' line counts, the
+ * Background tasks badge) and shortcut. */
 function ItemRow({
   kind,
   counts,
@@ -276,6 +285,7 @@ function ItemRow({
           <span className="text-red">{MINUS + counts.removed}</span>
         </span>
       )}
+      {kind === "tasks" && <TasksBadge />}
       {shortcut && (
         <span className="ml-auto pl-4 font-mono text-[0.85em] text-faint">{shortcut}</span>
       )}
@@ -330,6 +340,7 @@ function TabButton({ tab, active }: { tab: PanelTab; active: boolean }) {
       <span className="min-w-0 truncate" title={full}>
         {label}
       </span>
+      {tab.kind === "tasks" && <TasksBadge />}
       <button
         type="button"
         aria-label={t("changes.closeTab", { name: label })}
@@ -390,12 +401,15 @@ function TabRow() {
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onSelect={() => openItem("sidechat")}
-            className="h-8 gap-3 rounded-lg px-2.5 text-[14px]"
-          >
-            <ItemRow kind="sidechat" counts={counts} size={17} />
-          </DropdownMenuItem>
+          {BELOW.map((k) => (
+            <DropdownMenuItem
+              key={k}
+              onSelect={() => openItem(k)}
+              className="h-8 gap-3 rounded-lg px-2.5 text-[14px]"
+            >
+              <ItemRow kind={k} counts={counts} size={17} />
+            </DropdownMenuItem>
+          ))}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

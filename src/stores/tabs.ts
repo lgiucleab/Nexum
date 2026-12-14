@@ -1,17 +1,22 @@
 /**
  * The right panel's tabs: each project keeps an ordered list (a menu, an
  * item, a browser page or a file preview) and its active tab. A Side chat tab
- * has no session of its own: it shows the focused chat's side chat. Pure helpers;
+ * has no session of its own: it shows the focused chat's side chat. A
+ * Background tasks tab lists every project's off-screen work. Pure helpers;
  * the app store owns the state and saves it in localStorage.
  */
 import type { GitTarget } from "../lib/api";
 
 /** A menu item that can fill a tab. */
-export type ItemKind = "changes" | "browser" | "files" | "terminal" | "agent" | "sidechat";
+export type ItemKind =
+  "changes" | "browser" | "files" | "terminal" | "agent" | "sidechat" | "tasks";
 
 /** One tab. A browser tab keeps its page's address (null: the newest the terminals printed). */
 export type PanelTab =
-  | { id: string; kind: "menu" | "changes" | "files" | "terminal" | "agent" | "sidechat" }
+  | {
+      id: string;
+      kind: "menu" | "changes" | "files" | "terminal" | "agent" | "sidechat" | "tasks";
+    }
   | { id: string; kind: "browser"; url: string | null; title?: string | null }
   | { id: string; kind: "preview"; target: GitTarget; path: string };
 
@@ -24,7 +29,17 @@ export const DEFAULT_TABS: ProjectTabs = {
   active: "first",
 };
 
-const KINDS = ["menu", "changes", "files", "terminal", "agent", "sidechat", "browser", "preview"];
+const KINDS = [
+  "menu",
+  "changes",
+  "files",
+  "terminal",
+  "agent",
+  "sidechat",
+  "tasks",
+  "browser",
+  "preview",
+];
 
 /** A fresh tab of `kind` (a browser one starts on the newest address). */
 export function newTab(kind: ItemKind | "menu"): PanelTab {
