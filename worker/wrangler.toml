@@ -5,6 +5,10 @@ main = "src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+# The Worker answers on the project's own domain. Tokens carry this address
+# (BASE_URL), so it is the only address the app and the phone page use.
+routes = [{ pattern = "sync.nexumai.dev", custom_domain = true }]
+
 # The phone app (built by `bun run build:mobile` into public/m), served at /m/.
 [assets]
 directory = "./public"
@@ -34,7 +38,7 @@ migrations_dir = "migrations"
 
 # Public values. The client secrets and BETTER_AUTH_SECRET are Worker secrets.
 [vars]
-BASE_URL = "https://nexum-sync.mickeyjunior.workers.dev"
+BASE_URL = "https://sync.nexumai.dev"
 NEXUM_CLIENT_ID = "nexum-desktop"
 GITHUB_CLIENT_ID = "Ov23liPqn41NIToBJvae"
 GOOGLE_CLIENT_ID = "969477119848-b2u2dgnohtf376tafbh566pieo76t2vk.apps.googleusercontent.com"

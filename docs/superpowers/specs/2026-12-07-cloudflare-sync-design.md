@@ -48,7 +48,7 @@ The owner wants the whole sync backend on Cloudflare: storage, live "pull now" p
 
 - `worker/`: its own `package.json` (bun), `wrangler.toml`, `src/index.ts` (routing, auth), `src/user.ts` (the `UserSync` Durable Object), `src/oauth.ts`, `test/`.
 - Language: TypeScript (engineer's call: Cloudflare's first-class language).
-- Address: `https://nexum-sync.<owner-subdomain>.workers.dev` (free).
+- Address: `https://sync.nexumai.dev`, a custom domain on the Worker (free). It was `https://nexum-sync.<owner-subdomain>.workers.dev` until 2026-12-14; tokens carry the address, so v0.1.0 has to update and sign in again.
 - `wrangler.toml`: Durable Object binding `USER` → class `UserSync`, migration `new_sqlite_classes = ["UserSync"]`. Public vars: `GITHUB_CLIENT_ID`, `GOOGLE_CLIENT_ID`.
 - Bindings: D1 `AUTH_DB` for Better Auth (see Sign-in).
 
