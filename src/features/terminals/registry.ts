@@ -5,10 +5,9 @@
  * projects never restarts its program.
  */
 import { Channel } from "@tauri-apps/api/core";
-import { FitAddon } from "@xterm/addon-fit";
-import { Terminal as XTerm } from "@xterm/xterm";
+import type { FitAddon } from "@xterm/addon-fit";
+import type { Terminal as XTerm } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { newXTerm } from "../../components/Terminal";
 import i18n from "../../i18n";
 import { ptyKill, ptyResize, ptyWrite, type PtyMessage } from "../../lib/api";
 import { base64ToBytes } from "../../lib/base64";
@@ -80,6 +79,12 @@ function dispose(key: string, e: Entry) {
 export const terminals = {
   /** Starts `key` once; a second start of a live key does nothing. An exited key starts afresh. */
   async start(key: string, open: Opener): Promise<void> {
+    // xterm.js loads with the first terminal, not at startup. Awaited before
+    // the check below, so two starts of one key still see each other.
+    const [{ newXTerm }, { FitAddon }] = await Promise.all([
+      import("../../components/Terminal"),
+      import("@xterm/addon-fit"),
+    ]);
     const old = entries.get(key);
     if (old?.running) return;
     if (old) dispose(key, old);
