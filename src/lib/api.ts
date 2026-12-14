@@ -827,10 +827,6 @@ export const teamSendHandover = (id: string, to: TeamRole | null, text: string |
 /** Drops a pending hand-over. */
 export const teamDismissHandover = (id: string) => call<void>("team_dismiss_handover", { id });
 
-/** Turns a team's automatic mode on or off. */
-export const teamSetAuto = (teamId: string, auto: boolean) =>
-  call<void>("team_set_auto", { teamId, auto });
-
 // ---------------------------------------------------------------- profile
 
 /** The user's name, email and picture (`profile::commands::Profile`). */

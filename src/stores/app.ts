@@ -6,6 +6,7 @@
  */
 import { listen } from "@tauri-apps/api/event";
 import { Channel } from "@tauri-apps/api/core";
+import { useRef } from "react";
 import { create } from "zustand";
 import * as api from "../lib/api";
 import i18n from "../i18n";
@@ -182,8 +183,6 @@ export type Actions = {
   createTeam(newTeam: NewTeam): Promise<boolean>;
   /** Shows a team's three agents side by side, the Planner focused. */
   openTeam(team: Team): void;
-  /** Turns a team's automatic hand-over on or off. */
-  setTeamAuto(teamId: string, auto: boolean): Promise<void>;
   /** Sends a pending hand-over (to another agent / with edited text when given). */
   sendHandOver(id: string, to?: TeamRole, text?: string): Promise<void>;
   /** Drops a pending hand-over. */
@@ -754,12 +753,19 @@ export const useApp = create<State & Actions>()((set, get) => {
   function onEvent(sessionId: string, event: AgentEvent) {
     // `openCli` adds its divider itself; the live copy would duplicate it.
     if (event.type === "cli_view") return;
-    set((s) => ({
-      events: {
-        ...s.events,
-        [sessionId]: [...(s.events[sessionId] ?? []), { event, at: Date.now() }],
-      },
-    }));
+    set((s) => {
+      const list = s.events[sessionId] ?? [];
+      const last = list[list.length - 1];
+      const at = Date.now();
+      // A reply streams as thousands of small pieces: joined into one event,
+      // the list stays short (the transcript joins them the same way, and
+      // stored history already has them joined).
+      const next =
+        event.type === "text_delta" && last?.event.type === "text_delta"
+          ? [...list.slice(0, -1), { event: { ...event, text: last.event.text + event.text }, at }]
+          : [...list, { event, at }];
+      return { events: { ...s.events, [sessionId]: next } };
+    });
     rememberCommands(sessionId, event);
     notifyFor(sessionId, event);
     // These change what the backend knows about the session or the account.
@@ -1032,11 +1038,6 @@ export const useApp = create<State & Actions>()((set, get) => {
       set({ activeProject: team.projectId });
       setLayout(team.projectId, () => ({ kind: "three", panes, focus: 0 }));
       for (const p of panes) if (p?.kind === "session") void loadHistory(p.id);
-    },
-
-    async setTeamAuto(teamId, auto) {
-      await attempt(() => api.teamSetAuto(teamId, auto));
-      await get().refreshTeams();
     },
 
     async sendHandOver(id, to, text) {
@@ -1807,3 +1808,47 @@ export const useApp = create<State & Actions>()((set, get) => {
     },
   };
 });
+
+/** Whether `b` differs from `a` only by its last streamed text piece growing. */
+function onlyTextGrew(a: TimedEvent[] | undefined, b: TimedEvent[] | undefined): boolean {
+  if (!a || !b || a.length !== b.length || a.length === 0) return false;
+  const n = a.length;
+  // The store joins pieces in place, so every earlier entry is the same object.
+  return (
+    a[n - 1].event.type === "text_delta" &&
+    b[n - 1].event.type === "text_delta" &&
+    (n < 2 || a[n - 2] === b[n - 2])
+  );
+}
+
+/**
+ * The whole app state, like `useApp()`, but a reply streaming in a session
+ * not in `watch` does not redraw the caller. For views that read many fields
+ * but only the events of the sessions they show; a reply streams many
+ * changes a second, and a plain `useApp()` redraws on every one.
+ */
+export function useAppQuiet(watch: readonly string[]): ReturnType<typeof useApp.getState> {
+  const kept = useRef<ReturnType<typeof useApp.getState> | null>(null);
+  return useApp((s) => {
+    const prev = kept.current;
+    if (prev && quietChange(prev, s, watch)) return prev;
+    kept.current = s;
+    return s;
+  });
+}
+
+/** Whether `next` differs from `prev` only by text streaming in unwatched sessions. */
+function quietChange(prev: State, next: State, watch: readonly string[]): boolean {
+  for (const key of Object.keys(next) as (keyof State)[]) {
+    if (key !== "events" && !Object.is(prev[key], next[key])) return false;
+  }
+  if (prev.events === next.events) return true;
+  const ids = new Set([...Object.keys(prev.events), ...Object.keys(next.events)]);
+  for (const id of ids) {
+    const a = prev.events[id];
+    const b = next.events[id];
+    if (a === b) continue;
+    if (watch.includes(id) || !onlyTextGrew(a, b)) return false;
+  }
+  return true;
+}

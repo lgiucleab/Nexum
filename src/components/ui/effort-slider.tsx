@@ -1,8 +1,9 @@
 /**
- * Effort slider: a stop slider whose last stop, Ultracode, grows a pulsing pixel trail from the thumb.
+ * Effort slider: a stop slider whose last stop (the CLI's own top level, such as Max) grows a pulsing pixel
+ * trail from the thumb.
  * Adapted from the "Ultracode slider" of LumeSec Elements (https://elements.lumesec.ai), MIT licence,
- * Copyright (c) 2026 LumeSec Technologies GmbH. Changes: the levels come in as a prop, text comes from react-i18next, and the
- * accent colours are Nexum's `primary` and `glint` theme tokens.
+ * Copyright (c) 2026 LumeSec Technologies GmbH. Changes: the levels come in as a prop, text comes from react-i18next, the effects go on
+ * whatever the last level is, and the accent colours are Nexum's `primary` and `glint` theme tokens.
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
@@ -48,9 +49,9 @@ export interface EffortSliderProps extends Omit<React.ComponentProps<"div">, "de
   onValueChange?: (value: EffortLevel) => void;
   /** Called on press and while dragging, each time the level under the pointer changes. */
   onValueInput?: (value: EffortLevel) => void;
-  /** The stops, from fastest to smartest. The last one gets the Ultracode effects. */
+  /** The stops, from fastest to smartest. The last one, the top level, gets the trail and glow. */
   levels: readonly EffortLevelInfo[];
-  /** The Ultracode glow's colour (any CSS colour); defaults to the theme's `primary`. */
+  /** The top level's glow colour (any CSS colour); defaults to the theme's `primary`. */
   accent?: string;
   /** The level that gets the taller tick and the "Recommended" caption. */
   recommended?: EffortLevel;
@@ -59,13 +60,13 @@ export interface EffortSliderProps extends Omit<React.ComponentProps<"div">, "de
 }
 
 /**
- * Six-level effort slider. Every level is a plain slider stop until the last one: at Ultracode a pixel trail
+ * Effort slider. Every level is a plain slider stop until the last one: at the top level a pixel trail
  * grows out of the thumb toward the left, light pulses run along it and a burst fires when the thumb lands.
  * The level name rolls like a picker wheel in the direction of the change, and the thumb snaps on a slightly
  * under-damped spring.
  *
  * @example
- * <EffortSlider levels={levels} defaultValue="ultracode" recommended="medium" onValueChange={(level) => save(level)} />
+ * <EffortSlider levels={levels} defaultValue="max" recommended="medium" onValueChange={(level) => save(level)} />
  */
 export function EffortSlider({
   value,
@@ -83,7 +84,7 @@ export function EffortSlider({
   const { t } = useTranslation();
   const last = levels.length - 1;
   const recommendedIndex = levelIndex(recommended ?? "", levels, -1);
-  // An omitted or unknown level must never land on Ultracode: use the recommended stop, else the first.
+  // An omitted or unknown level must never land on the top level: use the recommended stop, else the first.
   const fallbackIndex = Math.max(recommendedIndex, 0);
   const [committed, setCommitted] = useControllableState<EffortLevel>({
     value,
@@ -103,7 +104,7 @@ export function EffortSlider({
 
   /** The level under the pointer while dragging, else null. */
   const [liveIndex, setLiveIndex] = React.useState<number | null>(null);
-  /** Ultracode styling (glowing thumb, dimmed ticks): on while the trail is out. */
+  /** Top-level styling (glowing thumb, dimmed ticks): on while the trail is out. */
   const [lit, setLit] = React.useState(committedIndex === last);
   const [noteOpen, setNoteOpen] = React.useState(false);
   const noteId = React.useId();
@@ -172,7 +173,7 @@ export function EffortSlider({
     loop.kick();
   }, [committedIndex, dragging, motionRef, loop]);
 
-  // The thumb breathes while Ultracode is lit. The arrival burst may already have started it with a delay.
+  // The thumb breathes while the top level is lit. The arrival burst may already have started it with a delay.
   React.useEffect(() => {
     if (!lit || reducedMotion) return;
     if (!glow.current) startGlow(0);
@@ -205,7 +206,7 @@ export function EffortSlider({
       }
     }
 
-    // Ultracode trail: grows out of the thumb toward the left, retracts faster
+    // Top-level trail: grows out of the thumb toward the left, retracts faster
     const ultraOn = state.dragging
       ? Math.round(clamp(state.position, 0, last)) === last
       : state.index === last;
@@ -252,7 +253,7 @@ export function EffortSlider({
     return !settled || ambient || bursting;
   }
 
-  /** The thumb landed on Ultracode: let the trail out, and play the burst unless motion is reduced. */
+  /** The thumb landed on the top level: let the trail out, and play the burst unless motion is reduced. */
   function fireArrival(now: number, thumbX: number) {
     const state = motionRef.current;
     state.ultraLive = true;
@@ -365,7 +366,7 @@ export function EffortSlider({
         "inline-block w-[248px] max-w-full [-webkit-tap-highlight-color:transparent] data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className,
       )}
-      // Every Ultracode effect (CSS and canvas) reads `--color-primary`, so one override recolours them all.
+      // Every top-level effect (CSS and canvas) reads `--color-primary`, so one override recolours them all.
       style={accent ? ({ ...style, "--color-primary": accent } as React.CSSProperties) : style}
       {...props}
     >
@@ -523,7 +524,7 @@ const LEVEL_MASK =
   "linear-gradient(to bottom, transparent 0, #000 6px, #000 calc(100% - 6px), transparent 100%)";
 
 /**
- * Picker-wheel label: names roll on a small drum. Ultracode does not roll; it materialises, shimmers, and pops
+ * Picker-wheel label: names roll on a small drum. The top level does not roll; it materialises, shimmers, and pops
  * when the thumb lands. The current name is always the last child (the arrival burst animates it).
  */
 function LevelName({
@@ -813,7 +814,7 @@ interface SliderMotion {
   index: number;
   /** Trail growth, 0 (hidden) to 1 (full length). */
   ultra: number;
-  /** Whether the trail may be out: true once the arrival burst fired, or when the slider starts at Ultracode. */
+  /** Whether the trail may be out: true once the arrival burst fired, or when the slider starts at the top level. */
   ultraLive: boolean;
   /** Whether the trail is growing (eased) rather than retracting (linear). */
   growing: boolean;
@@ -832,21 +833,21 @@ interface SliderMotion {
 }
 
 function createMotion(index: number, last: number): SliderMotion {
-  // the trail is already out (no burst) when the slider starts at Ultracode
-  const atUltracode = index === last;
+  // the trail is already out (no burst) when the slider starts at the top level
+  const atTop = index === last;
   return {
     position: index,
     velocity: 0,
     target: index,
     index,
-    ultra: atUltracode ? 1 : 0,
-    ultraLive: atUltracode,
-    growing: atUltracode,
+    ultra: atTop ? 1 : 0,
+    ultraLive: atTop,
+    growing: atTop,
     burstStart: -1,
     dragging: false,
     grabGlide: false,
     lastInput: index,
-    lit: atUltracode,
+    lit: atTop,
     sparks: [],
     fxDirty: false,
   };
@@ -937,7 +938,7 @@ function arrivalSparks(x: number, y: number): TrailSpark[] {
   });
 }
 
-/** The Ultracode trail on the track's dot lattice. Every other level leaves the track plain. */
+/** The top-level trail on the track's dot lattice. Every other level leaves the track plain. */
 function drawTrail(
   context: CanvasRenderingContext2D,
   track: TrackLayout,

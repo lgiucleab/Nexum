@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Channel } from "@tauri-apps/api/core";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Terminal } from "../../components/Terminal";
+import { Terminal } from "../../components/LazyTerminal";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { accountsStatus, clientsInstall, type PtyMessage } from "../../lib/api";
 import { useSetup, type SetupRow } from "../../stores/setup";

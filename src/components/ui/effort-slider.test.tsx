@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import i18n from "@/i18n";
 import { EffortSlider } from "./effort-slider";
 
-const claude = ["low", "medium", "high", "xhigh", "max", "ultracode"].map((id) => ({
+const claude = ["low", "medium", "high", "xhigh", "max"].map((id) => ({
   id,
   label: id,
 }));
@@ -24,8 +24,8 @@ describe("EffortSlider", () => {
     render(
       <EffortSlider
         levels={[
-          { id: "standard", label: "Standard" },
-          { id: "ultracode", label: "Ultracode" },
+          { id: "low", label: "Low" },
+          { id: "high", label: "High" },
         ]}
       />,
     );
@@ -39,18 +39,18 @@ describe("EffortSlider", () => {
     expect(screen.getByText("Recomendado")).toBeInTheDocument();
   });
 
-  // jsdom folds calc(8px + (100% - 16px) * 0.2) into 20% + 4.8px: stop 1 of 5.
+  // jsdom folds calc(8px + (100% - 16px) * 0.25) into 25% + 4px: stop 1 of 4.
   it("recommended sits under medium", () => {
     render(<EffortSlider levels={claude} recommended="medium" />);
-    expect(screen.getByText("Recommended").style.left).toContain("20% + 4.8px");
+    expect(screen.getByText("Recommended").style.left).toContain("25% + 4px");
   });
 
-  it("omitted default starts at the recommended stop, not Ultracode", () => {
+  it("omitted default starts at the recommended stop", () => {
     render(<EffortSlider levels={claude} recommended="medium" />);
     expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "1");
   });
 
-  it("an unknown value shows a non-Ultracode stop", () => {
+  it("an unknown value shows the recommended stop, else the first", () => {
     render(<EffortSlider levels={claude} value="bogus" recommended="medium" />);
     expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "1");
     render(<EffortSlider levels={claude} value="bogus" />);

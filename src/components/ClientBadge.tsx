@@ -13,7 +13,7 @@ const LOGO: Record<Exclude<ClientKind, "open_code">, string> = { claude, codex, 
 /**
  * Each CLI's brand colour, taken from its logo (Codex: the blue of its gradient;
  * OpenCode's logo has none, so it follows the text). Used where the provider is
- * the point, such as the Ultracode glow on the effort slider.
+ * the point, such as the top-level glow on the effort slider.
  */
 export const CLIENT_ACCENT: Record<ClientKind, string> = {
   claude: "#d97757",

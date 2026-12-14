@@ -26,7 +26,7 @@ export type ModelMenuProps = {
   onModel: (m: string | null) => void;
   /** The effort slider's stops; null hides the Effort row. */
   stops: EffortStops | null;
-  /** The provider's colour for the slider's Ultracode glow. */
+  /** The provider's colour for the slider's top-level glow. */
   accent?: string;
   /** The effort stop shown. */
   effort: string;

@@ -112,6 +112,25 @@ body {
   user-select: none;
 }
 
+/* BlurFade: in from a small blur, 6px above, after a short pause. */
+@keyframes blur-fade {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+/* `backwards`: holds the first frame during the delay only; once done, no
+ * filter is left on the element (a held blur stays visible in WebKit). */
+.animate-blur-fade {
+  animation: blur-fade var(--blur-fade-duration, 0.4s) ease-out 0.04s backwards;
+}
+
 /* Respect the OS "reduce motion" setting: no animations or smooth scrolling. */
 @media (prefers-reduced-motion: reduce) {
   *,

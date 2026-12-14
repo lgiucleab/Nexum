@@ -4,13 +4,11 @@
  * and worktree pills (new sessions only) and the clock (send later, when a
  * limit resets) sit left; the model button (model, effort, switching account),
  * the permission mode and the context ring sit right. `@` picks a project file
- * and `/` a command; picking only inserts text. The effort slider's last stop,
- * Ultracode, asks to turn the chat into a team, or in a team agent's chat
- * turns the team's automatic hand-over on.
+ * and `/` a command; picking only inserts text.
  */
-import { CLIENT_ACCENT } from "../../components/ClientBadge";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CLIENT_ACCENT } from "../../components/ClientBadge";
 import { ArrowUpIcon, BranchIcon, ClipIcon, ClockIcon, StopIcon } from "../../components/icons";
 import {
   DropdownMenu,
@@ -23,7 +21,7 @@ import { Tip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
 import type { Account, AttachmentSource, QueueWindow } from "../../lib/api";
 import { fromFile, fromPath, MAX_ATTACHMENTS, PendingChips, type Pending } from "./Attachments";
-import { effortStops, effortToCli, levelFromStored } from "./effort";
+import { effortStops, levelFromStored } from "./effort";
 import { sendTime } from "./format";
 import {
   MENTION_EVENT,
@@ -90,10 +88,6 @@ export type ComposerProps = {
   onSwitch?: (accountId: string) => void;
   /** This chat is being handed off: the model button says so. */
   handingOff?: boolean;
-  /** This chat is a team agent: the team's automatic hand-over, which Ultracode stands for. */
-  team?: { auto: boolean; setAuto: (auto: boolean) => void };
-  /** Ultracode picked outside a team: asks to turn the chat into one (nothing changes yet). */
-  onUltracode?: () => void;
 };
 
 /** Model aliases the Claude CLI accepts; null = its default. */
@@ -262,9 +256,9 @@ export function Composer(p: ComposerProps) {
   const choices = <V,>(values: readonly V[], label: (v: V) => string): Choice<V>[] =>
     values.map((value) => ({ value, label: label(value) }));
   const model = opencode ? offered(p.options.model, p.cliOptions?.models) : p.options.model;
-  // OpenCode takes no effort, but its slider still has Ultracode.
+  // OpenCode takes no effort: no slider.
   const stops = effortStops(client);
-  const savedLevel = levelFromStored(client, p.options.effort, p.team?.auto ?? false);
+  const savedLevel = stops ? levelFromStored(stops, p.options.effort) : "";
   // The pill follows the drag; the slider gets only the saved level, or it would see the
   // dragged level as already committed and never report the release.
   const level = liveEffort ?? savedLevel;
@@ -378,7 +372,7 @@ export function Composer(p: ComposerProps) {
                 ) : (
                   <>
                     {displayModel(model, p.reportedModel)}
-                    {!opencode && (
+                    {stops && (
                       <span className="text-muted-foreground">{t(`effort.levels.${level}`)}</span>
                     )}
                   </>
@@ -393,11 +387,7 @@ export function Composer(p: ComposerProps) {
               onEffortInput={setLiveEffort}
               onEffortCommit={(id) => {
                 setLiveEffort(null);
-                const ultracode = id === "ultracode";
-                if (ultracode && p.onUltracode) return p.onUltracode();
-                if (p.team && p.team.auto !== ultracode) p.team.setAuto(ultracode);
-                const effort = effortToCli(client, id);
-                if (effort !== null) p.onOptions({ effort });
+                p.onOptions({ effort: id });
               }}
               targets={p.targets ?? []}
               onSwitch={p.onSwitch}

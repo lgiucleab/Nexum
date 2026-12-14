@@ -1,9 +1,7 @@
 /**
  * New team: the task name, an account and a mode for each built-in role,
  * and automatic hand-over with its round limit. Starting it makes the
- * worktree and the three sessions; nothing is sent yet. Opened from a chat's
- * Ultracode stop, it comes preset to that chat's account, with automatic
- * hand-over on, and the chat's conversation briefs the Planner.
+ * worktree and the three sessions; nothing is sent yet.
  */
 import {
   Select,
@@ -18,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { effortToCli } from "../chat/effort";
 import type { Account, ClientKind, NewTeam, TeamRole } from "../../lib/api";
 
 /** Select item value standing for "default mode" (Radix Select forbids empty values). */
@@ -41,8 +38,6 @@ function defaultMode(role: TeamRole, client: ClientKind): string | null {
 type Props = {
   projectId: string;
   accounts: Account[];
-  /** Turning a chat into a team: its account for every role, and the chat that briefs the Planner. */
-  preset?: { accountId: string; client: ClientKind; briefFrom: string };
   /** The project can't have a worktree (no git repository or no commit): Start is disabled. */
   noRepo?: boolean;
   onCreate: (newTeam: NewTeam) => Promise<boolean>;
@@ -50,9 +45,9 @@ type Props = {
 };
 
 /** The New team dialog. */
-export function NewTeamDialog({ projectId, accounts, preset, noRepo, onCreate, onClose }: Props) {
+export function NewTeamDialog({ projectId, accounts, noRepo, onCreate, onClose }: Props) {
   const { t } = useTranslation();
-  const first = preset ? { id: preset.accountId, client: preset.client } : accounts[0];
+  const first = accounts[0];
   const [name, setName] = useState("");
   const [picks, setPicks] = useState(() =>
     ROLES.map((role) => ({
@@ -61,7 +56,7 @@ export function NewTeamDialog({ projectId, accounts, preset, noRepo, onCreate, o
       mode: first ? defaultMode(role, first.client) : null,
     })),
   );
-  const [auto, setAuto] = useState(!!preset);
+  const [auto, setAuto] = useState(false);
   const [rounds, setRounds] = useState(3);
   const [busy, setBusy] = useState(false);
   const client = (id: string) => accounts.find((a) => a.id === id)?.client ?? "claude";
@@ -89,10 +84,6 @@ export function NewTeamDialog({ projectId, accounts, preset, noRepo, onCreate, o
       })),
       auto,
       maxRounds: rounds,
-      ...(preset && {
-        effort: effortToCli(preset.client, "ultracode"),
-        briefFrom: preset.briefFrom,
-      }),
     });
     setBusy(false);
     if (made) onClose();
@@ -101,7 +92,7 @@ export function NewTeamDialog({ projectId, accounts, preset, noRepo, onCreate, o
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="w-[520px]">
-        <DialogTitle>{t(preset ? "teams.new.fromChat" : "teams.new.title")}</DialogTitle>
+        <DialogTitle>{t("teams.new.title")}</DialogTitle>
         <DialogDescription>{t("teams.new.body")}</DialogDescription>
         {accounts.length === 0 ? (
           <p className="text-muted-foreground">{t("teams.new.noAccounts")}</p>

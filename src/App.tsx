@@ -6,24 +6,35 @@
  * screen blurs in as it opens. A configured build that is signed out shows
  * only the sign-in screen; nothing shows until the first sync status is read.
  */
-import { useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { SetupDevice } from "./features/accounts/SetupDevice";
-import { PluginsScreen } from "./features/market/PluginsScreen";
 import { PaneGrid } from "./features/panes/PaneGrid";
 import { Shell } from "./features/shell/Shell";
 import { StartupError } from "./features/shell/StartupError";
 import { cn } from "./lib/cn";
-import { LimitsScreen } from "./features/limits/LimitsScreen";
-import { ReviewScreen } from "./features/review/ReviewScreen";
 import { useQueueRunner } from "./features/queue/useQueueRunner";
 import { watchAddresses } from "./features/browser/addresses";
 import { useApp } from "./stores/app";
 import { useSync } from "./stores/sync";
 import { useSettings } from "./stores/settings";
 import { BlurFade } from "./components/ui/blur-fade";
-import { SettingsPage } from "./features/settings/SettingsPage";
 import { SignInScreen } from "./features/signin/SignInScreen";
+
+// Screens opened now and then load the first time they are shown, so a start
+// only reads the code for the chats.
+const PluginsScreen = lazy(() =>
+  import("./features/market/PluginsScreen").then((m) => ({ default: m.PluginsScreen })),
+);
+const LimitsScreen = lazy(() =>
+  import("./features/limits/LimitsScreen").then((m) => ({ default: m.LimitsScreen })),
+);
+const ReviewScreen = lazy(() =>
+  import("./features/review/ReviewScreen").then((m) => ({ default: m.ReviewScreen })),
+);
+const SettingsPage = lazy(() =>
+  import("./features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
 
 /** Top-level application component. */
 export default function App() {
@@ -51,7 +62,7 @@ export default function App() {
   /** A screen that blurs in as it opens. */
   const fade = (node: ReactNode) => (
     <BlurFade key={screen} className="flex min-h-0 flex-1 flex-col">
-      {node}
+      <Suspense fallback={null}>{node}</Suspense>
     </BlurFade>
   );
   return (
