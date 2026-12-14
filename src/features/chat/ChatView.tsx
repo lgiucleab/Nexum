@@ -20,6 +20,7 @@ import {
   focusedContent,
   noRepo,
   useApp,
+  useAppQuiet,
   worktreeDefault,
 } from "../../stores/app";
 import { ViewSwitch } from "../panes/ViewSwitch";
@@ -111,7 +112,7 @@ function worktreeOn(state: ReturnType<typeof useApp.getState>, projectId: string
  * when the project is not a git repository. */
 function WorktreeNotice({ projectId }: { projectId: string }) {
   const { t } = useTranslation();
-  const state = useApp();
+  const state = useAppQuiet([]);
   const st = state.git[`p:${projectId}`];
   if (st === null)
     return (
@@ -141,7 +142,7 @@ type Props = {
 /** The chat area for one session or draft. */
 export function ChatView({ content, compact }: Props) {
   const { t } = useTranslation();
-  const state = useApp();
+  const state = useAppQuiet(content.kind === "session" ? [content.id] : []);
   const { accounts, draft, events, send, stop, answer, setOptions, jump, clearJump } = state;
   const session = content.kind === "session" ? findSession(state, content.id) : undefined;
   const sessionEvents = session ? events[session.id] : undefined;

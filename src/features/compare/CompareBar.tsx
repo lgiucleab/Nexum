@@ -5,12 +5,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { XIcon } from "../../components/icons";
-import { findSession, useApp } from "../../stores/app";
+import { findSession, useAppQuiet } from "../../stores/app";
 
 /** The shared composer bar. */
 export function CompareBar() {
   const { t } = useTranslation();
-  const state = useApp();
+  const state = useAppQuiet([]);
   const [text, setText] = useState("");
   const ids = state.compare?.ids ?? [];
   const running = ids.some((id) => findSession(state, id)?.status === "running");

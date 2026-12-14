@@ -5,7 +5,7 @@
  */
 import { useTranslation } from "react-i18next";
 import type { Account, Session } from "../../lib/api";
-import { findSession, useApp } from "../../stores/app";
+import { findSession, useAppQuiet } from "../../stores/app";
 import { accountMark } from "../accounts/mark";
 
 /** A small round mark in the account's color. */
@@ -23,7 +23,7 @@ export function AccountDot({ account }: { account: Account }) {
 /** Above the old chat's composer: which account took it over, and a way there. */
 export function HandedOffNote({ session }: { session: Session }) {
   const { t } = useTranslation();
-  const state = useApp();
+  const state = useAppQuiet([]);
   const next = session.handedTo ? findSession(state, session.handedTo) : undefined;
   const account = state.accounts.find((a) => a.id === next?.accountId);
   if (!next || !account) return null;

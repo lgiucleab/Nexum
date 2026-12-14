@@ -1,5 +1,6 @@
 /** Tests for the app store, with the backend API mocked. */
 import { beforeEach, expect, test, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
 import i18n from "../i18n";
 import type { Account, AgentEvent, GitStatus, Project, Session } from "../lib/api";
 
@@ -128,6 +129,7 @@ vi.mock("../features/terminals/registry", () => ({
 
 const {
   useApp,
+  useAppQuiet,
   initialState,
   focusedContent,
   panelTarget,
@@ -249,6 +251,24 @@ test("send from a draft creates the session titled by the first line", async () 
     "s3",
     "Fix the PATH bug\nwhen launched from Finder",
   ]);
+});
+
+test("streamed text pieces in a row are kept as one event", async () => {
+  await useApp.getState().load();
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().send({ sessionId: "s1" }, "hi");
+  const before = useApp.getState().events.s1;
+  channels[0].onmessage(delta("Hel"));
+  channels[0].onmessage(delta("lo"));
+  channels[0].onmessage({ type: "turn_end", cost_usd: null, is_error: false });
+  channels[0].onmessage(delta("again"));
+  expect(useApp.getState().events.s1.map((t) => t.event)).toEqual([
+    delta("Hello"),
+    { type: "turn_end", cost_usd: null, is_error: false },
+    delta("again"),
+  ]);
+  // The earlier array is left as it was, so memoized views still see a change.
+  expect(before).toEqual([]);
 });
 
 test("send_during_running_turn_appends_in_order", async () => {
@@ -1365,4 +1385,29 @@ test("the Side chat shortcut opens or switches to its tab, and never closes the 
   useApp.getState().panelShortcut("sidechat");
   expect(useApp.getState().rightPanel).toBe(true);
   expect(tabKinds()).toEqual(["changes", "sidechat"]);
+});
+
+test("useAppQuiet skips redraws for text streaming in sessions it does not watch", () => {
+  const text = (t: string) => [{ event: delta(t), at: 1 }];
+  useApp.setState({ events: { s1: text("a"), s2: text("b") } });
+  let renders = 0;
+  renderHook(() => {
+    renders++;
+    return useAppQuiet(["s1"]);
+  });
+  const start = renders;
+  // Another session's reply grows: no redraw.
+  act(() => useApp.setState((s) => ({ events: { ...s.events, s2: text("bc") } })));
+  expect(renders).toBe(start);
+  // The watched session's reply grows, a new event arrives elsewhere, or other state changes: redraw.
+  act(() => useApp.setState((s) => ({ events: { ...s.events, s1: text("ab") } })));
+  expect(renders).toBe(start + 1);
+  act(() =>
+    useApp.setState((s) => ({
+      events: { ...s.events, s2: [...s.events.s2, { event: delta("x"), at: 2 }] },
+    })),
+  );
+  expect(renders).toBe(start + 2);
+  act(() => useApp.setState({ continuing: "s2" }));
+  expect(renders).toBe(start + 3);
 });

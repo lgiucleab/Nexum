@@ -17,6 +17,7 @@ import {
   shownSideChat,
   sideKey,
   useApp,
+  useAppQuiet,
   type State,
 } from "../../stores/app";
 import { ChatTranscript } from "../chat/ChatTranscript";
@@ -66,7 +67,8 @@ export function SideChatTab() {
 /** The side chat of main chat `mainKey` (a session id, or `p:<project>`). */
 function SideChat({ mainKey }: { mainKey: string }) {
   const { t } = useTranslation();
-  const state = useApp();
+  const watchId = useApp((s) => shownSideChat(s, mainKey)?.id ?? "");
+  const state = useAppQuiet([watchId]);
   const { stop, answer, setOptions, sendSide, newSideChat, openAsChat } = state;
   const main = findSession(state, mainKey);
   const side = shownSideChat(state, mainKey);

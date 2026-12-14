@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { Button } from "@/components/ui/button";
 import { cn } from "../../lib/cn";
-import { useApp } from "../../stores/app";
+import { useApp, useAppQuiet } from "../../stores/app";
 import { sendTime } from "../chat/format";
 import { formatAge, useNow } from "../sidebar/settled";
 import { backgroundTasks, badge, type Row, type RowAction, type RowState } from "./rows";
@@ -48,7 +48,8 @@ export function TasksBadge() {
 export function TasksTab() {
   const { t } = useTranslation();
   // The whole state: the rows read most of it, and new row objects would defeat a shallow compare.
-  const state = useApp();
+  // Streamed text changes no row: rows show state and time, not reply text.
+  const state = useAppQuiet([]);
   const groups = useMemo(() => backgroundTasks(state), [state]);
   const { projects, activeProject: active } = state;
   if (groups.length === 0)
