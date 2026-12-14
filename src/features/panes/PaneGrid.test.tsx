@@ -94,3 +94,25 @@ test("in split panes each footer's view switch is followed by the panel toggle",
   expect(toggles).toHaveLength(2);
   switches.forEach((s, i) => expect(s.nextElementSibling).toBe(toggles[i]));
 });
+
+test("with the sidebar hidden, split panes still show the sidebar and panes buttons once", async () => {
+  const { useSidebar } = await import("../../stores/sidebar");
+  const { default: en } = await import("../../i18n/en.json");
+  useSidebar.setState({ collapsed: true });
+  try {
+    const chat = (id: string) => ({ kind: "session" as const, id, view: "chat" as const });
+    useApp.setState({
+      layouts: { p1: { kind: "two", panes: [chat("s1"), chat("s2")], focus: 0 } },
+    });
+    const { unmount } = render(<PaneGrid />);
+    expect(screen.getAllByRole("button", { name: en.sidebar.show })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Layout:/ })).toHaveLength(1);
+    unmount();
+    // One pane with a chat: its header has them, so no second row.
+    useApp.setState({ layouts: { p1: { kind: "single", panes: [chat("s1")], focus: 0 } } });
+    render(<PaneGrid />);
+    expect(screen.getAllByRole("button", { name: en.sidebar.show })).toHaveLength(1);
+  } finally {
+    useSidebar.setState({ collapsed: false });
+  }
+});
