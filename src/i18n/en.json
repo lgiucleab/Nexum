@@ -1,6 +1,10 @@
 {
   "common": {
-    "close": "Close"
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "remove": "Remove"
   },
   "app": {
     "title": "Nexum"
@@ -1113,5 +1117,50 @@
     "more": "More",
     "setUpDevice": "Set up this device",
     "logOut": "Log out"
+  },
+  "chatMenu": {
+    "openPr": "Open PR",
+    "openIn": "Open in",
+    "chat": "Chat",
+    "cliView": "CLI view",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "markUnread": "Mark as unread",
+    "markRead": "Mark as read",
+    "rename": "Rename",
+    "renameTitle": "Rename chat",
+    "fork": "Fork",
+    "moveToSection": "Move to section",
+    "noSection": "No section",
+    "newSection": "New section…",
+    "nestUnder": "Nest under",
+    "notNested": "Not nested",
+    "noOther": "No other chats",
+    "continueOn": "Continue on another account",
+    "keepAwake": "Keep awake for this session",
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "delete": "Delete",
+    "deleteTitle": "Delete “{{title}}”?",
+    "deleteBody": "The chat and its messages are removed from Nexum on every device. This cannot be undone.",
+    "removeWorktree": "Also remove its worktree folder",
+    "pinned": "Pinned",
+    "unread": "Unread",
+    "archived": "Archived ({{count}})",
+    "awake": "Keeping the computer awake"
+  },
+  "sectionMenu": {
+    "title": "New section",
+    "name": "Section name",
+    "rename": "Rename section",
+    "delete": "Delete section"
+  },
+  "projectMenu": {
+    "newSession": "New session",
+    "newSection": "New section…",
+    "remove": "Remove project",
+    "removeTitle": "Remove “{{name}}”?",
+    "removeBody": "Its chats are removed from Nexum on every device. The folder on disk stays.",
+    "running": "Stop its running chats first."
   }
 }

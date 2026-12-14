@@ -78,7 +78,7 @@ test("the shortcuts answer nothing while Settings or another screen covers the c
   fireEvent.keyDown(document.body, { key: "Escape" });
   act(() => {
     useSettings.setState({ open: false });
-    useApp.setState({ screen: "limits" });
+    useApp.setState({ screen: "review" });
   });
   fireEvent.keyDown(document.body, { key: "Enter", ...mod });
   fireEvent.keyDown(document.body, { key: "Escape" });

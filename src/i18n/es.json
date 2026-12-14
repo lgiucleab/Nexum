@@ -1,6 +1,10 @@
 {
   "common": {
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "delete": "Eliminar",
+    "remove": "Quitar"
   },
   "app": {
     "title": "Nexum"
@@ -1113,5 +1117,50 @@
     "more": "Más",
     "setUpDevice": "Configurar este dispositivo",
     "logOut": "Cerrar sesión"
+  },
+  "chatMenu": {
+    "openPr": "Abrir PR",
+    "openIn": "Abrir en",
+    "chat": "Chat",
+    "cliView": "Vista CLI",
+    "pin": "Fijar",
+    "unpin": "Dejar de fijar",
+    "markUnread": "Marcar como no leído",
+    "markRead": "Marcar como leído",
+    "rename": "Cambiar nombre",
+    "renameTitle": "Cambiar nombre del chat",
+    "fork": "Bifurcar",
+    "moveToSection": "Mover a sección",
+    "noSection": "Sin sección",
+    "newSection": "Nueva sección…",
+    "nestUnder": "Anidar bajo",
+    "notNested": "Sin anidar",
+    "noOther": "No hay otros chats",
+    "continueOn": "Continuar en otra cuenta",
+    "keepAwake": "Mantener activo durante esta sesión",
+    "archive": "Archivar",
+    "unarchive": "Desarchivar",
+    "delete": "Eliminar",
+    "deleteTitle": "¿Eliminar «{{title}}»?",
+    "deleteBody": "El chat y sus mensajes se quitan de Nexum en todos los dispositivos. No se puede deshacer.",
+    "removeWorktree": "Quitar también su carpeta de worktree",
+    "pinned": "Fijado",
+    "unread": "No leído",
+    "archived": "Archivados ({{count}})",
+    "awake": "Manteniendo el ordenador activo"
+  },
+  "sectionMenu": {
+    "title": "Nueva sección",
+    "name": "Nombre de la sección",
+    "rename": "Cambiar nombre de la sección",
+    "delete": "Eliminar sección"
+  },
+  "projectMenu": {
+    "newSession": "Nueva sesión",
+    "newSection": "Nueva sección…",
+    "remove": "Quitar proyecto",
+    "removeTitle": "¿Quitar «{{name}}»?",
+    "removeBody": "Sus chats se quitan de Nexum en todos los dispositivos. La carpeta del disco se queda.",
+    "running": "Detén primero sus chats en marcha."
   }
 }

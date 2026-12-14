@@ -53,7 +53,7 @@ test("menu button opens sidebar drawer", () => {
   const drawer = screen.getByRole("dialog");
   expect(drawer).toContainElement(screen.getByTestId("sidebar-stub"));
   // Moving to another screen closes the drawer.
-  act(() => useApp.setState({ screen: "plugins" }));
+  act(() => useApp.setState({ screen: "review" }));
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 

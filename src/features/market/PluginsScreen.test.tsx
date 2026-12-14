@@ -41,7 +41,7 @@ const item = (id: string, extra: Partial<MarketItem> = {}): MarketItem => ({
 });
 /** Shows `page` with the store's loaders stubbed. */
 function show(page: Partial<ItemsPage>, accounts: Account[] = [account]) {
-  useApp.setState({ ...initialState, ready: "ok", accounts, screen: "plugins" });
+  useApp.setState({ ...initialState, ready: "ok", accounts });
   useMarket.setState({
     ...initialMarket,
     accountByClient: accounts.length ? { claude: "a1" } : {},
