@@ -37,8 +37,6 @@
   --color-attention-text: #e8a088;
   --color-ring: var(--color-attention);
   --color-destructive: var(--color-red);
-  /* Highlight on the effort slider only. */
-  --color-glint: #ffffff;
   --color-green: #7fbf8a;
   --color-red: #e07a6e;
   --color-bubble: #1f1f1d;
@@ -85,7 +83,6 @@
   --color-attention: #c6613f;
   --color-attention-soft: rgba(198, 97, 63, 0.1);
   --color-attention-text: #a64d2f;
-  --color-glint: #b5b2a8;
   --color-green: #337546;
   --color-red: #c2463a;
   --color-bubble: #f1f0ea;

@@ -1,7 +1,6 @@
 /**
  * One session's chat (or its CLI view), or a new-session draft. Wires the
- * store to the header, transcript and composer, and Ultracode to the team
- * the chat belongs to or to the dialog that turns it into one. ⌘↵ (Ctrl+Enter)
+ * store to the header, transcript and composer. ⌘↵ (Ctrl+Enter)
  * allows and Esc denies the newest open permission card.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -18,7 +17,6 @@ import {
   compareOpen,
   findSession,
   focusedContent,
-  noRepo,
   useApp,
   useAppQuiet,
   worktreeDefault,
@@ -27,7 +25,6 @@ import { ViewSwitch } from "../panes/ViewSwitch";
 import { dueItems } from "../queue/due";
 import { QueuedCard } from "../queue/QueuedCard";
 import { HandOverCard } from "../teams/HandOverCard";
-import { NewTeamDialog } from "../teams/NewTeamDialog";
 import { TerminalView } from "../terminals/TerminalView";
 import { ChatHeader } from "./ChatHeader";
 import { Composer, type Options } from "./Composer";
@@ -158,8 +155,6 @@ export function ChatView({ content, compact }: Props) {
   // Option changes on a running session wait here for the user's OK (they stop the reply).
   const [pending, setPending] = useState<Partial<Options> | null>(null);
   const [comparing, setComparing] = useState(false);
-  // Ultracode picked outside a team: the dialog that turns this chat into one.
-  const [teaming, setTeaming] = useState(false);
   const phone = useBreakpoint() === "phone";
   const draftProject = content.kind === "draft" ? content.projectId : null;
   const refreshGit = state.refreshGit;
@@ -257,7 +252,6 @@ export function ChatView({ content, compact }: Props) {
     : { model: draft.model, effort: draft.effort, permissionMode: draft.permissionMode };
   const onOptions = (p: Partial<Options>) =>
     running ? setPending(p) : void setOptions(session?.id ?? null, p);
-  const client = account?.client ?? "claude";
 
   return (
     <div ref={root} className="flex min-h-0 flex-1 flex-col">
@@ -387,16 +381,6 @@ export function ChatView({ content, compact }: Props) {
           handingOff={handingOff}
           onStop={() => session && void stop(session.id)}
           onOptions={onOptions}
-          team={team && { auto: team.auto, setAuto: (on) => void state.setTeamAuto(team.id, on) }}
-          // A draft has no conversation to brief a team with, so Ultracode there is just top effort.
-          onUltracode={
-            session && !team
-              ? () => {
-                  void refreshGit({ projectId: session.projectId });
-                  setTeaming(true);
-                }
-              : undefined
-          }
           onAccount={(accountId) => void setOptions(null, { accountId })}
           queue={
             session && account?.client === "claude"
@@ -419,17 +403,6 @@ export function ChatView({ content, compact }: Props) {
                 }
               : undefined
           }
-        />
-      )}
-      {teaming && session && account && (
-        <NewTeamDialog
-          projectId={session.projectId}
-          accounts={chatAccounts(accounts)}
-          preset={{ accountId: account.id, client, briefFrom: session.id }}
-          noRepo={noRepo(state, session.projectId)}
-          onCreate={state.createTeam}
-          // Not made: nothing was written for the drag, so the slider shows the chat's own effort again.
-          onClose={() => setTeaming(false)}
         />
       )}
       {comparing && projectId && (

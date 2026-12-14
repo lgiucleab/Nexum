@@ -183,8 +183,6 @@ export type Actions = {
   createTeam(newTeam: NewTeam): Promise<boolean>;
   /** Shows a team's three agents side by side, the Planner focused. */
   openTeam(team: Team): void;
-  /** Turns a team's automatic hand-over on or off. */
-  setTeamAuto(teamId: string, auto: boolean): Promise<void>;
   /** Sends a pending hand-over (to another agent / with edited text when given). */
   sendHandOver(id: string, to?: TeamRole, text?: string): Promise<void>;
   /** Drops a pending hand-over. */
@@ -1040,11 +1038,6 @@ export const useApp = create<State & Actions>()((set, get) => {
       set({ activeProject: team.projectId });
       setLayout(team.projectId, () => ({ kind: "three", panes, focus: 0 }));
       for (const p of panes) if (p?.kind === "session") void loadHistory(p.id);
-    },
-
-    async setTeamAuto(teamId, auto) {
-      await attempt(() => api.teamSetAuto(teamId, auto));
-      await get().refreshTeams();
     },
 
     async sendHandOver(id, to, text) {

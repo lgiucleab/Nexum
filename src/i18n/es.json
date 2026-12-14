@@ -1033,7 +1033,6 @@
       "start": "Crear equipo",
       "cancel": "Cancelar",
       "accountOption": "{{client}} · {{name}}",
-      "fromChat": "Convertir este chat en un equipo",
       "needsGit": "Los equipos necesitan un repositorio git"
     },
     "card": {
@@ -1054,16 +1053,14 @@
     "smarter": "Más inteligente",
     "recommended": "Recomendado",
     "help": "Sobre el esfuerzo",
-    "note": "Más esfuerzo piensa más antes de responder y gasta tus límites más rápido. Ultracode convierte el chat en un equipo de agentes que se pasa el trabajo solo.",
+    "note": "Más esfuerzo piensa más antes de responder y gasta tus límites más rápido.",
     "levels": {
       "minimal": "Mínimo",
       "low": "Bajo",
       "medium": "Medio",
       "high": "Alto",
       "xhigh": "Extra",
-      "max": "Máx",
-      "standard": "Estándar",
-      "ultracode": "Ultracode"
+      "max": "Máx"
     }
   },
   "signin": {

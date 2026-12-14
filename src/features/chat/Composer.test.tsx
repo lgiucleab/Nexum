@@ -243,7 +243,7 @@ test("text put in a composer from elsewhere is added to its box, focused, and ne
   expect(onSend).not.toHaveBeenCalled();
 });
 
-test("an OpenCode account offers its own models and modes, and only Standard effort", async () => {
+test("an OpenCode account offers its own models and modes, and no effort", async () => {
   const opencode: Account = { ...account, client: "open_code" };
   const p = props({
     account: opencode,
@@ -252,9 +252,7 @@ test("an OpenCode account offers its own models and modes, and only Standard eff
   });
   render(<Composer {...p} />);
   await userEvent.click(screen.getByRole("button", { name: en.chat.options.defaultModel }));
-  expect(screen.getByRole("menuitem", { name: /Effort/ })).toHaveTextContent(
-    en.effort.levels.standard,
-  );
+  expect(screen.queryByRole("menuitem", { name: /Effort/ })).toBeNull();
   expect(screen.getByRole("menuitem", { name: "big-pickle" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("menuitem", { name: "beam-free" }));
   expect(p.onOptions).toHaveBeenCalledWith({ model: "opencode/beam-free" });
@@ -372,37 +370,11 @@ test("dragging the effort slider to a level saves it on release", async () => {
   expect(p.onOptions).toHaveBeenCalledWith({ effort: "low" });
 });
 
-test("dragging the effort slider to Ultracode asks to make a team", async () => {
-  const onUltracode = vi.fn();
-  const p = props({ options: { model: null, effort: "high", permissionMode: null }, onUltracode });
-  render(<Composer {...p} />);
-  await userEvent.click(screen.getByRole("button", { name: /High/ }));
-  await userEvent.click(screen.getByRole("menuitem", { name: /Effort/ }));
-  dragSlider(1);
-  expect(onUltracode).toHaveBeenCalled();
-});
-
 test("composer shows the new placeholder and a round send button", () => {
   render(<Composer {...props()} />);
   expect(screen.getByPlaceholderText("Ask anything. @ files, / commands")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: en.chat.send })).toHaveClass("rounded-full");
   expect(screen.queryByRole("button", { name: /mic|voice|micr/i })).toBeNull();
-});
-
-test.each([
-  ["claude", "#d97757"],
-  ["codex", "#7a9dff"],
-  ["gemini", "#3186ff"],
-] as const)("the effort slider's Ultracode glow takes the %s colour", async (client, color) => {
-  render(
-    <Composer
-      {...props({ account: { ...account, client }, accounts: [{ ...account, client }] })}
-    />,
-  );
-  await userEvent.click(screen.getByRole("button", { name: /Default/ }));
-  await userEvent.click(screen.getByRole("menuitem", { name: /Effort/ }));
-  const slider = document.querySelector<HTMLElement>('[data-slot="effort-slider"]');
-  expect(slider?.style.getPropertyValue("--color-primary")).toBe(color);
 });
 
 test("the composer lines up with the centred message column", () => {
