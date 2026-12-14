@@ -29,6 +29,8 @@ import type {
   QueueWindow,
   SavedCommand,
   Session,
+  SessionPatch,
+  SidebarSection,
   Task,
   NewTeam,
   Team,
@@ -94,6 +96,8 @@ export type State = {
   projects: Project[];
   /** Sessions by project id. */
   sessions: Record<string, Session[]>;
+  /** Sidebar sections by project id, in order. */
+  sections: Record<string, SidebarSection[]>;
   /** Active teams by project id. */
   teams: Record<string, Team[]>;
   /** Events by session id; a key exists once the session's history is loaded. */
@@ -286,6 +290,16 @@ export type Actions = {
   sideContext(sessionId: string, accountId: string): Promise<string | undefined>;
   /** "Open as chat": the side chat becomes an ordinary chat, shown in a free pane (else the focused one). */
   openAsChat(sessionId: string): Promise<void>;
+  /** A chat-menu change (rename, pin, unread, archive, section, nest, keep awake). */
+  updateSession(sessionId: string, patch: SessionPatch): Promise<void>;
+  /** Deletes a chat and its messages; `removeWorktree` also removes its own worktree. */
+  deleteSession(sessionId: string, removeWorktree: boolean): Promise<void>;
+  /** "Fork": opens a new chat that starts with this one's conversation. */
+  forkSession(sessionId: string): Promise<void>;
+  createSection(projectId: string, name: string): Promise<void>;
+  renameSection(projectId: string, id: string, name: string): Promise<void>;
+  /** Deletes a section; its chats go back to the project. */
+  deleteSection(projectId: string, id: string): Promise<void>;
   /** What a browser tab's page reported (its address, its title) or the user picked. */
   setBrowserPage(
     projectId: string,
@@ -361,6 +375,7 @@ export const initialState: State = {
   usage: {},
   projects: [],
   sessions: {},
+  sections: {},
   teams: {},
   events: {},
   activeProject: null,
@@ -547,6 +562,12 @@ export const useApp = create<State & Actions>()((set, get) => {
   async function refreshSessions(projectId: string) {
     const list = await attempt(() => api.sessionsList(projectId));
     if (list) set((s) => ({ sessions: { ...s.sessions, [projectId]: list } }));
+  }
+
+  /** Re-reads a project's sidebar sections. */
+  async function refreshSections(projectId: string) {
+    const list = await attempt(() => api.sectionsList(projectId));
+    if (list) set((s) => ({ sections: { ...s.sections, [projectId]: list } }));
   }
 
   /** Loads a session's stored history once. */
@@ -974,6 +995,7 @@ export const useApp = create<State & Actions>()((set, get) => {
             attempt(() => api.commandsList(p.id)),
             attempt(() => api.layoutsGet(p.id)),
             attempt(() => api.teamsList(p.id)),
+            attempt(() => api.sectionsList(p.id)),
           ]),
         ),
       );
@@ -992,6 +1014,7 @@ export const useApp = create<State & Actions>()((set, get) => {
         sessions: Object.fromEntries(projects.map((p, i) => [p.id, perProject[i][0] ?? []])),
         commands: Object.fromEntries(projects.map((p, i) => [p.id, perProject[i][1] ?? []])),
         teams: Object.fromEntries(projects.map((p, i) => [p.id, perProject[i][3] ?? []])),
+        sections: Object.fromEntries(projects.map((p, i) => [p.id, perProject[i][4] ?? []])),
         layouts,
         // Tabs saved for a project that is gone go with it.
         panelTabs: Object.fromEntries(
@@ -1594,6 +1617,56 @@ export const useApp = create<State & Actions>()((set, get) => {
 
     sideContext(sessionId, accountId) {
       return attempt(() => api.sessionsSideContext(sessionId, accountId));
+    },
+
+    async updateSession(sessionId, patch) {
+      const session = findSession(get(), sessionId);
+      await attempt(() => api.sessionsUpdate(sessionId, patch));
+      if (session) await refreshSessions(session.projectId);
+    },
+
+    async deleteSession(sessionId, removeWorktree) {
+      const session = findSession(get(), sessionId);
+      await attempt(() => api.sessionsDelete(sessionId, removeWorktree));
+      if (session) await refreshSessions(session.projectId);
+    },
+
+    async forkSession(sessionId) {
+      const source = findSession(get(), sessionId);
+      const fork = await attempt(() => api.sessionsFork(sessionId));
+      if (!fork) return;
+      set((s) => ({
+        sessions: {
+          ...s.sessions,
+          [fork.projectId]: [...(s.sessions[fork.projectId] ?? []), fork],
+        },
+      }));
+      // Opening loads the copied transcript.
+      await get().open({ kind: "session", id: fork.id, view: "chat" });
+      // A Claude chat with a CLI conversation resumes it as a copy; any other
+      // fork is briefed with a summary in its composer, like a side chat.
+      if (source?.client === "claude" && source.cliSessionId) return;
+      set({ continuing: fork.id });
+      const text = await attempt(() => api.sessionsSideContext(fork.id, fork.accountId));
+      set((s) => ({
+        continuing: null,
+        prefill: text ? { ...s.prefill, [fork.id]: text } : s.prefill,
+      }));
+    },
+
+    async createSection(projectId, name) {
+      await attempt(() => api.sectionsCreate(projectId, name));
+      await refreshSections(projectId);
+    },
+
+    async renameSection(projectId, id, name) {
+      await attempt(() => api.sectionsRename(id, name));
+      await refreshSections(projectId);
+    },
+
+    async deleteSection(projectId, id) {
+      await attempt(() => api.sectionsDelete(id));
+      await Promise.all([refreshSections(projectId), refreshSessions(projectId)]);
     },
 
     async openAsChat(sessionId) {

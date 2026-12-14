@@ -47,6 +47,13 @@ const NAMES = [
   "sessionsHandOff",
   "sessionsSideContext",
   "sessionsOpenAsChat",
+  "sessionsUpdate",
+  "sessionsDelete",
+  "sessionsFork",
+  "sectionsList",
+  "sectionsCreate",
+  "sectionsRename",
+  "sectionsDelete",
   "queueList",
   "queueAdd",
   "queueRemove",
@@ -860,6 +867,28 @@ test("handOff opens the new chat with the summary and marks the old one", async 
   expect(focusedContent(s)).toEqual({ kind: "session", id: "new", view: "chat" });
   expect(s.sessions.p1.find((x) => x.id === "s1")?.handedTo).toBe("new");
   expect(s.continuing).toBeNull();
+});
+
+test("forkSession opens the fork; only a chat without a Claude conversation is briefed", async () => {
+  impl.sessionsList = () => [session("s1", { cliSessionId: "c-1" }), session("s2")];
+  impl.sessionsFork = () => session("f1", { title: "s1 (fork)" });
+  impl.sessionsSideContext = () => "summary";
+  await useApp.getState().load();
+  await useApp.getState().forkSession("s1");
+  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "f1", view: "chat" });
+  expect(calls.sessionsSideContext).toBeUndefined();
+  impl.sessionsFork = () => session("f2");
+  await useApp.getState().forkSession("s2");
+  expect(calls.sessionsSideContext).toEqual([["f2", "a1"]]);
+  expect(useApp.getState().prefill.f2).toBe("summary");
+});
+
+test("deleteSection reloads the sections and the chats it held", async () => {
+  await useApp.getState().load();
+  const before = calls.sessionsList.length;
+  await useApp.getState().deleteSection("p1", "sec1");
+  expect(calls.sectionsDelete).toEqual([["sec1"]]);
+  expect(calls.sessionsList.length).toBe(before + 1);
 });
 
 test("startCompare opens two new chats side by side and sends to both", async () => {
