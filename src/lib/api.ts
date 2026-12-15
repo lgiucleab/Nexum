@@ -723,6 +723,9 @@ export const openProjectFile = (
   target: { sessionId: string } | { projectId: string },
   path: string,
 ) => call<void>("open_project_file", { ...target, path });
+/** Puts back the files a reply changed (its diffs in order); refuses with `undo.changed` if one changed since. */
+export const chatUndo = (sessionId: string, diffs: { path: string; unified: string }[]) =>
+  call<void>("chat_undo", { sessionId, diffs });
 /** One task's numbers from the ponytail plugin's ledger (`ponytail::Band`). */
 export interface PonytailBand {
   level: string | null;

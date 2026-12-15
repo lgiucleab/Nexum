@@ -19,6 +19,16 @@ export type ToolEntry = {
   isError: boolean;
 };
 
+/** One file a turn changed, for the changed-files card. */
+export type ChangedFile = {
+  path: string;
+  name: string;
+  added: number;
+  removed: number;
+  /** The turn created it (its first diff starts from an empty file). */
+  created: boolean;
+};
+
 /** Where a permission request stands. */
 export type PermissionState = "open" | "allowed" | "always" | "denied" | "expired";
 
@@ -66,7 +76,17 @@ export type Item =
       folded: boolean;
     }
   /** The files a turn changed, summed from its diffs; right after its answer. */
-  | { kind: "changes"; key: string; files: number; added: number; removed: number }
+  | {
+      kind: "changes";
+      key: string;
+      files: number;
+      added: number;
+      removed: number;
+      /** Each changed file once, in first-change order. */
+      list: ChangedFile[];
+      /** Every diff of the turn, in order: what Undo reverses. */
+      diffs: { path: string; unified: string }[];
+    }
   | { kind: "notice"; key: string; text: string }
   | { kind: "resumed"; key: string; model: string | null }
   | { kind: "cliView"; key: string };
@@ -163,13 +183,30 @@ export function buildTranscript(events: TimedEvent[]): Item[] {
         break;
       }
     }
-    const counts = diffs.map((d) => diffCounts(d.unified));
+    const byPath = new Map<string, ChangedFile>();
+    for (const d of diffs) {
+      const c = diffCounts(d.unified);
+      const f = byPath.get(d.path);
+      if (f) {
+        f.added += c.added;
+        f.removed += c.removed;
+      } else
+        byPath.set(d.path, {
+          path: d.path,
+          name: fileName(d.path),
+          ...c,
+          created: d.unified.startsWith("@@ -0,0 "),
+        });
+    }
+    const list = [...byPath.values()];
     items.splice(at, 0, {
       kind: "changes",
       key: `${diffs[0].key}-changes`,
-      files: new Set(diffs.map((d) => d.path)).size,
-      added: counts.reduce((n, c) => n + c.added, 0),
-      removed: counts.reduce((n, c) => n + c.removed, 0),
+      files: list.length,
+      added: list.reduce((n, f) => n + f.added, 0),
+      removed: list.reduce((n, f) => n + f.removed, 0),
+      list,
+      diffs: diffs.map(({ path, unified }) => ({ path, unified })),
     });
   };
 

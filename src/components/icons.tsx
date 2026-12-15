@@ -193,3 +193,10 @@ export const FileIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M9 1.75v3h3" />
   </Icon>
 );
+
+/** Angle brackets, for a changed code file. */
+export const CodeIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M6 4.5 2.5 8 6 11.5M10 4.5 13.5 8 10 11.5" />
+  </Icon>
+);
