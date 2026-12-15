@@ -3,7 +3,7 @@ name = "nexum"
 version = "0.2.0"
 description = "Desktop app for coding with several AI CLIs and accounts at once"
 authors = ["Nexum contributors"]
-license = "AGPL-3.0-only"
+license = "FSL-1.1-ALv2"
 repository = "https://github.com/lgiucleab/Nexum"
 edition = "2024"
 

@@ -6,7 +6,7 @@ Thanks for your interest. Please read this before opening a pull request.
 
 Every contributor must sign the [Contributor License Agreement](CLA.md) once. When you open your first pull request, a bot comments with instructions: you sign by replying with the sentence it gives you. Signatures are stored in this repository on the `cla-signatures` branch.
 
-Why: Nexum is AGPL-3.0, and the CLA lets the project owner also offer the code under other terms (for example, future paid features) without asking every contributor again. You keep the copyright of your work.
+Why: Nexum is under the Functional Source License (FSL-1.1-ALv2), and the CLA lets the project owner also offer the code under other terms (for example, future paid features) without asking every contributor again. You keep the copyright of your work.
 
 ## Rules that are never broken
 

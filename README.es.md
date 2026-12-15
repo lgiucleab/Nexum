@@ -49,4 +49,4 @@ Consulta [CONTRIBUTING.md](CONTRIBUTING.md) (en inglés). Para contribuir hay qu
 
 ## Licencia
 
-[AGPL-3.0](LICENSE).
+[Functional Source License 1.1 con licencia futura Apache 2.0](LICENSE) (FSL-1.1-ALv2): puedes leer, usar, cambiar y compartir el código para todo salvo un producto que compita con Nexum, y cada versión pasa a Apache 2.0 dos años después de publicarse. Las versiones hasta la 0.2.0 siguen bajo AGPL-3.0.

@@ -4,7 +4,7 @@ Status: approved (2026-12-06); updated after phase 0 with the owner-approved des
 
 ## 1. Intent
 
-Nexum is an open source (AGPL-3.0) desktop app for coding with several AI coding clients and several accounts at once, from one interface. It does not talk to any model provider itself: it launches the official CLIs the user already has installed (Claude Code, Codex CLI, Gemini CLI, OpenCode) as child processes and presents them as a chat or a terminal.
+Nexum is a source-available (FSL-1.1-ALv2; AGPL-3.0 up to 0.2.0) desktop app for coding with several AI coding clients and several accounts at once, from one interface. It does not talk to any model provider itself: it launches the official CLIs the user already has installed (Claude Code, Codex CLI, Gemini CLI, OpenCode) as child processes and presents them as a chat or a terminal.
 
 The why: people who pay for more than one plan or more than one account today juggle terminals, config folders and sign-ins by hand. Nexum makes "two accounts, two projects, at the same time, without signing out" a normal thing, and does it without ever handling a credential.
 
@@ -146,7 +146,7 @@ Split in two after phase 0 (all operations kept):
 - `src-tauri/src/`: accounts/, projects/, sessions/, adapters/ (mod.rs, claude.rs, codex.rs, gemini.rs, opencode.rs, pty.rs, discovery.rs), layouts/, git/, usage/, storage/, events.rs
 - `src/`: features/ (accounts, sessions, chat, usage, review, queue), components/, stores/, i18n/en.json, i18n/es.json
 - `docs/DESIGN.md`, `docs/SPIKES.md`, `docs/adr/`
-- `CLAUDE.md`, `LICENSE` (AGPL-3.0), `README.md`, `README.es.md`, `CONTRIBUTING.md` (with CLA), `.github/` (issue and PR templates, workflows)
+- `CLAUDE.md`, `LICENSE` (FSL-1.1-ALv2), `README.md`, `README.es.md`, `CONTRIBUTING.md` (with CLA), `.github/` (issue and PR templates, workflows)
 
 ## 8. Phase 0: validation prototypes
 
