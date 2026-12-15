@@ -216,22 +216,25 @@ export function RightPanel() {
         <div data-panel-content className="flex h-full flex-col" style={{ width }}>
           <TabRow />
           {tab.kind === "menu" ? (
-            <nav className="flex flex-col gap-px border-b border-border p-1.5">
-              {[...ITEMS, ...BELOW].map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => openItem(k)}
-                  className={cn(
-                    "flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-                    // The divider above Side chat, as in the + card.
-                    k === "sidechat" && "mt-1 border-t border-border pt-2",
-                  )}
-                >
-                  <ItemRow kind={k} counts={counts} size={14} />
-                </button>
-              ))}
-            </nav>
+            // Centred in the panel, at a readable width.
+            <div className="grid min-h-0 flex-1 place-items-center overflow-y-auto p-3">
+              <nav className="flex w-full max-w-[280px] flex-col gap-px">
+                {[...ITEMS, ...BELOW].map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => openItem(k)}
+                    className={cn(
+                      "flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                      // The divider above Side chat, as in the + card.
+                      k === "sidechat" && "mt-1 border-t border-border pt-2",
+                    )}
+                  >
+                    <ItemRow kind={k} counts={counts} size={14} />
+                  </button>
+                ))}
+              </nav>
+            </div>
           ) : tab.kind === "preview" ? (
             // Keyed, so another file starts from "loading" instead of the last one's text.
             <FilePreview
