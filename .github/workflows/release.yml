@@ -1,9 +1,10 @@
 # Release: on a v* tag, check the tag matches the app version and the update
-# public key is set, build installers and signed update files for macOS,
-# Windows and Linux, and attach them to a draft GitHub release. The update
-# files come from src-tauri/tauri.release.conf.json, merged over the base
-# config. Publishing the draft (by hand) is what makes it visible to installed
-# copies' updater. Code signing switches on per OS once its secrets exist (see
+# public key is set, build installers and signed update files (one universal
+# macOS app, one Windows setup .exe, and .deb, .rpm and AppImage for Linux),
+# and attach them to a draft GitHub release. The update files come from
+# src-tauri/tauri.release.conf.json, merged over the base config. Publishing
+# the draft (by hand) is what makes it visible to installed copies' updater.
+# Code signing switches on per OS once its secrets exist (see
 # docs/RELEASING.md); until then installers are unsigned.
 name: Release
 
@@ -22,8 +23,9 @@ jobs:
         include:
           - os: macos-latest
             args: --target universal-apple-darwin
+          # One Windows installer: the setup .exe (NSIS), which the updater also uses.
           - os: windows-latest
-            args: ""
+            args: --bundles nsis
           - os: ubuntu-22.04
             args: ""
     runs-on: ${{ matrix.os }}
