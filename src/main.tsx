@@ -13,9 +13,11 @@ import "@fontsource/inter/700.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "./index.css";
 import { applyTheme } from "./lib/theme";
+import { blockNativeMenu } from "./lib/nativeMenu";
 
 // Before the first render, so a light theme doesn't flash dark.
 applyTheme();
+blockNativeMenu();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
