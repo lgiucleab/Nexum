@@ -34,7 +34,9 @@ export function makeAuth(env: Env) {
     },
     // The OAuth provider issues the app's tokens; the JWT plugin's own
     // session-token route would hand session JWTs to the browser.
-    disabledPaths: ["/token"],
+    // `/email-otp/send-verification-otp` answers "sent" even when the email
+    // fails; `/email/send` in index.ts sends instead and reports failures.
+    disabledPaths: ["/token", "/email-otp/send-verification-otp"],
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
       // 6-digit codes, 10 minutes, 3 tries; the first sign-in creates the account.
@@ -42,8 +44,8 @@ export function makeAuth(env: Env) {
         otpLength: 6,
         expiresIn: 600,
         allowedAttempts: 3,
-        sendVerificationOTP: ({ email, otp }, ctx) =>
-          sendCode(env, email, otp, ctx?.request?.headers.get("accept-language") ?? null),
+        // Unused (its route is disabled), but the plugin requires it.
+        sendVerificationOTP: ({ email, otp }) => sendCode(env, email, otp, "en"),
       }),
       oauthProvider({
         loginPage: "/login",

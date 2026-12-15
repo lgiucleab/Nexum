@@ -85,7 +85,8 @@ pub enum SyncError {
     #[error("wrong recovery key")]
     WrongRecoveryKey,
     /// Email sign-in refused: the error code to show (`sync.bad_code`,
-    /// `sync.code_expired`, `sync.too_many_tries`, `sync.bad_email`).
+    /// `sync.code_expired`, `sync.too_many_tries`, `sync.bad_email`,
+    /// `sync.email_failed`).
     #[error("email sign-in refused: {0}")]
     EmailCode(&'static str),
     /// The joining device's revealed keys don't match its commitment.

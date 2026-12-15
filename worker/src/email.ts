@@ -18,9 +18,9 @@ const TEXT = {
   },
 };
 
-/** Emails `code` to `to`, in the language of `acceptLanguage`. */
-export async function sendCode(env: Env, to: string, code: string, acceptLanguage: string | null) {
-  const t = TEXT[pickLang(acceptLanguage)];
+/** Emails `code` to `to`, in `lang` (`en` or `es`; anything else is English). */
+export async function sendCode(env: Env, to: string, code: string, lang: string) {
+  const t = TEXT[pickLang(lang)];
   await env.EMAIL.send({
     from: { email: env.EMAIL_FROM, name: "Nexum" },
     to,

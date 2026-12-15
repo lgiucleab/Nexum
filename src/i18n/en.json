@@ -73,7 +73,8 @@
       "bad_code": "That code isn't right. Check it and try again.",
       "code_expired": "That code has expired. Send a new one.",
       "too_many_tries": "Too many tries. Wait a minute, then send a new code.",
-      "bad_email": "That email address doesn't look right."
+      "bad_email": "That email address doesn't look right.",
+      "email_failed": "We couldn't send the email. Try again in a moment, or sign in with GitHub or Google."
     },
     "clients": {
       "no_method": "No install method works here without admin rights. Follow the steps instead."

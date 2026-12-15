@@ -3,7 +3,8 @@
  * - `/api/auth/*`: Better Auth (GitHub/Google/email-code sign-in, the OAuth provider
  *   the desktop app signs in through, JWKS).
  * - `GET /login`, `GET /consent`, `GET /privacy`: the pages Better Auth sends the browser to.
- * - `POST /email/verify`: the app's in-app email sign-in (code in, authorization code out).
+ * - `POST /email/send`, `POST /email/verify`: the app's in-app email sign-in (code emailed, then
+ *   code in, authorization code out).
  * - `POST /v1/<fn>`: a sync call, forwarded to the caller's `UserSync`.
  * - `POST /v1/account_delete`: erases the caller's data and sign-in rows, leaving a tombstone.
  * - `GET /v1/live`: the caller's "pull now" WebSocket.
@@ -15,6 +16,7 @@ import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { issuerOf, makeAuth, resourceOf, type Auth } from "./auth";
 import type { Env } from "./env";
 import { HttpError } from "./errors";
+import { sendCode } from "./email";
 import { consentPage, loginPage, pickLang, privacyPage } from "./pages";
 import { verifyAccess, type Claims } from "./verify";
 
@@ -60,6 +62,36 @@ async function startSocial(req: Request, env: Env, provider: string): Promise<Re
   const out = new Headers({ location: target, "referrer-policy": "no-referrer" });
   for (const c of r.headers.getSetCookie()) out.append("set-cookie", c);
   return new Response(null, { status: 302, headers: out });
+}
+
+/** One code request per address per minute (Better Auth's own limit is bypassed here). */
+const RESEND_AFTER_MS = 60_000;
+
+/**
+ * Emails a sign-in code. Body: `{email, lang}`. Unlike Better Auth's route,
+ * a failed send is reported (502 `email_failed`) and logged with its code.
+ */
+async function sendEmailCode(req: Request, env: Env): Promise<Response> {
+  const refuse = (status: number, message: string) => Response.json({ message }, { status });
+  const body = (await req.json().catch(() => ({}))) as { email?: unknown; lang?: unknown };
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return refuse(400, "bad_email");
+  // shortcut: limits one address, not one sender spraying many; add a Rate Limiting binding if abused.
+  const last = await env.AUTH_DB.prepare(
+    'SELECT "createdAt" FROM verification WHERE identifier = ? ORDER BY "createdAt" DESC LIMIT 1',
+  )
+    .bind(`sign-in-otp-${email}`)
+    .first<{ createdAt: string | number }>();
+  const lastAt = last ? new Date(last.createdAt).getTime() : 0;
+  if (Date.now() - lastAt < RESEND_AFTER_MS) return refuse(429, "too_many_tries");
+  const otp = await authFor(env).api.createVerificationOTP({ body: { email, type: "sign-in" } });
+  try {
+    await sendCode(env, email, otp, typeof body.lang === "string" ? body.lang : "en");
+  } catch (e) {
+    console.error("sign-in email failed", (e as { code?: string }).code, (e as Error).message);
+    return refuse(502, "email_failed");
+  }
+  return Response.json({ ok: true });
 }
 
 /**
@@ -142,6 +174,7 @@ async function route(req: Request, env: Env): Promise<Response> {
     if (provider === "github" || provider === "google") return startSocial(req, env, provider);
     return loginPage(pickLang(req.headers.get("accept-language")));
   }
+  if (req.method === "POST" && path === "/email/send") return sendEmailCode(req, env);
   if (req.method === "POST" && path === "/email/verify") return verifyEmail(req, env);
   if (req.method === "GET" && path === "/privacy")
     return privacyPage(pickLang(req.headers.get("accept-language")));

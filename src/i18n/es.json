@@ -73,7 +73,8 @@
       "bad_code": "Ese código no es correcto. Revísalo y vuelve a intentarlo.",
       "code_expired": "Ese código ha caducado. Pide uno nuevo.",
       "too_many_tries": "Demasiados intentos. Espera un minuto y pide un código nuevo.",
-      "bad_email": "Esa dirección de correo no parece correcta."
+      "bad_email": "Esa dirección de correo no parece correcta.",
+      "email_failed": "No pudimos enviar el correo. Inténtalo de nuevo en un momento, o entra con GitHub o Google."
     },
     "clients": {
       "no_method": "Ningún método de instalación funciona aquí sin permisos de administrador. Sigue los pasos."

@@ -167,6 +167,7 @@ pub const ERROR_CODES: &[&str] = &[
     "sync.code_expired",
     "sync.too_many_tries",
     "sync.bad_email",
+    "sync.email_failed",
     "command.bad_icon",
     "command.bad_path",
     "file.private",

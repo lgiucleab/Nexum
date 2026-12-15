@@ -484,15 +484,11 @@ impl AppAuth {
     /// Asks the server to email a 6-digit sign-in code to `email`, written in
     /// `lang` (`en` or `es`).
     pub async fn send_email_code(&self, email: &str, lang: &str) -> Result<(), SyncError> {
-        let url = format!(
-            "{}/api/auth/email-otp/send-verification-otp",
-            self.cfg.base()
-        );
+        let url = format!("{}/email/send", self.cfg.base());
         let resp = self
             .http
             .post(url)
-            .header(reqwest::header::ACCEPT_LANGUAGE, lang)
-            .json(&json!({ "email": email, "type": "sign-in" }))
+            .json(&json!({ "email": email, "lang": lang }))
             .send()
             .await
             .map_err(|e| SyncError::Network(e.to_string()))?;
@@ -500,6 +496,7 @@ impl AppAuth {
             200..=299 => Ok(()),
             400 => Err(SyncError::EmailCode("sync.bad_email")),
             429 => Err(SyncError::EmailCode("sync.too_many_tries")),
+            502 => Err(SyncError::EmailCode("sync.email_failed")),
             s => Err(SyncError::Server(format!("email code: {s}"))),
         }
     }

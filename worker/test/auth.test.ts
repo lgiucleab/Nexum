@@ -170,17 +170,42 @@ describe("email code sign-in", () => {
 
   /** Asks for a code and reads it back from D1 (codes are stored as `code:tries`). */
   async function sendAndRead(address = email) {
-    const r = await SELF.fetch(`${BASE}/api/auth/email-otp/send-verification-otp`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: address, type: "sign-in" }),
-    });
+    const r = await sendCode(address);
     expect(r.status).toBe(200);
     const row = await env.AUTH_DB.prepare("SELECT value FROM verification WHERE identifier = ?")
       .bind(`sign-in-otp-${address}`)
       .first<{ value: string }>();
     return row!.value.split(":")[0];
   }
+
+  const sendCode = (address: string) =>
+    SELF.fetch(`${BASE}/email/send`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: address, lang: "en" }),
+    });
+
+  it("asking again within a minute is refused with too_many_tries", async () => {
+    await sendAndRead("again@example.com");
+    const r = await sendCode("again@example.com");
+    expect(r.status).toBe(429);
+    expect(((await r.json()) as { message: string }).message).toBe("too_many_tries");
+  });
+
+  it("an address that isn't one is refused with bad_email", async () => {
+    const r = await sendCode("not-an-email");
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { message: string }).message).toBe("bad_email");
+  });
+
+  it("Better Auth's own send route is closed (it hides send failures)", async () => {
+    const r = await SELF.fetch(`${BASE}/api/auth/email-otp/send-verification-otp`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "x@example.com", type: "sign-in" }),
+    });
+    expect(r.status).toBe(404);
+  });
 
   const verify = (otp: string, address = email) =>
     SELF.fetch(`${BASE}/email/verify`, {
