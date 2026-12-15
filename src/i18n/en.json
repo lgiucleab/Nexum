@@ -69,7 +69,11 @@
       "account_deleted": "Your Nexum account was deleted.",
       "sign_in_failed": "Sign-in didn't finish. Try again.",
       "wrong_recovery_key": "That isn't this account's recovery key. Check it and try again.",
-      "code_mismatch": "The codes don't match. Don't approve this device."
+      "code_mismatch": "The codes don't match. Don't approve this device.",
+      "bad_code": "That code isn't right. Check it and try again.",
+      "code_expired": "That code has expired. Send a new one.",
+      "too_many_tries": "Too many tries. Wait a minute, then send a new code.",
+      "bad_email": "That email address doesn't look right."
     },
     "clients": {
       "no_method": "No install method works here without admin rights. Follow the steps instead."
@@ -1104,7 +1108,7 @@
     "tagline": "Your AI coding CLIs, side by side, on every computer",
     "github": "Continue with GitHub",
     "google": "Continue with Google",
-    "legal": "Sign-in finishes in your browser. By continuing you accept Nexum's <privacy>Privacy Policy</privacy>.",
+    "legal": "By continuing you accept Nexum's <privacy>Privacy Policy</privacy>.",
     "footer": "Your Claude Code, Codex, Gemini and OpenCode logins stay on this computer and never sync.",
     "waitTitle": "Finish signing in in your browser",
     "waitBody": "We opened a page for {{provider}}. Come back here when it says you're done.",
@@ -1113,7 +1117,16 @@
     "providers": {
       "github": "GitHub",
       "google": "Google"
-    }
+    },
+    "or": "or",
+    "email": "Email",
+    "emailPlaceholder": "you@example.com",
+    "withEmail": "Continue with email",
+    "codeSent": "We sent a 6-digit code to {{email}}. Type it here.",
+    "code": "Sign-in code",
+    "codePlaceholder": "000000",
+    "resend": "Send a new code",
+    "otherEmail": "Use another email"
   },
   "sidechat": {
     "sendToMain": "Send to main chat",

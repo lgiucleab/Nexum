@@ -314,6 +314,12 @@ pub async fn sync_sign_in(
     };
     let _ = answer.send(exchanged.is_ok());
     exchanged?;
+    after_sign_in(state).await
+}
+
+/// After either sign-in: saves the account's picture and starts syncing.
+async fn after_sign_in(state: State<'_, AppState>) -> Result<SyncStatus, ApiError> {
+    let auth = parts(&state)?.auth.clone();
     // Best effort: a picture that can't be fetched never fails sign-in.
     if let Ok(Some(id)) = auth.identity().await
         && let Some(url) = id.picture
@@ -327,6 +333,31 @@ pub async fn sync_sign_in(
     }
     parts(&state)?.signal(Signal::Start);
     sync_status(state).await
+}
+
+/// Emails a 6-digit sign-in code to `email`, in `lang` (`en` or `es`).
+#[tauri::command]
+pub async fn sync_email_send(
+    state: State<'_, AppState>,
+    email: String,
+    lang: String,
+) -> Result<(), ApiError> {
+    let auth = parts(&state)?.auth.clone();
+    Ok(auth.send_email_code(email.trim(), &lang).await?)
+}
+
+/// Signs in with the code emailed by `sync_email_send`, without a browser.
+#[tauri::command]
+pub async fn sync_email_sign_in(
+    state: State<'_, AppState>,
+    email: String,
+    code: String,
+) -> Result<SyncStatus, ApiError> {
+    let auth = parts(&state)?.auth.clone();
+    let p = parts(&state)?;
+    auth.sign_in_with_email_code(email.trim(), code.trim(), |sub| bind_signed_in(p, sub))
+        .await?;
+    after_sign_in(state).await
 }
 
 /// Cancels the sign-in that is waiting for the browser. Does nothing when

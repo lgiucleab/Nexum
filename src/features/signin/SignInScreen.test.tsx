@@ -1,5 +1,5 @@
 /** Tests for the first-launch sign-in screen, with the API mocked. */
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { SyncStatus } from "../../lib/api";
 import "../../i18n";
@@ -20,6 +20,8 @@ let finish: ((r: { ok: SyncStatus } | { err: unknown }) => void) | undefined;
 const api = vi.hoisted(() => ({
   syncSignIn: vi.fn(),
   syncSignInCancel: vi.fn(async () => undefined),
+  syncEmailSend: vi.fn(async () => undefined),
+  syncEmailSignIn: vi.fn(),
   syncStatus: vi.fn(),
   syncDevices: vi.fn(async () => []),
   syncMergeCandidates: vi.fn(async () => []),
@@ -92,4 +94,54 @@ test("a sign-in on a device that isn't set up opens the sync dialog", async () =
   api.syncStatus.mockImplementation(async () => signedIn);
   await act(async () => finish?.({ ok: signedIn }));
   expect(useSync.getState().dialogOpen).toBe(true);
+});
+
+/** Types `email` and asks for a code; resolves once the code step shows. */
+async function askForCode(email = "me@example.com") {
+  render(<SignInScreen />);
+  fireEvent.change(screen.getByRole("textbox", { name: "Email" }), { target: { value: email } });
+  fireEvent.click(screen.getByRole("button", { name: "Continue with email" }));
+  await screen.findByRole("textbox", { name: "Sign-in code" });
+}
+
+test("email sign-in sends a code, then signs in with the typed code", async () => {
+  api.syncEmailSignIn.mockImplementation(async () => ({ ...signedOut, signedIn: true }));
+  await askForCode();
+  expect(api.syncEmailSend).toHaveBeenCalledWith("me@example.com", "en");
+  expect(screen.getByText(/me@example\.com/)).toBeTruthy();
+  // Six digits sign in at once, without a button.
+  fireEvent.change(screen.getByRole("textbox", { name: "Sign-in code" }), {
+    target: { value: "12 34 56" },
+  });
+  await waitFor(() => expect(api.syncEmailSignIn).toHaveBeenCalledWith("me@example.com", "123456"));
+});
+
+test("a wrong code shows why and lets you type it again", async () => {
+  api.syncEmailSignIn.mockRejectedValue({ code: "sync.bad_code", message: "" });
+  await askForCode();
+  fireEvent.change(screen.getByRole("textbox", { name: "Sign-in code" }), {
+    target: { value: "000000" },
+  });
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "That code isn't right. Check it and try again.",
+  );
+  expect((screen.getByRole("textbox", { name: "Sign-in code" }) as HTMLInputElement).value).toBe(
+    "",
+  );
+});
+
+test("Use another email goes back to the email field", async () => {
+  await askForCode();
+  fireEvent.click(screen.getByRole("button", { name: "Use another email" }));
+  expect(screen.getByRole("textbox", { name: "Email" })).toBeTruthy();
+});
+
+test("the email button waits for something that looks like an address", () => {
+  render(<SignInScreen />);
+  const button = screen.getByRole("button", { name: "Continue with email" }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  fireEvent.change(screen.getByRole("textbox", { name: "Email" }), {
+    target: { value: "me@x.io" },
+  });
+  expect(button.disabled).toBe(false);
 });

@@ -827,6 +827,12 @@ export const syncSignIn = (args: {
   refusedText: string;
   retryText: string;
 }) => call<SyncStatus>("sync_sign_in", args);
+/** Emails a 6-digit sign-in code to `email`, written in `lang`. */
+export const syncEmailSend = (email: string, lang: string) =>
+  call<void>("sync_email_send", { email, lang });
+/** Signs in with the emailed code, without a browser. */
+export const syncEmailSignIn = (email: string, code: string) =>
+  call<SyncStatus>("sync_email_sign_in", { email, code });
 /** Aborts the sign-in waiting for the browser; it then fails with `sync.cancelled`. */
 export const syncSignInCancel = () => call<void>("sync_sign_in_cancel");
 /** Deletes the Nexum account on the server, then forgets it here. */

@@ -69,6 +69,8 @@ export type SyncActions = {
   signIn(provider?: "github" | "google"): Promise<void>;
   /** Stops waiting for the browser, then re-reads the status (the exchange may have won). */
   cancelSignIn(): Promise<void>;
+  /** Signs in with an emailed code; throws the API error (e.g. `sync.bad_code`). */
+  emailSignIn(email: string, code: string): Promise<void>;
   signOut(): Promise<void>;
   /** Deletes the account on the server; the backend has already signed out here. Throws on failure. */
   deleteAccount(): Promise<void>;
@@ -164,6 +166,15 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
       set({ busy: false });
     }
   };
+  /** After either sign-in: load the account's profile, then sync setup. */
+  const signedIn = async (status: SyncStatus) => {
+    set({ status });
+    // The avatar and Profile switch to the synced name, email and photo.
+    await useSettings.getState().loadProfile();
+    await get().refresh();
+    // The gate now shows the app; sync setup (or "Not now") comes first.
+    if (!get().status?.deviceReady) set({ dialogOpen: true });
+  };
   const ready = () => {
     const s = get().status;
     return !!s?.enabled && s.deviceReady && !get().stopped;
@@ -212,12 +223,7 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
           retryText: i18n.t("sync.result.retry"),
         });
         if (mine !== attempt) return;
-        set({ status });
-        // The avatar and Profile switch to the synced name, email and photo.
-        await useSettings.getState().loadProfile();
-        await get().refresh();
-        // The gate now shows the app; sync setup (or "Not now") comes first.
-        if (!get().status?.deviceReady) set({ dialogOpen: true });
+        await signedIn(status);
       } catch (e) {
         const code = (e as ApiError).code;
         // A cancel is the user's own choice: back to the buttons, no error.
@@ -225,6 +231,10 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
       } finally {
         if (mine === attempt) set({ busy: false, signingIn: null });
       }
+    },
+
+    async emailSignIn(email, code) {
+      await signedIn(await api.syncEmailSignIn(email, code));
     },
 
     async cancelSignIn() {

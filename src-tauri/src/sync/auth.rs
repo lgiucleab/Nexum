@@ -161,6 +161,20 @@ pub struct Callback {
 }
 
 impl Callback {
+    /// The `code`, `state` and `error` in a redirect URL's query.
+    pub fn from_url(url: &Url) -> Self {
+        let mut cb = Callback::default();
+        for (k, v) in url.query_pairs() {
+            match &*k {
+                "code" => cb.code = Some(v.into_owned()),
+                "state" => cb.state = Some(v.into_owned()),
+                "error" => cb.error = Some(v.into_owned()),
+                _ => {}
+            }
+        }
+        cb
+    }
+
     /// The authorization code, if `state` matches and the server sent no error.
     pub fn code_for(self, state: &str) -> Result<String, SyncError> {
         if let Some(e) = self.error {
@@ -287,16 +301,7 @@ async fn accept_callback(listener: &TcpListener) -> Option<(tokio::net::TcpStrea
             .await;
         return None;
     }
-    let mut cb = Callback::default();
-    for (k, v) in url.query_pairs() {
-        match &*k {
-            "code" => cb.code = Some(v.into_owned()),
-            "state" => cb.state = Some(v.into_owned()),
-            "error" => cb.error = Some(v.into_owned()),
-            _ => {}
-        }
-    }
-    Some((sock, cb))
+    Some((sock, Callback::from_url(&url)))
 }
 
 /// Writes `page` as a 200 HTML response.
@@ -474,6 +479,75 @@ impl AppAuth {
         self.save(&tokens)?;
         *cache = Some(tokens);
         Ok(())
+    }
+
+    /// Asks the server to email a 6-digit sign-in code to `email`, written in
+    /// `lang` (`en` or `es`).
+    pub async fn send_email_code(&self, email: &str, lang: &str) -> Result<(), SyncError> {
+        let url = format!(
+            "{}/api/auth/email-otp/send-verification-otp",
+            self.cfg.base()
+        );
+        let resp = self
+            .http
+            .post(url)
+            .header(reqwest::header::ACCEPT_LANGUAGE, lang)
+            .json(&json!({ "email": email, "type": "sign-in" }))
+            .send()
+            .await
+            .map_err(|e| SyncError::Network(e.to_string()))?;
+        match resp.status().as_u16() {
+            200..=299 => Ok(()),
+            400 => Err(SyncError::EmailCode("sync.bad_email")),
+            429 => Err(SyncError::EmailCode("sync.too_many_tries")),
+            s => Err(SyncError::Server(format!("email code: {s}"))),
+        }
+    }
+
+    /// Signs in with the emailed code, without a browser: the server checks
+    /// the code and answers the app's own authorize request (PKCE) with the
+    /// loopback redirect, whose code is exchanged as after a browser sign-in.
+    /// `before_save` as in [`AppAuth::exchange`].
+    pub async fn sign_in_with_email_code(
+        &self,
+        email: &str,
+        otp: &str,
+        before_save: impl FnOnce(Option<&str>) -> Result<(), SyncError>,
+    ) -> Result<(), SyncError> {
+        let (verifier, challenge) = pkce();
+        let st = random_state();
+        // Nothing listens on this port: the redirect comes back in the reply.
+        let port = *REDIRECT_PORTS.start();
+        let authorize = sign_in_url(&self.cfg, &challenge, &st, port, None);
+        let resp = self
+            .http
+            .post(format!("{}/email/verify", self.cfg.base()))
+            .json(&json!({ "email": email, "otp": otp, "authorize": authorize.query() }))
+            .send()
+            .await
+            .map_err(|e| SyncError::Network(e.to_string()))?;
+        let status = resp.status();
+        let body: Value = resp
+            .json()
+            .await
+            .map_err(|e| SyncError::Server(format!("email sign-in: bad reply: {e}")))?;
+        if status == reqwest::StatusCode::BAD_REQUEST {
+            return Err(SyncError::EmailCode(match body["message"].as_str() {
+                Some("code_expired") => "sync.code_expired",
+                Some("too_many_tries") => "sync.too_many_tries",
+                Some("bad_code") => "sync.bad_code",
+                _ => "sync.sign_in_failed",
+            }));
+        }
+        if !status.is_success() {
+            return Err(SyncError::Server(format!("email sign-in: {status}")));
+        }
+        let location = body["location"]
+            .as_str()
+            .and_then(|l| Url::parse(l).ok())
+            .ok_or_else(|| SyncError::SignInFailed("no redirect".into()))?;
+        let code = Callback::from_url(&location).code_for(&st)?;
+        self.exchange(&code, &verifier, port, before_save).await
     }
 
     /// Signed in or not, the email, and whether sync may run.
@@ -712,6 +786,15 @@ mod tests {
         let mut out = String::new();
         s.read_to_string(&mut out).await.unwrap();
         out
+    }
+
+    #[test]
+    fn email_redirect_gives_the_code_only_for_our_state() {
+        let url = Url::parse("http://127.0.0.1:53682/callback?code=abc&state=st").unwrap();
+        assert_eq!(Callback::from_url(&url).code_for("st").unwrap(), "abc");
+        assert!(Callback::from_url(&url).code_for("other").is_err());
+        let refused = Url::parse("http://127.0.0.1:53682/callback?error=access_denied").unwrap();
+        assert!(Callback::from_url(&refused).code_for("st").is_err());
     }
 
     #[tokio::test]

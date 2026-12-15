@@ -84,6 +84,10 @@ pub enum SyncError {
     /// The typed recovery key (or its last group) is not this account's.
     #[error("wrong recovery key")]
     WrongRecoveryKey,
+    /// Email sign-in refused: the error code to show (`sync.bad_code`,
+    /// `sync.code_expired`, `sync.too_many_tries`, `sync.bad_email`).
+    #[error("email sign-in refused: {0}")]
+    EmailCode(&'static str),
     /// The joining device's revealed keys don't match its commitment.
     #[error("the pairing code doesn't match")]
     CodeMismatch,
@@ -105,6 +109,7 @@ impl SyncError {
             Self::AccountDeleted => "sync.account_deleted",
             Self::WrongRecoveryKey => "sync.wrong_recovery_key",
             Self::CodeMismatch => "sync.code_mismatch",
+            Self::EmailCode(code) => code,
             Self::Invalid(_) | Self::Missing(_) | Self::Server(_) | Self::Conflict(_) => {
                 "sync.server"
             }

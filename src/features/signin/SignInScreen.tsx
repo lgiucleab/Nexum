@@ -2,12 +2,14 @@
  * The required first-launch sign-in: a full window (no rail, sidebar or
  * panes) with the Nexum mark, the headline and a card holding "Continue with
  * GitHub" and "Continue with Google". Pressing one opens the browser straight
- * to that provider; the card then waits for the browser, with Cancel. App
+ * to that provider; the card then waits for the browser, with Cancel. Below
+ * them, email sign-in stays in the app: an address, then the emailed code. App
  * shows this instead of the shell while a configured build is signed out.
  */
 import { Trans, useTranslation } from "react-i18next";
 import * as api from "../../lib/api";
 import { useSync } from "../../stores/sync";
+import { EmailSignIn } from "./EmailSignIn";
 
 /** The sign-in buttons' shared look: full-width, as in the mockup. */
 const optionClass =
@@ -71,6 +73,7 @@ export function SignInScreen() {
               <GoogleMark />
               {t("signin.google")}
             </button>
+            <EmailSignIn buttonClass={optionClass} />
             <p className="mt-2.5 text-center text-[12.5px] text-faint">
               <Trans
                 i18nKey="signin.legal"

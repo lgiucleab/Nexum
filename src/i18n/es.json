@@ -69,7 +69,11 @@
       "account_deleted": "Tu cuenta de Nexum fue eliminada.",
       "sign_in_failed": "El inicio de sesión no terminó. Inténtalo de nuevo.",
       "wrong_recovery_key": "Esa no es la clave de recuperación de esta cuenta. Revísala e inténtalo de nuevo.",
-      "code_mismatch": "Los códigos no coinciden. No apruebes este dispositivo."
+      "code_mismatch": "Los códigos no coinciden. No apruebes este dispositivo.",
+      "bad_code": "Ese código no es correcto. Revísalo y vuelve a intentarlo.",
+      "code_expired": "Ese código ha caducado. Pide uno nuevo.",
+      "too_many_tries": "Demasiados intentos. Espera un minuto y pide un código nuevo.",
+      "bad_email": "Esa dirección de correo no parece correcta."
     },
     "clients": {
       "no_method": "Ningún método de instalación funciona aquí sin permisos de administrador. Sigue los pasos."
@@ -1104,7 +1108,7 @@
     "tagline": "Tus CLI de IA para programar, lado a lado, en cada ordenador",
     "github": "Continuar con GitHub",
     "google": "Continuar con Google",
-    "legal": "El inicio de sesión termina en tu navegador. Al continuar aceptas la <privacy>Política de privacidad</privacy> de Nexum.",
+    "legal": "Al continuar aceptas la <privacy>Política de privacidad</privacy> de Nexum.",
     "footer": "Tus inicios de sesión de Claude Code, Codex, Gemini y OpenCode se quedan en este ordenador y nunca se sincronizan.",
     "waitTitle": "Termina de iniciar sesión en tu navegador",
     "waitBody": "Abrimos una página de {{provider}}. Vuelve aquí cuando diga que terminaste.",
@@ -1113,7 +1117,16 @@
     "providers": {
       "github": "GitHub",
       "google": "Google"
-    }
+    },
+    "or": "o",
+    "email": "Correo electrónico",
+    "emailPlaceholder": "tu@ejemplo.com",
+    "withEmail": "Continuar con correo",
+    "codeSent": "Hemos enviado un código de 6 cifras a {{email}}. Escríbelo aquí.",
+    "code": "Código de acceso",
+    "codePlaceholder": "000000",
+    "resend": "Enviar otro código",
+    "otherEmail": "Usar otro correo"
   },
   "sidechat": {
     "sendToMain": "Enviar al chat principal",

@@ -188,6 +188,8 @@ pub fn run() {
             sync::commands::sync_sign_in,
             sync::commands::sync_sign_out,
             sync::commands::sync_sign_in_cancel,
+            sync::commands::sync_email_send,
+            sync::commands::sync_email_sign_in,
             sync::commands::sync_status,
             sync::commands::sync_setup,
             sync::commands::sync_setup_confirm,
