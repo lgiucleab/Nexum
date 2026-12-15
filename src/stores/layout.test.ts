@@ -1,6 +1,14 @@
 /** Tests for the split-grid layout helpers. */
 import { expect, test } from "vitest";
-import { parseLayout, place, resize, toStored, type ProjectLayout } from "./layout";
+import {
+  closePane,
+  dropInto,
+  parseLayout,
+  place,
+  resize,
+  toStored,
+  type ProjectLayout,
+} from "./layout";
 
 const s = (id: string, view: "chat" | "cli" = "chat") => ({ kind: "session" as const, id, view });
 const known = { sessions: new Set(["s1", "s2"]), commands: new Set(["c1"]) };
@@ -78,4 +86,51 @@ test("a pane stored with the removed ide view opens as chat", () => {
     panes: [{ kind: "session", id: "s1", view: "ide" }],
   };
   expect(parseLayout(raw, known).panes).toEqual([{ kind: "session", id: "s1", view: "chat" }]);
+});
+
+const chat = (id: string) => ({ kind: "session" as const, id, view: "chat" as const });
+
+test("dropping a chat beside another splits the area, up to a 2 x 2 grid", () => {
+  let l: ProjectLayout = { kind: "single", panes: [chat("a")], focus: 0 };
+  l = dropInto(l, 0, chat("b"), true);
+  expect(l).toEqual({ kind: "two", panes: [chat("a"), chat("b")], focus: 1 });
+  l = dropInto(l, 0, chat("c"), false);
+  expect(l).toEqual({ kind: "three", panes: [chat("c"), chat("a"), chat("b")], focus: 0 });
+  l = dropInto(l, 2, chat("d"), true);
+  expect(l.kind).toBe("grid");
+  expect(l.panes).toEqual([chat("c"), chat("a"), chat("b"), chat("d")]);
+  // A full grid: the drop replaces the pane it lands on.
+  l = dropInto(l, 1, chat("e"), true);
+  expect(l.panes).toEqual([chat("c"), chat("e"), chat("b"), chat("d")]);
+});
+
+test("a drop on an empty pane or a new-chat draft fills it, and a shown chat moves", () => {
+  const draft = { kind: "draft" as const, projectId: "p" };
+  expect(dropInto({ kind: "single", panes: [null], focus: 0 }, 0, chat("a"), true).panes).toEqual([
+    chat("a"),
+  ]);
+  expect(dropInto({ kind: "single", panes: [draft], focus: 0 }, 0, chat("a"), true).panes).toEqual([
+    chat("a"),
+  ]);
+  const two: ProjectLayout = { kind: "two", panes: [chat("a"), chat("b")], focus: 0 };
+  expect(dropInto(two, 0, chat("b"), false)).toEqual({
+    kind: "two",
+    panes: [chat("b"), chat("a")],
+    focus: 0,
+  });
+  expect(dropInto(two, 0, chat("a"), true)).toEqual({ ...two, focus: 0 });
+});
+
+test("closing a pane shrinks the area; the last one empties", () => {
+  const three: ProjectLayout = {
+    kind: "three",
+    panes: [chat("a"), chat("b"), chat("c")],
+    focus: 2,
+  };
+  expect(closePane(three, 1)).toEqual({ kind: "two", panes: [chat("a"), chat("c")], focus: 1 });
+  expect(closePane({ kind: "single", panes: [chat("a")], focus: 0 }, 0)).toEqual({
+    kind: "single",
+    panes: [null],
+    focus: 0,
+  });
 });

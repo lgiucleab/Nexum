@@ -1,17 +1,15 @@
 /**
  * The chat's header: CLI badge, "project / title" breadcrumb, account and branch chips, and the
- * Chat/CLI switch when the chat is a saved session with the right panel's
- * toggle right after it, plus actions (Compare). While the sidebar is hidden it
- * also holds the show-sidebar and panes buttons.
+ * Chat/CLI switch when the chat is a saved session, plus actions (Compare). It
+ * leaves room for the fixed window buttons (WindowButtons) that sit over its
+ * ends while the sidebar or the right panel is hidden.
  */
 import type { ReactNode } from "react";
 import { ClientBadge } from "../../components/ClientBadge";
 import { BranchIcon } from "../../components/icons";
 import type { Account, ClientKind } from "../../lib/api";
+import { useApp } from "../../stores/app";
 import { useSidebar } from "../../stores/sidebar";
-import { PanelToggle } from "../changes/RightPanel";
-import { SidebarToggle } from "../sidebar/SidebarToggle";
-import { LayoutSwitch } from "../panes/LayoutSwitch";
 import { cn } from "../../lib/cn";
 import { isMac } from "../../lib/platform";
 import { accountMark } from "../accounts/mark";
@@ -44,6 +42,7 @@ export function ChatHeader({
   actions,
 }: Props) {
   const collapsed = useSidebar((s) => s.collapsed);
+  const panelHidden = useApp((s) => !s.rightPanel);
   return (
     <header
       // With the sidebar hidden this row is the window's top edge: it drags the window and,
@@ -51,15 +50,10 @@ export function ChatHeader({
       data-tauri-drag-region={collapsed || undefined}
       className={cn(
         "flex h-[46px] flex-none items-center gap-2.5 border-b border-border px-3.5 whitespace-nowrap",
-        collapsed && isMac && "pl-[84px]",
+        collapsed && (isMac ? "pl-[120px]" : "pl-12"),
+        panelHidden && "pr-12",
       )}
     >
-      {collapsed && (
-        <>
-          <SidebarToggle show />
-          <LayoutSwitch />
-        </>
-      )}
       <ClientBadge client={client} />
       {projectName && (
         <>
@@ -83,7 +77,6 @@ export function ChatHeader({
       <div className="ml-auto flex items-center gap-1.5">
         {actions}
         {viewSwitch}
-        <PanelToggle />
       </div>
     </header>
   );

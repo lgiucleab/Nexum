@@ -21,6 +21,7 @@ import { ApproveDevice } from "../sync/ApproveDevice";
 import { SyncDialog } from "../sync/SyncSettings";
 import { ErrorBar } from "./ErrorBar";
 import { Titlebar } from "./Titlebar";
+import { WindowButtons } from "./WindowButtons";
 import { UpdateBanner } from "../updates/UpdateBanner";
 import { useUpdates } from "../updates/store";
 
@@ -57,6 +58,7 @@ export function Shell({ main }: { main: ReactNode }) {
   return (
     <div className="flex h-full flex-col">
       {phone && <Titlebar onMenu={() => setDrawer(true)} />}
+      {!phone && <WindowButtons work={work} />}
       <div className="flex min-h-0 flex-1">
         {phone ? (
           <Dialog open={drawer} onOpenChange={setDrawer}>

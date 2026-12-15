@@ -15,6 +15,7 @@ const { useSidebar } = await import("../../stores/sidebar");
 const { TooltipProvider } = await import("../../components/ui/tooltip");
 const { Sidebar } = await import("./Sidebar");
 const { ChatHeader } = await import("../chat/ChatHeader");
+const { WindowButtons } = await import("../shell/WindowButtons");
 const { useSidebarShortcut } = await import("./SidebarToggle");
 
 const TITLE = "Chat";
@@ -24,6 +25,7 @@ function Harness() {
   useSidebarShortcut();
   return (
     <TooltipProvider>
+      <WindowButtons work />
       <Sidebar />
       <ChatHeader
         client="claude"
@@ -47,12 +49,15 @@ beforeEach(() => {
 /** A ⌘B / Ctrl+B keydown dispatched from `el`. */
 const modB = (el: Element) => fireEvent.keyDown(el, { key: "b", metaKey: isMac, ctrlKey: !isMac });
 
-test("button collapses and header button restores", () => {
+test("one fixed button hides and shows the sidebar, its wording following the state", () => {
   render(<Harness />);
   expect(screen.queryByRole("button", { name: en.sidebar.show })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: en.sidebar.hide }));
+  const button = screen.getByRole("button", { name: en.sidebar.hide });
+  fireEvent.click(button);
   expect(useSidebar.getState().collapsed).toBe(true);
-  fireEvent.click(screen.getByRole("button", { name: en.sidebar.show }));
+  // The same element: it does not move to another bar.
+  expect(screen.getByRole("button", { name: en.sidebar.show })).toBe(button);
+  fireEvent.click(button);
   expect(useSidebar.getState().collapsed).toBe(false);
 });
 

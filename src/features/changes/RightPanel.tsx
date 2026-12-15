@@ -369,7 +369,8 @@ function TabRow() {
   const openItem = useApp((s) => s.openPanelItem);
   const counts = useTargetCounts(useApp(useShallow(panelTarget)));
   return (
-    <div className="flex items-center gap-px border-b border-border p-1.5">
+    // 46px like the chat header; the right end leaves room for the fixed panel button.
+    <div className="flex h-[46px] flex-none items-center gap-px border-b border-border pr-11 pl-1.5">
       <div
         role="tablist"
         aria-label={t("changes.tabs")}

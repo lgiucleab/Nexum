@@ -2,7 +2,6 @@
 import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import "../../i18n";
-import en from "../../i18n/en.json";
 import { initialState, useApp } from "../../stores/app";
 import { TooltipProvider } from "../../components/ui/tooltip";
 import type { Account } from "../../lib/api";
@@ -41,10 +40,12 @@ test("no project means no separator, and long names truncate", () => {
   expect(screen.getByText("A very long title").className).toContain("truncate");
 });
 
-test("the panel toggle comes right after the view switch", () => {
-  useApp.setState({ ...initialState, activeProject: "p1" });
+test("the header keeps its right end clear for the fixed panel button only while the panel is hidden", () => {
+  useApp.setState({ ...initialState, activeProject: "p1", rightPanel: false });
+  const { unmount } = setup("nexum");
+  expect(screen.getByRole("banner")).toHaveClass("pr-12");
+  unmount();
+  useApp.setState({ rightPanel: true });
   setup("nexum");
-  expect(screen.getByTestId("switch").nextElementSibling).toBe(
-    screen.getByRole("button", { name: en.changes.togglePanel }),
-  );
+  expect(screen.getByRole("banner")).not.toHaveClass("pr-12");
 });

@@ -1,13 +1,11 @@
 /**
- * A pane's footer: for a session the mini Chat/CLI switch and the right
- * panel's toggle, branch, account
+ * A pane's footer: for a session the mini Chat/CLI switch, branch, account
  * and usage; for a terminal its label; for a command its line and run/stop.
  */
 import { useTranslation } from "react-i18next";
 import { BranchIcon, PlayIcon, StopIcon } from "../../components/icons";
 import type { Session } from "../../lib/api";
 import { useApp } from "../../stores/app";
-import { PanelToggle } from "../changes/RightPanel";
 import type { PaneContent } from "../../stores/layout";
 import { UsageMeter } from "./UsageMeter";
 import { ViewSwitch } from "./ViewSwitch";
@@ -39,7 +37,6 @@ export function PaneFooter({ content, session }: Props) {
         <>
           {/* A chat from another device has no CLI view here (read-only). */}
           {!session.originDevice && <ViewSwitch session={session} view={content.view} mini />}
-          <PanelToggle />
           {session.branch && (
             <span className="flex items-center gap-1 font-mono">
               <BranchIcon width="10" height="10" />

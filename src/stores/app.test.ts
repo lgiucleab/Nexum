@@ -422,8 +422,8 @@ test("every layout change is saved", async () => {
   expect(calls.layoutsSave).toHaveLength(4);
   expect(calls.layoutsSave[3][0]).toEqual({
     projectId: "p1",
-    kind: "two",
-    panes: [null, { kind: "session", id: "s2", view: "chat" }],
+    kind: "single",
+    panes: [{ kind: "session", id: "s2", view: "chat" }],
   });
 });
 

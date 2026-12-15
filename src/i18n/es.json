@@ -440,8 +440,7 @@
     "stopFirst": "Detén la respuesta primero",
     "viewSwitch": "Chat o CLI",
     "run": "Ejecutar",
-    "stop": "Detener",
-    "layoutLabel": "Distribución"
+    "stop": "Detener"
   },
   "changes": {
     "agent": "Agente",

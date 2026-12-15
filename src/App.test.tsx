@@ -10,7 +10,10 @@ import "./i18n";
 // The work grid, sidebar and git panel talk to the backend; stand-ins keep this test on the switch.
 vi.mock("./features/panes/PaneGrid", () => ({ PaneGrid: () => <div data-testid="grid-stub" /> }));
 vi.mock("./features/sidebar/Sidebar", () => ({ Sidebar: () => null }));
-vi.mock("./features/changes/RightPanel", () => ({ RightPanel: () => null }));
+vi.mock("./features/changes/RightPanel", () => ({
+  RightPanel: () => null,
+  PanelToggle: () => null,
+}));
 vi.mock("./features/changes/useGitRefresh", () => ({ useGitRefresh: () => {} }));
 // No Tauri runtime in jsdom: the sync store subscribes to backend events on mount.
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));

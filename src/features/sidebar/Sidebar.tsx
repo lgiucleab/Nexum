@@ -14,11 +14,9 @@ import { useShallow } from "zustand/react/shallow";
 import { cn } from "../../lib/cn";
 import { useBreakpoint } from "../../lib/breakpoint";
 import { useSidebar } from "../../stores/sidebar";
-import { SidebarToggle } from "./SidebarToggle";
 import { ProfileMenu } from "./ProfileMenu";
-import { LayoutSwitch } from "../panes/LayoutSwitch";
 import { Tip } from "../../components/ui/tooltip";
-import { isMac, modHeld, searchShortcut } from "../../lib/platform";
+import { modHeld, searchShortcut } from "../../lib/platform";
 import { Kbd } from "../../components/Kbd";
 import { PlusIcon, SearchIcon } from "../../components/icons";
 import {
@@ -333,17 +331,9 @@ export function Sidebar() {
       )}
     >
       <div className="flex h-full w-[268px] flex-col max-lg:w-[200px] max-sm:w-full">
-        {/* No title strip: this row drags the window. Phone width has the strip instead. */}
-        <div
-          data-tauri-drag-region
-          className={cn(
-            "flex h-10 flex-none items-center justify-end gap-0.5 px-2 max-sm:hidden",
-            isMac && "pl-[78px]",
-          )}
-        >
-          <LayoutSwitch />
-          <SidebarToggle />
-        </div>
+        {/* No title strip: this row drags the window and holds the fixed window buttons
+            (WindowButtons). Phone width has the strip instead. */}
+        <div data-tauri-drag-region className="h-[46px] flex-none max-sm:hidden" />
         <div className="flex items-center px-2.5 pb-1 max-sm:pt-2.5">
           <label className="flex min-w-0 flex-1 items-center gap-2 rounded-[7px] border border-input px-2.5 py-1.5 text-faint focus-within:border-attention">
             <SearchIcon />

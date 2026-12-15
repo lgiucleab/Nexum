@@ -42,6 +42,52 @@ export function resize(l: ProjectLayout, kind: LayoutKind): ProjectLayout {
   return { kind, panes, focus: Math.min(l.focus, n - 1) };
 }
 
+/** The layout kind for 1–4 panes. */
+const KIND_BY_COUNT: LayoutKind[] = ["single", "single", "two", "three", "grid"];
+
+/** `panes` without empty ones, as the layout that fits them (one empty pane when none), focused on `focused`. */
+function fit(panes: PaneContent[], focused: PaneContent): ProjectLayout {
+  const kept: PaneContent[] = panes.filter((p) => p !== null);
+  if (kept.length === 0) return EMPTY_LAYOUT;
+  return {
+    kind: KIND_BY_COUNT[kept.length],
+    panes: kept,
+    focus: Math.max(0, kept.indexOf(focused)),
+  };
+}
+
+/**
+ * Drops `content` on pane `index`: an empty pane or a new-chat draft takes it;
+ * otherwise the area splits, putting it before or `after` that pane, up to a
+ * 2 × 2 grid, where it replaces the pane. The same chat elsewhere moves here.
+ */
+export function dropInto(
+  l: ProjectLayout,
+  index: number,
+  content: PaneContent,
+  after: boolean,
+): ProjectLayout {
+  const target = l.panes[index];
+  if (sameThing(target, content)) return { ...l, focus: index };
+  if (target === null || target?.kind === "draft" || l.panes.length >= 4) {
+    const panes = l.panes.map((p, i) => (i === index ? content : p));
+    return fit(
+      panes.filter((p, i) => i === index || !sameThing(p, content)),
+      content,
+    );
+  }
+  const rest = l.panes.filter((p) => !sameThing(p, content));
+  const at = rest.indexOf(target) + (after ? 1 : 0);
+  return fit([...rest.slice(0, at), content, ...rest.slice(at)], content);
+}
+
+/** Closes pane `index`; the others close up. Closing the last one leaves an empty pane. */
+export function closePane(l: ProjectLayout, index: number): ProjectLayout {
+  const panes = l.panes.filter((_, i) => i !== index);
+  const focused = l.focus === index ? panes[Math.min(index, panes.length - 1)] : l.panes[l.focus];
+  return fit(panes, focused ?? null);
+}
+
 /** One stored pane, or null when it is broken or points at something gone. */
 function parsePane(
   raw: unknown,

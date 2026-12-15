@@ -440,8 +440,7 @@
     "stopFirst": "Stop the reply first",
     "viewSwitch": "Chat or CLI",
     "run": "Run",
-    "stop": "Stop",
-    "layoutLabel": "Layout"
+    "stop": "Stop"
   },
   "changes": {
     "agent": "Agent",

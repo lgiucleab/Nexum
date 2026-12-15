@@ -21,7 +21,7 @@ type Props = { index: number; content: PaneContent; focused: boolean; single: bo
 export function Pane({ index, content, focused, single }: Props) {
   const { t } = useTranslation();
   const focusPane = useApp((s) => s.focusPane);
-  const placeInPane = useApp((s) => s.placeInPane);
+  const dropInPane = useApp((s) => s.dropInPane);
   const session = useApp((s) =>
     content?.kind === "session" ? findSession(s, content.id) : undefined,
   );
@@ -58,7 +58,9 @@ export function Pane({ index, content, focused, single }: Props) {
         const dropped = droppedContent(e);
         if (dropped === undefined) return;
         e.preventDefault();
-        placeInPane(index, dropped);
+        // The right half of a pane puts the chat after it, the left half before.
+        const r = e.currentTarget.getBoundingClientRect();
+        dropInPane(index, dropped, e.clientX > r.left + r.width / 2);
       }}
       className={cn(
         "flex min-h-0 min-w-0 flex-col bg-background",

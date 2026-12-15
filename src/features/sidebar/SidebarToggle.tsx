@@ -10,11 +10,12 @@ import { Tip } from "../../components/ui/tooltip";
 import { modHeld, modLabel } from "../../lib/platform";
 import { useSidebar } from "../../stores/sidebar";
 
-/** A panel button; `show` picks the "Show sidebar" wording used while collapsed. */
-export function SidebarToggle({ show }: { show?: boolean }) {
+/** The sidebar button; its wording follows whether the sidebar is shown. */
+export function SidebarToggle() {
   const { t } = useTranslation();
   const toggle = useSidebar((s) => s.toggle);
-  const label = t(show ? "sidebar.show" : "sidebar.hide");
+  const collapsed = useSidebar((s) => s.collapsed);
+  const label = t(collapsed ? "sidebar.show" : "sidebar.hide");
   return (
     <Tip label={`${label} (${modLabel}B)`}>
       <button

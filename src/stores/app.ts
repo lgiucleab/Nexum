@@ -64,6 +64,8 @@ import {
   type LayoutKind,
   type PaneContent,
   type ProjectLayout,
+  closePane,
+  dropInto,
 } from "./layout";
 
 /** The layout one pane bigger, for "Open as chat" when every pane is taken. */
@@ -201,6 +203,9 @@ export type Actions = {
   setLayoutKind(kind: LayoutKind): void;
   /** Puts `content` in pane `index` of the active project (moving it if shown elsewhere). */
   placeInPane(index: number, content: PaneContent): void;
+  /** Drops `content` on pane `index`, splitting the area beside it (before or `after`) up to 2 × 2. */
+  dropInPane(index: number, content: PaneContent, after: boolean): void;
+  /** Closes pane `index`; the others close up. */
   clearPane(index: number): void;
   openTerminal(projectId: string): Promise<void>;
   closeTerminal(id: string): Promise<void>;
@@ -1141,9 +1146,18 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (content?.kind === "session") void loadHistory(content.id);
     },
 
+    dropInPane(index, dropped, after) {
+      const id = get().activeProject;
+      const content = liveView(dropped);
+      // Another project's item would sit in two layouts at once.
+      if (!id || !content || projectOf(get(), content) !== id) return;
+      setLayout(id, (l) => dropInto(l, index, content, after));
+      if (content.kind === "session") void loadHistory(content.id);
+    },
+
     clearPane(index) {
       const id = get().activeProject;
-      if (id) setLayout(id, (l) => place(l, index, null));
+      if (id) setLayout(id, (l) => closePane(l, index));
     },
 
     async openTerminal(projectId) {
