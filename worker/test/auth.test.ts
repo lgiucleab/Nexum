@@ -228,7 +228,9 @@ describe("email code sign-in", () => {
   it("the returned code gets the app its tokens", async () => {
     const otp = await sendAndRead("tokens@example.com");
     const r = await verify(otp, "tokens@example.com");
-    const code = new URL(((await r.json()) as { location: string }).location).searchParams.get("code")!;
+    const code = new URL(((await r.json()) as { location: string }).location).searchParams.get(
+      "code",
+    )!;
     const t = await SELF.fetch(`${BASE}/api/auth/oauth2/token`, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
