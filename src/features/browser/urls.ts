@@ -26,7 +26,8 @@ export function localUrls(text: string): string[] {
 }
 
 /**
- * `input` as the address the Browser may load, or null when it must not:
+ * `input` as the address the Browser may load, or null when it must not
+ * (words that are not an address become a Google search):
  * http and https only (a missing scheme is https, or http for a local
  * `host:port`), never a host Tauri serves its own protocols on
  * (`*.localhost`) nor the app's own origin, where a page could call Nexum's
@@ -35,6 +36,9 @@ export function localUrls(text: string): string[] {
 export function browsable(input: string, appOrigin = window.location.origin): string | null {
   const text = input.trim();
   if (!text) return null;
+  // Words, not an address: no scheme, and a space or no dot (and not a local host:port).
+  if (!SCHEME.test(text) && !BARE_LOCAL.test(text) && (/\s/.test(text) || !text.includes(".")))
+    return `https://www.google.com/search?${new URLSearchParams({ q: text })}`;
   const full = SCHEME.test(text) ? text : `${BARE_LOCAL.test(text) ? "http" : "https"}://${text}`;
   let url: URL;
   try {

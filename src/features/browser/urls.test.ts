@@ -58,3 +58,12 @@ test("keeps distinct addresses newest first, a repeat moves to the front, at mos
   expect(list).toHaveLength(5);
   expect(list[0].url).toBe("http://localhost:5/");
 });
+
+test("words that are not an address search Google", () => {
+  expect(browsable("google", APP)).toBe("https://www.google.com/search?q=google");
+  expect(browsable("rust async book", APP)).toBe("https://www.google.com/search?q=rust+async+book");
+  expect(browsable("what is 2+2?", APP)).toBe("https://www.google.com/search?q=what+is+2%2B2%3F");
+  expect(browsable("localhost", APP)).toBe("https://www.google.com/search?q=localhost");
+  expect(browsable("example.com", APP)).toBe("https://example.com/");
+  expect(browsable("localhost:5173", APP)).toBe("http://localhost:5173/");
+});
