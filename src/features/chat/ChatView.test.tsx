@@ -13,7 +13,6 @@ const { ChatView } = await import("./ChatView");
 const { useSettings } = await import("../../stores/settings");
 const { account, project, session } = await import("../panes/testing");
 const { setWidth } = await import("../../test/width");
-const en = (await import("../../i18n/en.json")).default;
 
 const render = (ui: React.ReactElement) => rtlRender(<TooltipProvider>{ui}</TooltipProvider>);
 const view = <ChatView content={{ kind: "session", id: "s1", view: "chat" }} compact={false} />;
@@ -78,14 +77,14 @@ test("the shortcuts answer nothing while Settings or another screen covers the c
   fireEvent.keyDown(document.body, { key: "Escape" });
   act(() => {
     useSettings.setState({ open: false });
-    useApp.setState({ screen: "limits" });
+    useApp.setState({ screen: "review" });
   });
   fireEvent.keyDown(document.body, { key: "Enter", ...mod });
   fireEvent.keyDown(document.body, { key: "Escape" });
   expect(answer).not.toHaveBeenCalled();
 });
 
-test("the changed-files card offers Open diff only where the right panel shows", () => {
+test("the changed-files card offers View changes only where the right panel shows", () => {
   useApp.setState({
     events: {
       s1: [
@@ -96,11 +95,11 @@ test("the changed-files card offers Open diff only where the right panel shows",
   });
   setWidth(1400);
   const { unmount } = render(view);
-  expect(screen.getByRole("button", { name: en.chat.openDiff })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /View changes/ })).toBeInTheDocument();
   unmount();
   setWidth(500);
   render(view);
-  expect(screen.queryByRole("button", { name: en.chat.openDiff })).toBeNull();
+  expect(screen.queryByRole("button", { name: /View changes/ })).toBeNull();
 });
 
 test("Cmd+Enter in the composer sends when no card is open", () => {

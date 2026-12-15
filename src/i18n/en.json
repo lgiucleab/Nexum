@@ -1,6 +1,10 @@
 {
   "common": {
-    "close": "Close"
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "remove": "Remove"
   },
   "app": {
     "title": "Nexum"
@@ -16,7 +20,8 @@
       "not_found": "That item no longer exists.",
       "in_cli_view": "That session is open in the CLI view. Close it to chat again.",
       "busy": "That session is running. Stop it first.",
-      "already_answered": "Already answered."
+      "already_answered": "Already answered.",
+      "bad_nest": "A chat can't be nested under itself, under a chat nested in it, or under a chat of another project."
     },
     "cli": {
       "missing": "The CLI isn't installed, or Nexum can't find it.",
@@ -146,7 +151,9 @@
     "signedOutHere": "Not signed in on this device",
     "signInHere": "Sign in on this device…",
     "icon": "Icon",
-    "iconInitial": "Initial"
+    "iconInitial": "Initial",
+    "menu": "{{name}} options",
+    "fiveHour": "5-hour limit {{pct}}%"
   },
   "settings": {
     "back": "Back",
@@ -169,7 +176,9 @@
       "phone": "Phone",
       "notifications": "Notifications",
       "updates": "Updates",
-      "about": "About"
+      "about": "About",
+      "limits": "Usage and limits",
+      "plugins": "Plugins"
     },
     "editor": {
       "body": "The code editor that \"Open in…\" uses. Saved on this device only.",
@@ -195,7 +204,9 @@
       "cancel": "Cancel"
     },
     "accounts": {
-      "setupBody": "Install the CLIs this device is missing and sign each account in."
+      "setupBody": "Install the CLIs this device is missing and sign each account in.",
+      "addBody": "Claude Code, Codex CLI, Gemini CLI or OpenCode.",
+      "addButton": "Add"
     },
     "updates": {
       "body": "Nexum looks for a new version shortly after it starts. You can also look now."
@@ -208,7 +219,9 @@
       "simpleIcons": "Simple Icons: CC0, for the GitHub and Google marks.",
       "magicUi": "Magic UI: MIT licence, for the BlurFade motion.",
       "version": "Nexum {{version}}"
-    }
+    },
+    "search": "Search",
+    "noMatch": "No section matches."
   },
   "layout": {
     "panes_one": "1 pane",
@@ -261,7 +274,8 @@
       "d": "{{n}}d"
     },
     "sideChats_one": "{{count}} side chat",
-    "sideChats_other": "{{count}} side chats"
+    "sideChats_other": "{{count}} side chats",
+    "projects": "Projects"
   },
   "shell": {
     "startupFailed": "Nexum could not start",
@@ -292,8 +306,8 @@
     "fiveHour": "5-hour limit {{pct}}%",
     "workedFor": "Worked for {{duration}}",
     "worked": "Worked",
-    "changedFiles_one": "{{count}} changed file",
-    "changedFiles_other": "{{count}} changed files",
+    "changedFiles_one": "Changed 1 file",
+    "changedFiles_other": "Changed {{count}} files",
     "openDiff": "Open diff",
     "showAll": "Show all ({{count}} lines)",
     "input": "Input",
@@ -391,7 +405,29 @@
     "chatSoon": "Chat coming soon",
     "switchUsed": "{{pct}}% used",
     "switchHint": "Picking one hands this chat off: its CLI writes a summary and a new chat starts there.",
-    "switchRow": "{{provider}} · {{name}}"
+    "switchRow": "{{provider}} · {{name}}",
+    "showMore": "Show {{count}} more",
+    "viewChanges": "View changes",
+    "thinking": "Thinking…",
+    "step": {
+      "read": "Reading {{name}}…",
+      "edit": "Editing {{name}}…",
+      "write": "Writing {{name}}…",
+      "run": "Running {{name}}…",
+      "search": "Searching…",
+      "web": "Searching the web…",
+      "agent": "Running an agent…",
+      "other": "Working…"
+    },
+    "undo": {
+      "button": "Undo",
+      "confirm_one": "Put this file back as it was before this reply?",
+      "confirm_other": "Put these {{count}} files back as they were before this reply?",
+      "go": "Undo changes",
+      "done": "Undone",
+      "changed": "{{name}} changed since this reply, so nothing was undone.",
+      "failed": "Could not undo the changes."
+    }
   },
   "panes": {
     "dropHere": "Drop a session, terminal or command here",
@@ -1091,5 +1127,96 @@
     "empty": "Ask a quick question. The main chat keeps going.",
     "noChat": "A side chat sits beside a chat. Focus a chat, or start one in this project's folder.",
     "startInFolder": "Start in the project's folder"
+  },
+  "profileMenu": {
+    "open": "Profile and settings",
+    "help": "Help",
+    "docs": "Documentation",
+    "reportProblem": "Report a problem",
+    "releaseNotes": "Release notes",
+    "feedback": "Send feedback",
+    "phoneApp": "Get the phone app",
+    "more": "More",
+    "setUpDevice": "Set up this device",
+    "logOut": "Log out"
+  },
+  "chatMenu": {
+    "openPr": "Open PR",
+    "openIn": "Open in",
+    "chat": "Chat",
+    "cliView": "CLI view",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "markUnread": "Mark as unread",
+    "markRead": "Mark as read",
+    "rename": "Rename",
+    "renameTitle": "Rename chat",
+    "fork": "Fork",
+    "moveToSection": "Move to section",
+    "noSection": "No section",
+    "newSection": "New section…",
+    "nestUnder": "Nest under",
+    "notNested": "Not nested",
+    "noOther": "No other chats",
+    "continueOn": "Continue on another account",
+    "keepAwake": "Keep awake for this session",
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "delete": "Delete",
+    "deleteTitle": "Delete “{{title}}”?",
+    "deleteBody": "The chat and its messages are removed from Nexum on every device. This cannot be undone.",
+    "removeWorktree": "Also remove its worktree folder",
+    "pinned": "Pinned",
+    "unread": "Unread",
+    "archived": "Archived ({{count}})",
+    "awake": "Keeping the computer awake"
+  },
+  "sectionMenu": {
+    "title": "New section",
+    "name": "Section name",
+    "rename": "Rename section",
+    "delete": "Delete section"
+  },
+  "projectMenu": {
+    "newSession": "New session",
+    "newSection": "New section…",
+    "remove": "Remove project",
+    "removeTitle": "Remove “{{name}}”?",
+    "removeBody": "Its chats are removed from Nexum on every device. The folder on disk stays.",
+    "running": "Stop its running chats first."
+  },
+  "ponytail": {
+    "cost": "cost",
+    "tokens": "tokens",
+    "agentTime": "agent time",
+    "reuse": "reuse",
+    "callers": "callers",
+    "tests": "tests",
+    "level": "ponytail level",
+    "turns_one": "{{count}} turn",
+    "turns_other": "{{count}} turns",
+    "last": "last {{cost}}",
+    "perTurn": "⌀ {{time}} / turn",
+    "pct": "{{pct}}%",
+    "reuseInline": "{{pct}} reuse",
+    "used": "{{used}} used · {{created}} new",
+    "open_one": "{{count}} open",
+    "open_other": "{{count}} open",
+    "callersOpen_one": "⚠ {{count}} caller open",
+    "callersOpen_other": "⚠ {{count}} callers open",
+    "inCli": "in the terminal view",
+    "passed_one": "{{count}} passed",
+    "passed_other": "{{count}} passed",
+    "failed_one": "{{count}} failed",
+    "failed_other": "{{count}} failed",
+    "stale": "stale",
+    "notRun": "not run",
+    "afterChange": "after last change",
+    "copy": "Copy",
+    "review": "Review",
+    "audit": "Audit",
+    "board": "Board",
+    "compact": "Compact",
+    "details": "Details"
   }
 }

@@ -47,6 +47,14 @@ const NAMES = [
   "sessionsHandOff",
   "sessionsSideContext",
   "sessionsOpenAsChat",
+  "sessionsUpdate",
+  "sessionsDelete",
+  "projectsRemove",
+  "sessionsFork",
+  "sectionsList",
+  "sectionsCreate",
+  "sectionsRename",
+  "sectionsDelete",
   "queueList",
   "queueAdd",
   "queueRemove",
@@ -606,8 +614,8 @@ test("addAccount sends the chosen provider", async () => {
 
 test("screen switch", () => {
   expect(useApp.getState().screen).toBe("work");
-  useApp.getState().setScreen("plugins");
-  expect(useApp.getState().screen).toBe("plugins");
+  useApp.getState().setScreen("review");
+  expect(useApp.getState().screen).toBe("review");
 });
 
 test("a missing CLI leaves the account status unknown without an error", async () => {
@@ -862,6 +870,68 @@ test("handOff opens the new chat with the summary and marks the old one", async 
   expect(s.continuing).toBeNull();
 });
 
+test("forkSession opens the fork; only a chat without a Claude conversation is briefed", async () => {
+  impl.sessionsList = () => [session("s1", { cliSessionId: "c-1" }), session("s2")];
+  impl.sessionsFork = () => session("f1", { title: "s1 (fork)" });
+  impl.sessionsSideContext = () => "summary";
+  await useApp.getState().load();
+  await useApp.getState().forkSession("s1");
+  expect(focusedContent(useApp.getState())).toEqual({ kind: "session", id: "f1", view: "chat" });
+  expect(calls.sessionsSideContext).toBeUndefined();
+  impl.sessionsFork = () => session("f2");
+  await useApp.getState().forkSession("s2");
+  expect(calls.sessionsSideContext).toEqual([["f2", "a1"]]);
+  expect(useApp.getState().prefill.f2).toBe("summary");
+});
+
+test("deleteSection reloads the sections and the chats it held", async () => {
+  await useApp.getState().load();
+  const before = calls.sessionsList.length;
+  await useApp.getState().deleteSection("p1", "sec1");
+  expect(calls.sectionsDelete).toEqual([["sec1"]]);
+  expect(calls.sessionsList.length).toBe(before + 1);
+});
+
+test("a reply that ends out of sight marks the chat unread; opening it reads it", async () => {
+  await useApp.getState().load();
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().send({ sessionId: "s1" }, "hi");
+  await useApp.getState().open({ kind: "session", id: "s2", view: "chat" });
+  channels[0].onmessage({ type: "turn_end", cost_usd: null, is_error: false });
+  await flush();
+  expect(calls.sessionsUpdate).toEqual([["s1", { unread: true }]]);
+  impl.sessionsList = () => [session("s1", { unread: true }), session("s2")];
+  await useApp.getState().load();
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  expect(calls.sessionsUpdate[calls.sessionsUpdate.length - 1]).toEqual(["s1", { unread: false }]);
+});
+
+test("a reply that ends in the chat on screen leaves it read", async () => {
+  await useApp.getState().load();
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().send({ sessionId: "s1" }, "hi");
+  channels[0].onmessage({ type: "turn_end", cost_usd: null, is_error: false });
+  await flush();
+  expect(calls.sessionsUpdate).toBeUndefined();
+});
+
+test("deleting a chat empties the pane that showed it", async () => {
+  await useApp.getState().load();
+  await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
+  await useApp.getState().deleteSession("s1", false);
+  expect(calls.sessionsDelete).toEqual([["s1", false]]);
+  expect(focusedContent(useApp.getState())).toBeNull();
+});
+
+test("removing a project forgets it and its chats", async () => {
+  await useApp.getState().load();
+  await useApp.getState().removeProject("p1");
+  const s = useApp.getState();
+  expect(calls.projectsRemove).toEqual([["p1"]]);
+  expect(s.projects.find((p) => p.id === "p1")).toBeUndefined();
+  expect(s.sessions.p1).toBeUndefined();
+});
+
 test("startCompare opens two new chats side by side and sends to both", async () => {
   const made = [session("c1"), session("c2", { accountId: "a2" })];
   impl.sessionsCreate = () => made.shift();
@@ -1082,9 +1152,9 @@ test("a permission request whose turn ended before the delay doesn't notify", as
   expect(calls.notify).toBeUndefined();
 });
 
-test("opening a session from the sidebar leaves the Limits or Plugins screen", async () => {
+test("opening a session from the sidebar leaves the Review screen", async () => {
   await useApp.getState().load();
-  useApp.getState().setScreen("limits");
+  useApp.getState().setScreen("review");
   await useApp.getState().open({ kind: "session", id: "s1", view: "chat" });
   expect(useApp.getState().screen).toBe("work");
 });

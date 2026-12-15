@@ -1,6 +1,7 @@
 /**
  * Open a project's folder in a code editor: `useEditor` (also used by the Git
- * card) and `OpenInEditorItem`, the project right-click menu entry.
+ * card) and `OpenInEditorItem`, the entry the project and chat right-click
+ * menus share (a chat opens its worktree, or the project folder).
  */
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -62,12 +63,12 @@ export function useEditor(): {
 }
 
 /** The menu item: "Open in <editor>", or a disabled note when none is installed. */
-export function OpenInEditorItem({ projectId }: { projectId: string }) {
+export function OpenInEditorItem({ target }: { target: api.GitTarget }) {
   const { t } = useTranslation();
   const { current, loaded, open } = useEditor();
   if (!loaded) return null;
   return (
-    <ContextMenuItem disabled={!current} onSelect={() => void open({ projectId })}>
+    <ContextMenuItem disabled={!current} onSelect={() => void open(target)}>
       {current ? t("sidebar.openIn", { name: current.name }) : t("sidebar.noEditor")}
     </ContextMenuItem>
   );

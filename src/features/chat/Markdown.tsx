@@ -7,6 +7,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Tip } from "../../components/ui/tooltip";
 import { CodeBlock } from "./CodeBlock";
+import { rehypeWords } from "./smoothText";
 
 /** Element overrides: Nexum's code blocks, inert links, compact spacing. */
 const components: Components = {
@@ -23,7 +24,7 @@ const components: Components = {
   },
   code({ children }) {
     return (
-      <code className="rounded border border-border bg-code px-1 font-mono text-[12px]">
+      <code className="rounded border border-border bg-code px-1 font-mono text-[13px]">
         {children}
       </code>
     );
@@ -37,11 +38,11 @@ const components: Components = {
   },
   ul: ({ children }) => <ul className="list-disc space-y-1 pl-5">{children}</ul>,
   ol: ({ children }) => <ol className="list-decimal space-y-1 pl-5">{children}</ol>,
-  h1: ({ children }) => <h1 className="text-[15px] font-semibold">{children}</h1>,
-  h2: ({ children }) => <h2 className="text-[14px] font-semibold">{children}</h2>,
+  h1: ({ children }) => <h1 className="mt-1 text-[18px] font-semibold">{children}</h1>,
+  h2: ({ children }) => <h2 className="mt-1 text-[16.5px] font-semibold">{children}</h2>,
   h3: ({ children }) => <h3 className="font-semibold">{children}</h3>,
   table: ({ children }) => (
-    <table className="border-collapse text-[12px] [&_td]:border [&_td]:border-input [&_td]:px-2 [&_th]:border [&_th]:border-input [&_th]:px-2">
+    <table className="border-collapse text-[13px] [&_td]:border [&_td]:border-input [&_td]:px-2 [&_th]:border [&_th]:border-input [&_th]:px-2">
       {children}
     </table>
   ),
@@ -50,11 +51,17 @@ const components: Components = {
 /**
  * Renders `text` as Markdown. Memoized on the text: while a reply streams,
  * only the reply that changed is parsed again, not every earlier one.
+ * `live`: each word fades in as it first appears.
  */
-export const Markdown = memo(function Markdown({ text }: { text: string }) {
+export const Markdown = memo(function Markdown({ text, live }: { text: string; live?: boolean }) {
   return (
-    <div className="flex flex-col gap-2.5 select-text">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+    // Reading size: 15px with 1.65 line height and 12px between blocks.
+    <div className="flex flex-col gap-3 text-[15px] leading-[1.65] select-text">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        rehypePlugins={live ? [rehypeWords] : []}
+        components={components}
+      >
         {text}
       </ReactMarkdown>
     </div>

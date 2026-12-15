@@ -1,8 +1,12 @@
 /**
- * The sidebar: search (⌘K), projects with their teams, sessions (side chats
- * only while searching; their main chat's row counts them), terminals and
- * saved commands (⌘1–9 jumps to the first nine: sessions first, then
- * terminals and commands), and "Add project". Diff counts come in plan 1d.
+ * The sidebar: a top row that drags the window (with room for the macOS
+ * traffic lights) and holds the panes and hide buttons, search (⌘K), a
+ * "Projects" heading with "+" to add one, projects with their teams,
+ * sessions (laid out by `arrange`: pinned first, nested, in sections, with
+ * Settled and Archived folds; side chats only while searching, their main
+ * chat's row counts them), terminals and saved commands (⌘1–9 jumps to the
+ * first nine: sessions first, then terminals and commands), and the profile
+ * button. Every chat row has the chat right-click menu.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,10 +15,19 @@ import { cn } from "../../lib/cn";
 import { useBreakpoint } from "../../lib/breakpoint";
 import { useSidebar } from "../../stores/sidebar";
 import { SidebarToggle } from "./SidebarToggle";
+import { ProfileMenu } from "./ProfileMenu";
+import { LayoutSwitch } from "../panes/LayoutSwitch";
+import { Tip } from "../../components/ui/tooltip";
+import { isMac, modHeld, searchShortcut } from "../../lib/platform";
 import { Kbd } from "../../components/Kbd";
 import { PlusIcon, SearchIcon } from "../../components/icons";
-import { messagesSearch, type SavedCommand, type Session, type Team } from "../../lib/api";
-import { modHeld, searchShortcut } from "../../lib/platform";
+import {
+  messagesSearch,
+  type SavedCommand,
+  type Session,
+  type SidebarSection,
+  type Team,
+} from "../../lib/api";
 import { chatAccounts, focusedContent, noRepo, targetKey, useApp } from "../../stores/app";
 import { NewTeamDialog } from "../teams/NewTeamDialog";
 import { TeamsSection, teamSessionIds } from "../teams/TeamsSection";
@@ -25,6 +38,8 @@ import { ProjectGroup, SettledFold } from "./ProjectGroup";
 import { isSettled, useNow } from "./settled";
 import { AddCommandDialog } from "./AddCommandDialog";
 import { SessionRow } from "./SessionRow";
+import { ChatMenu, SectionHeading } from "./ChatMenu";
+import { arrange, type Entry } from "./arrange";
 import { CommandRow, TerminalRow } from "./TermRow";
 
 /** What a ⌘n shortcut opens. */
@@ -58,7 +73,12 @@ function lastTurnEnd(events: TimedEvent[] | undefined): number | null {
 }
 
 /** A row with its own memoized status line, and how many side chats its session has. */
-function Row(props: { session: Session; shortcut: number | null; sideChats?: number }) {
+function Row(props: {
+  session: Session;
+  shortcut: number | null;
+  sideChats?: number;
+  depth?: number;
+}) {
   // Narrow selectors: a row re-renders only when its own session's events change.
   const sessionEvents = useApp((s) => s.events[props.session.id]);
   const account = useApp((s) => s.accounts.find((a) => a.id === props.session.accountId));
@@ -80,29 +100,36 @@ function Row(props: { session: Session; shortcut: number | null; sideChats?: num
     lastTurnEnd(sessionEvents) ??
     (props.session.status !== "running" ? props.session.lastActivityAt : null);
   return (
-    <SessionRow
-      session={props.session}
-      account={account}
-      line={line}
-      shortcut={props.shortcut}
-      queuedAt={queuedAt}
-      projectBranch={projectBranch}
-      lastTurnEndedAt={endedAt}
-      sideChats={props.sideChats}
-      active={active}
-      onSelect={() => void open({ kind: "session", id: props.session.id, view: "chat" })}
-      // A side chat (listed by a search) opens in its main chat's panel, never in a pane.
-      onDragStart={
-        props.session.parentSessionId
-          ? undefined
-          : (e) => dragContent(e, { kind: "session", id: props.session.id, view: "chat" })
-      }
-    />
+    <ChatMenu session={props.session}>
+      {/* A plain wrapper takes the menu's trigger props, so the row needs no ref. */}
+      <div>
+        <SessionRow
+          session={props.session}
+          depth={props.depth}
+          account={account}
+          line={line}
+          shortcut={props.shortcut}
+          queuedAt={queuedAt}
+          projectBranch={projectBranch}
+          lastTurnEndedAt={endedAt}
+          sideChats={props.sideChats}
+          active={active}
+          onSelect={() => void open({ kind: "session", id: props.session.id, view: "chat" })}
+          // A side chat (listed by a search) opens in its main chat's panel, never in a pane.
+          onDragStart={
+            props.session.parentSessionId
+              ? undefined
+              : (e) => dragContent(e, { kind: "session", id: props.session.id, view: "chat" })
+          }
+        />
+      </div>
+    </ChatMenu>
   );
 }
 
 const NO_TEAMS: Team[] = [];
 const NO_SESSIONS: Session[] = [];
+const NO_SECTIONS: SidebarSection[] = [];
 
 /** A project's teams, wired to the store; agents with an open permission question count as waiting. */
 function ProjectTeams({ projectId, onNew }: { projectId: string; onNew: () => void }) {
@@ -178,6 +205,17 @@ function TermsSection(props: {
   );
 }
 
+/** A folded row (no ⌘n number). */
+const entryRow = (r: Entry, sideCount: Map<string, number>) => (
+  <Row
+    key={r.session.id}
+    session={r.session}
+    depth={r.depth}
+    shortcut={null}
+    sideChats={sideCount.get(r.session.id)}
+  />
+);
+
 /** The sidebar column. */
 export function Sidebar() {
   const { t } = useTranslation();
@@ -193,6 +231,7 @@ export function Sidebar() {
   const [teaming, setTeaming] = useState<string | null>(null);
   const teamingNoRepo = useApp((s) => !!teaming && noRepo(s, teaming));
   const teams = useApp((s) => s.teams);
+  const sections = useApp((s) => s.sections);
   const createTeam = useApp((s) => s.createTeam);
   const selected = useApp(focusedContent);
   const open = useApp((s) => s.open);
@@ -206,7 +245,7 @@ export function Sidebar() {
   const now = useNow();
   // Sessions that must stay visible: open in any pane (focused or not) or with a queued prompt
   // (folding would hide its clock).
-  const pinned = useApp(
+  const keep = useApp(
     useShallow((s) => [
       ...Object.values(s.layouts).flatMap((l) =>
         l.panes.flatMap((c) => (c?.kind === "session" ? [c.id] : [])),
@@ -248,22 +287,26 @@ export function Sidebar() {
         (s) => !inTeams.has(s.id) && (q ? s.title.toLowerCase().includes(q) : !side(s)),
       );
       const folds = (s: Session) =>
-        !q && !pinned.includes(s.id) && isSettled(s, askingIds.includes(s.id), now);
+        !keep.includes(s.id) && isSettled(s, askingIds.includes(s.id), now);
       return {
         project: p,
-        rows: all.filter((s) => !folds(s)),
-        settled: all.filter(folds),
+        ...arrange(all, sections[p.id] ?? NO_SECTIONS, !!q, folds),
         sideCount,
         commands: (commands[p.id] ?? []).filter((c) => !q || c.command.toLowerCase().includes(q)),
         terminals: q ? [] : (terminals[p.id] ?? []),
       };
     });
-  }, [projects, sessions, commands, terminals, teams, query, pinned, askingIds, now]);
+  }, [projects, sessions, sections, commands, terminals, teams, query, keep, askingIds, now]);
   // ⌘1–9: every session shown first, then terminals and commands.
   const firstNine = useMemo<Target[]>(
     () =>
       [
-        ...shown.flatMap((g) => g.rows.map((s) => ({ kind: "session" as const, id: s.id }))),
+        ...shown.flatMap((g) =>
+          [...g.rows, ...g.groups.flatMap((x) => x.rows)].map((r) => ({
+            kind: "session" as const,
+            id: r.session.id,
+          })),
+        ),
         ...shown.flatMap((g) => [
           ...g.commands.map((c) => ({ kind: "command" as const, id: c.id })),
           ...g.terminals.map((x) => ({ kind: "terminal" as const, id: x.id })),
@@ -306,8 +349,19 @@ export function Sidebar() {
       )}
     >
       <div className="flex h-full w-[268px] flex-col max-lg:w-[200px] max-sm:w-full">
-        <div className="flex items-center gap-1 pr-2.5">
-          <label className="my-2.5 ml-2.5 flex min-w-0 flex-1 items-center gap-2 rounded-[7px] border border-input px-2.5 py-1.5 text-faint focus-within:border-attention">
+        {/* No title strip: this row drags the window. Phone width has the strip instead. */}
+        <div
+          data-tauri-drag-region
+          className={cn(
+            "flex h-10 flex-none items-center justify-end gap-0.5 px-2 max-sm:hidden",
+            isMac && "pl-[78px]",
+          )}
+        >
+          <LayoutSwitch />
+          <SidebarToggle />
+        </div>
+        <div className="flex items-center px-2.5 pb-1 max-sm:pt-2.5">
+          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-[7px] border border-input px-2.5 py-1.5 text-faint focus-within:border-attention">
             <SearchIcon />
             <input
               ref={search}
@@ -319,11 +373,33 @@ export function Sidebar() {
             />
             <Kbd>{searchShortcut}</Kbd>
           </label>
-          <SidebarToggle />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+        <div className="flex items-center px-3.5 pt-2 text-[11px] text-faint">
+          <span className="flex-1">{t("sidebar.projects")}</span>
+          <Tip label={t("sidebar.addProject")}>
+            <button
+              type="button"
+              aria-label={t("sidebar.addProject")}
+              onClick={() => void addProject()}
+              className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <PlusIcon />
+            </button>
+          </Tip>
+        </div>
+        {/* Unselectable: a right-click would otherwise select the word under it. */}
+        <div className="min-h-0 flex-1 overflow-y-auto pb-2 select-none">
           {shown.map(
-            ({ project, rows, settled, sideCount, commands: saved, terminals: shells }) => (
+            ({
+              project,
+              rows,
+              settled,
+              groups,
+              archived,
+              sideCount,
+              commands: saved,
+              terminals: shells,
+            }) => (
               <ProjectGroup
                 key={project.id}
                 project={project}
@@ -333,18 +409,33 @@ export function Sidebar() {
                 {project.path && !query.trim() && (
                   <ProjectTeams projectId={project.id} onNew={() => setTeaming(project.id)} />
                 )}
-                {rows.map((s) => (
+                {rows.map((r) => (
                   <Row
-                    key={s.id}
-                    session={s}
-                    shortcut={shortcut("session", s.id)}
-                    sideChats={sideCount.get(s.id)}
+                    key={r.session.id}
+                    session={r.session}
+                    depth={r.depth}
+                    shortcut={shortcut("session", r.session.id)}
+                    sideChats={sideCount.get(r.session.id)}
                   />
                 ))}
+                <SettledFold rows={settled.map((r) => entryRow(r, sideCount))} />
+                {groups.map(({ section, rows: inSection }) => (
+                  <div key={section.id}>
+                    <SectionHeading section={section} />
+                    {inSection.map((r) => (
+                      <Row
+                        key={r.session.id}
+                        session={r.session}
+                        depth={r.depth}
+                        shortcut={shortcut("session", r.session.id)}
+                        sideChats={sideCount.get(r.session.id)}
+                      />
+                    ))}
+                  </div>
+                ))}
                 <SettledFold
-                  rows={settled.map((s) => (
-                    <Row key={s.id} session={s} shortcut={null} sideChats={sideCount.get(s.id)} />
-                  ))}
+                  label={t("chatMenu.archived", { count: archived.length })}
+                  rows={archived.map((r) => entryRow(r, sideCount))}
                 />
                 <TermsSection
                   commands={saved}
@@ -376,14 +467,9 @@ export function Sidebar() {
         {adding && (
           <AddCommandDialog projectId={adding} open onOpenChange={(o) => !o && setAdding(null)} />
         )}
-        <button
-          type="button"
-          onClick={() => void addProject()}
-          className="flex items-center gap-2 border-t border-border px-3.5 py-3 text-left text-muted-foreground hover:text-foreground"
-        >
-          <PlusIcon />
-          {t("sidebar.addProject")}
-        </button>
+        <div className="border-t border-border">
+          <ProfileMenu />
+        </div>
       </div>
     </aside>
   );

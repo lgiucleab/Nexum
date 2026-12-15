@@ -1,15 +1,21 @@
 /**
  * The main area: the active project's panes in a 1, 2 or 2×2 grid (one
  * stacked column at phone width), separated by 1px lines, with the compare bar under them while a compare
- * is open. Shows the add-project hint before any project.
+ * is open. Shows the add-project hint before any project. With the sidebar
+ * hidden and no full chat header on screen (several panes, an empty pane, a
+ * terminal), a slim top row holds the sidebar and panes buttons and drags the
+ * window.
  */
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
+import { useBreakpoint } from "../../lib/breakpoint";
 import { isMac } from "../../lib/platform";
-import { activeLayout, compareOpen, useApp } from "../../stores/app";
+import { activeLayout, compareOpen, findSession, useApp } from "../../stores/app";
+import { useSidebar } from "../../stores/sidebar";
+import { SidebarToggle } from "../sidebar/SidebarToggle";
+import { LayoutSwitch } from "./LayoutSwitch";
 import { Empty } from "../chat/ChatView";
 import { CompareBar } from "../compare/CompareBar";
-import { LayoutSwitch } from "./LayoutSwitch";
 import { Pane } from "./Pane";
 
 const COLUMNS = {
@@ -26,6 +32,18 @@ export function PaneGrid() {
   const addProject = useApp((s) => s.addProject);
   const layout = useApp(activeLayout);
   const comparing = useApp(compareOpen);
+  // The phone layout has its own title strip and never collapses the sidebar.
+  const phone = useBreakpoint() === "phone";
+  const collapsed = useSidebar((s) => s.collapsed) && !phone;
+  // Only one pane showing a chat or draft has ChatHeader, which carries the buttons itself.
+  const chatHeader = useApp((s) => {
+    const l = activeLayout(s);
+    const c = l.panes[0];
+    return (
+      l.kind === "single" &&
+      (c?.kind === "draft" || (c?.kind === "session" && !!findSession(s, c.id)))
+    );
+  });
   if (!hasProjects)
     return (
       <Empty
@@ -35,9 +53,15 @@ export function PaneGrid() {
     );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* No title strip outside macOS, so the switch gets its own bar (the strip shows at phone width). */}
-      {!isMac && (
-        <div className="flex h-8 flex-none items-center justify-end gap-2 border-b border-border px-2 max-sm:hidden">
+      {collapsed && !chatHeader && (
+        <div
+          data-tauri-drag-region
+          className={cn(
+            "flex h-10 flex-none items-center gap-0.5 border-b border-border px-2",
+            isMac && "pl-[84px]",
+          )}
+        >
+          <SidebarToggle show />
           <LayoutSwitch />
         </div>
       )}

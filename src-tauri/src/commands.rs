@@ -20,7 +20,7 @@ use crate::projects::{self, Project};
 use crate::queue;
 use crate::sessions::messages::{self, StoredMessage};
 use crate::sessions::service::{ServiceError, SessionService};
-use crate::sessions::{self, NewSession, Session};
+use crate::sessions::{self, NewSession, Session, sections};
 use crate::storage::key::{OsKeyStore, open_or_create};
 use crate::storage::{Db, StorageError};
 use crate::sync::commands::SyncParts;
@@ -918,6 +918,82 @@ pub async fn sessions_open_as_chat(state: State<'_, AppState>, id: Uuid) -> Resu
     Ok(())
 }
 
+/// A chat-menu change: rename, pin, unread, archive, section, nest, keep awake.
+#[tauri::command]
+pub fn sessions_update(
+    state: State<'_, AppState>,
+    id: Uuid,
+    patch: sessions::SessionPatch,
+) -> Result<(), ApiError> {
+    let ready = state.ready()?;
+    sessions::update(&ready.db, id, patch)?;
+    local_change(ready);
+    Ok(())
+}
+
+/// Deletes a chat and its messages (stops its CLI first); with
+/// `remove_worktree`, also its worktree unless another chat shares it.
+#[tauri::command]
+pub async fn sessions_delete(
+    state: State<'_, AppState>,
+    id: Uuid,
+    remove_worktree: bool,
+) -> Result<(), ApiError> {
+    let ready = state.ready()?;
+    ready.sessions.delete(id, remove_worktree).await?;
+    local_change(ready);
+    Ok(())
+}
+
+/// "Fork": a new chat that starts with this chat's conversation.
+#[tauri::command]
+pub async fn sessions_fork(state: State<'_, AppState>, id: Uuid) -> Result<Session, ApiError> {
+    let ready = state.ready()?;
+    let session = ready.sessions.fork(id).await?;
+    local_change(ready);
+    Ok(session)
+}
+
+/// A project's sidebar sections, in order.
+#[tauri::command]
+pub fn sections_list(
+    state: State<'_, AppState>,
+    project_id: Uuid,
+) -> Result<Vec<sections::Section>, ApiError> {
+    Ok(sections::list(&state.ready()?.db, project_id)?)
+}
+
+/// Adds a sidebar section at the end of the project's list.
+#[tauri::command]
+pub fn sections_create(
+    state: State<'_, AppState>,
+    project_id: Uuid,
+    name: String,
+) -> Result<sections::Section, ApiError> {
+    let ready = state.ready()?;
+    let section = sections::create(&ready.db, project_id, &name)?;
+    local_change(ready);
+    Ok(section)
+}
+
+/// Renames a sidebar section.
+#[tauri::command]
+pub fn sections_rename(state: State<'_, AppState>, id: Uuid, name: String) -> Result<(), ApiError> {
+    let ready = state.ready()?;
+    sections::rename(&ready.db, id, &name)?;
+    local_change(ready);
+    Ok(())
+}
+
+/// Deletes a sidebar section; its chats go back to the project.
+#[tauri::command]
+pub fn sections_delete(state: State<'_, AppState>, id: Uuid) -> Result<(), ApiError> {
+    let ready = state.ready()?;
+    sections::delete(&ready.db, id)?;
+    local_change(ready);
+    Ok(())
+}
+
 /// Picks this device's folder for a synced project that has none yet. The
 /// picker runs here so the frontend never sends a path. False = cancelled.
 #[tauri::command]
@@ -1485,6 +1561,78 @@ pub fn open_project_file(
     app.opener()
         .open_path(file.to_string_lossy(), None::<&str>)
         .map_err(|e| ApiError::new("unknown", e.to_string()))
+}
+
+/// The ponytail band of a Claude chat, from ponytail's own ledger; `None` when
+/// ponytail never ran in it, it has no CLI session yet, or the band is hidden.
+#[tauri::command]
+pub fn ponytail_band(
+    state: State<'_, AppState>,
+    session_id: Uuid,
+) -> Result<Option<crate::ponytail::Band>, ApiError> {
+    let r = state.ready()?;
+    let session = sessions::get(&r.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+    let Some(cli) = session
+        .cli_session_id
+        .filter(|_| session.client == ClientKind::Claude)
+    else {
+        return Ok(None);
+    };
+    let home = home_dir();
+    let dir = shared::account_dir(account(r, session.account_id)?.config_dir.as_deref(), &home);
+    Ok(crate::ponytail::read(
+        &crate::ponytail::ledger_dir(&home),
+        &dir,
+        &cli,
+    ))
+}
+
+/// Opens ponytail's board (every task of every project) in the default browser app.
+#[tauri::command]
+pub fn ponytail_board(app: tauri::AppHandle) -> Result<(), ApiError> {
+    use tauri_plugin_opener::OpenerExt;
+    let file = crate::ponytail::ledger_dir(&home_dir()).join("board.html");
+    app.opener()
+        .open_path(file.to_string_lossy(), None::<&str>)
+        .map_err(|e| ApiError::new("unknown", e.to_string()))
+}
+
+/// One recorded edit of a reply, for `chat_undo`.
+#[derive(serde::Deserialize)]
+pub struct UndoDiff {
+    path: String,
+    unified: String,
+}
+
+/// Puts back the files a reply changed, as they were before it. The CLI
+/// reports absolute paths; each must be a file inside the chat's folder that
+/// is not private, and nothing is written unless every file still matches.
+#[tauri::command]
+pub fn chat_undo(
+    state: State<'_, AppState>,
+    session_id: Uuid,
+    diffs: Vec<UndoDiff>,
+) -> Result<(), ApiError> {
+    let r = state.ready()?;
+    let (dir, extra) = project_folder(r, Some(session_id), None)?;
+    let root = dir.canonicalize().map_err(|_| files::FileError::Outside)?;
+    let home = home_dir();
+    let mut checked = Vec::new();
+    for d in diffs {
+        // Canonical on both sides, so a folder behind a link (macOS /var) still matches.
+        let full = std::path::Path::new(&d.path)
+            .canonicalize()
+            .map_err(|_| files::FileError::Outside)?;
+        let rel = full
+            .strip_prefix(&root)
+            .map_err(|_| files::FileError::Outside)?;
+        let path = files::resolve(&dir, &rel.to_string_lossy(), &home, &extra)?;
+        checked.push((path, d.unified));
+    }
+    crate::undo::undo(&checked).map_err(|e| match e {
+        crate::undo::UndoError::Changed(name) => ApiError::new("undo.changed", name),
+        e => ApiError::new("unknown", e.to_string()),
+    })
 }
 
 /// Marks a conflicted file resolved as it is now.

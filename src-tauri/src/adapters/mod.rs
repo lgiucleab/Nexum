@@ -45,6 +45,9 @@ pub struct SpawnOptions {
     pub model: Option<String>,
     /// CLI conversation id to resume (`--resume <id>` for Claude).
     pub resume: Option<String>,
+    /// With `resume`: continue in a new conversation that starts as a copy
+    /// of it (`--fork-session` for Claude), leaving the original untouched.
+    pub fork: bool,
     pub permission_mode: Option<String>,
     /// Reasoning effort (`--effort` for Claude: low … max). None = the CLI's default.
     pub effort: Option<String>,

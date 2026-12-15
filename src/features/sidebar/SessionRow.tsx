@@ -1,13 +1,14 @@
 /**
- * One session card in the sidebar. Line 1: title, account dot, side-chat
- * mark, queued-prompt clock, ⌘n number and the state slot (Approval, running
- * dot, Done or age).
+ * One session card in the sidebar. Line 1: unread dot, title, account dot,
+ * pin and keep-awake marks, side-chat mark, queued-prompt clock, ⌘n number
+ * and the state slot (Approval, running dot, Done or age). A chat nested
+ * under another is indented by `depth`.
  * Then the status line (clay when waiting for a permission answer), and a
  * last line with the branch and the agent in faint mono.
  */
 import type { DragEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { MessagesSquareIcon } from "lucide-react";
+import { CoffeeIcon, MessagesSquareIcon, PinIcon } from "lucide-react";
 import { ClockIcon } from "../../components/icons";
 import { Kbd } from "../../components/Kbd";
 import type { Account, Session } from "../../lib/api";
@@ -35,6 +36,8 @@ type Props = {
   lastTurnEndedAt?: number | null;
   /** How many side chats the session has (they get no rows of their own). */
   sideChats?: number;
+  /** How deep the chat is nested under others (0 at the top). */
+  depth?: number;
   /** The clock, injectable for tests. */
   now?: number;
 };
@@ -52,6 +55,7 @@ export function SessionRow({
   projectBranch = null,
   lastTurnEndedAt = null,
   sideChats = 0,
+  depth = 0,
   now,
 }: Props) {
   const clockNow = useNow();
@@ -66,6 +70,12 @@ export function SessionRow({
       onClick={onSelect}
       draggable={onDragStart !== undefined}
       onDragStart={onDragStart}
+      // Nested chats step in 14 px a level.
+      style={
+        depth
+          ? { marginLeft: 8 + depth * 14, width: `calc(100% - ${16 + depth * 14}px)` }
+          : undefined
+      }
       className={cn(
         "mx-2 my-px flex w-[calc(100%-16px)] items-start gap-2.5 rounded-[7px] border border-transparent px-2.5 py-1.5 text-left",
         active ? "border-input bg-muted" : "hover:bg-muted/60",
@@ -73,13 +83,36 @@ export function SessionRow({
     >
       <span className="min-w-0 flex-1">
         <span className="flex items-center justify-between gap-2">
-          <span className="truncate">
+          <span className={cn("truncate", session.unread && "font-semibold")}>
+            {session.unread && (
+              <span
+                role="img"
+                aria-label={t("chatMenu.unread")}
+                className="mr-1.5 inline-block h-[6px] w-[6px] rounded-full bg-primary align-[2px]"
+              />
+            )}
             {session.title}
             <span
               className="ml-1.5 inline-block h-[7px] w-[7px] rounded-full align-[1px]"
               style={{ background: color }}
             />
           </span>
+          {session.pinned && (
+            <PinIcon
+              role="img"
+              aria-label={t("chatMenu.pinned")}
+              size={11}
+              className="flex-none text-faint"
+            />
+          )}
+          {session.keepAwake && (
+            <CoffeeIcon
+              role="img"
+              aria-label={t("chatMenu.awake")}
+              size={11}
+              className="flex-none text-faint"
+            />
+          )}
           {session.originDevice && (
             <span className="flex-none rounded-full border border-input px-1.5 text-[10.5px] whitespace-nowrap text-faint">
               {t("sidebar.fromOther")}

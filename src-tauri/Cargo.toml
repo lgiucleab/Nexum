@@ -1,6 +1,6 @@
 [package]
 name = "nexum"
-version = "0.1.0"
+version = "0.2.0"
 description = "Desktop app for coding with several AI CLIs and accounts at once"
 authors = ["Nexum contributors"]
 license = "AGPL-3.0-only"

@@ -30,6 +30,7 @@ import { ChatHeader } from "./ChatHeader";
 import { Composer, type Options } from "./Composer";
 import { ChatTranscript } from "./ChatTranscript";
 import { ContinueHere } from "./ContinueHere";
+import { PonytailBand } from "./PonytailBand";
 import { CompareButton, CompareDialog } from "../compare/CompareDialog";
 import { HandedOffNote } from "./HandOff";
 import { switchTargets } from "./switchTargets";
@@ -145,6 +146,11 @@ export function ChatView({ content, compact }: Props) {
   const sessionEvents = session ? events[session.id] : undefined;
   const items = useMemo(() => buildTranscript(sessionEvents ?? []), [sessionEvents]);
   const context = useMemo(() => contextUse(sessionEvents ?? []), [sessionEvents]);
+  // Each finished turn's cost, for the ponytail band's chart.
+  const turnCosts = useMemo(
+    () => items.flatMap((i) => (i.kind === "turn" && i.costUsd !== null ? [i.costUsd] : [])),
+    [items],
+  );
   // The model the CLI last said it runs (Claude's `system/init`).
   const reportedModel = useMemo(() => {
     const started = [...(sessionEvents ?? [])]
@@ -290,6 +296,15 @@ export function ChatView({ content, compact }: Props) {
             jumpTo={jump?.sessionId === content.id ? jump.index : undefined}
             onJumped={clearJump}
             client={session?.client ?? "claude"}
+            running={running}
+            onUndo={
+              session && !remote
+                ? async (diffs) => {
+                    await api.chatUndo(session.id, diffs);
+                    void refreshGit({ sessionId: session.id });
+                  }
+                : undefined
+            }
             onAnswer={(id, d) => session && void answer(session.id, id, d)}
             // The right panel the diff opens in is not drawn at phone width.
             onOpenDiff={phone ? undefined : () => useApp.getState().showChanges()}
@@ -331,6 +346,14 @@ export function ChatView({ content, compact }: Props) {
         ))}
       {remote && !cli && <ContinueHere session={remote} />}
       {session && !cli && !remote && <HandedOffNote session={session} />}
+      {session && account?.client === "claude" && !cli && !remote && !inCompare && (
+        <PonytailBand
+          sessionId={session.id}
+          running={running}
+          turnCosts={turnCosts}
+          onSend={(text) => void send({ sessionId: session.id }, text, [])}
+        />
+      )}
       {!cli && !remote && !inCompare && (
         <Composer
           key={content.kind === "session" ? content.id : content.projectId}

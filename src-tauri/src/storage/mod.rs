@@ -18,6 +18,9 @@ pub enum StorageError {
     WrongKey,
     #[error("still in use: {0}")]
     InUse(&'static str),
+    /// A change the data model does not allow; the code says which.
+    #[error("refused: {0}")]
+    Refused(&'static str),
     #[error(transparent)]
     Sql(#[from] rusqlite::Error),
     #[error(transparent)]
@@ -30,7 +33,7 @@ impl StorageError {
         match self {
             Self::KeyUnavailable(_) => "storage.key_unavailable",
             Self::WrongKey => "storage.wrong_key",
-            Self::InUse(what) => what,
+            Self::InUse(what) | Self::Refused(what) => what,
             Self::Sql(_) => "storage.sql",
             Self::Io(_) => "storage.io",
         }
@@ -317,6 +320,43 @@ mod tests {
             .with(|c| c.query_row("SELECT parent_session_id FROM sessions", [], |r| r.get(0)))
             .unwrap();
         assert_eq!(parent, None);
+    }
+
+    #[test]
+    fn chat_menu_migration_keeps_existing_sessions() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("n.db");
+        {
+            // A database from before the chat menu: migrated to 9, with one session.
+            let mut c = Connection::open(&p).unwrap();
+            c.execute_batch(&format!("PRAGMA key = \"x'{}'\";", hex::encode(KEY)))
+                .unwrap();
+            let tx = c.transaction().unwrap();
+            for sql in &migrations::MIGRATIONS[..9] {
+                tx.execute_batch(sql).unwrap();
+            }
+            tx.execute_batch(
+                "INSERT INTO projects (id, name, path, created_at) VALUES ('p','p','/p',0);
+                 INSERT INTO accounts (id, client, name, color, created_at) VALUES ('a','claude','a','#fff',0);
+                 INSERT INTO sessions (id, project_id, account_id, client, title, mode, status, created_at)
+                     VALUES ('s','p','a','claude','t','chat','idle',0);
+                 PRAGMA user_version = 9;",
+            )
+            .unwrap();
+            tx.commit().unwrap();
+        }
+        let db = Db::open(&p, &KEY).unwrap();
+        let row: (bool, bool, Option<i64>, Option<String>, bool) = db
+            .with(|c| {
+                c.query_row(
+                    "SELECT pinned, unread, archived_at, section_id, keep_awake FROM sessions",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+                )
+            })
+            .unwrap();
+        assert_eq!(row, (false, false, None, None, false));
+        assert!(tables(&db).contains(&"sidebar_sections".to_string()));
     }
 
     #[test]

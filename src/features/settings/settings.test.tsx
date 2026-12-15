@@ -28,8 +28,8 @@ const { useApp, initialState } = await import("../../stores/app");
 const { useUpdates } = await import("../updates/store");
 const { useSetup } = await import("../../stores/setup");
 const { TooltipProvider } = await import("../../components/ui/tooltip");
-const { Rail } = await import("../accounts/Rail");
-const { SettingsPage } = await import("./SettingsPage");
+const { ProfileMenu } = await import("../sidebar/ProfileMenu");
+const { SettingsWindow } = await import("./SettingsWindow");
 const { initials } = await import("./sections/Profile");
 const { useSync, initialSync } = await import("../../stores/sync");
 const { account } = await import("../panes/testing");
@@ -60,22 +60,48 @@ beforeEach(() => {
   useSettings.setState({ open: true, section: "profile", profile: null });
 });
 
-/** Renders the page on `section`. */
+/** Renders the open window on `section`. */
 const page = (section: SectionId) => {
-  useSettings.setState({ section });
-  return render(<SettingsPage />);
+  useSettings.setState({ open: true, section });
+  return render(<SettingsWindow />);
 };
 
-test("renders nine sections", () => {
+test("lists every section in groups, the active one marked", () => {
   page("about");
-  const nav = screen.getByRole("tablist", { name: en.settings.title });
-  const items = within(nav).getAllByRole("tab");
-  expect(items.map((i) => i.textContent)).toEqual(Object.values(en.settings.sections));
+  const nav = screen.getByRole("navigation", { name: en.settings.title });
+  const items = within(nav).getAllByRole("button");
+  expect(items.map((i) => i.textContent).sort()).toEqual(
+    Object.values(en.settings.sections).sort(),
+  );
   for (const i of items) expect(i.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   // Only the active section's icon takes the accent color.
-  const about = within(nav).getByRole("tab", { name: en.settings.sections.about });
+  const about = within(nav).getByRole("button", { name: en.settings.sections.about });
+  expect(about).toHaveAttribute("aria-current", "page");
   expect(about.querySelector("svg")).toHaveClass("text-primary");
   expect(items[0].querySelector("svg")).not.toHaveClass("text-primary");
+});
+
+test("search narrows the section list", () => {
+  page("profile");
+  const nav = screen.getByRole("navigation", { name: en.settings.title });
+  fireEvent.change(within(nav).getByRole("textbox", { name: en.settings.search }), {
+    target: { value: "plug" },
+  });
+  expect(
+    within(nav)
+      .getAllByRole("button")
+      .map((b) => b.textContent),
+  ).toEqual([en.settings.sections.plugins]);
+  fireEvent.change(within(nav).getByRole("textbox", { name: en.settings.search }), {
+    target: { value: "zzz" },
+  });
+  expect(within(nav).getByText(en.settings.noMatch)).toBeInTheDocument();
+});
+
+test("closing the window clears the open flag", () => {
+  page("profile");
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  expect(useSettings.getState().open).toBe(false);
 });
 
 test("at phone width the section list is its own screen, with a back button from a section", () => {
@@ -83,14 +109,15 @@ test("at phone width the section list is its own screen, with a back button from
   setWidth(375);
   try {
     page("profile");
-    const nav = screen.getByRole("tablist", { name: en.settings.title });
-    expect(screen.queryByRole("tabpanel")).toBeNull();
-    fireEvent.click(within(nav).getByRole("tab", { name: en.settings.sections.about }));
-    expect(screen.queryByRole("tablist")).toBeNull();
-    expect(screen.getByRole("tabpanel")).toHaveTextContent(en.settings.sections.about);
+    const nav = screen.getByRole("navigation", { name: en.settings.title });
+    const heading = () => screen.queryByRole("heading", { name: en.settings.sections.about });
+    expect(heading()).toBeNull();
+    fireEvent.click(within(nav).getByRole("button", { name: en.settings.sections.about }));
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(heading()).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: en.settings.back }));
-    expect(screen.getByRole("tablist", { name: en.settings.title })).toBeInTheDocument();
-    expect(screen.queryByRole("tabpanel")).toBeNull();
+    expect(screen.getByRole("navigation", { name: en.settings.title })).toBeInTheDocument();
+    expect(heading()).toBeNull();
   } finally {
     window.matchMedia = original;
   }
@@ -100,10 +127,10 @@ test("avatar falls back to initials", async () => {
   profile = { ...base, name: "Ada Lovelace" };
   render(
     <TooltipProvider>
-      <Rail />
+      <ProfileMenu />
     </TooltipProvider>,
   );
-  const avatar = screen.getByRole("button", { name: en.settings.open });
+  const avatar = screen.getByRole("button", { name: en.profileMenu.open });
   expect(await within(avatar).findByText("AL")).toBeInTheDocument();
   expect(initials(null, "ada@example.com")).toBe("A");
   expect(initials("  ", null)).toBe("");
@@ -209,12 +236,20 @@ test("accounts section lists each account and offers edit and remove", async () 
   page("accounts");
   const list = screen.getByRole("list", { name: en.settings.sections.accounts });
   const rows = within(list).getAllByRole("listitem");
-  expect(rows).toHaveLength(2);
+  // Two accounts and the "Add account" row.
+  expect(rows).toHaveLength(3);
   expect(within(rows[0]).getByText(account.name)).toBeInTheDocument();
   expect(within(rows[1]).getByText("Personal")).toBeInTheDocument();
-  fireEvent.click(within(rows[1]).getByRole("button", { name: en.accounts.remove }));
+  const menu = (name: string) =>
+    fireEvent.pointerDown(screen.getByRole("button", { name: `${name} options` }), {
+      button: 0,
+      ctrlKey: false,
+    });
+  menu("Personal");
+  fireEvent.click(await screen.findByRole("menuitem", { name: en.accounts.remove }));
   expect(removeAccount).toHaveBeenCalledWith("a2");
-  fireEvent.click(within(rows[0]).getByRole("button", { name: en.accounts.edit }));
+  menu(account.name);
+  fireEvent.click(await screen.findByRole("menuitem", { name: en.accounts.edit }));
   expect(await screen.findByRole("dialog", { name: en.accounts.editTitle })).toBeInTheDocument();
 });
 

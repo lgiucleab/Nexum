@@ -1,18 +1,16 @@
 /**
- * The main window: title strip (macOS, and every OS at phone width), account
- * rail, sidebar, the main area with the error bar above whatever `main`
- * shows, and the right panel (hidden on the plugins and limits screens and
- * on Settings, which have no project to show changes for). At phone width
- * the rail and sidebar move into a drawer opened from the title strip. The
- * sync and device-approval dialogs live here, outside the drawer, so they
- * open at every width.
+ * The main window: sidebar, the main area with the error bar above whatever
+ * `main` shows, and the right panel (hidden on the review screen, which has
+ * its own diff). There is no title strip: the sidebar's top row drags the
+ * window and leaves room for the macOS traffic lights. At phone width the
+ * sidebar moves into a drawer opened from a small strip with a menu button.
+ * The sync and device-approval dialogs live here, outside the drawer, so
+ * they open at every width.
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogSheetContent, DialogTitle } from "../../components/ui/dialog";
 import { useBreakpoint } from "../../lib/breakpoint";
-import { isMac } from "../../lib/platform";
-import { Rail } from "../accounts/Rail";
 import { RightPanel } from "../changes/RightPanel";
 import { useGitRefresh } from "../changes/useGitRefresh";
 import { focusedContent, useApp } from "../../stores/app";
@@ -46,6 +44,7 @@ export function Shell({ main }: { main: ReactNode }) {
     const offApp = useApp.subscribe((s, p) => {
       if (focusedContent(s) !== focusedContent(p) || s.screen !== p.screen) close();
     });
+    // Settings is a window over everything, so it closes the drawer when it opens.
     const offSettings = useSettings.subscribe((s, p) => {
       if (s.open !== p.open) close();
     });
@@ -54,26 +53,20 @@ export function Shell({ main }: { main: ReactNode }) {
       offSettings();
     };
   }, []);
-  const onWork = useApp((s) => s.screen === "work");
-  const settingsOpen = useSettings((s) => s.open);
-  const work = onWork && !settingsOpen;
+  const work = useApp((s) => s.screen === "work");
   return (
     <div className="flex h-full flex-col">
-      {(isMac || phone) && <Titlebar onMenu={phone ? () => setDrawer(true) : undefined} />}
+      {phone && <Titlebar onMenu={() => setDrawer(true)} />}
       <div className="flex min-h-0 flex-1">
         {phone ? (
           <Dialog open={drawer} onOpenChange={setDrawer}>
             <DialogSheetContent aria-describedby={undefined}>
               <DialogTitle className="sr-only">{t("shell.navigation")}</DialogTitle>
-              <Rail />
               <Sidebar />
             </DialogSheetContent>
           </Dialog>
         ) : (
-          <>
-            <Rail />
-            <Sidebar />
-          </>
+          <Sidebar />
         )}
         <main className="flex min-w-0 flex-1 flex-col">
           <ErrorBar />

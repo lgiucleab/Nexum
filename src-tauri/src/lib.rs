@@ -11,9 +11,11 @@ pub mod editors;
 pub mod events;
 pub mod files;
 pub mod git;
+pub mod keep_awake;
 pub mod layouts;
 pub mod market;
 pub mod market_commands;
+pub mod ponytail;
 pub mod process;
 pub mod profile;
 pub mod projects;
@@ -24,6 +26,7 @@ pub mod storage;
 pub mod sync;
 pub mod tasks;
 pub mod teams;
+pub mod undo;
 pub mod usage;
 
 /// Builds and runs the Tauri application. Called from `main.rs`, and as the
@@ -68,6 +71,7 @@ pub fn run() {
             relay::client::start_saved(app.handle());
             teams::commands::start_watcher(app.handle());
             usage::probe::start(app.handle());
+            keep_awake::start(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -134,6 +138,13 @@ pub fn run() {
             commands::sessions_hand_off,
             commands::sessions_side_context,
             commands::sessions_open_as_chat,
+            commands::sessions_update,
+            commands::sessions_delete,
+            commands::sessions_fork,
+            commands::sections_list,
+            commands::sections_create,
+            commands::sections_rename,
+            commands::sections_delete,
             commands::sessions_open_cli,
             commands::sessions_close_cli,
             commands::commands_list,
@@ -169,6 +180,9 @@ pub fn run() {
             browser::browser_hide,
             browser::browser_go,
             commands::open_project_file,
+            commands::ponytail_band,
+            commands::chat_undo,
+            commands::ponytail_board,
             commands::files_read,
             commands::search_project,
             sync::commands::sync_sign_in,
@@ -213,6 +227,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
                 app.state::<adapters::pty::PtyService>().kill_all();
+                keep_awake::release();
                 if let Ok(ready) = &app.state::<commands::AppState>().0 {
                     tauri::async_runtime::block_on(ready.sessions.shutdown_all());
                 }

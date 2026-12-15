@@ -1,14 +1,21 @@
 /**
  * One project in the sidebar: a collapsible heading with the folder's diff
- * counts, "New session", and the project's session rows.
+ * counts (right-click: open in editor, new session, new section, remove),
+ * "New session", and the project's session rows.
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { FolderPlusIcon, Trash2Icon } from "lucide-react";
+import { Button } from "../../components/ui/button";
 import {
   ContextMenu,
   ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "../../components/ui/context-menu";
+import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
+import { NameDialog } from "./NameDialog";
 import { loadEditors, OpenInEditorItem } from "./OpenInEditor";
 import { ChevronIcon, PlusIcon } from "../../components/icons";
 import type { Project } from "../../lib/api";
@@ -23,6 +30,9 @@ export function ProjectGroup({ project, drafting, onNewSession, children }: Prop
   const { t } = useTranslation();
   const [open, setOpen] = useState(true);
   const chooseFolder = useApp((s) => s.chooseFolder);
+  const [dialog, setDialog] = useState<"section" | "remove" | null>(null);
+  // Removing a project ends its chats, so not while one is replying.
+  const running = useApp((s) => (s.sessions[project.id] ?? []).some((x) => x.status === "running"));
   // Warm the editor list so the right-click menu already has it when it opens.
   useEffect(() => void loadEditors(), []);
   return (
@@ -42,9 +52,59 @@ export function ProjectGroup({ project, drafting, onNewSession, children }: Prop
           </button>
         </ContextMenuTrigger>
         <ContextMenuContent>
-          <OpenInEditorItem projectId={project.id} />
+          <OpenInEditorItem target={{ projectId: project.id }} />
+          {project.path && (
+            <ContextMenuItem onSelect={onNewSession}>
+              <PlusIcon />
+              {t("projectMenu.newSession")}
+            </ContextMenuItem>
+          )}
+          <ContextMenuItem onSelect={() => setDialog("section")}>
+            <FolderPlusIcon aria-hidden />
+            {t("projectMenu.newSection")}
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem
+            disabled={running}
+            title={running ? t("projectMenu.running") : undefined}
+            className="text-destructive [&_svg]:text-destructive"
+            onSelect={() => setDialog("remove")}
+          >
+            <Trash2Icon aria-hidden />
+            {t("projectMenu.remove")}
+          </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>
+      {dialog === "section" && (
+        <NameDialog
+          title={t("sectionMenu.title")}
+          onSave={(name) => void useApp.getState().createSection(project.id, name)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === "remove" && (
+        <Dialog open onOpenChange={(o) => !o && setDialog(null)}>
+          <DialogContent aria-describedby={undefined}>
+            <DialogTitle>{t("projectMenu.removeTitle", { name: project.name })}</DialogTitle>
+            <p className="text-[13px] text-muted-foreground">{t("projectMenu.removeBody")}</p>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setDialog(null)}>
+                {t("common.cancel")}
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  setDialog(null);
+                  void useApp.getState().removeProject(project.id);
+                }}
+              >
+                {t("common.remove")}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
       {open && !project.path && (
         <p className="mt-0.5 mr-3.5 mb-1.5 ml-7 text-[12px] text-faint">
           {t("sidebar.notHere")}{" "}
@@ -99,10 +159,11 @@ function Counts({ projectId }: { projectId: string }) {
 }
 
 /**
- * The "Settled N ›" row that folds a project's old sessions. Clicking it
- * shows them; they stay open until clicked again.
+ * The "Settled N ›" row that folds a project's old sessions (or, with
+ * `label`, its archived ones). Clicking it shows them; they stay open until
+ * clicked again.
  */
-export function SettledFold({ rows }: { rows: ReactNode[] }) {
+export function SettledFold({ rows, label }: { rows: ReactNode[]; label?: string }) {
   const { t } = useTranslation();
   const [shown, setShown] = useState(false);
   if (rows.length === 0) return null;
@@ -114,7 +175,7 @@ export function SettledFold({ rows }: { rows: ReactNode[] }) {
         aria-expanded={shown}
         className="mx-2 my-px flex w-[calc(100%-16px)] items-center rounded-[7px] px-2.5 py-1 text-left text-[11.5px] text-faint hover:bg-muted/60"
       >
-        {t("sidebar.settled", { count: rows.length })}
+        {label ?? t("sidebar.settled", { count: rows.length })}
       </button>
       {shown && rows}
     </>

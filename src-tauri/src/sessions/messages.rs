@@ -64,6 +64,40 @@ pub fn list(db: &Db, session_id: Uuid) -> Result<Vec<StoredMessage>, StorageErro
     })
 }
 
+/// Copies every stored message of `from` into `to` under new ids (a fork's
+/// transcript), keeping their order and times. Each copy is synced.
+pub fn copy(db: &Db, from: Uuid, to: Uuid) -> Result<(), StorageError> {
+    db.tx(|c| {
+        let rows: Vec<(i64, String, String, String, i64)> = c
+            .prepare(
+                "SELECT seq, role, kind, payload_json, created_at FROM messages
+                 WHERE session_id = ?1 ORDER BY seq",
+            )?
+            .query_map([from.to_string()], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        for (seq, role, kind, payload, created_at) in rows {
+            let id = Uuid::now_v7();
+            c.execute(
+                "INSERT INTO messages (id, session_id, seq, role, kind, payload_json, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    id.to_string(),
+                    to.to_string(),
+                    seq,
+                    role,
+                    kind,
+                    payload,
+                    created_at
+                ],
+            )?;
+            outbox::enqueue(c, id, RecordKind::Message, false)?;
+        }
+        Ok(())
+    })
+}
+
 /// The newest conversation text of a session (what the user or the CLI
 /// wrote) and when it was stored, for the phone's session list.
 pub fn last_text(db: &Db, session_id: Uuid) -> Result<Option<(String, i64)>, StorageError> {

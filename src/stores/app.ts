@@ -29,6 +29,8 @@ import type {
   QueueWindow,
   SavedCommand,
   Session,
+  SessionPatch,
+  SidebarSection,
   Task,
   NewTeam,
   Team,
@@ -94,6 +96,8 @@ export type State = {
   projects: Project[];
   /** Sessions by project id. */
   sessions: Record<string, Session[]>;
+  /** Sidebar sections by project id, in order. */
+  sections: Record<string, SidebarSection[]>;
   /** Active teams by project id. */
   teams: Record<string, Team[]>;
   /** Events by session id; a key exists once the session's history is loaded. */
@@ -125,7 +129,7 @@ export type State = {
   /** A chat to scroll to one of its events (a search hit), until the chat has done it. */
   jump: { sessionId: string; index: number } | null;
   /** Which screen fills the window: the work grid, the plugin marketplace or the limits. */
-  screen: "work" | "plugins" | "limits" | "review";
+  screen: "work" | "review";
   /** The last failed action, shown in the error bar until dismissed. */
   error: ApiError | null;
   /** Text a session's composer starts with ("Continue here" puts its summary there). */
@@ -216,6 +220,8 @@ export type Actions = {
   /** Changes a session's options, or the draft's when `sessionId` is null. */
   setOptions(sessionId: string | null, p: Partial<Draft>): Promise<void>;
   addProject(): Promise<void>;
+  /** Forgets a project and its chats on every device (the folder stays). */
+  removeProject(projectId: string): Promise<void>;
   /** Picks this device's folder for a synced project that has none. */
   chooseFolder(projectId: string): Promise<void>;
   /** Continues a session from another device in a new session on `accountId`. */
@@ -286,6 +292,16 @@ export type Actions = {
   sideContext(sessionId: string, accountId: string): Promise<string | undefined>;
   /** "Open as chat": the side chat becomes an ordinary chat, shown in a free pane (else the focused one). */
   openAsChat(sessionId: string): Promise<void>;
+  /** A chat-menu change (rename, pin, unread, archive, section, nest, keep awake). */
+  updateSession(sessionId: string, patch: SessionPatch): Promise<void>;
+  /** Deletes a chat and its messages; `removeWorktree` also removes its own worktree. */
+  deleteSession(sessionId: string, removeWorktree: boolean): Promise<void>;
+  /** "Fork": opens a new chat that starts with this one's conversation. */
+  forkSession(sessionId: string): Promise<void>;
+  createSection(projectId: string, name: string): Promise<SidebarSection | undefined>;
+  renameSection(projectId: string, id: string, name: string): Promise<void>;
+  /** Deletes a section; its chats go back to the project. */
+  deleteSection(projectId: string, id: string): Promise<void>;
   /** What a browser tab's page reported (its address, its title) or the user picked. */
   setBrowserPage(
     projectId: string,
@@ -361,6 +377,7 @@ export const initialState: State = {
   usage: {},
   projects: [],
   sessions: {},
+  sections: {},
   teams: {},
   events: {},
   activeProject: null,
@@ -547,6 +564,12 @@ export const useApp = create<State & Actions>()((set, get) => {
   async function refreshSessions(projectId: string) {
     const list = await attempt(() => api.sessionsList(projectId));
     if (list) set((s) => ({ sessions: { ...s.sessions, [projectId]: list } }));
+  }
+
+  /** Re-reads a project's sidebar sections. */
+  async function refreshSections(projectId: string) {
+    const list = await attempt(() => api.sectionsList(projectId));
+    if (list) set((s) => ({ sections: { ...s.sections, [projectId]: list } }));
   }
 
   /** Loads a session's stored history once. */
@@ -778,6 +801,12 @@ export const useApp = create<State & Actions>()((set, get) => {
       if (event.type === "turn_end") {
         void get().refreshGit({ sessionId });
         void get().refreshCounts(session.projectId);
+        // A reply that ended out of sight waits as unread until the chat is opened.
+        const shown = focusedContent(get());
+        if (!(shown?.kind === "session" && shown.id === sessionId) && !session.unread)
+          void attempt(() => api.sessionsUpdate(sessionId, { unread: true })).then(() =>
+            refreshSessions(session.projectId),
+          );
       }
     }
   }
@@ -974,6 +1003,7 @@ export const useApp = create<State & Actions>()((set, get) => {
             attempt(() => api.commandsList(p.id)),
             attempt(() => api.layoutsGet(p.id)),
             attempt(() => api.teamsList(p.id)),
+            attempt(() => api.sectionsList(p.id)),
           ]),
         ),
       );
@@ -992,6 +1022,7 @@ export const useApp = create<State & Actions>()((set, get) => {
         sessions: Object.fromEntries(projects.map((p, i) => [p.id, perProject[i][0] ?? []])),
         commands: Object.fromEntries(projects.map((p, i) => [p.id, perProject[i][1] ?? []])),
         teams: Object.fromEntries(projects.map((p, i) => [p.id, perProject[i][3] ?? []])),
+        sections: Object.fromEntries(projects.map((p, i) => [p.id, perProject[i][4] ?? []])),
         layouts,
         // Tabs saved for a project that is gone go with it.
         panelTabs: Object.fromEntries(
@@ -1083,7 +1114,12 @@ export const useApp = create<State & Actions>()((set, get) => {
       const shown = l.panes.findIndex((p) => sameThing(p, content));
       if (shown >= 0) setLayout(projectId, (x) => ({ ...x, focus: shown }));
       else setLayout(projectId, (x) => place(x, x.focus, content));
-      if (content?.kind === "session") await loadHistory(content.id);
+      if (content?.kind === "session") {
+        // Opening a chat reads it.
+        if (findSession(get(), content.id)?.unread)
+          void get().updateSession(content.id, { unread: false });
+        await loadHistory(content.id);
+      }
     },
 
     focusPane(index) {
@@ -1277,6 +1313,24 @@ export const useApp = create<State & Actions>()((set, get) => {
         commands: { ...s.commands, [project.id]: [] },
       }));
       await get().open({ kind: "draft", projectId: project.id });
+    },
+
+    async removeProject(projectId) {
+      if ((await attempt(() => api.projectsRemove(projectId).then(() => true))) !== true) return;
+      set((s) => {
+        const drop = <T>(r: Record<string, T>) =>
+          Object.fromEntries(Object.entries(r).filter(([k]) => k !== projectId));
+        const projects = s.projects.filter((p) => p.id !== projectId);
+        return {
+          projects,
+          sessions: drop(s.sessions),
+          commands: drop(s.commands),
+          layouts: drop(s.layouts),
+          sections: drop(s.sections),
+          activeProject:
+            s.activeProject === projectId ? (projects[0]?.id ?? null) : s.activeProject,
+        };
+      });
     },
 
     async chooseFolder(projectId) {
@@ -1596,6 +1650,67 @@ export const useApp = create<State & Actions>()((set, get) => {
       return attempt(() => api.sessionsSideContext(sessionId, accountId));
     },
 
+    async updateSession(sessionId, patch) {
+      const session = findSession(get(), sessionId);
+      await attempt(() => api.sessionsUpdate(sessionId, patch));
+      if (session) await refreshSessions(session.projectId);
+    },
+
+    async deleteSession(sessionId, removeWorktree) {
+      const session = findSession(get(), sessionId);
+      const ok = await attempt(async () => {
+        await api.sessionsDelete(sessionId, removeWorktree);
+        return true;
+      });
+      if (!session) return;
+      // A pane that showed the chat goes empty rather than pointing at nothing.
+      if (ok)
+        setLayout(session.projectId, (l) => ({
+          ...l,
+          panes: l.panes.map((c) => (c?.kind === "session" && c.id === sessionId ? null : c)),
+        }));
+      await refreshSessions(session.projectId);
+    },
+
+    async forkSession(sessionId) {
+      const source = findSession(get(), sessionId);
+      const fork = await attempt(() => api.sessionsFork(sessionId));
+      if (!fork) return;
+      set((s) => ({
+        sessions: {
+          ...s.sessions,
+          [fork.projectId]: [...(s.sessions[fork.projectId] ?? []), fork],
+        },
+      }));
+      // Opening loads the copied transcript.
+      await get().open({ kind: "session", id: fork.id, view: "chat" });
+      // A Claude chat with a CLI conversation resumes it as a copy; any other
+      // fork is briefed with a summary in its composer, like a side chat.
+      if (source?.client === "claude" && source.cliSessionId) return;
+      set({ continuing: fork.id });
+      const text = await attempt(() => api.sessionsSideContext(fork.id, fork.accountId));
+      set((s) => ({
+        continuing: null,
+        prefill: text ? { ...s.prefill, [fork.id]: text } : s.prefill,
+      }));
+    },
+
+    async createSection(projectId, name) {
+      const made = await attempt(() => api.sectionsCreate(projectId, name));
+      await refreshSections(projectId);
+      return made;
+    },
+
+    async renameSection(projectId, id, name) {
+      await attempt(() => api.sectionsRename(id, name));
+      await refreshSections(projectId);
+    },
+
+    async deleteSection(projectId, id) {
+      await attempt(() => api.sectionsDelete(id));
+      await Promise.all([refreshSections(projectId), refreshSessions(projectId)]);
+    },
+
     async openAsChat(sessionId) {
       const side = findSession(get(), sessionId);
       if (!side || !(await attempt(() => api.sessionsOpenAsChat(sessionId).then(() => true))))
@@ -1761,6 +1876,7 @@ export const useApp = create<State & Actions>()((set, get) => {
           url = await api.gitOpenPr(sessionId);
         });
         if (ok) set((s) => ({ prUrls: { ...s.prUrls, [sessionId]: url } }));
+        if (ok && url) void attempt(() => api.openLink(url));
       });
     },
 

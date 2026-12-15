@@ -108,6 +108,44 @@ export type Session = {
   parentSessionId?: string | null;
   /** When the newest stored message was written (Unix ms); null = none yet. */
   lastActivityAt: number | null;
+  /** Shown first in its project. Synced. */
+  pinned?: boolean;
+  /** Shows an unread dot until opened. This device only. */
+  unread?: boolean;
+  /** When the chat was archived (Unix ms); null = not archived. Synced. */
+  archivedAt?: number | null;
+  /** The sidebar section it is in; null = the project itself. Synced. */
+  sectionId?: string | null;
+  /** The chat it is shown nested under (not a side chat's parent). Synced. */
+  nestParentId?: string | null;
+  /** Keeps the computer awake while this chat runs. This device only. */
+  keepAwake?: boolean;
+  // The chat-menu fields are optional only so older test fixtures still type-check; the backend always sends them.
+};
+
+/**
+ * A chat-menu change (`sessions::SessionPatch`): absent keys stay as they
+ * are; for `sectionId` and `nestParentId`, null clears.
+ */
+export type SessionPatch = {
+  title?: string;
+  pinned?: boolean;
+  unread?: boolean;
+  /** True archives the chat now; false brings it back. */
+  archived?: boolean;
+  sectionId?: string | null;
+  nestParentId?: string | null;
+  keepAwake?: boolean;
+};
+
+/** A named group of chats inside a project (`sessions::sections::Section`). */
+export type SidebarSection = {
+  id: string;
+  projectId: string;
+  name: string;
+  /** Order inside the project, lowest first. */
+  position: number;
+  createdAt: number;
 };
 
 /** What a new session needs. */
@@ -498,6 +536,23 @@ export const sessionsSideContext = (sessionId: string, accountId: string) =>
   call<string>("sessions_side_context", { sessionId, accountId });
 /** "Open as chat": a side chat becomes an ordinary chat. */
 export const sessionsOpenAsChat = (id: string) => call<void>("sessions_open_as_chat", { id });
+/** A chat-menu change: rename, pin, unread, archive, section, nest, keep awake. */
+export const sessionsUpdate = (id: string, patch: SessionPatch) =>
+  call<void>("sessions_update", { id, patch });
+/** Deletes a chat and its messages (stops its CLI); optionally its own worktree. */
+export const sessionsDelete = (id: string, removeWorktree: boolean) =>
+  call<void>("sessions_delete", { id, removeWorktree });
+/** "Fork": a new chat that starts with this chat's conversation. */
+export const sessionsFork = (id: string) => call<Session>("sessions_fork", { id });
+/** A project's sidebar sections, in order. */
+export const sectionsList = (projectId: string) =>
+  call<SidebarSection[]>("sections_list", { projectId });
+export const sectionsCreate = (projectId: string, name: string) =>
+  call<SidebarSection>("sections_create", { projectId, name });
+export const sectionsRename = (id: string, name: string) =>
+  call<void>("sections_rename", { id, name });
+/** Deletes a section; its chats go back to the project. */
+export const sectionsDelete = (id: string) => call<void>("sections_delete", { id });
 
 /**
  * Opens the user's shell in a terminal, in the target's folder (a session's
@@ -668,6 +723,29 @@ export const openProjectFile = (
   target: { sessionId: string } | { projectId: string },
   path: string,
 ) => call<void>("open_project_file", { ...target, path });
+/** Puts back the files a reply changed (its diffs in order); refuses with `undo.changed` if one changed since. */
+export const chatUndo = (sessionId: string, diffs: { path: string; unified: string }[]) =>
+  call<void>("chat_undo", { sessionId, diffs });
+/** One task's numbers from the ponytail plugin's ledger (`ponytail::Band`). */
+export interface PonytailBand {
+  level: string | null;
+  costUsd: number;
+  turns: number;
+  agentMinutes: number;
+  tokensTotal: number;
+  /** Null until reused + new reaches 3. */
+  reusePct: number | null;
+  reused: number;
+  created: number;
+  callersOpen: number;
+  /** `12 passed`, `2 failed`, `stale` or `not run`. */
+  tests: string;
+}
+/** A Claude chat's ponytail band, or null when ponytail is not running in it. */
+export const ponytailBand = (sessionId: string) =>
+  call<PonytailBand | null>("ponytail_band", { sessionId });
+/** Opens ponytail's board of every task in the default app. */
+export const ponytailBoard = () => call<void>("ponytail_board");
 /** A commit message for the session's changes, from a one-shot CLI run. */
 export const gitWriteMessage = (sessionId: string) =>
   call<string>("git_write_message", { sessionId });

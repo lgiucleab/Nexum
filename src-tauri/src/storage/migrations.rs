@@ -192,6 +192,28 @@ pub const MIGRATIONS: &[&str] = &[
     r#"
     ALTER TABLE sessions ADD COLUMN parent_session_id TEXT;
     "#,
+    // 10: the chat menu. pinned, archived_at, section_id and nest_parent_id
+    // are synced; unread, keep_awake and fork_from are this device's only.
+    // section_id and nest_parent_id have no foreign key: a synced chat may
+    // arrive before its section or its parent chat.
+    r#"
+    ALTER TABLE sessions ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE sessions ADD COLUMN unread INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE sessions ADD COLUMN archived_at INTEGER;      -- NULL = not archived
+    ALTER TABLE sessions ADD COLUMN section_id TEXT;          -- NULL = no section
+    ALTER TABLE sessions ADD COLUMN nest_parent_id TEXT;      -- NULL = not nested (not a side chat's parent)
+    ALTER TABLE sessions ADD COLUMN keep_awake INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE sessions ADD COLUMN fork_from TEXT;           -- a fork's source CLI conversation, until it starts
+    CREATE TABLE sidebar_sections (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        position INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX sections_by_project ON sidebar_sections (project_id, position);
+    "#,
 ];
 
 /// The schema version a fully migrated database has.

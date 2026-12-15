@@ -297,6 +297,31 @@ test("changes sums the turn's diffs", () => {
   expect(plain.some((i) => i.kind === "changes")).toBe(false);
 });
 
+test("changes lists each file once, newest name, with its counts and whether it is new", () => {
+  const items = buildTranscript(
+    timed(
+      user("go"),
+      diff("/p/src/a.rs", "@@ -1,1 +1,2 @@\n+a\n+b\n-d"),
+      diff("/p/b.rs", "@@ -0,0 +1,2 @@\n+x\n+y"),
+      diff("/p/src/a.rs", "@@ -4,1 +4,1 @@\n+e\n-f"),
+      turnEnd(),
+    ),
+  );
+  const card = items.find((i) => i.kind === "changes");
+  expect(card).toMatchObject({
+    list: [
+      { path: "/p/src/a.rs", name: "a.rs", added: 3, removed: 2, created: false },
+      { path: "/p/b.rs", name: "b.rs", added: 2, removed: 0, created: true },
+    ],
+  });
+  // Every diff, in order, for Undo.
+  expect(card?.kind === "changes" && card.diffs.map((d) => d.path)).toEqual([
+    "/p/src/a.rs",
+    "/p/b.rs",
+    "/p/src/a.rs",
+  ]);
+});
+
 test("diffCounts ignores headers", () => {
   const unified = "--- a/x.rs\n+++ b/x.rs\n@@ -1,3 +1,2 @@\n-old\n+new\n--- dashes\n same";
   // "--- dashes" after the hunk header is a removed line "-- dashes", not a header.

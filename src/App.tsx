@@ -1,12 +1,12 @@
 /**
  * Root component: loads the store once, then shows the window, or the
  * startup error when the backend could not open its database. The pane grid
- * stays mounted behind the plugins screen so live sessions and terminals keep
- * their state. The Settings page, when open, takes the main area too; each
- * screen blurs in as it opens. A configured build that is signed out shows
+ * stays mounted behind the other screens so live sessions and terminals keep
+ * their state; each screen blurs in as it opens. Settings is a window over
+ * all of it. A configured build that is signed out shows
  * only the sign-in screen; nothing shows until the first sync status is read.
  */
-import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { SetupDevice } from "./features/accounts/SetupDevice";
 import { PaneGrid } from "./features/panes/PaneGrid";
@@ -23,25 +23,22 @@ import { SignInScreen } from "./features/signin/SignInScreen";
 
 // Screens opened now and then load the first time they are shown, so a start
 // only reads the code for the chats.
-const PluginsScreen = lazy(() =>
-  import("./features/market/PluginsScreen").then((m) => ({ default: m.PluginsScreen })),
-);
-const LimitsScreen = lazy(() =>
-  import("./features/limits/LimitsScreen").then((m) => ({ default: m.LimitsScreen })),
-);
 const ReviewScreen = lazy(() =>
   import("./features/review/ReviewScreen").then((m) => ({ default: m.ReviewScreen })),
 );
-const SettingsPage = lazy(() =>
-  import("./features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+const SettingsWindow = lazy(() =>
+  import("./features/settings/SettingsWindow").then((m) => ({ default: m.SettingsWindow })),
 );
 
 /** Top-level application component. */
 export default function App() {
   const ready = useApp((s) => s.ready);
   const load = useApp((s) => s.load);
-  const appScreen = useApp((s) => s.screen);
-  const settings = useSettings((s) => s.open);
+  const screen = useApp((s) => s.screen);
+  // Settings' code loads the first time it opens; it then stays mounted so it can animate closed.
+  const settingsOpen = useSettings((s) => s.open);
+  const [settingsUsed, setSettingsUsed] = useState(false);
+  if (settingsOpen && !settingsUsed) setSettingsUsed(true);
   const checked = useSync((s) => s.checked);
   // Decided locally (no server call), so an offline start still opens the app.
   const signInGate = useSync((s) => !!s.status?.configured && !s.status.signedIn);
@@ -57,8 +54,6 @@ export default function App() {
   // A failed first status read leaves `checked` set and the status null: the app shows.
   if (!checked) return null;
   if (signInGate) return <SignInScreen />;
-  // The Settings page covers whichever screen was up.
-  const screen = settings ? "settings" : appScreen;
   /** A screen that blurs in as it opens. */
   const fade = (node: ReactNode) => (
     <BlurFade key={screen} className="flex min-h-0 flex-1 flex-col">
@@ -76,13 +71,15 @@ export default function App() {
             >
               <PaneGrid />
             </div>
-            {screen === "plugins" && fade(<PluginsScreen />)}
-            {screen === "limits" && fade(<LimitsScreen />)}
             {screen === "review" && fade(<ReviewScreen />)}
-            {screen === "settings" && fade(<SettingsPage />)}
           </>
         }
       />
+      {settingsUsed && (
+        <Suspense fallback={null}>
+          <SettingsWindow />
+        </Suspense>
+      )}
       <SetupDevice />
     </TooltipProvider>
   );

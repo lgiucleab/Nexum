@@ -1664,3 +1664,41 @@ async fn a_side_chat_of_a_team_agent_gets_no_handover() {
             .is_empty()
     );
 }
+
+#[tokio::test]
+async fn fork_copies_the_transcript_and_resumes_with_fork_session() {
+    let e = env(&["multi_turn.jsonl", "resume.jsonl"]);
+    let s = e.session();
+    let (sink, got) = collector();
+    e.svc.send(s.id, "hi", sink.clone()).await.unwrap();
+    assert!(wait_for(&got, 10, turn_ended(1)).await);
+    e.svc.stop(s.id).await.unwrap();
+    let fork = e.svc.fork(s.id).await.unwrap();
+    assert_eq!(fork.title, "t (fork)");
+    assert_eq!(fork.project_id, s.project_id);
+    assert_eq!(kinds(&e.db, &fork), kinds(&e.db, &s));
+    let (sink2, got2) = collector();
+    e.svc.send(fork.id, "go on", sink2).await.unwrap();
+    assert!(wait_for(&got2, 10, turn_ended(1)).await);
+    let argv = std::fs::read_to_string(&e.argv).unwrap();
+    let last = argv.lines().last().unwrap();
+    assert!(
+        last.contains("--resume a3f1a58a-747b-4804-a9f4-5fd38450585f"),
+        "{argv}"
+    );
+    assert!(last.contains("--fork-session"), "{argv}");
+    // Once it has its own conversation, the fork no longer starts from the source.
+    assert_eq!(sessions::fork_from(&e.db, fork.id).unwrap(), None);
+}
+
+#[tokio::test]
+async fn delete_removes_the_chat_and_its_messages() {
+    let e = env(&["multi_turn.jsonl"]);
+    let s = e.session();
+    let (sink, got) = collector();
+    e.svc.send(s.id, "hi", sink).await.unwrap();
+    assert!(wait_for(&got, 10, turn_ended(1)).await);
+    e.svc.delete(s.id, false).await.unwrap();
+    assert!(sessions::get(&e.db, s.id).unwrap().is_none());
+    assert!(messages::list(&e.db, s.id).unwrap().is_empty());
+}
