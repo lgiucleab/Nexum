@@ -1,7 +1,8 @@
 //! The user's profile picture and own names. Under `<data_dir>/profile/`:
 //! `names.json` (the full name and alias the user typed) and two pictures:
 //! `sync.img` (the picture the sign-in provider gave, downloaded once after
-//! sign-in) and `own.img` (a PNG the user picked; it wins). Photos reach the
+//! sign-in) and `own.img` (a PNG the user picked; it wins), all encrypted at
+//! rest (`crate::sealed`). Photos reach the
 //! page as data URLs, so the page CSP never has to allow a remote image.
 
 pub mod commands;
@@ -140,7 +141,7 @@ pub fn clear_synced(data_dir: &Path) {
 /// Writes `name` in `dir`, creating the folder.
 fn write(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), ProfileError> {
     std::fs::create_dir_all(dir)?;
-    Ok(std::fs::write(dir.join(name), bytes)?)
+    Ok(crate::sealed::write(&dir.join(name), bytes)?)
 }
 
 /// The full name and alias the user typed; each wins over the sign-in name.
@@ -156,7 +157,7 @@ const MAX_NAME: usize = 80;
 
 /// The stored names; none when never set or unreadable.
 pub fn names(data_dir: &Path) -> Names {
-    std::fs::read(dir(data_dir).join("names.json"))
+    crate::sealed::read(&dir(data_dir).join("names.json"))
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default()
@@ -189,7 +190,7 @@ pub fn current_photo(data_dir: &Path) -> Option<(String, bool)> {
     [("own.img", true), ("sync.img", false)]
         .into_iter()
         .find_map(|(name, own)| {
-            let bytes = std::fs::read(dir(data_dir).join(name)).ok()?;
+            let bytes = crate::sealed::read(&dir(data_dir).join(name)).ok()?;
             let mime = sniff_mime(&bytes)?;
             Some((
                 format!("data:{mime};base64,{}", STANDARD.encode(bytes)),

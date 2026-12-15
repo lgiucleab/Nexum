@@ -207,6 +207,8 @@ impl AppState {
         // Pasted files staged by a past run and never sent.
         let _ = std::fs::remove_dir_all(data_dir.join("attachments").join("staging"));
         let db = Arc::new(open_or_create(&data_dir.join("nexum.db"), &OsKeyStore)?);
+        // Attachments and profile files are encrypted at rest (older plain ones get sealed here).
+        crate::sealed::init(&db, &data_dir)?;
         let sessions = SessionService::new(db.clone(), Arc::new(adapter_for));
         let sync = SyncParts::new(db.clone(), data_dir.clone());
         Ok(Ready {

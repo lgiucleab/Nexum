@@ -21,6 +21,7 @@ pub mod profile;
 pub mod projects;
 pub mod queue;
 pub mod relay;
+pub mod sealed;
 pub mod sessions;
 pub mod storage;
 pub mod sync;

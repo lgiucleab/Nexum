@@ -460,7 +460,7 @@ pub fn encode_user_message_with(text: &str, attachments: &[PathBuf]) -> std::io:
             .and_then(|n| n.to_str())
             .unwrap_or_default();
         let mime = crate::attachments::mime_of(name).unwrap_or("application/octet-stream");
-        let bytes = std::fs::read(path)?;
+        let bytes = crate::sealed::read(path)?;
         content.push(match mime {
             "application/pdf" => serde_json::json!({"type": "document",
                 "source": {"type": "base64", "media_type": mime, "data": b64(&bytes)}}),

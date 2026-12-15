@@ -296,7 +296,7 @@ fn prompt_blocks(attachments: &[PathBuf]) -> std::io::Result<Vec<Value>> {
                 .and_then(|n| n.to_str())
                 .unwrap_or_default();
             let mime = crate::attachments::mime_of(name).unwrap_or("application/octet-stream");
-            let bytes = std::fs::read(path)?;
+            let bytes = crate::sealed::read(path)?;
             // Only the name goes in the uri: the copy's local path means nothing to the model.
             let uri = format!("file:///{}", percent_encode(name));
             Ok(match mime {

@@ -181,7 +181,7 @@ pub fn stage(dir: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, Attachment
     let folder = dir.join(uuid::Uuid::now_v7().to_string());
     fs::create_dir_all(&folder)?;
     let path = folder.join(name);
-    fs::write(&path, bytes)?;
+    crate::sealed::write(&path, bytes)?;
     Ok(path)
 }
 
@@ -218,7 +218,8 @@ pub fn save(
                 if fs::metadata(path)?.len() > limit(mime) {
                     return Err(AttachmentError::TooBig(name));
                 }
-                (name, fs::read(path)?)
+                // A staged paste is sealed; a file the user picked is plain.
+                (name, crate::sealed::read(path)?)
             }
             AttachmentSource::Bytes { name, bytes } => (name.clone(), bytes.clone()),
         };
@@ -231,7 +232,7 @@ pub fn save(
         // Each copy in its own folder, so it keeps the user's exact file name.
         let path = dir.join(uuid::Uuid::now_v7().to_string()).join(&name);
         let written = fs::create_dir(path.parent().expect("has a folder"))
-            .and_then(|()| fs::write(&path, bytes));
+            .and_then(|()| crate::sealed::write(&path, &bytes));
         if let Err(e) = written {
             remove(&saved);
             return Err(e.into());
@@ -263,7 +264,7 @@ pub fn read(data_dir: &Path, path: &Path) -> Result<Vec<u8>, AttachmentError> {
     if !full.starts_with(&root) {
         return Err(AttachmentError::Outside);
     }
-    Ok(fs::read(full)?)
+    Ok(crate::sealed::read(&full)?)
 }
 
 #[cfg(test)]
@@ -303,7 +304,10 @@ mod tests {
         for a in &saved {
             assert!(a.path.as_ref().unwrap().starts_with(&dir));
         }
-        assert_eq!(fs::read(saved[1].path.as_ref().unwrap()).unwrap(), PNG);
+        let png = saved[1].path.as_ref().unwrap();
+        // Encrypted on disk, the original through `sealed::read`.
+        assert_ne!(fs::read(png).unwrap(), PNG);
+        assert_eq!(crate::sealed::read(png).unwrap(), PNG);
     }
 
     #[test]
@@ -328,7 +332,8 @@ mod tests {
         // Only the file name is kept, inside the staging folder.
         assert!(path.starts_with(t.path()));
         assert_eq!(path.file_name().unwrap(), "shot.png");
-        assert_eq!(fs::read(&path).unwrap(), PNG);
+        assert_ne!(fs::read(&path).unwrap(), PNG);
+        assert_eq!(crate::sealed::read(&path).unwrap(), PNG);
         let code = |name: &str, b: &[u8]| stage(t.path(), name, b).unwrap_err().code();
         assert_eq!(code("a.docx", b"PK"), "attachment.type");
         assert_eq!(code("a.png", b"not png"), "attachment.type");
