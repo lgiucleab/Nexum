@@ -27,7 +27,7 @@ export function WindowButtons({ work }: { work: boolean }) {
         {work && <FocusedViewSwitch />}
       </div>
       {work && (
-        <div className="fixed top-0 right-2 z-40 flex h-[46px] items-center max-sm:hidden">
+        <div className="fixed top-0 right-[calc(var(--wc)+0.5rem)] z-40 flex h-[46px] items-center max-sm:hidden">
           <PanelToggle />
         </div>
       )}

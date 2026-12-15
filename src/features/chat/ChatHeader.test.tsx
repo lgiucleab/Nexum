@@ -43,9 +43,9 @@ test("no project means no separator, and long names truncate", () => {
 test("the header keeps its right end clear for the fixed panel button only while the panel is hidden", () => {
   useApp.setState({ ...initialState, activeProject: "p1", rightPanel: false });
   const { unmount } = setup("nexum");
-  expect(screen.getByRole("banner")).toHaveClass("pr-12");
+  expect(screen.getByRole("banner")).toHaveClass("pr-[calc(var(--wc)+3rem)]");
   unmount();
   useApp.setState({ rightPanel: true });
   setup("nexum");
-  expect(screen.getByRole("banner")).not.toHaveClass("pr-12");
+  expect(screen.getByRole("banner")).not.toHaveClass("pr-[calc(var(--wc)+3rem)]");
 });

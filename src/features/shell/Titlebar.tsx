@@ -17,7 +17,7 @@ export function Titlebar({ onMenu }: { onMenu: () => void }) {
       data-tauri-drag-region
       className={cn(
         "flex h-10 flex-none items-center gap-2 border-b border-border text-muted-foreground",
-        isMac ? "pl-[86px]" : "pl-3",
+        isMac ? "pl-[86px]" : "pr-[var(--wc)] pl-3",
       )}
     >
       <button

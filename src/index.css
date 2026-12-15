@@ -176,3 +176,11 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Width of Nexum's own window buttons (Windows and Linux, see WindowControls). */
+:root {
+  --wc: 0px;
+}
+:root.custom-frame {
+  --wc: 138px;
+}

@@ -52,7 +52,7 @@ export function ChatHeader({
         "flex h-[46px] flex-none items-center gap-2.5 border-b border-border px-3.5 whitespace-nowrap",
         // Room for the fixed sidebar button and Chat / CLI switch (and the traffic lights).
         collapsed && (isMac ? "pl-[196px]" : "pl-[126px]"),
-        panelHidden && "pr-12",
+        panelHidden && "pr-[calc(var(--wc)+3rem)]",
       )}
     >
       <ClientBadge client={client} />

@@ -1232,5 +1232,10 @@
     "board": "Panel",
     "compact": "Compacto",
     "details": "Detalles"
+  },
+  "windowControls": {
+    "minimize": "Minimizar",
+    "maximize": "Maximizar",
+    "close": "Cerrar"
   }
 }
