@@ -10,6 +10,10 @@ export interface Env {
   USER: DurableObjectNamespace<UserSync>;
   RELAY: DurableObjectNamespace<Relay>;
   AUTH_DB: D1Database;
+  /** Sends the sign-in codes. */
+  EMAIL: SendEmail;
+  /** The address sign-in codes come from (a domain onboarded to Email Service). */
+  EMAIL_FROM: string;
   /** Public URL of this Worker, without a trailing slash. */
   BASE_URL: string;
   /** The desktop app's OAuth client id (public). */

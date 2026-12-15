@@ -163,3 +163,61 @@ describe("sign-in", () => {
     expect((await SELF.fetch(`${BASE}/admin`)).status).toBe(404);
   });
 });
+
+describe("email code sign-in", () => {
+  const email = "someone@example.com";
+  const query = () => new URL(authorize("http://127.0.0.1:53690/callback")).search.slice(1);
+
+  /** Asks for a code and reads it back from D1 (codes are stored as `code:tries`). */
+  async function sendAndRead(address = email) {
+    const r = await SELF.fetch(`${BASE}/api/auth/email-otp/send-verification-otp`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: address, type: "sign-in" }),
+    });
+    expect(r.status).toBe(200);
+    const row = await env.AUTH_DB.prepare("SELECT value FROM verification WHERE identifier = ?")
+      .bind(`sign-in-otp-${address}`)
+      .first<{ value: string }>();
+    return row!.value.split(":")[0];
+  }
+
+  const verify = (otp: string, address = email) =>
+    SELF.fetch(`${BASE}/email/verify`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: address, otp, authorize: query() }),
+    });
+
+  it("a right code returns the app's loopback redirect with a code", async () => {
+    const otp = await sendAndRead();
+    expect(otp).toMatch(/^\d{6}$/);
+    const r = await verify(otp);
+    expect(r.status).toBe(200);
+    const loc = new URL(((await r.json()) as { location: string }).location);
+    expect(loc.origin).toBe("http://127.0.0.1:53690");
+    expect(loc.searchParams.get("code")).toBeTruthy();
+    expect(loc.searchParams.get("state")).toBe("st");
+  });
+
+  it("a wrong code is refused with bad_code", async () => {
+    await sendAndRead("other@example.com");
+    const r = await verify("000000", "other@example.com");
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { message: string }).message).toBe("bad_code");
+  });
+
+  it("a redirect that is not the app's loopback is refused", async () => {
+    const otp = await sendAndRead("third@example.com");
+    const r = await SELF.fetch(`${BASE}/email/verify`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        email: "third@example.com",
+        otp,
+        authorize: new URL(authorize("https://evil.example/cb")).search.slice(1),
+      }),
+    });
+    expect(r.status).toBe(400);
+  });
+});

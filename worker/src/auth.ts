@@ -1,12 +1,13 @@
 /**
- * Better Auth for the Nexum account: GitHub or Google sign-in, and the OAuth
+ * Better Auth for the Nexum account: GitHub, Google or emailed-code sign-in, and the OAuth
  * 2.1 provider the desktop app signs in through (public client, PKCE,
  * loopback redirect). Users and sessions live in D1 (`AUTH_DB`). Access
  * tokens for the sync API are JWTs (the `jwt` plugin) bound to the `/v1`
  * resource, so sync calls verify them without touching D1.
  */
 import { betterAuth } from "better-auth";
-import { jwt } from "better-auth/plugins";
+import { emailOTP, jwt } from "better-auth/plugins";
+import { sendCode } from "./email";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import type { Env } from "./env";
 
@@ -36,6 +37,14 @@ export function makeAuth(env: Env) {
     disabledPaths: ["/token"],
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
+      // 6-digit codes, 10 minutes, 3 tries; the first sign-in creates the account.
+      emailOTP({
+        otpLength: 6,
+        expiresIn: 600,
+        allowedAttempts: 3,
+        sendVerificationOTP: ({ email, otp }, ctx) =>
+          sendCode(env, email, otp, ctx?.request?.headers.get("accept-language") ?? null),
+      }),
       oauthProvider({
         loginPage: "/login",
         consentPage: "/consent",

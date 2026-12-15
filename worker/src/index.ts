@@ -1,8 +1,9 @@
 /**
  * The Nexum sync Worker. Routes:
- * - `/api/auth/*`: Better Auth (GitHub/Google sign-in, the OAuth provider
+ * - `/api/auth/*`: Better Auth (GitHub/Google/email-code sign-in, the OAuth provider
  *   the desktop app signs in through, JWKS).
  * - `GET /login`, `GET /consent`, `GET /privacy`: the pages Better Auth sends the browser to.
+ * - `POST /email/verify`: the app's in-app email sign-in (code in, authorization code out).
  * - `POST /v1/<fn>`: a sync call, forwarded to the caller's `UserSync`.
  * - `POST /v1/account_delete`: erases the caller's data and sign-in rows, leaving a tombstone.
  * - `GET /v1/live`: the caller's "pull now" WebSocket.
@@ -61,6 +62,76 @@ async function startSocial(req: Request, env: Env, provider: string): Promise<Re
   return new Response(null, { status: 302, headers: out });
 }
 
+/**
+ * Email sign-in from inside the app: checks the emailed code, then runs the
+ * app's own authorize request (PKCE) as that user and returns where it
+ * redirects: the app's loopback with an authorization code, which the app
+ * exchanges as after a browser sign-in. Body: `{email, otp, authorize}`, the
+ * last being the authorize query string the app would have opened.
+ */
+async function verifyEmail(req: Request, env: Env): Promise<Response> {
+  const fail = (message: string) => Response.json({ message }, { status: 400 });
+  let body: { email?: unknown; otp?: unknown; authorize?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return fail("bad_request");
+  }
+  const { email, otp, authorize } = body;
+  if (typeof email !== "string" || typeof otp !== "string" || typeof authorize !== "string")
+    return fail("bad_request");
+  const auth = authFor(env);
+  const signedIn = await auth.handler(
+    new Request(`${env.BASE_URL}/api/auth/sign-in/email-otp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: env.BASE_URL },
+      body: JSON.stringify({ email, otp }),
+    }),
+  );
+  if (!signedIn.ok) {
+    const code = ((await signedIn.json().catch(() => ({}))) as { code?: string }).code;
+    return fail(
+      code === "OTP_EXPIRED"
+        ? "code_expired"
+        : code === "TOO_MANY_ATTEMPTS"
+          ? "too_many_tries"
+          : "bad_code",
+    );
+  }
+  // The session lives only for this request: it is signed out below.
+  const cookie = signedIn.headers
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ");
+  const authorized = await auth.handler(
+    new Request(`${env.BASE_URL}/api/auth/oauth2/authorize?${authorize}`, { headers: { cookie } }),
+  );
+  let location = authorized.headers.get("location") ?? "";
+  // The consent step ("Allow Nexum to sync?") is moot here: the person typed
+  // the code into Nexum itself. Accept it for them.
+  if (location.startsWith("/consent?")) {
+    const consented = await auth.handler(
+      new Request(`${env.BASE_URL}/api/auth/oauth2/consent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie, origin: env.BASE_URL },
+        body: JSON.stringify({ accept: true, oauth_query: location.slice("/consent?".length) }),
+      }),
+    );
+    location = consented.ok ? (((await consented.json()) as { url?: string }).url ?? "") : "";
+  }
+  await auth.handler(
+    new Request(`${env.BASE_URL}/api/auth/sign-out`, {
+      method: "POST",
+      headers: { cookie, origin: env.BASE_URL },
+    }),
+  );
+  // Only ever hand back the app's own loopback redirect, never a page or another site.
+  const redirect = new URLSearchParams(authorize).get("redirect_uri") ?? "";
+  const loopback = URL.canParse(redirect) && new URL(redirect).hostname === "127.0.0.1";
+  if (!loopback || !location.startsWith(`${redirect}?`)) return fail("sign_in_failed");
+  return Response.json({ location });
+}
+
 /** Routes one request. */
 async function route(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
@@ -71,6 +142,7 @@ async function route(req: Request, env: Env): Promise<Response> {
     if (provider === "github" || provider === "google") return startSocial(req, env, provider);
     return loginPage(pickLang(req.headers.get("accept-language")));
   }
+  if (req.method === "POST" && path === "/email/verify") return verifyEmail(req, env);
   if (req.method === "GET" && path === "/privacy")
     return privacyPage(pickLang(req.headers.get("accept-language")));
   if (req.method === "GET" && path === "/consent") {
