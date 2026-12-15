@@ -50,7 +50,8 @@ export function ChatHeader({
       data-tauri-drag-region={collapsed || undefined}
       className={cn(
         "flex h-[46px] flex-none items-center gap-2.5 border-b border-border px-3.5 whitespace-nowrap",
-        collapsed && (isMac ? "pl-[120px]" : "pl-12"),
+        // Room for the fixed sidebar button and Chat / CLI switch (and the traffic lights).
+        collapsed && (isMac ? "pl-[192px]" : "pl-[122px]"),
         panelHidden && "pr-12",
       )}
     >

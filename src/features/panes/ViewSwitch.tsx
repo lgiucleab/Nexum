@@ -1,8 +1,9 @@
 /**
- * The Chat · CLI switch: shows a session as Nexum's chat or as the real
- * CLI in a terminal. Used in the full chat header
- * and, smaller, in pane footers.
+ * The Chat / CLI switch: two icon buttons that show a session as Nexum's chat
+ * or as the real CLI in a terminal (like Claude's chat / code switch). Used in
+ * the window's top bar for the chat in focus and, smaller, in pane footers.
  */
+import { MessageCircleIcon, SquareTerminalIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Tip } from "../../components/ui/tooltip";
 import type { Session } from "../../lib/api";
@@ -21,7 +22,8 @@ export function ViewSwitch({ session, view, mini = false }: Props) {
   const blocked = view !== "cli" && session.status === "running";
   const item = (on: boolean) =>
     cn(
-      "rounded px-2 py-px text-[11px]",
+      "grid place-items-center rounded-[5px]",
+      mini ? "h-5 w-6" : "h-[22px] w-7",
       on
         ? "bg-muted text-foreground"
         : "text-muted-foreground enabled:hover:text-foreground disabled:text-faint",
@@ -32,31 +34,38 @@ export function ViewSwitch({ session, view, mini = false }: Props) {
       disabled={blocked}
       aria-pressed={view === "cli"}
       onClick={() => view !== "cli" && void openCli(session.id)}
+      aria-label={t("chat.cli")}
       className={item(view === "cli")}
     >
-      {t("chat.cli")}
+      <SquareTerminalIcon aria-hidden size={mini ? 12 : 14} />
     </button>
   );
   return (
     <div
       role="group"
       aria-label={t("panes.viewSwitch")}
-      className={cn("flex border border-border", mini ? "rounded-md p-px" : "rounded-md p-0.5")}
+      className={cn(
+        "flex gap-px border border-border",
+        mini ? "rounded-md p-px" : "rounded-lg p-0.5",
+      )}
     >
-      <button
-        type="button"
-        aria-pressed={view === "chat"}
-        onClick={() => view === "cli" && void closeCli(session.id)}
-        className={item(view === "chat")}
-      >
-        {t("chat.chat")}
-      </button>
+      <Tip label={t("chat.chat")}>
+        <button
+          type="button"
+          aria-pressed={view === "chat"}
+          aria-label={t("chat.chat")}
+          onClick={() => view === "cli" && void closeCli(session.id)}
+          className={item(view === "chat")}
+        >
+          <MessageCircleIcon aria-hidden size={mini ? 12 : 14} />
+        </button>
+      </Tip>
       {blocked ? (
         <Tip label={t("panes.stopFirst")}>
           <span tabIndex={0}>{cli}</span>
         </Tip>
       ) : (
-        cli
+        <Tip label={t("chat.cli")}>{cli}</Tip>
       )}
     </div>
   );

@@ -32,7 +32,10 @@ const show = (view: "chat" | "cli") =>
 
 test("the switch has Chat and CLI buttons only, no IDE", () => {
   show("chat");
-  expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Chat", "Terminal"]);
+  expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+    "Chat",
+    "Terminal",
+  ]);
   expect(screen.queryByRole("button", { name: "IDE" })).toBeNull();
 });
 

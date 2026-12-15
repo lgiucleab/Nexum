@@ -12,6 +12,7 @@ const { TooltipProvider } = await import("../../components/ui/tooltip");
 const render = (ui: React.ReactElement) => rtlRender(<TooltipProvider>{ui}</TooltipProvider>);
 const { PaneGrid } = await import("./PaneGrid");
 const { PANE_MIME } = await import("./drag");
+const { WindowButtons } = await import("../shell/WindowButtons");
 const { account, project, session } = await import("./testing");
 
 /** Calls to the stubbed store actions. */
@@ -50,15 +51,24 @@ test("dropping a session on a pane places it", () => {
   expect(placed).toEqual([[1, content]]);
 });
 
-test("single layout shows the full chat header and no pane header", () => {
+test("single layout shows the full chat header and no pane header; Chat / CLI sits in the top bar", () => {
   useApp.setState({
     layouts: {
       p1: { kind: "single", panes: [{ kind: "session", id: "s1", view: "chat" }], focus: 0 },
     },
   });
-  render(<PaneGrid />);
+  render(
+    <>
+      <WindowButtons work />
+      <PaneGrid />
+    </>,
+  );
   expect(screen.getByText("Title s1")).toBeInTheDocument();
-  expect(screen.getByRole("group", { name: "Chat or CLI" })).toBeInTheDocument();
+  // Once, in the fixed top bar, not in the chat header.
+  expect(screen.getAllByRole("group", { name: "Chat or CLI" })).toHaveLength(1);
+  expect(screen.getByRole("banner")).not.toContainElement(
+    screen.getByRole("group", { name: "Chat or CLI" }),
+  );
   expect(screen.queryByTestId("pane-header")).toBeNull();
   expect(screen.getAllByTestId("pane")[0]).not.toHaveClass("ring-primary");
 });

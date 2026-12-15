@@ -21,7 +21,6 @@ import {
   useAppQuiet,
   worktreeDefault,
 } from "../../stores/app";
-import { ViewSwitch } from "../panes/ViewSwitch";
 import { dueItems } from "../queue/due";
 import { QueuedCard } from "../queue/QueuedCard";
 import { HandOverCard } from "../teams/HandOverCard";
@@ -279,8 +278,6 @@ export function ChatView({ content, compact }: Props) {
                   {t("chat.remote.readOnly")}
                 </span>
               </span>
-            ) : session && content.kind === "session" ? (
-              <ViewSwitch session={session} view={content.view} />
             ) : null
           }
         />

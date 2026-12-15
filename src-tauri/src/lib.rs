@@ -72,6 +72,11 @@ pub fn run() {
             teams::commands::start_watcher(app.handle());
             usage::probe::start(app.handle());
             keep_awake::start(app.handle());
+            // Claude-like sizes: the whole page at 115% (13px text reads as 15px), done by the
+            // web view's own zoom so the terminal and editor keep their pointer math.
+            if let Some(main) = app.get_webview_window("main") {
+                let _ = main.set_zoom(1.15);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
