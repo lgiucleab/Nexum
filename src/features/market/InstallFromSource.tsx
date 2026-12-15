@@ -43,17 +43,17 @@ export function InstallFromSource({
           aria-label={t(gemini ? "market.installFromUrl" : "market.installFromPackage")}
           aria-invalid={invalid}
           placeholder={t(gemini ? "market.urlPlaceholder" : "market.packagePlaceholder")}
-          className="min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 py-1.5 font-mono text-[12px] text-foreground outline-none placeholder:text-faint focus:border-faint"
+          className="min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 py-1.5 font-mono text-[13px] text-foreground outline-none placeholder:text-faint focus:border-faint"
         />
         <button
           type="submit"
-          className="rounded-[7px] border border-input bg-muted px-3 py-1 text-[12px]"
+          className="rounded-[7px] border border-input bg-muted px-3 py-1 text-[13px]"
         >
           {t("market.install")}
         </button>
       </div>
       {invalid && (
-        <p role="alert" className="text-[11.5px] text-red">
+        <p role="alert" className="text-[12.5px] text-red">
           {t("market.invalidSource")}
         </p>
       )}

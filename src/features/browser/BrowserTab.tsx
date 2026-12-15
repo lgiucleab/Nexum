@@ -225,7 +225,7 @@ export function BrowserTab({ tab }: { tab: Page }) {
         {tool(t("browser.openExternal"), ExternalLinkIcon, () => src && reported(openLink(src)))}
       </div>
       {refused && (
-        <p className="border-b border-border px-3 py-1.5 text-[11.5px] text-muted-foreground">
+        <p className="border-b border-border px-3 py-1.5 text-[12.5px] text-muted-foreground">
           {t("browser.refused")}
         </p>
       )}
@@ -243,7 +243,7 @@ export function BrowserTab({ tab }: { tab: Page }) {
                   pick(a.url);
                 }}
                 className={cn(
-                  "max-w-full truncate rounded-md border border-border px-2 py-0.5 font-mono text-[11px]",
+                  "max-w-full truncate rounded-md border border-border px-2 py-0.5 font-mono text-[12px]",
                   on
                     ? "bg-muted text-foreground"
                     : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
@@ -283,7 +283,7 @@ function AddressField({ value, onGo }: { value: string; onGo: (text: string) => 
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
-        className="w-full rounded-md border border-input bg-background px-2 py-0.5 font-mono text-[11.5px] text-foreground outline-none focus:border-attention"
+        className="w-full rounded-md border border-input bg-background px-2 py-0.5 font-mono text-[12.5px] text-foreground outline-none focus:border-attention"
       />
     </form>
   );
@@ -296,7 +296,7 @@ function Empty({ projectId }: { projectId: string }) {
   const runCommand = useApp((s) => s.runCommand);
   const [adding, setAdding] = useState(false);
   const button =
-    "rounded-[7px] bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground";
+    "rounded-[7px] bg-primary px-3 py-1 text-[13px] font-semibold text-primary-foreground";
 
   /** One command runs at once; several open a menu of them. */
   const run = (list: SavedCommand[]) =>
@@ -327,10 +327,10 @@ function Empty({ projectId }: { projectId: string }) {
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-      <p className="text-[12.5px] text-foreground">{t("browser.emptyTitle")}</p>
-      <p className="text-[11.5px] text-muted-foreground">{t("browser.emptyHint")}</p>
+      <p className="text-[13.5px] text-foreground">{t("browser.emptyTitle")}</p>
+      <p className="text-[12.5px] text-muted-foreground">{t("browser.emptyHint")}</p>
       {commands.length === 1 && (
-        <p className="font-mono text-[11px] text-faint">{commands[0].command}</p>
+        <p className="font-mono text-[12px] text-faint">{commands[0].command}</p>
       )}
       {commands.length > 0 ? (
         run(commands)

@@ -24,7 +24,7 @@ export function AccountPicker({ accounts }: { accounts: Account[] }) {
   const current = accounts.find((a) => a.id === chosen);
   if (!current) return null;
   return (
-    <div className="ml-auto flex items-center gap-3 text-[12px] text-muted-foreground">
+    <div className="ml-auto flex items-center gap-3 text-[13px] text-muted-foreground">
       <span>{t("market.installingInto")}</span>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

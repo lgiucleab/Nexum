@@ -51,7 +51,7 @@ export function MessageHits({ query, search, projectName, onOpen }: MessageHitsP
   const shown = all ? hits : hits.slice(0, FIRST);
   return (
     <section className="mt-2 px-2.5">
-      <h3 className="px-1.5 pb-1 text-[11px] font-medium tracking-wide text-faint uppercase">
+      <h3 className="px-1.5 pb-1 text-[12px] font-medium tracking-wide text-faint uppercase">
         {t("sidebar.inMessages")}
       </h3>
       {shown.map((h) => (
@@ -67,7 +67,7 @@ export function MessageHits({ query, search, projectName, onOpen }: MessageHitsP
               {h.title}
               <span className="ml-1.5 text-faint">{projectName(h.projectId)}</span>
             </span>
-            <span className="block truncate text-[12px] text-muted-foreground">{h.snippet}</span>
+            <span className="block truncate text-[13px] text-muted-foreground">{h.snippet}</span>
           </span>
         </button>
       ))}
@@ -75,7 +75,7 @@ export function MessageHits({ query, search, projectName, onOpen }: MessageHitsP
         <button
           type="button"
           onClick={() => setAllFor(q)}
-          className="px-1.5 py-1 text-[12px] text-muted-foreground hover:text-foreground"
+          className="px-1.5 py-1 text-[13px] text-muted-foreground hover:text-foreground"
         >
           {t("sidebar.showMore", { count: hits.length - FIRST })}
         </button>

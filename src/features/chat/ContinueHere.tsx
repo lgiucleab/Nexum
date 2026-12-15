@@ -31,12 +31,12 @@ export function ContinueHere({ session }: { session: Session }) {
     <div className="mx-3.5 mb-3.5 flex flex-col gap-2.5 rounded-xl border border-input bg-background px-3.5 py-3">
       <p className="text-muted-foreground">{t("chat.remote.body")}</p>
       {usable.length === 0 ? (
-        <p className="text-[12px] text-caution">{t("chat.remote.noAccount", { client })}</p>
+        <p className="text-[13px] text-caution">{t("chat.remote.noAccount", { client })}</p>
       ) : (
         <>
           <div className="flex items-center gap-2.5">
             <label className="flex items-center gap-2">
-              <span className="text-[12px] text-faint">{t("chat.remote.account")}</span>
+              <span className="text-[13px] text-faint">{t("chat.remote.account")}</span>
               {account && <ClientBadge client={account.client} />}
               <select
                 className="rounded-lg border border-input bg-muted px-2 py-1"
@@ -70,7 +70,7 @@ export function ContinueHere({ session }: { session: Session }) {
             )}
           </div>
           {account && (
-            <p className="text-[12px] text-faint">
+            <p className="text-[13px] text-faint">
               {t("chat.remote.usage", { client, account: account.name })}
             </p>
           )}

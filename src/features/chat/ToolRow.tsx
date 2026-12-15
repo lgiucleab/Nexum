@@ -19,7 +19,7 @@ function ToolDetail({ tool }: { tool: ToolEntry }) {
   const lines = (tool.output ?? "").split("\n");
   const shown = all ? lines : lines.slice(0, FOLD_LINES);
   return (
-    <div className="mt-1 rounded-lg border border-input bg-code font-mono text-[11.5px]">
+    <div className="mt-1 rounded-lg border border-input bg-code font-mono text-[12.5px]">
       <div className="border-b border-border px-2.5 py-1 text-faint">
         {tool.summary ? tool.name + DOT + tool.summary : tool.name}
       </div>
@@ -60,11 +60,11 @@ export function ToolRow({ tool }: { tool: ToolEntry }) {
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="flex w-full items-center gap-2 text-left text-[12px] text-muted-foreground hover:text-foreground"
+        className="flex w-full items-center gap-2 text-left text-[13px] text-muted-foreground hover:text-foreground"
       >
         {tool.isError ? <XIcon className="text-red" /> : <CheckIcon className="text-green" />}
         <span>{tool.name}</span>
-        <code className="truncate font-mono text-[12px] text-foreground">{tool.summary}</code>
+        <code className="truncate font-mono text-[13px] text-foreground">{tool.summary}</code>
         <ChevronIcon className={cn("text-faint transition-transform", open && "rotate-90")} />
       </button>
       {open && <ToolDetail tool={tool} />}

@@ -32,7 +32,7 @@ export function ContextMenuItem({ className, ...props }: ComponentProps<typeof M
   return (
     <M.Item
       className={cn(
-        "flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted-foreground",
+        "flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-[14px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted-foreground",
         "data-[disabled]:opacity-40 data-[highlighted]:bg-accent",
         className,
       )}
@@ -49,7 +49,7 @@ export function ContextMenuSeparator({ className, ...props }: ComponentProps<typ
 /** The key hint at the right end of an item ("P", "⌘,"). */
 export function ContextMenuShortcut({ className, ...props }: ComponentProps<"span">) {
   return (
-    <span className={cn("ml-auto pl-4 font-mono text-[11.5px] text-faint", className)} {...props} />
+    <span className={cn("ml-auto pl-4 font-mono text-[12.5px] text-faint", className)} {...props} />
   );
 }
 
@@ -65,7 +65,7 @@ export function ContextMenuSubTrigger({
   return (
     <M.SubTrigger
       className={cn(
-        "flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted-foreground",
+        "flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-[14px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted-foreground",
         "data-[disabled]:opacity-40 data-[highlighted]:bg-accent data-[state=open]:bg-accent",
         className,
       )}

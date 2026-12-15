@@ -43,7 +43,7 @@ export function PaneHeader({ index, content, session }: Props) {
   return (
     <header
       data-testid="pane-header"
-      className="flex h-[30px] flex-none items-center gap-2 border-b border-border px-2.5 text-[12px] whitespace-nowrap text-muted-foreground"
+      className="flex h-[30px] flex-none items-center gap-2 border-b border-border px-2.5 text-[13px] whitespace-nowrap text-muted-foreground"
     >
       <span
         draggable

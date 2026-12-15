@@ -11,7 +11,7 @@ import { useSync } from "../../stores/sync";
 
 /** The sign-in buttons' shared look: full-width, as in the mockup. */
 const optionClass =
-  "mb-2.5 flex h-[42px] w-full items-center justify-center gap-2.5 rounded-[10px] border border-border bg-muted text-[14px] font-medium text-foreground outline-none hover:bg-input focus-visible:ring-[3px] focus-visible:ring-ring/50";
+  "mb-2.5 flex h-[42px] w-full items-center justify-center gap-2.5 rounded-[10px] border border-border bg-muted text-[15px] font-medium text-foreground outline-none hover:bg-input focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 /** The full-window sign-in screen. */
 export function SignInScreen() {
@@ -30,7 +30,7 @@ export function SignInScreen() {
       <div data-tauri-drag-region className="absolute inset-x-0 top-0 h-10" />
       <div
         aria-hidden
-        className="mb-[26px] grid h-10 w-10 place-items-center rounded-[11px] bg-primary text-[17px] font-bold text-primary-foreground"
+        className="mb-[26px] grid h-10 w-10 place-items-center rounded-[11px] bg-primary text-[18px] font-bold text-primary-foreground"
       >
         {t("app.title").charAt(0)}
       </div>
@@ -46,7 +46,7 @@ export function SignInScreen() {
               aria-label={t("signin.waiting")}
               className="h-[22px] w-[22px] animate-spin rounded-full border-2 border-input border-t-attention"
             />
-            <b className="text-[14px] font-medium text-foreground">{t("signin.waitTitle")}</b>
+            <b className="text-[15px] font-medium text-foreground">{t("signin.waitTitle")}</b>
             <span>{t("signin.waitBody", { provider: t(`signin.providers.${signingIn}`) })}</span>
             <button
               type="button"
@@ -59,7 +59,7 @@ export function SignInScreen() {
         ) : (
           <>
             {notice && (
-              <p role="alert" className="mb-3 text-center text-[12.5px] text-red-text">
+              <p role="alert" className="mb-3 text-center text-[13.5px] text-red-text">
                 {t(noticeKey)}
               </p>
             )}
@@ -71,7 +71,7 @@ export function SignInScreen() {
               <GoogleMark />
               {t("signin.google")}
             </button>
-            <p className="mt-2.5 text-center text-[11.5px] text-faint">
+            <p className="mt-2.5 text-center text-[12.5px] text-faint">
               <Trans
                 i18nKey="signin.legal"
                 components={{
@@ -90,7 +90,7 @@ export function SignInScreen() {
           </>
         )}
       </div>
-      <p className="absolute inset-x-4 bottom-[18px] text-center text-[11.5px] text-faint">
+      <p className="absolute inset-x-4 bottom-[18px] text-center text-[12.5px] text-faint">
         {t("signin.footer")}
       </p>
     </div>

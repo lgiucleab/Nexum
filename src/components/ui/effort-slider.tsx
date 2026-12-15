@@ -372,7 +372,7 @@ export function EffortSlider({
     >
       <div
         ref={panelRef}
-        className="grid gap-2.5 rounded-xl border border-border bg-card px-3 pt-3 pb-2.5 text-[13px] leading-[1.3] text-foreground shadow-[0_10px_30px_-10px_rgba(20,18,30,.25),0_2px_6px_-2px_rgba(20,18,30,.12)]"
+        className="grid gap-2.5 rounded-xl border border-border bg-card px-3 pt-3 pb-2.5 text-[14px] leading-[1.3] text-foreground shadow-[0_10px_30px_-10px_rgba(20,18,30,.25),0_2px_6px_-2px_rgba(20,18,30,.12)]"
       >
         <div className="flex min-h-[22px] items-center gap-1.5">
           <span className="text-muted-foreground">{strings.effort}</span>
@@ -410,11 +410,11 @@ export function EffortSlider({
         <p
           id={noteId}
           hidden={!noteOpen}
-          className="-mt-1 mb-0 text-[12px] leading-[1.45] text-muted-foreground"
+          className="-mt-1 mb-0 text-[13px] leading-[1.45] text-muted-foreground"
         >
           {strings.note}
         </p>
-        <div aria-hidden="true" className="flex justify-between text-[12px] text-muted-foreground">
+        <div aria-hidden="true" className="flex justify-between text-[13px] text-muted-foreground">
           <span>{strings.faster}</span>
           <span>{strings.smarter}</span>
         </div>
@@ -486,7 +486,7 @@ export function EffortSlider({
           {recommendedIndex >= 0 && (
             <span
               ref={captionRef}
-              className="absolute top-0 -translate-x-1/2 text-[11.5px] whitespace-nowrap text-muted-foreground"
+              className="absolute top-0 -translate-x-1/2 text-[12.5px] whitespace-nowrap text-muted-foreground"
               style={{
                 left: `clamp(${captionHalfWidth}px, ${stopOffset(recommendedIndex, last)}, calc(100% - ${captionHalfWidth}px))`,
               }}

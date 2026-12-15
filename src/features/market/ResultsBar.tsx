@@ -25,10 +25,10 @@ export function ResultsBar({ results, accounts }: { results: RunResult[]; accoun
   if (ok.length === 0 && failed.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="text-[11px] tracking-[.04em] text-faint uppercase">
+      <div className="text-[12px] tracking-[.04em] text-faint uppercase">
         {t("market.lastResult")}
       </div>
-      <div className="flex flex-col gap-1 rounded-[9px] border border-input px-3 py-2 text-[12px]">
+      <div className="flex flex-col gap-1 rounded-[9px] border border-input px-3 py-2 text-[13px]">
         {ok.length > 0 && (
           <span className="text-green">
             {t("market.resultOk", { names: ok.map((r) => name(r.accountId)).join(", ") })}
@@ -43,7 +43,7 @@ export function ResultsBar({ results, accounts }: { results: RunResult[]; accoun
       {ok
         .filter((r) => live.has(r.accountId))
         .map((r) => (
-          <p key={r.accountId} className="text-[11.5px] text-faint">
+          <p key={r.accountId} className="text-[12.5px] text-faint">
             {t("market.restart", { name: name(r.accountId) })}
           </p>
         ))}

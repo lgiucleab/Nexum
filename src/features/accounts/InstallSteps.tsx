@@ -13,7 +13,7 @@ function Command({ text }: { text: string }) {
   const { t } = useTranslation();
   return (
     <div className="mt-1 flex items-center gap-2">
-      <code className="flex-1 rounded-[7px] border border-input bg-code px-2.5 py-1.5 font-mono text-[11.5px] break-all text-foreground">
+      <code className="flex-1 rounded-[7px] border border-input bg-code px-2.5 py-1.5 font-mono text-[12.5px] break-all text-foreground">
         {text}
       </code>
       <Button
@@ -68,7 +68,7 @@ export function InstallSteps({
     );
   }
   return (
-    <ol className="mt-2 flex list-decimal flex-col gap-2 pl-5 text-[12px]">
+    <ol className="mt-2 flex list-decimal flex-col gap-2 pl-5 text-[13px]">
       {steps.map((s, i) => (
         <li key={i}>{s}</li>
       ))}

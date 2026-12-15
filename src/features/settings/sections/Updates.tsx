@@ -9,7 +9,7 @@ export function UpdatesSection() {
   const { t } = useTranslation();
   return (
     <div className={`${card} flex items-center gap-3`}>
-      <p className="flex-1 text-[12.5px] text-muted-foreground">{t("settings.updates.body")}</p>
+      <p className="flex-1 text-[13.5px] text-muted-foreground">{t("settings.updates.body")}</p>
       <Button
         type="button"
         size="sm"

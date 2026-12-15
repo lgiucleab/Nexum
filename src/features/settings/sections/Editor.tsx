@@ -17,7 +17,7 @@ export function EditorSection() {
   const { editors, current, loaded } = useEditor();
   return (
     <div className={`${card} flex flex-col gap-3`}>
-      <p className="text-[13px] text-muted-foreground">{t("settings.editor.body")}</p>
+      <p className="text-[14px] text-muted-foreground">{t("settings.editor.body")}</p>
       {current ? (
         <Select value={current.id} onValueChange={setEditorPref}>
           <SelectTrigger size="sm" aria-label={t("settings.sections.editor")}>
@@ -32,7 +32,7 @@ export function EditorSection() {
           </SelectContent>
         </Select>
       ) : loaded ? (
-        <p className="text-[13px] text-faint">{t("settings.editor.none")}</p>
+        <p className="text-[14px] text-faint">{t("settings.editor.none")}</p>
       ) : null}
     </div>
   );

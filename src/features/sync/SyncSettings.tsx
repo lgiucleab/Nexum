@@ -75,7 +75,7 @@ function SignedOut() {
     <div className="flex flex-col gap-3.5">
       <h3 className={heading}>{t("sync.title")}</h3>
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 flex-none place-items-center rounded-[10px] bg-primary-soft text-[18px] text-primary">
+        <span className="grid h-10 w-10 flex-none place-items-center rounded-[10px] bg-primary-soft text-[19px] text-primary">
           <LockIcon width="18" height="18" />
         </span>
         <div>
@@ -83,7 +83,7 @@ function SignedOut() {
           <p className="text-muted-foreground">{t("sync.heroBody")}</p>
         </div>
       </div>
-      <p className={`${card} text-[12px] text-faint`}>
+      <p className={`${card} text-[13px] text-faint`}>
         {busy ? t("sync.signingIn") : t("sync.browserNote")}
       </p>
       <div className={footer}>
@@ -164,14 +164,14 @@ function Synced({ onClose }: { onClose?: () => void }) {
     <div className="flex flex-col gap-3.5">
       <div className="flex items-center gap-2.5">
         <h3 className={heading}>{t("sync.title")}</h3>
-        <span className="rounded-full border border-green/35 px-2 py-px text-[11px] text-green">
+        <span className="rounded-full border border-green/35 px-2 py-px text-[12px] text-green">
           {t("sync.on")}
         </span>
       </div>
       <div className="flex items-center gap-2.5">
         <div>
           <b>{s.status?.email}</b>
-          <p className="text-[12px] text-faint">
+          <p className="text-[13px] text-faint">
             {s.lastSync
               ? t("sync.lastSynced", { time: new Date(s.lastSync).toLocaleTimeString() })
               : t("sync.notSyncedYet")}
@@ -183,7 +183,7 @@ function Synced({ onClose }: { onClose?: () => void }) {
       </div>
       {s.progress && (
         <div className={card}>
-          <p className="mb-1.5 text-[12px] text-faint">
+          <p className="mb-1.5 text-[13px] text-faint">
             {t("sync.uploading", {
               pushed: s.progress.pushed.toLocaleString(),
               total: s.progress.total.toLocaleString(),
@@ -197,9 +197,9 @@ function Synced({ onClose }: { onClose?: () => void }) {
           </div>
         </div>
       )}
-      {s.clockSkew && <p className="text-[12px] text-caution">{t("sync.clockSkew")}</p>}
+      {s.clockSkew && <p className="text-[13px] text-caution">{t("sync.clockSkew")}</p>}
       <Devices />
-      <p className="text-[12px] text-faint">{t("sync.removeNote")}</p>
+      <p className="text-[13px] text-faint">{t("sync.removeNote")}</p>
       <Button
         type="button"
         variant="ghost"
@@ -233,10 +233,10 @@ function Stopped() {
   return (
     <div className="flex flex-col gap-3">
       <h3 className={heading}>{t("sync.stoppedTitle")}</h3>
-      <p className="rounded-[10px] border border-warn-line bg-warn-bg px-3 py-2.5 text-[12px] text-warn-text">
+      <p className="rounded-[10px] border border-warn-line bg-warn-bg px-3 py-2.5 text-[13px] text-warn-text">
         {t(wiped ? "sync.wiped" : "sync.removed")}
       </p>
-      {wiped && <p className="text-[12px] text-faint">{t("sync.startAgainNote")}</p>}
+      {wiped && <p className="text-[13px] text-faint">{t("sync.startAgainNote")}</p>}
       <div className={footer}>
         <Button type="button" variant="ghost" onClick={() => void s.signOut()}>
           {t("sync.signOut")}

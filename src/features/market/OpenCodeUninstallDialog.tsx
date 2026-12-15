@@ -34,7 +34,7 @@ export function OpenCodeUninstallDialog({
       <DialogContent className="w-[480px]">
         <DialogTitle>{t("market.ocUninstallTitle")}</DialogTitle>
         <DialogDescription>{t("market.ocUninstallBody")}</DialogDescription>
-        <code className="rounded-[7px] border border-input bg-code px-2.5 py-2 font-mono text-[12px] break-all">
+        <code className="rounded-[7px] border border-input bg-code px-2.5 py-2 font-mono text-[13px] break-all">
           {pkg}
         </code>
         <div className="flex justify-end gap-2">

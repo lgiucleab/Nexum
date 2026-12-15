@@ -101,7 +101,7 @@ export function PhonePanel({ onSignIn }: { onSignIn: () => void }) {
                 src={`data:image/svg+xml;utf8,${encodeURIComponent(status.qrSvg)}`}
                 className="h-[132px] w-[132px] flex-none rounded-lg bg-white"
               />
-              <div className="text-[12.5px] text-muted-foreground">
+              <div className="text-[13.5px] text-muted-foreground">
                 <p className="font-medium text-foreground">{t("phone.scan")}</p>
                 <p className="mt-1">{t("phone.how")}</p>
                 <p className="mt-3">{t("phone.private")}</p>
@@ -110,11 +110,11 @@ export function PhonePanel({ onSignIn }: { onSignIn: () => void }) {
           )}
           {status.enabled && (
             <div className="border-t border-border pt-3">
-              <div className="text-[11px] tracking-wide text-faint uppercase">
+              <div className="text-[12px] tracking-wide text-faint uppercase">
                 {t("phone.phones")}
               </div>
               {status.phones.length === 0 ? (
-                <p className="py-1.5 text-[12.5px] text-faint">{t("phone.none")}</p>
+                <p className="py-1.5 text-[13.5px] text-faint">{t("phone.none")}</p>
               ) : (
                 status.phones.map((p, i) => (
                   <div key={i} className="flex items-center gap-2 py-1.5">
@@ -125,14 +125,14 @@ export function PhonePanel({ onSignIn }: { onSignIn: () => void }) {
                       )}
                     />
                     <span className="flex-1">{p.name}</span>
-                    <span className="text-[12px] text-faint">
+                    <span className="text-[13px] text-faint">
                       {t(p.connected ? "phone.connected" : "phone.notConnected")}
                     </span>
                   </div>
                 ))
               )}
               <div className="mt-2 flex items-center gap-3">
-                <p className="flex-1 text-[11.5px] text-faint">{t("phone.forgetHint")}</p>
+                <p className="flex-1 text-[12.5px] text-faint">{t("phone.forgetHint")}</p>
                 <Button
                   type="button"
                   variant="ghost"
@@ -152,7 +152,7 @@ export function PhonePanel({ onSignIn }: { onSignIn: () => void }) {
         </>
       ) : null}
       {error && (
-        <p role="alert" className="text-[12.5px] text-red">
+        <p role="alert" className="text-[13.5px] text-red">
           {t(`errors.${error.code}`, { defaultValue: error.message })}
         </p>
       )}

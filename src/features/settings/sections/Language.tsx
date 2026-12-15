@@ -17,7 +17,7 @@ export function Choice(p: { on: boolean; onPick: () => void; children: ReactNode
       aria-checked={p.on}
       onClick={p.onPick}
       className={cn(
-        "flex items-center gap-2 py-1 text-left text-[13px]",
+        "flex items-center gap-2 py-1 text-left text-[14px]",
         p.on ? "text-foreground" : "text-muted-foreground hover:text-foreground",
       )}
     >

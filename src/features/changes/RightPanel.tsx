@@ -225,7 +225,7 @@ export function RightPanel() {
                     type="button"
                     onClick={() => openItem(k)}
                     className={cn(
-                      "flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                      "flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13.5px] text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                       // The divider above Side chat, as in the + card.
                       k === "sidechat" && "mt-1 border-t border-border pt-2",
                     )}
@@ -333,7 +333,7 @@ function TabButton({ tab, active }: { tab: PanelTab; active: boolean }) {
       onMouseDown={(e) => e.button === 1 && e.preventDefault()}
       onAuxClick={(e) => e.button === 1 && closePanelTab(tab.id)}
       className={cn(
-        "group flex h-7 max-w-[160px] flex-none cursor-default items-center gap-1.5 rounded-[7px] pr-1 pl-2 text-[12px]",
+        "group flex h-7 max-w-[160px] flex-none cursor-default items-center gap-1.5 rounded-[7px] pr-1 pl-2 text-[13px]",
         active
           ? "bg-muted text-foreground"
           : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
@@ -399,7 +399,7 @@ function TabRow() {
             <DropdownMenuItem
               key={k}
               onSelect={() => openItem(k)}
-              className="h-8 gap-3 rounded-lg px-2.5 text-[14px]"
+              className="h-8 gap-3 rounded-lg px-2.5 text-[15px]"
             >
               <ItemRow kind={k} counts={counts} size={17} />
             </DropdownMenuItem>
@@ -409,7 +409,7 @@ function TabRow() {
             <DropdownMenuItem
               key={k}
               onSelect={() => openItem(k)}
-              className="h-8 gap-3 rounded-lg px-2.5 text-[14px]"
+              className="h-8 gap-3 rounded-lg px-2.5 text-[15px]"
             >
               <ItemRow kind={k} counts={counts} size={17} />
             </DropdownMenuItem>

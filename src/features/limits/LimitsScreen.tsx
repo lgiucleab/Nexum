@@ -77,7 +77,7 @@ function WindowBar({ k, s, now }: { k: WindowKey; s: WindowState; now: number })
   else if (pct >= 90) note = { text: t("limits.nearly"), tone: "text-red" };
   return (
     <div className="min-w-0">
-      <div className="mb-1 flex justify-between gap-2 text-[12px] text-muted-foreground">
+      <div className="mb-1 flex justify-between gap-2 text-[13px] text-muted-foreground">
         <span>{t(`limits.window.${k}`)}</span>
         <span className="truncate">
           <b className="font-semibold text-foreground tabular-nums">
@@ -92,7 +92,7 @@ function WindowBar({ k, s, now }: { k: WindowKey; s: WindowState; now: number })
           style={{ width: `${Math.min(pct, 100)}%` }}
         />
       </div>
-      {note && <div className={cn("mt-1 text-[12px] text-faint", note.tone)}>{note.text}</div>}
+      {note && <div className={cn("mt-1 text-[13px] text-faint", note.tone)}>{note.text}</div>}
     </div>
   );
 }
@@ -111,9 +111,9 @@ function Tile({
 }) {
   return (
     <div className="rounded-[10px] border border-border bg-card px-3.5 py-3">
-      <div className="text-[11px] tracking-wide text-faint uppercase">{label}</div>
+      <div className="text-[12px] tracking-wide text-faint uppercase">{label}</div>
       <div className={cn("mt-0.5 text-[22px] font-semibold tabular-nums", tone)}>{value}</div>
-      <div className="text-[12px] text-muted-foreground">{sub}</div>
+      <div className="text-[13px] text-muted-foreground">{sub}</div>
     </div>
   );
 }
@@ -188,12 +188,12 @@ export function LimitsScreen() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center gap-3 border-b border-border px-6 py-4">
-        <h2 className="text-[17px] font-semibold">{t("limits.title")}</h2>
-        <span className="text-[12px] text-faint">
+        <h2 className="text-[18px] font-semibold">{t("limits.title")}</h2>
+        <span className="text-[13px] text-faint">
           {t("limits.updated")}
           {lastTs > 0 && ` · ${t("limits.lastReading", { ago: ago(t, now - lastTs) })}`}
         </span>
-        <label className="ml-auto flex items-center gap-1.5 text-[12px] text-muted-foreground">
+        <label className="ml-auto flex items-center gap-1.5 text-[13px] text-muted-foreground">
           {t("limits.rateLabel")}
           <input
             aria-label={t("limits.rate")}
@@ -222,7 +222,7 @@ export function LimitsScreen() {
               aria-checked={p === period}
               onClick={() => setPeriod(p)}
               className={cn(
-                "rounded-md px-3 py-0.5 text-[12px]",
+                "rounded-md px-3 py-0.5 text-[13px]",
                 p === period
                   ? "text-foreground shadow-[inset_0_0_0_1.5px_var(--color-primary)]"
                   : "text-muted-foreground",
@@ -285,7 +285,7 @@ export function LimitsScreen() {
             }
           />
         </div>
-        <h3 className="text-[12px] font-medium tracking-wide text-faint uppercase">
+        <h3 className="text-[13px] font-medium tracking-wide text-faint uppercase">
           {t("limits.accounts")}
         </h3>
         <ul className="flex flex-col gap-2.5">
@@ -299,7 +299,7 @@ export function LimitsScreen() {
             />
           ))}
         </ul>
-        <div className="flex gap-4 text-[12px] text-faint">
+        <div className="flex gap-4 text-[13px] text-faint">
           <span>{t("limits.legend")}</span>
           <span>{t("limits.legendForecast")}</span>
         </div>
@@ -345,27 +345,27 @@ function AccountRow({
         />
         <div className="min-w-0">
           <div className="truncate font-semibold">{account.name}</div>
-          <div className="text-[11px] text-faint">{sub}</div>
+          <div className="text-[12px] text-faint">{sub}</div>
         </div>
       </div>
       {!reports ? (
         <>
-          <p className="text-[12px] text-faint">{t("limits.notReported")}</p>
+          <p className="text-[13px] text-faint">{t("limits.notReported")}</p>
           {costs && (
             <div className="text-right">
-              <b className="text-[14px] tabular-nums">{cost}</b>
+              <b className="text-[15px] tabular-nums">{cost}</b>
             </div>
           )}
         </>
       ) : row.lastTs == null ? (
-        <p className="text-[12px] text-faint">{t("limits.noReadings")}</p>
+        <p className="text-[13px] text-faint">{t("limits.noReadings")}</p>
       ) : (
         <>
           {WINDOWS.map((k) => (
             <WindowBar key={k} k={k} s={row.windows[k]} now={now} />
           ))}
           <div className="text-right">
-            <b className="text-[14px] tabular-nums">{cost}</b>
+            <b className="text-[15px] tabular-nums">{cost}</b>
           </div>
         </>
       )}

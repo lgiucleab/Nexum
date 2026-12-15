@@ -114,7 +114,7 @@ export function SessionRow({
             />
           )}
           {session.originDevice && (
-            <span className="flex-none rounded-full border border-input px-1.5 text-[10.5px] whitespace-nowrap text-faint">
+            <span className="flex-none rounded-full border border-input px-1.5 text-[11.5px] whitespace-nowrap text-faint">
               {t("sidebar.fromOther")}
             </span>
           )}
@@ -122,7 +122,7 @@ export function SessionRow({
             <span
               role="img"
               aria-label={t("sidebar.sideChats", { count: sideChats })}
-              className="flex flex-none items-center gap-0.5 font-mono text-[10.5px] text-faint"
+              className="flex flex-none items-center gap-0.5 font-mono text-[11.5px] text-faint"
             >
               <MessagesSquareIcon aria-hidden size={11} />
               {sideChats}
@@ -131,7 +131,7 @@ export function SessionRow({
           {queuedAt != null && (
             <span
               aria-label={t("queue.badge", { time: clock(queuedAt, i18n.language) })}
-              className="flex flex-none items-center gap-1 font-mono text-[10.5px] text-primary"
+              className="flex flex-none items-center gap-1 font-mono text-[11.5px] text-primary"
             >
               <ClockIcon width={11} height={11} />
               {clock(queuedAt, i18n.language)}
@@ -139,7 +139,7 @@ export function SessionRow({
           )}
           {shortcut !== null && <Kbd>{modLabel + shortcut}</Kbd>}
           {state.kind === "approval" && (
-            <span className="flex-none text-[11px] text-attention-text">
+            <span className="flex-none text-[12px] text-attention-text">
               {t("sidebar.approval")}
             </span>
           )}
@@ -151,25 +151,25 @@ export function SessionRow({
             />
           )}
           {state.kind === "done" && (
-            <span className="flex-none text-[11px] text-green">{t("sidebar.done")}</span>
+            <span className="flex-none text-[12px] text-green">{t("sidebar.done")}</span>
           )}
           {age && (
-            <span className="flex-none font-mono text-[11px] text-faint">
+            <span className="flex-none font-mono text-[12px] text-faint">
               {t(`sidebar.age.${age.unit}`, { n: age.n })}
             </span>
           )}
         </span>
         {line?.kind === "needs" && (
-          <span className="block pr-3 text-[11.5px] text-attention-text">
+          <span className="block pr-3 text-[12.5px] text-attention-text">
             {t("sidebar.wantsToUse", { tool: line.tool })}
           </span>
         )}
         {line?.kind === "text" && (
-          <span className="block truncate pr-3 text-[11.5px] text-muted-foreground">
+          <span className="block truncate pr-3 text-[12.5px] text-muted-foreground">
             {line.text}
           </span>
         )}
-        <span className="block truncate font-mono text-[11px] text-faint">
+        <span className="block truncate font-mono text-[12px] text-faint">
           {[branch, t(`clients.${session.client}`)].filter(Boolean).join(" · ")}
         </span>
       </span>

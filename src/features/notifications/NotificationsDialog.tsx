@@ -14,8 +14,8 @@ function Row(p: { name: string; hint: string; on: boolean; onToggle: () => void 
   return (
     <div className="flex items-center gap-3 border-b border-border py-2 last:border-b-0">
       <div className="flex-1">
-        <div className="text-[13px] font-medium">{p.name}</div>
-        <div className="text-[11.5px] text-faint">{p.hint}</div>
+        <div className="text-[14px] font-medium">{p.name}</div>
+        <div className="text-[12.5px] text-faint">{p.hint}</div>
       </div>
       <button
         type="button"
@@ -48,7 +48,7 @@ export function NotificationsDialog({ onClose }: { onClose: () => void }) {
         <DialogTitle>{t("notify.title")}</DialogTitle>
         <DialogDescription>{t("notify.body")}</DialogDescription>
         <NotificationsPanel />
-        <div className="flex items-center justify-between text-[12px] text-faint">
+        <div className="flex items-center justify-between text-[13px] text-faint">
           {t("notify.clickNote")}
           <button
             type="button"

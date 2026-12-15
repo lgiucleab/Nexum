@@ -28,7 +28,7 @@ export function SetupRecovery() {
     <div className="flex flex-col gap-3.5">
       <h3 className={heading}>{t("sync.recoveryTitle")}</h3>
       <p className="text-muted-foreground">{t("sync.recoveryBody")}</p>
-      <div className="rounded-[10px] border border-dashed border-input bg-background px-4 py-3.5 text-center font-mono text-[15px] leading-[1.9] tracking-wide break-words select-all">
+      <div className="rounded-[10px] border border-dashed border-input bg-background px-4 py-3.5 text-center font-mono text-[16px] leading-[1.9] tracking-wide break-words select-all">
         {groups.length > 0 && `${groups.join("-")}-`}
         <span className="text-primary">{last}</span>
       </div>
@@ -43,7 +43,7 @@ export function SetupRecovery() {
         >
           {t(copied ? "sync.copied" : "sync.copy")}
         </Button>
-        <span className="text-[12px] text-faint">{t("sync.recoveryHint")}</span>
+        <span className="text-[13px] text-faint">{t("sync.recoveryHint")}</span>
       </div>
       <label className="flex flex-col gap-1.5">
         <span>{t("sync.typeLast")}</span>
@@ -59,7 +59,7 @@ export function SetupRecovery() {
         />
       </label>
       {wrong && (
-        <p role="alert" className="text-[12px] text-red">
+        <p role="alert" className="text-[13px] text-red">
           {t("sync.lastGroupWrong")}
         </p>
       )}

@@ -22,11 +22,10 @@ export function ViewSwitch({ session, view, mini = false }: Props) {
   const blocked = view !== "cli" && session.status === "running";
   const item = (on: boolean) =>
     cn(
-      "grid place-items-center rounded-[5px]",
-      mini ? "h-5 w-6" : "h-[22px] w-7",
-      on
-        ? "bg-muted text-foreground"
-        : "text-muted-foreground enabled:hover:text-foreground disabled:text-faint",
+      // Claude's chat / code switch: light icons on a filled pill, the active one on a lighter chip.
+      "grid place-items-center text-foreground disabled:text-faint",
+      mini ? "h-5 w-6 rounded-[5px]" : "h-7 w-8 rounded-lg",
+      on ? "bg-secondary" : "enabled:hover:bg-muted",
     );
   const cli = (
     <button
@@ -37,17 +36,14 @@ export function ViewSwitch({ session, view, mini = false }: Props) {
       aria-label={t("chat.cli")}
       className={item(view === "cli")}
     >
-      <SquareTerminalIcon aria-hidden size={mini ? 12 : 14} />
+      <SquareTerminalIcon aria-hidden size={mini ? 12 : 16} />
     </button>
   );
   return (
     <div
       role="group"
       aria-label={t("panes.viewSwitch")}
-      className={cn(
-        "flex gap-px border border-border",
-        mini ? "rounded-md p-px" : "rounded-lg p-0.5",
-      )}
+      className={cn("flex gap-0.5 bg-[#313131]", mini ? "rounded-md p-px" : "rounded-[10px] p-0.5")}
     >
       <Tip label={t("chat.chat")}>
         <button
@@ -57,7 +53,7 @@ export function ViewSwitch({ session, view, mini = false }: Props) {
           onClick={() => view === "cli" && void closeCli(session.id)}
           className={item(view === "chat")}
         >
-          <MessageCircleIcon aria-hidden size={mini ? 12 : 14} />
+          <MessageCircleIcon aria-hidden size={mini ? 12 : 16} />
         </button>
       </Tip>
       {blocked ? (

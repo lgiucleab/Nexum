@@ -48,14 +48,14 @@ export function DeleteAccount() {
 
   return (
     <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
-      <p className="text-[12px] text-muted-foreground">{t("settings.deleteAccount.body")}</p>
+      <p className="text-[13px] text-muted-foreground">{t("settings.deleteAccount.body")}</p>
       <Button type="button" size="sm" variant="destructive" onClick={() => toggle(true)}>
         {t("settings.deleteAccount.button")}
       </Button>
       <Dialog open={open} onOpenChange={(o) => !busy && toggle(o)}>
         <DialogContent className="w-[480px]">
-          <DialogTitle className="text-[15px]">{t("settings.deleteAccount.title")}</DialogTitle>
-          <DialogDescription className="space-y-1.5 text-[12.5px]">
+          <DialogTitle className="text-[16px]">{t("settings.deleteAccount.title")}</DialogTitle>
+          <DialogDescription className="space-y-1.5 text-[13.5px]">
             <span className="block">{t("settings.deleteAccount.goes")}</span>
             <span className="block">{t("settings.deleteAccount.stays")}</span>
             <span className="block font-medium">{t("settings.deleteAccount.irreversible")}</span>
@@ -68,7 +68,7 @@ export function DeleteAccount() {
             autoComplete="off"
           />
           {error && (
-            <p role="alert" className="text-[12.5px] text-red">
+            <p role="alert" className="text-[13.5px] text-red">
               {error}
             </p>
           )}

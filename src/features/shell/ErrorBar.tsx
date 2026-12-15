@@ -23,13 +23,13 @@ export function ErrorBar() {
   return (
     <div
       role="alert"
-      className="flex flex-none items-center gap-2 border-b border-red/30 bg-red/10 px-3.5 py-1.5 text-[12px] text-red-text"
+      className="flex flex-none items-center gap-2 border-b border-red/30 bg-red/10 px-3.5 py-1.5 text-[13px] text-red-text"
     >
       <span className="flex-1">
         {t(key)}
         {/* The tool's own words are the useful part of a failure, and only the backend has them. */}
         {RAW_MESSAGE.has(error.code) && error.message && (
-          <span className="ml-2 font-mono text-[11px]">{error.message}</span>
+          <span className="ml-2 font-mono text-[12px]">{error.message}</span>
         )}
       </span>
       <button

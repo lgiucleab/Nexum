@@ -173,7 +173,7 @@ function TermsSection(props: {
   if (props.commands.length + props.terminals.length === 0) return null;
   return (
     <>
-      <div className="px-3.5 pt-2.5 pb-1 text-[11px] text-faint">{t("sidebar.terminals")}</div>
+      <div className="px-3.5 pt-2.5 pb-1 text-[12px] text-faint">{t("sidebar.terminals")}</div>
       {props.commands.map((c) => (
         <CommandRow key={c.id} command={c} shortcut={props.shortcut("command", c.id)} />
       ))}
@@ -348,7 +348,7 @@ export function Sidebar() {
             <Kbd>{searchShortcut}</Kbd>
           </label>
         </div>
-        <div className="flex items-center px-3.5 pt-2 text-[11px] text-faint">
+        <div className="flex items-center px-3.5 pt-2 text-[12px] text-faint">
           <span className="flex-1">{t("sidebar.projects")}</span>
           <Tip label={t("sidebar.addProject")}>
             <button

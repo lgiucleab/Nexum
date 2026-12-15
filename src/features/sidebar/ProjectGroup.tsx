@@ -86,7 +86,7 @@ export function ProjectGroup({ project, drafting, onNewSession, children }: Prop
         <Dialog open onOpenChange={(o) => !o && setDialog(null)}>
           <DialogContent aria-describedby={undefined}>
             <DialogTitle>{t("projectMenu.removeTitle", { name: project.name })}</DialogTitle>
-            <p className="text-[13px] text-muted-foreground">{t("projectMenu.removeBody")}</p>
+            <p className="text-[14px] text-muted-foreground">{t("projectMenu.removeBody")}</p>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={() => setDialog(null)}>
                 {t("common.cancel")}
@@ -106,7 +106,7 @@ export function ProjectGroup({ project, drafting, onNewSession, children }: Prop
         </Dialog>
       )}
       {open && !project.path && (
-        <p className="mt-0.5 mr-3.5 mb-1.5 ml-7 text-[12px] text-faint">
+        <p className="mt-0.5 mr-3.5 mb-1.5 ml-7 text-[13px] text-faint">
           {t("sidebar.notHere")}{" "}
           <button
             type="button"
@@ -146,10 +146,10 @@ function Counts({ projectId }: { projectId: string }) {
   const c = useApp((s) => s.counts[projectId]);
   if (!c) return null;
   if (c.added === 0 && c.removed === 0 && c.untracked === 0)
-    return <span className="ml-auto text-[11px] font-normal text-faint">{t("changes.clean")}</span>;
+    return <span className="ml-auto text-[12px] font-normal text-faint">{t("changes.clean")}</span>;
   return (
     <span
-      className="ml-auto flex gap-1.5 font-mono text-[11px] font-normal"
+      className="ml-auto flex gap-1.5 font-mono text-[12px] font-normal"
       title={t("sidebar.untracked", { count: c.untracked })}
     >
       <span className="text-green">{t("sidebar.added", { count: c.added })}</span>
@@ -173,7 +173,7 @@ export function SettledFold({ rows, label }: { rows: ReactNode[]; label?: string
         type="button"
         onClick={() => setShown(!shown)}
         aria-expanded={shown}
-        className="mx-2 my-px flex w-[calc(100%-16px)] items-center rounded-[7px] px-2.5 py-1 text-left text-[11.5px] text-faint hover:bg-muted/60"
+        className="mx-2 my-px flex w-[calc(100%-16px)] items-center rounded-[7px] px-2.5 py-1 text-left text-[12.5px] text-faint hover:bg-muted/60"
       >
         {label ?? t("sidebar.settled", { count: rows.length })}
       </button>

@@ -35,9 +35,9 @@ export function CompareBar() {
           }
         }}
         placeholder={t("compare.placeholder")}
-        className="w-full resize-none bg-transparent text-[13px] outline-none placeholder:text-faint"
+        className="w-full resize-none bg-transparent text-[14px] outline-none placeholder:text-faint"
       />
-      <div className="flex items-center gap-2 text-[12px] text-faint">
+      <div className="flex items-center gap-2 text-[13px] text-faint">
         {t("compare.hint")}
         <div className="ml-auto flex items-center gap-1.5">
           <button

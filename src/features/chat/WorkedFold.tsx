@@ -46,7 +46,7 @@ export function WorkedFold({ item }: { item: Extract<Item, { kind: "worked" }> }
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="flex max-w-full items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
+        className="flex max-w-full items-center gap-1.5 text-[14px] text-muted-foreground hover:text-foreground"
       >
         {item.running ? (
           <span className="shimmer truncate">

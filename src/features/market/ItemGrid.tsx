@@ -20,7 +20,7 @@ export function ItemGrid({
 }) {
   const { t, i18n } = useTranslation();
   const num = new Intl.NumberFormat(i18n.language);
-  if (page.items.length === 0) return <p className="px-6 py-6 text-[12.5px] text-faint">{empty}</p>;
+  if (page.items.length === 0) return <p className="px-6 py-6 text-[13.5px] text-faint">{empty}</p>;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-6">
       <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] content-start gap-2.5">
@@ -29,7 +29,7 @@ export function ItemGrid({
         ))}
       </div>
       {page.total > page.items.length && (
-        <p className="mt-4 text-center text-[11.5px] text-faint">
+        <p className="mt-4 text-center text-[12.5px] text-faint">
           {t("market.showing", {
             shown: num.format(page.items.length),
             total: num.format(page.total),

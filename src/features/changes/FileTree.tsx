@@ -84,7 +84,7 @@ export function FileTree({ target, onPick, onMention, active, note }: Props) {
         {codes.get(path) && (
           <span
             className={cn(
-              "w-3 text-center text-[10.5px] font-semibold",
+              "w-3 text-center text-[11.5px] font-semibold",
               ["A", "U"].includes(codes.get(path)!) ? "text-green" : "text-primary",
             )}
           >
@@ -147,7 +147,7 @@ export function FileTree({ target, onPick, onMention, active, note }: Props) {
     );
 
   if (files === null)
-    return <p className="px-3.5 py-2 text-[12px] text-faint">{t("changes.filesNotRepo")}</p>;
+    return <p className="px-3.5 py-2 text-[13px] text-faint">{t("changes.filesNotRepo")}</p>;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="mx-2.5 mb-2 flex items-center gap-1.5">
@@ -155,12 +155,12 @@ export function FileTree({ target, onPick, onMention, active, note }: Props) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t("changes.filterFiles")}
-          className="min-w-0 flex-1 rounded-[7px] border border-input bg-background px-2 py-1 text-[12px] outline-none placeholder:text-faint"
+          className="min-w-0 flex-1 rounded-[7px] border border-input bg-background px-2 py-1 text-[13px] outline-none placeholder:text-faint"
         />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-1.5 text-[12.5px]">
+      <div className="min-h-0 flex-1 overflow-y-auto px-1.5 text-[13.5px]">
         {files === undefined ? (
-          <p className="px-2 text-[12px] text-faint">{t("chat.mention.loading")}</p>
+          <p className="px-2 text-[13px] text-faint">{t("chat.mention.loading")}</p>
         ) : query.trim() ? (
           rank(files, query.trim())
             .slice(0, MAX_ROWS)
@@ -170,7 +170,7 @@ export function FileTree({ target, onPick, onMention, active, note }: Props) {
         )}
       </div>
       {note}
-      <p className="border-t border-border px-3 py-2 text-[11.5px] text-faint">
+      <p className="border-t border-border px-3 py-2 text-[12.5px] text-faint">
         {t("changes.fileCount", { count: files?.length ?? 0 })}
       </p>
     </div>

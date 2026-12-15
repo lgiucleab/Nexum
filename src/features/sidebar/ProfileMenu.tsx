@@ -87,7 +87,7 @@ export function ProfileMenu() {
           className="mx-2 my-2 flex w-[calc(100%-16px)] items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-muted data-[state=open]:bg-muted"
         >
           <UserAvatar profile={profile} className="size-7 flex-none" />
-          <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{name}</span>
+          <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{name}</span>
           <ChevronsUpDownIcon aria-hidden size={14} className="flex-none text-faint" />
         </button>
       </DropdownMenuTrigger>

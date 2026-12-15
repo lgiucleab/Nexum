@@ -31,7 +31,7 @@ export function ConsentDialog({
     <div
       role="alertdialog"
       aria-label={t(command ? "market.consentTitle" : "market.warnTitle")}
-      className="flex flex-col gap-2 rounded-[10px] border border-warn-line bg-warn-bg px-3 py-3 text-[12px]"
+      className="flex flex-col gap-2 rounded-[10px] border border-warn-line bg-warn-bg px-3 py-3 text-[13px]"
     >
       <b>{t(command ? "market.consentTitle" : "market.warnTitle")}</b>
       {consent.kind === "command" && consent.changed && (
@@ -40,14 +40,14 @@ export function ConsentDialog({
       {consent.kind === "install" ? (
         <>
           <span>{t("market.consentInstall")}</span>
-          <code className="rounded-[7px] border border-input bg-code px-2.5 py-2 font-mono text-[11.5px] break-all text-foreground">
+          <code className="rounded-[7px] border border-input bg-code px-2.5 py-2 font-mono text-[12.5px] break-all text-foreground">
             {consent.command}
           </code>
         </>
       ) : consent.kind === "command" ? (
         <>
           <span>{t("market.consentBody", { client: clientName })}</span>
-          <code className="rounded-[7px] border border-input bg-code px-2.5 py-2 font-mono text-[11.5px] break-all text-foreground">
+          <code className="rounded-[7px] border border-input bg-code px-2.5 py-2 font-mono text-[12.5px] break-all text-foreground">
             {consent.shown.command}
           </code>
           {consent.shown.mode && (

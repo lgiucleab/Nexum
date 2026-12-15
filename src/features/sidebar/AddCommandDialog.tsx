@@ -37,7 +37,7 @@ export function AddCommandDialog({ projectId, open, onOpenChange }: Props) {
             void submit();
           }}
         >
-          <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
+          <label className="flex flex-col gap-1 text-[13px] text-muted-foreground">
             {t("sidebar.command")}
             <input
               autoFocus
@@ -45,13 +45,13 @@ export function AddCommandDialog({ projectId, open, onOpenChange }: Props) {
               onChange={(e) => setText(e.target.value)}
               placeholder={t("sidebar.commandPlaceholder")}
               spellCheck={false}
-              className="rounded-md border border-input bg-background px-2 py-1.5 font-mono text-[12.5px] text-foreground outline-none focus:border-attention"
+              className="rounded-md border border-input bg-background px-2 py-1.5 font-mono text-[13.5px] text-foreground outline-none focus:border-attention"
             />
           </label>
           <button
             type="submit"
             disabled={!command}
-            className="self-end rounded-[7px] bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
+            className="self-end rounded-[7px] bg-primary px-3 py-1 text-[13px] font-semibold text-primary-foreground disabled:opacity-40"
           >
             {t("sidebar.saveCommand")}
           </button>

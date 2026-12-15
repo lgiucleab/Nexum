@@ -51,7 +51,7 @@ export function ChatHeader({
       className={cn(
         "flex h-[46px] flex-none items-center gap-2.5 border-b border-border px-3.5 whitespace-nowrap",
         // Room for the fixed sidebar button and Chat / CLI switch (and the traffic lights).
-        collapsed && (isMac ? "pl-[192px]" : "pl-[122px]"),
+        collapsed && (isMac ? "pl-[196px]" : "pl-[126px]"),
         panelHidden && "pr-12",
       )}
     >
@@ -64,13 +64,13 @@ export function ChatHeader({
       )}
       <b className="min-w-0 truncate font-medium text-foreground">{title}</b>
       {account && (
-        <span className="flex items-center gap-1.5 rounded-md border border-input px-2 py-px font-mono text-[11.5px] text-muted-foreground">
+        <span className="flex items-center gap-1.5 rounded-md border border-input px-2 py-px font-mono text-[12.5px] text-muted-foreground">
           <span style={{ color: account.color }}>{accountMark(account)}</span>
           {account.name}
         </span>
       )}
       {branch && (
-        <span className="flex items-center gap-1 rounded-md border border-input px-2 py-px font-mono text-[11.5px] text-muted-foreground">
+        <span className="flex items-center gap-1 rounded-md border border-input px-2 py-px font-mono text-[12.5px] text-muted-foreground">
           <BranchIcon width="11" height="11" />
           {branch}
         </span>

@@ -35,7 +35,7 @@ export function TasksBadge() {
       aria-label={t("tasks.badge", { count })}
       data-needs={needs || undefined}
       className={cn(
-        "grid h-4 min-w-4 flex-none place-items-center rounded-full px-1 text-[10.5px] font-semibold",
+        "grid h-4 min-w-4 flex-none place-items-center rounded-full px-1 text-[11.5px] font-semibold",
         needs ? "bg-attention text-background" : "bg-muted text-muted-foreground",
       )}
     >
@@ -53,7 +53,7 @@ export function TasksTab() {
   const groups = useMemo(() => backgroundTasks(state), [state]);
   const { projects, activeProject: active } = state;
   if (groups.length === 0)
-    return <p className="px-3 py-4 text-[12.5px] text-muted-foreground">{t("tasks.empty")}</p>;
+    return <p className="px-3 py-4 text-[13.5px] text-muted-foreground">{t("tasks.empty")}</p>;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-2">
       {groups.map((g) => {
@@ -61,7 +61,7 @@ export function TasksTab() {
         const hint = g.projectId === active ? t("tasks.activeProject") : "";
         return (
           <section key={g.projectId} aria-label={name}>
-            <div className="flex justify-between px-3 pt-2.5 pb-1 text-[11px] text-faint">
+            <div className="flex justify-between px-3 pt-2.5 pb-1 text-[12px] text-faint">
               <span className="truncate">{name}</span>
               <span>{hint}</span>
             </div>
@@ -195,11 +195,11 @@ function TaskRow({ row }: { row: Row }) {
       className="mx-1.5 grid grid-cols-[10px_1fr_auto] gap-x-2 rounded-lg px-1.5 py-2 hover:bg-muted/60"
     >
       <span aria-hidden className={cn("mt-1.5 h-[7px] w-[7px] rounded-full", tone.dot)} />
-      <span className="truncate text-[12.5px]" title={title}>
+      <span className="truncate text-[13.5px]" title={title}>
         {title}
       </span>
-      <span className={cn("text-[11.5px] whitespace-nowrap", tone.text)}>{state}</span>
-      <span className="col-start-2 truncate text-[11.5px] text-faint" title={meta}>
+      <span className={cn("text-[12.5px] whitespace-nowrap", tone.text)}>{state}</span>
+      <span className="col-start-2 truncate text-[12.5px] text-faint" title={meta}>
         {meta}
       </span>
       <span className="col-start-3 flex justify-end gap-1">
@@ -209,7 +209,7 @@ function TaskRow({ row }: { row: Row }) {
             type="button"
             variant="outline"
             size="xs"
-            className="h-5 px-2 text-[11.5px] font-normal"
+            className="h-5 px-2 text-[12.5px] font-normal"
             onClick={() => void run(row, a)}
           >
             {t(`tasks.actions.${a}`)}

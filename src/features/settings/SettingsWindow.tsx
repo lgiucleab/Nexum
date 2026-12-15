@@ -93,7 +93,7 @@ export function SettingsWindow() {
           phone && "h-full max-h-none w-full max-w-none rounded-none border-0",
         )}
       >
-        <DialogTitle className="mb-0 border-b border-border px-5 py-3.5 text-[15px] font-medium">
+        <DialogTitle className="mb-0 border-b border-border px-5 py-3.5 text-[16px] font-medium">
           {t("settings.title")}
         </DialogTitle>
         <div className={cn("flex h-[min(720px,82vh)]", phone && "h-[calc(100dvh-52px)]")}>
@@ -112,7 +112,7 @@ export function SettingsWindow() {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t("settings.search")}
                   aria-label={t("settings.search")}
-                  className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-faint"
+                  className="min-w-0 flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-faint"
                 />
               </label>
               {groups.map((group, i) => (
@@ -135,9 +135,9 @@ export function SettingsWindow() {
                           setPicked(true);
                         }}
                         className={cn(
-                          "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[13px] text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                          "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[14px] text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                           id === section && !listOnly && "bg-muted text-foreground",
-                          listOnly && "py-2.5 text-[14px]",
+                          listOnly && "py-2.5 text-[15px]",
                         )}
                       >
                         <Icon
@@ -152,7 +152,7 @@ export function SettingsWindow() {
                 </div>
               ))}
               {groups.length === 0 && (
-                <p className="px-2.5 py-2 text-[12.5px] text-faint">{t("settings.noMatch")}</p>
+                <p className="px-2.5 py-2 text-[13.5px] text-faint">{t("settings.noMatch")}</p>
               )}
             </nav>
           )}
@@ -169,7 +169,7 @@ export function SettingsWindow() {
                 )}
               >
                 {(!WIDE.includes(section) || bodyOnly) && (
-                  <h2 className="flex items-center gap-1 text-[15px] font-medium">
+                  <h2 className="flex items-center gap-1 text-[16px] font-medium">
                     {bodyOnly && (
                       <button
                         type="button"

@@ -33,13 +33,13 @@ export function HandOverCard({ handOver, team, onSend, onDismiss }: Props) {
     onSend(to, text);
   };
 
-  const btn = "rounded-[7px] border border-input bg-muted px-2.5 py-1 text-[12px] text-foreground";
+  const btn = "rounded-[7px] border border-input bg-muted px-2.5 py-1 text-[13px] text-foreground";
   return (
     <div className="mx-[18px] mb-2.5 rounded-[10px] border border-primary bg-primary-soft px-3 py-2.5">
       <div className="mb-1.5 flex items-center gap-2 font-semibold">
         <span className="flex-1">{t("teams.card.sendTo", { role: role(handOver.to) })}</span>
         {handOver.to === "reviewer" && (
-          <span className="text-[11.5px] font-normal text-faint">
+          <span className="text-[12.5px] font-normal text-faint">
             {t("teams.card.round", { n: team.reviews + 1, max: team.maxRounds })}
           </span>
         )}
@@ -50,21 +50,21 @@ export function HandOverCard({ handOver, team, onSend, onDismiss }: Props) {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           rows={5}
-          className="mb-1.5 w-full rounded-[7px] border border-border bg-background px-2 py-1.5 text-[12.5px] text-foreground outline-none focus:border-attention"
+          className="mb-1.5 w-full rounded-[7px] border border-border bg-background px-2 py-1.5 text-[13.5px] text-foreground outline-none focus:border-attention"
         />
       ) : (
-        <p className="mb-1.5 line-clamp-4 rounded-[7px] border border-border bg-background px-2 py-1.5 text-[12.5px] whitespace-pre-wrap text-muted-foreground">
+        <p className="mb-1.5 line-clamp-4 rounded-[7px] border border-border bg-background px-2 py-1.5 text-[13.5px] whitespace-pre-wrap text-muted-foreground">
           {handOver.text}
         </p>
       )}
       {handOver.withDiff && (
-        <p className="mb-2 text-[11.5px] text-muted-foreground">{t("teams.card.withDiff")}</p>
+        <p className="mb-2 text-[12.5px] text-muted-foreground">{t("teams.card.withDiff")}</p>
       )}
       <div className="flex flex-wrap gap-1.5">
         <button
           type="button"
           onClick={() => send()}
-          className="rounded-[7px] bg-primary px-2.5 py-1 text-[12px] font-semibold text-primary-foreground"
+          className="rounded-[7px] bg-primary px-2.5 py-1 text-[13px] font-semibold text-primary-foreground"
         >
           {t("teams.card.send")}
         </button>

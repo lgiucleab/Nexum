@@ -27,7 +27,7 @@ export function MarketplacesView() {
     await loadMarketplaces();
   }
 
-  const button = "rounded-[7px] border border-input bg-muted px-2.5 py-1 text-[12px]";
+  const button = "rounded-[7px] border border-input bg-muted px-2.5 py-1 text-[13px]";
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-3">
       <form
@@ -53,13 +53,13 @@ export function MarketplacesView() {
       </form>
       <ul className="flex flex-col">
         {marketplaces?.length === 0 && (
-          <li className="text-[12.5px] text-faint">{t("market.noMarketplaces")}</li>
+          <li className="text-[13.5px] text-faint">{t("market.noMarketplaces")}</li>
         )}
         {marketplaces?.map((mp) => (
           <li key={mp.name} className="flex items-center gap-3 border-b border-border py-2.5">
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{mp.name}</div>
-              <div className="truncate font-mono text-[11.5px] text-muted-foreground">
+              <div className="truncate font-mono text-[12.5px] text-muted-foreground">
                 {mp.source}
               </div>
             </div>

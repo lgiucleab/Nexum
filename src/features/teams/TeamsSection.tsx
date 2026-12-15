@@ -45,7 +45,7 @@ export function TeamsSection({ teams, sessions, needs, onNew, onOpenTeam, onOpen
   const { t } = useTranslation();
   return (
     <>
-      <div className="flex items-center px-3.5 pt-2.5 pb-1 text-[11px] text-faint">
+      <div className="flex items-center px-3.5 pt-2.5 pb-1 text-[12px] text-faint">
         <span className="flex-1">{t("teams.title")}</span>
         <button
           type="button"
@@ -81,7 +81,7 @@ export function TeamsSection({ teams, sessions, needs, onNew, onOpenTeam, onOpen
               <span className="flex-1 truncate">{team.name}</span>
               <span
                 className={cn(
-                  "text-[11px] font-normal",
+                  "text-[12px] font-normal",
                   summary === "waitingForYou"
                     ? "text-attention-text"
                     : summary === "working"
@@ -108,7 +108,7 @@ export function TeamsSection({ teams, sessions, needs, onNew, onOpenTeam, onOpen
                   </span>
                   <span
                     className={cn(
-                      "text-[11px]",
+                      "text-[12px]",
                       state === "handOver" || state === "waiting"
                         ? "text-attention-text"
                         : state === "working"

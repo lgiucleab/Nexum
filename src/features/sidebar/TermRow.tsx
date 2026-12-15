@@ -62,11 +62,11 @@ export function TermRow({
       >
         <span
           aria-label={running ? t("sidebar.running") : t("sidebar.stopped")}
-          className={cn("text-[10px]", running ? "text-green" : "text-faint")}
+          className={cn("text-[11px]", running ? "text-green" : "text-faint")}
         >
           {running ? t("sidebar.runDot") : t("sidebar.stopDot")}
         </span>
-        <span className={cn("truncate", mono && "font-mono text-[12px]")}>{label}</span>
+        <span className={cn("truncate", mono && "font-mono text-[13px]")}>{label}</span>
       </button>
       {shortcut !== null && <Kbd>{modLabel + shortcut}</Kbd>}
       <DropdownMenu>

@@ -82,7 +82,7 @@ export function App({ connect }: { connect: Connector | null }) {
   if (state === "unpaired")
     return (
       <main className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-        <h1 className="text-[17px] font-semibold">{t("mobile.pairTitle")}</h1>
+        <h1 className="text-[18px] font-semibold">{t("mobile.pairTitle")}</h1>
         <p className="text-muted-foreground">{t("mobile.pairBody")}</p>
       </main>
     );
@@ -110,8 +110,8 @@ export function App({ connect }: { connect: Connector | null }) {
             <ChevronIcon className="rotate-180" />
           </button>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[15px] font-semibold">{session?.title}</div>
-            <div className="truncate text-[11.5px] text-faint">
+            <div className="truncate text-[16px] font-semibold">{session?.title}</div>
+            <div className="truncate text-[12.5px] text-faint">
               {session && `${session.project} · ${t(`clients.${session.client}`)}`}
             </div>
           </div>
@@ -144,13 +144,13 @@ export function App({ connect }: { connect: Connector | null }) {
       <header className="flex items-center gap-2.5 border-b border-border px-[18px] pt-4 pb-2.5">
         <div
           aria-hidden
-          className="grid h-[26px] w-[26px] flex-none place-items-center border-[1.5px] border-foreground text-[13px] font-semibold"
+          className="grid h-[26px] w-[26px] flex-none place-items-center border-[1.5px] border-foreground text-[14px] font-semibold"
         >
           {t("mobile.title").slice(0, 1)}
         </div>
         <div className="flex-1">
-          <div className="text-[15px] font-semibold">{t("mobile.title")}</div>
-          <div className="text-[11.5px] text-faint">{t("mobile.computer")}</div>
+          <div className="text-[16px] font-semibold">{t("mobile.title")}</div>
+          <div className="text-[12.5px] text-faint">{t("mobile.computer")}</div>
         </div>
         <StatePill state={state} />
       </header>
@@ -165,7 +165,7 @@ function StatePill({ state }: { state: LinkState }) {
   const { t } = useTranslation();
   const on = state === "online";
   return (
-    <span className="flex items-center gap-1.5 text-[11px] text-faint">
+    <span className="flex items-center gap-1.5 text-[12px] text-faint">
       <span className={cn("h-[7px] w-[7px] rounded-full", on ? "bg-green" : "bg-input")} />
       {t(on ? "mobile.online" : state === "offline" ? "mobile.offline" : "mobile.connecting")}
     </span>
@@ -197,7 +197,7 @@ function SessionList({
     <div className="flex-1 overflow-y-auto py-1.5">
       {groups.map(([project, rows]) => (
         <section key={project}>
-          <h2 className="px-4 pt-3 pb-1 text-[11px] tracking-wide text-faint uppercase">
+          <h2 className="px-4 pt-3 pb-1 text-[12px] tracking-wide text-faint uppercase">
             {project}
           </h2>
           {rows.map((s) => (
@@ -215,13 +215,13 @@ function SessionList({
                 <ClientBadge client={s.client} size={16} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="flex justify-between gap-2 text-[14px]">
+                <span className="flex justify-between gap-2 text-[15px]">
                   <span className="truncate">{s.title}</span>
-                  <span className="flex-none text-[11.5px] text-faint">{ago(s.at, now, t)}</span>
+                  <span className="flex-none text-[12.5px] text-faint">{ago(s.at, now, t)}</span>
                 </span>
                 <span
                   className={cn(
-                    "block truncate text-[12.5px]",
+                    "block truncate text-[13.5px]",
                     s.state === "waiting"
                       ? "text-attention-text"
                       : s.state === "working"
@@ -261,7 +261,7 @@ function Composer(p: { disabled: boolean; placeholder: string; onSend: (text: st
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={p.placeholder}
-        className="max-h-32 min-h-[38px] flex-1 resize-none rounded-[19px] border border-input bg-transparent px-3.5 py-2 text-[15px] outline-none placeholder:text-faint focus:border-attention"
+        className="max-h-32 min-h-[38px] flex-1 resize-none rounded-[19px] border border-input bg-transparent px-3.5 py-2 text-[16px] outline-none placeholder:text-faint focus:border-attention"
       />
       <button
         type="button"

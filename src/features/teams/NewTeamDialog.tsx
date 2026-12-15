@@ -99,7 +99,7 @@ export function NewTeamDialog({ projectId, accounts, noRepo, onCreate, onClose }
         ) : (
           <>
             <label className="mb-3 block">
-              <span className="mb-1 block text-[12px] text-muted-foreground">
+              <span className="mb-1 block text-[13px] text-muted-foreground">
                 {t("teams.new.task")}
               </span>
               <Input
@@ -156,7 +156,7 @@ export function NewTeamDialog({ projectId, accounts, noRepo, onCreate, onClose }
                         ))}
                       </SelectContent>
                     </Select>
-                    <span className="col-start-2 col-end-4 text-[12px] text-faint">
+                    <span className="col-start-2 col-end-4 text-[13px] text-faint">
                       {t(`teams.briefs.${p.role}`)}
                     </span>
                   </div>
@@ -180,7 +180,7 @@ export function NewTeamDialog({ projectId, accounts, noRepo, onCreate, onClose }
           </>
         )}
         <div className="flex items-center justify-between">
-          <span className={noRepo ? "text-[12px] text-red" : "text-[12px] text-faint"}>
+          <span className={noRepo ? "text-[13px] text-red" : "text-[13px] text-faint"}>
             {t(noRepo ? "teams.new.needsGit" : "teams.new.worktree")}
           </span>
           <div className="flex gap-2">

@@ -19,7 +19,7 @@ export function WindowButtons({ work }: { work: boolean }) {
       {/* On macOS it sits just right of the traffic lights. */}
       <div
         className={cn(
-          "fixed top-[9px] z-40 flex items-center gap-1.5 max-sm:hidden",
+          "fixed top-0 z-40 flex h-[46px] items-center gap-1.5 max-sm:hidden",
           isMac ? "left-[78px]" : "left-2",
         )}
       >
@@ -27,7 +27,7 @@ export function WindowButtons({ work }: { work: boolean }) {
         {work && <FocusedViewSwitch />}
       </div>
       {work && (
-        <div className="fixed top-[9px] right-2 z-40 max-sm:hidden">
+        <div className="fixed top-0 right-2 z-40 flex h-[46px] items-center max-sm:hidden">
           <PanelToggle />
         </div>
       )}

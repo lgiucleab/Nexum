@@ -23,7 +23,7 @@ export type OpenPty = (
 /** How every Nexum terminal looks (this one and the registry's). */
 export const XTERM_OPTIONS: ConstructorParameters<typeof XTerm>[0] = {
   fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-  fontSize: 12,
+  fontSize: 13,
   cursorBlink: true,
 };
 

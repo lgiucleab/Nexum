@@ -80,8 +80,8 @@ export function AccountsSection() {
               className="pointer-events-none flex-none"
             />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-medium">{a.name}</div>
-              <div className="truncate text-[11.5px] text-faint">{line(a)}</div>
+              <div className="truncate text-[14px] font-medium">{a.name}</div>
+              <div className="truncate text-[12.5px] text-faint">{line(a)}</div>
             </div>
             {signedOut(a) && (
               <Button type="button" size="xs" variant="outline" onClick={() => startSignIn(a)}>
@@ -119,8 +119,8 @@ export function AccountsSection() {
         ))}
         <li className="flex items-center gap-3 border-t border-border pt-2.5">
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-medium">{t("accounts.add")}</div>
-            <div className="text-[11.5px] text-faint">{t("settings.accounts.addBody")}</div>
+            <div className="text-[14px] font-medium">{t("accounts.add")}</div>
+            <div className="text-[12.5px] text-faint">{t("settings.accounts.addBody")}</div>
           </div>
           <Button
             type="button"
@@ -143,7 +143,7 @@ export function AccountsSection() {
       )}
       {signIn && <SignInDialog account={signIn} onClose={() => setSignIn(null)} />}
       <div className={`${card} flex items-center gap-3`}>
-        <p className="flex-1 text-[12.5px] text-muted-foreground">
+        <p className="flex-1 text-[13.5px] text-muted-foreground">
           {t("settings.accounts.setupBody")}
         </p>
         <Button
@@ -156,8 +156,8 @@ export function AccountsSection() {
         </Button>
       </div>
       <div className={`${card} flex flex-col gap-3`}>
-        <h3 className="text-[13px] font-medium">{t("shared.title")}</h3>
-        <p className="text-[12px] text-muted-foreground">{t("shared.body")}</p>
+        <h3 className="text-[14px] font-medium">{t("shared.title")}</h3>
+        <p className="text-[13px] text-muted-foreground">{t("shared.body")}</p>
         <SharedConfigPanel />
       </div>
     </>

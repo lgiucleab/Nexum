@@ -109,8 +109,8 @@ export function DetailPanel({ onTerminal }: { onTerminal: (action: TerminalActio
     <aside className="flex w-[340px] flex-none flex-col gap-3 overflow-y-auto border-l border-border bg-card p-[18px]">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="text-[15px] font-semibold break-words">{item.name}</h3>
-          <div className="font-mono text-[11.5px] break-all text-muted-foreground">
+          <h3 className="text-[16px] font-semibold break-words">{item.name}</h3>
+          <div className="font-mono text-[12.5px] break-all text-muted-foreground">
             {item.id}
             {item.version && ` · ${t("market.version", { version: item.version })}`}
           </div>
@@ -124,14 +124,14 @@ export function DetailPanel({ onTerminal }: { onTerminal: (action: TerminalActio
           <XIcon />
         </button>
       </div>
-      {item.author && <div className="text-[12px] text-muted-foreground">{item.author}</div>}
+      {item.author && <div className="text-[13px] text-muted-foreground">{item.author}</div>}
       {item.description && (
-        <p className="text-[12.5px] text-muted-foreground">{item.description}</p>
+        <p className="text-[13.5px] text-muted-foreground">{item.description}</p>
       )}
-      {item.url && <div className="font-mono text-[11px] break-all text-faint">{item.url}</div>}
-      {item.hooks && <p className="text-[11.5px] text-caution">{t("market.hooksTip")}</p>}
+      {item.url && <div className="font-mono text-[12px] break-all text-faint">{item.url}</div>}
+      {item.hooks && <p className="text-[12.5px] text-caution">{t("market.hooksTip")}</p>}
       {targets.length > 0 && (
-        <div className="text-[12px] text-muted-foreground">{t("market.into", { target })}</div>
+        <div className="text-[13px] text-muted-foreground">{t("market.into", { target })}</div>
       )}
       <div className="flex flex-wrap gap-2">
         {item.verbs.map((verb) => (
@@ -142,8 +142,8 @@ export function DetailPanel({ onTerminal }: { onTerminal: (action: TerminalActio
             onClick={() => act(verb)}
             className={
               verb === "install"
-                ? "rounded-[7px] bg-primary px-3 py-1.5 text-[12.5px] font-semibold text-primary-foreground disabled:opacity-50"
-                : "rounded-[7px] border border-input bg-muted px-3 py-1.5 text-[12.5px] disabled:opacity-50"
+                ? "rounded-[7px] bg-primary px-3 py-1.5 text-[13.5px] font-semibold text-primary-foreground disabled:opacity-50"
+                : "rounded-[7px] border border-input bg-muted px-3 py-1.5 text-[13.5px] disabled:opacity-50"
             }
           >
             {label(verb)}

@@ -50,14 +50,14 @@ export function FilePreview({ target, path }: Props) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-1.5 border-b border-border px-2 py-1.5">
-        <span className="min-w-0 flex-1 truncate font-mono text-[12px]" title={path}>
+        <span className="min-w-0 flex-1 truncate font-mono text-[13px]" title={path}>
           {path}
         </span>
         {editor.current && (
           <button
             type="button"
             onClick={() => void editor.open(target, path)}
-            className="flex-none rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="flex-none rounded-md px-1.5 py-0.5 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             {t("sidebar.openIn", { name: editor.current.name })}
           </button>
@@ -65,9 +65,9 @@ export function FilePreview({ target, path }: Props) {
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-2">
         {body === undefined ? (
-          <p className="px-1.5 text-[12px] text-faint">{t("chat.mention.loading")}</p>
+          <p className="px-1.5 text-[13px] text-faint">{t("chat.mention.loading")}</p>
         ) : body === null ? (
-          <p className="px-1.5 text-[12px] text-muted-foreground">{t("changes.noPreview")}</p>
+          <p className="px-1.5 text-[13px] text-muted-foreground">{t("changes.noPreview")}</p>
         ) : "diff" in body ? (
           <DiffBlock path={path} unified={body.diff} />
         ) : (
@@ -83,7 +83,7 @@ export function FilePreview({ target, path }: Props) {
 function TextLines({ text }: { text: string }) {
   const lines = text.replace(/\n$/, "").split("\n");
   return (
-    <pre className="font-mono text-[12px] leading-[1.6] select-text">
+    <pre className="font-mono text-[13px] leading-[1.6] select-text">
       {lines.map((l, i) => (
         <div key={i} className="flex">
           <span className="w-9 flex-none pr-2.5 text-right text-faint select-none">{i + 1}</span>

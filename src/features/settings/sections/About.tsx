@@ -16,12 +16,12 @@ export function AboutSection() {
     getVersion().then(setVersion, () => {});
   }, []);
   return (
-    <div className={`${card} flex flex-col gap-2 text-[12.5px]`}>
+    <div className={`${card} flex flex-col gap-2 text-[13.5px]`}>
       {version && (
-        <p className="text-[13px] font-medium">{t("settings.about.version", { version })}</p>
+        <p className="text-[14px] font-medium">{t("settings.about.version", { version })}</p>
       )}
       <p className="text-muted-foreground">{t("settings.about.body")}</p>
-      <h3 className="mt-2 text-[13px] font-medium">{t("settings.about.credits")}</h3>
+      <h3 className="mt-2 text-[14px] font-medium">{t("settings.about.credits")}</h3>
       <ul className="flex flex-col gap-1 text-muted-foreground">
         {CREDITS.map((c) => (
           <li key={c}>{t(`settings.about.${c}`)}</li>

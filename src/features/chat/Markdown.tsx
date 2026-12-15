@@ -24,25 +24,23 @@ const components: Components = {
   },
   code({ children }) {
     return (
-      <code className="rounded border border-border bg-code px-1 font-mono text-[13px]">
-        {children}
-      </code>
+      <code className="rounded-[5px] bg-code px-1 py-px font-mono text-[14px]">{children}</code>
     );
   },
   a({ href, children }) {
     return (
       <Tip label={href}>
-        <span className="text-primary underline decoration-primary/40">{children}</span>
+        <span className="text-link underline decoration-link/40">{children}</span>
       </Tip>
     );
   },
   ul: ({ children }) => <ul className="list-disc space-y-1 pl-5">{children}</ul>,
   ol: ({ children }) => <ol className="list-decimal space-y-1 pl-5">{children}</ol>,
-  h1: ({ children }) => <h1 className="mt-1 text-[18px] font-semibold">{children}</h1>,
-  h2: ({ children }) => <h2 className="mt-1 text-[16.5px] font-semibold">{children}</h2>,
+  h1: ({ children }) => <h1 className="mt-1 text-[19px] font-semibold">{children}</h1>,
+  h2: ({ children }) => <h2 className="mt-1 text-[17.5px] font-semibold">{children}</h2>,
   h3: ({ children }) => <h3 className="font-semibold">{children}</h3>,
   table: ({ children }) => (
-    <table className="border-collapse text-[13px] [&_td]:border [&_td]:border-input [&_td]:px-2 [&_th]:border [&_th]:border-input [&_th]:px-2">
+    <table className="border-collapse text-[14px] [&_td]:border [&_td]:border-input [&_td]:px-2 [&_th]:border [&_th]:border-input [&_th]:px-2">
       {children}
     </table>
   ),
@@ -55,8 +53,8 @@ const components: Components = {
  */
 export const Markdown = memo(function Markdown({ text, live }: { text: string; live?: boolean }) {
   return (
-    // Reading size: 15px with 1.65 line height and 12px between blocks.
-    <div className="flex flex-col gap-3 text-[15px] leading-[1.65] select-text">
+    // Reading size: 16px with 1.65 line height and 12px between blocks.
+    <div className="flex flex-col gap-3 text-[16px] leading-[1.65] select-text">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={live ? [rehypeWords] : []}

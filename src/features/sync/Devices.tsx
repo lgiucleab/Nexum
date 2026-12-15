@@ -16,7 +16,7 @@ export function Devices() {
   const busy = useSync((s) => s.busy);
   return (
     <div className={card}>
-      <p className="mb-1 text-[12px] text-faint">{t("sync.devices")}</p>
+      <p className="mb-1 text-[13px] text-faint">{t("sync.devices")}</p>
       {devices.map((d) => (
         <div
           key={d.id}

@@ -32,7 +32,7 @@ export function PaneFooter({ content, session }: Props) {
   const stopCommand = useApp((s) => s.stopCommand);
 
   return (
-    <footer className="flex h-[30px] flex-none items-center gap-2.5 border-t border-border px-2.5 text-[11px] whitespace-nowrap text-faint">
+    <footer className="flex h-[30px] flex-none items-center gap-2.5 border-t border-border px-2.5 text-[12px] whitespace-nowrap text-faint">
       {content.kind === "session" && session && (
         <>
           {/* A chat from another device has no CLI view here (read-only). */}

@@ -291,7 +291,7 @@ export function Composer(p: ComposerProps) {
       )}
       <div className="rounded-[14px] border border-input bg-panel px-3 py-2.5 shadow-sm">
         <PendingChips items={pending} onRemove={unattach} />
-        {attachError && <p className="pb-1.5 text-[12px] text-red">{attachError}</p>}
+        {attachError && <p className="pb-1.5 text-[13px] text-red">{attachError}</p>}
         <textarea
           ref={box}
           // Lets the chat's approval shortcuts tell the composer from other text fields.
@@ -345,7 +345,7 @@ export function Composer(p: ComposerProps) {
             }
           }}
           placeholder={t("chat.placeholder")}
-          className="min-h-[3.25rem] w-full resize-none bg-transparent px-0.5 py-1 outline-none placeholder:text-faint"
+          className="min-h-[3.25rem] w-full resize-none overflow-x-hidden bg-transparent px-0.5 py-1 outline-none placeholder:text-faint"
         />
         <div className="flex items-center gap-1.5">
           {p.pickFiles && (
@@ -522,7 +522,7 @@ function SendLater(
               className="flex justify-between gap-6"
             >
               {t(window === "five_hour" ? "queue.fiveHour" : "queue.sevenDay")}
-              <span className="text-[12px] text-faint">
+              <span className="text-[13px] text-faint">
                 {resetsAt === null ? t("queue.noReading") : sendTime(resetsAt, i18n.language)}
               </span>
             </DropdownMenuItem>
@@ -543,7 +543,7 @@ function WorktreePill({ on, disabled, onToggle }: NonNullable<ComposerProps["wor
       disabled={disabled}
       onClick={onToggle}
       className={cn(
-        "flex items-center gap-1 rounded-md px-2 py-0.5 text-[11.5px] whitespace-nowrap disabled:opacity-50",
+        "flex items-center gap-1 rounded-md px-2 py-0.5 text-[12.5px] whitespace-nowrap disabled:opacity-50",
         on
           ? "bg-primary-soft text-primary"
           : "bg-muted text-muted-foreground hover:text-foreground",
@@ -587,13 +587,13 @@ function MentionMenu(p: {
   };
   return (
     <div className="absolute bottom-full left-0 mb-1.5 w-[420px] max-w-full overflow-hidden rounded-[10px] border border-input bg-card shadow-[0_10px_30px_#0008]">
-      <div className="px-3 pt-2 pb-1 text-[10.5px] tracking-[.06em] text-faint uppercase">
+      <div className="px-3 pt-2 pb-1 text-[11.5px] tracking-[.06em] text-faint uppercase">
         {t(p.kind === "@" ? "chat.mention.files" : "chat.mention.commands")}
       </div>
       {p.empty ? (
-        <p className="px-3 py-2.5 text-[12px] text-faint">{p.empty}</p>
+        <p className="px-3 py-2.5 text-[13px] text-faint">{p.empty}</p>
       ) : p.rows.length === 0 ? (
-        <p className="px-3 py-2.5 text-[12px] text-faint">{t("chat.mention.noMatch")}</p>
+        <p className="px-3 py-2.5 text-[13px] text-faint">{t("chat.mention.noMatch")}</p>
       ) : (
         <ul ref={list} id={p.id} role="listbox" className="max-h-[240px] overflow-y-auto">
           {p.rows.map((v, i) => {
@@ -610,7 +610,7 @@ function MentionMenu(p: {
                   p.onPick(v);
                 }}
                 className={cn(
-                  "flex cursor-pointer items-baseline gap-2 px-3 py-[5px] font-mono text-[12px]",
+                  "flex cursor-pointer items-baseline gap-2 px-3 py-[5px] font-mono text-[13px]",
                   i === p.selected && "bg-muted shadow-[inset_2px_0_var(--color-primary)]",
                 )}
               >
@@ -620,7 +620,7 @@ function MentionMenu(p: {
                   {main}
                 </span>
                 {p.skills.includes(v) && (
-                  <span className="ml-auto rounded border border-input px-1.5 font-sans text-[10px] text-muted-foreground">
+                  <span className="ml-auto rounded border border-input px-1.5 font-sans text-[11px] text-muted-foreground">
                     {t("chat.mention.skill")}
                   </span>
                 )}
@@ -629,7 +629,7 @@ function MentionMenu(p: {
           })}
         </ul>
       )}
-      <div className="border-t border-border px-3 py-1.5 text-[10.5px] text-faint">
+      <div className="border-t border-border px-3 py-1.5 text-[11.5px] text-faint">
         {t("chat.mention.help")}
       </div>
     </div>

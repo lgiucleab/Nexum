@@ -17,7 +17,7 @@ import { sessionStats } from "./stats";
 function Section(p: { title: string; children: React.ReactNode; last?: boolean }) {
   return (
     <section className={p.last ? "px-3.5 py-2.5" : "border-b border-border px-3.5 py-2.5"}>
-      <h4 className="mb-1.5 text-[11px] font-medium tracking-[.06em] text-faint uppercase">
+      <h4 className="mb-1.5 text-[12px] font-medium tracking-[.06em] text-faint uppercase">
         {p.title}
       </h4>
       {p.children}
@@ -28,7 +28,7 @@ function Section(p: { title: string; children: React.ReactNode; last?: boolean }
 /** A label and its value on one line. */
 function Row(p: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
-    <div className="flex justify-between gap-3 py-px text-[12.5px]">
+    <div className="flex justify-between gap-3 py-px text-[13.5px]">
       <span className="text-muted-foreground">{p.label}</span>
       <span className={cn("truncate", p.mono && "font-mono")}>{p.value}</span>
     </div>
@@ -67,7 +67,7 @@ export function AgentTab() {
   });
   const stats = useMemo(() => sessionStats(events ?? []), [events]);
 
-  if (!session) return <p className="px-3.5 py-2 text-[12px] text-faint">{t("agent.empty")}</p>;
+  if (!session) return <p className="px-3.5 py-2 text-[13px] text-faint">{t("agent.empty")}</p>;
 
   const last = [...(events ?? [])].reverse().find((e) => e.event.type === "turn_end")?.event;
   const used = contextUse(events ?? []);
@@ -84,7 +84,7 @@ export function AgentTab() {
     <div className="min-h-0 flex-1 overflow-y-auto">
       <Section title={t("agent.session")}>
         {account && (
-          <div className="mb-1 flex items-center gap-2 text-[13px] font-medium">
+          <div className="mb-1 flex items-center gap-2 text-[14px] font-medium">
             <ClientBadge client={account.client} size={16} />
             {account.name}
           </div>
@@ -104,7 +104,7 @@ export function AgentTab() {
         {used != null && last?.type === "turn_end" && last.context_tokens && last.context_window ? (
           <>
             <Bar pct={used * 100} />
-            <p className="text-[11.5px] text-faint">
+            <p className="text-[12.5px] text-faint">
               {t("agent.contextValue", {
                 used: kTokens(last.context_tokens),
                 total: kTokens(last.context_window),
@@ -113,7 +113,7 @@ export function AgentTab() {
             </p>
           </>
         ) : (
-          <p className="text-[11.5px] text-faint">{t("agent.noContext")}</p>
+          <p className="text-[12.5px] text-faint">{t("agent.noContext")}</p>
         )}
       </Section>
       <Section title={t("agent.thisSession")}>
@@ -137,21 +137,21 @@ export function AgentTab() {
             </div>
           ))
         ) : (
-          <p className="text-[11.5px] text-faint">{t("agent.noLimits")}</p>
+          <p className="text-[12.5px] text-faint">{t("agent.noLimits")}</p>
         )}
       </Section>
       <Section title={t("agent.tools")} last>
         {stats.tools.length ? (
           <div className="flex flex-wrap gap-[5px]">
             {stats.tools.map(([name, n]) => (
-              <span key={name} className="rounded-[5px] bg-muted px-[7px] text-[11.5px]">
+              <span key={name} className="rounded-[5px] bg-muted px-[7px] text-[12.5px]">
                 {name}
                 <b className="ml-[3px] font-normal text-faint">{n}</b>
               </span>
             ))}
           </div>
         ) : (
-          <p className="text-[11.5px] text-faint">{t("agent.noTools")}</p>
+          <p className="text-[12.5px] text-faint">{t("agent.noTools")}</p>
         )}
       </Section>
     </div>

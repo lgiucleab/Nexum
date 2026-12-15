@@ -9,7 +9,7 @@ export function PhoneSection() {
   const { t } = useTranslation();
   return (
     <div className={`${card} flex flex-col gap-3`}>
-      <p className="text-[12px] text-muted-foreground">{t("phone.body")}</p>
+      <p className="text-[13px] text-muted-foreground">{t("phone.body")}</p>
       <PhonePanel onSignIn={() => useSettings.getState().show("sync")} />
     </div>
   );

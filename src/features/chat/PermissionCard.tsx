@@ -39,7 +39,7 @@ const MINUS = "−";
 
 /** Shared look of the card's small buttons (about 30px tall, 13px text). */
 const BUTTON =
-  "inline-flex h-[30px] items-center text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-[30px] items-center text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** The card, or the answered/expired line. */
 export function PermissionCard({ item, client, onAnswer }: Props) {
@@ -53,14 +53,14 @@ export function PermissionCard({ item, client, onAnswer }: Props) {
     const showSubject = !(d.kind === "other" && d.subject === item.tool);
     return (
       <div className="max-w-[520px] rounded-[14px] border border-border bg-card px-4 py-3.5 focus-within:border-attention/60">
-        <p className="text-[14px] leading-[1.55] text-muted-foreground select-text">
+        <p className="text-[15px] leading-[1.55] text-muted-foreground select-text">
           {t(said, vars)}{" "}
           {showSubject && (
             <code
               title={d.detail ?? undefined}
               // Shown whole (an approval must not hide part of what it approves), but
               // a huge command scrolls inside its own box instead of stretching the card.
-              className="inline-block max-h-40 max-w-full overflow-auto rounded-[5px] bg-muted px-1.5 py-0.5 align-bottom font-mono text-[12.5px] break-all whitespace-pre-wrap text-foreground"
+              className="inline-block max-h-40 max-w-full overflow-auto rounded-[5px] bg-muted px-1.5 py-0.5 align-bottom font-mono text-[13.5px] break-all whitespace-pre-wrap text-foreground"
             >
               {d.subject}
             </code>
@@ -68,8 +68,8 @@ export function PermissionCard({ item, client, onAnswer }: Props) {
           {d.added !== undefined && (
             <>
               {" "}
-              <span className="font-mono text-[12.5px] text-green">{PLUS + d.added}</span>{" "}
-              <span className="font-mono text-[12.5px] text-red">{MINUS + (d.removed ?? 0)}</span>
+              <span className="font-mono text-[13.5px] text-green">{PLUS + d.added}</span>{" "}
+              <span className="font-mono text-[13.5px] text-red">{MINUS + (d.removed ?? 0)}</span>
             </>
           )}
           {d.reason && <> {t("chat.permission.reason", { reason: d.reason })}</>}
@@ -117,7 +117,7 @@ export function PermissionCard({ item, client, onAnswer }: Props) {
     );
   }
   if (item.state === "expired") {
-    return <div className="text-[12px] text-faint">{t("chat.permission.expired")}</div>;
+    return <div className="text-[13px] text-faint">{t("chat.permission.expired")}</div>;
   }
   const label =
     item.state === "denied"
@@ -131,7 +131,7 @@ export function PermissionCard({ item, client, onAnswer }: Props) {
   const what =
     d.kind !== "other" || d.subject === item.tool ? d.subject : item.tool + DOT + d.subject;
   return (
-    <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
+    <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
       {item.state === "denied" ? (
         <XIcon className="text-red" />
       ) : (

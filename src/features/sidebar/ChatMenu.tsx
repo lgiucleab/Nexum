@@ -212,7 +212,7 @@ export function ChatMenu({ session, children }: { session: Session; children: Re
                     style={{ background: account.color }}
                   />
                   <span className="truncate">{account.name}</span>
-                  <span className="ml-auto pl-3 text-[11.5px] text-faint">
+                  <span className="ml-auto pl-3 text-[12.5px] text-faint">
                     {t(`clients.${account.client}`)}
                   </span>
                 </ContextMenuItem>
@@ -268,9 +268,9 @@ export function ChatMenu({ session, children }: { session: Session; children: Re
         <Dialog open onOpenChange={(o) => !o && setDialog(null)}>
           <DialogContent aria-describedby={undefined}>
             <DialogTitle>{t("chatMenu.deleteTitle", { title: session.title })}</DialogTitle>
-            <p className="text-[13px] text-muted-foreground">{t("chatMenu.deleteBody")}</p>
+            <p className="text-[14px] text-muted-foreground">{t("chatMenu.deleteBody")}</p>
             {session.worktreePath && (
-              <label className="flex items-center gap-2 text-[13px]">
+              <label className="flex items-center gap-2 text-[14px]">
                 <input
                   type="checkbox"
                   checked={removeWorktree}
@@ -311,7 +311,7 @@ export function SectionHeading({ section }: { section: SidebarSection }) {
     <>
       <ContextMenu>
         <ContextMenuTrigger asChild>
-          <div className="truncate px-4 pt-2 pb-0.5 text-[11px] text-faint">{section.name}</div>
+          <div className="truncate px-4 pt-2 pb-0.5 text-[12px] text-faint">{section.name}</div>
         </ContextMenuTrigger>
         <ContextMenuContent>
           <ContextMenuItem onSelect={() => setRenaming(true)}>

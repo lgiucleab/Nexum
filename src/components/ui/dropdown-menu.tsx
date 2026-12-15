@@ -37,7 +37,7 @@ export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof 
   return (
     <M.Item
       className={cn(
-        "flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted-foreground",
+        "flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-[14px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted-foreground",
         "data-[disabled]:opacity-40 data-[highlighted]:bg-accent",
         className,
       )}
@@ -48,7 +48,7 @@ export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof 
 
 /** A small heading inside the menu. */
 export function DropdownMenuLabel({ className, ...props }: ComponentProps<typeof M.Label>) {
-  return <M.Label className={cn("px-2 py-1 text-[11px] text-faint", className)} {...props} />;
+  return <M.Label className={cn("px-2 py-1 text-[12px] text-faint", className)} {...props} />;
 }
 
 /** A thin line between groups of items. */
@@ -59,7 +59,7 @@ export function DropdownMenuSeparator({ className, ...props }: ComponentProps<ty
 /** The key hint at the right end of an item ("P", "⌘,"). */
 export function DropdownMenuShortcut({ className, ...props }: ComponentProps<"span">) {
   return (
-    <span className={cn("ml-auto pl-4 font-mono text-[11.5px] text-faint", className)} {...props} />
+    <span className={cn("ml-auto pl-4 font-mono text-[12.5px] text-faint", className)} {...props} />
   );
 }
 
@@ -75,7 +75,7 @@ export function DropdownMenuSubTrigger({
   return (
     <M.SubTrigger
       className={cn(
-        "flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted-foreground",
+        "flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-[14px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted-foreground",
         "data-[disabled]:opacity-40 data-[highlighted]:bg-accent data-[state=open]:bg-accent",
         className,
       )}

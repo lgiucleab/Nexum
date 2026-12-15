@@ -28,15 +28,15 @@ export function JoinOrRecover({ onNotNow }: { onNotNow?: () => void }) {
       <div className="grid grid-cols-2 gap-3">
         <div className={`${card} flex flex-col gap-2.5`}>
           <h4 className="font-semibold">{t("sync.fromOther")}</h4>
-          <p className="text-[12px] text-faint">{t("sync.fromOtherBody")}</p>
+          <p className="text-[13px] text-faint">{t("sync.fromOtherBody")}</p>
           {state?.step === "rejected" ? (
-            <p className="text-[12px] text-red">{t("sync.joinRejected")}</p>
+            <p className="text-[13px] text-red">{t("sync.joinRejected")}</p>
           ) : state?.code ? (
             <>
               <p className="py-1 text-center font-mono text-[24px] tracking-[0.18em]">
                 {formatCode(state.code)}
               </p>
-              <p className="text-[12px] text-faint">{t("sync.compareHint")}</p>
+              <p className="text-[13px] text-faint">{t("sync.compareHint")}</p>
             </>
           ) : null}
           {!state || state.step === "rejected" ? (
@@ -60,9 +60,9 @@ export function JoinOrRecover({ onNotNow }: { onNotNow?: () => void }) {
         </div>
         <div className={`${card} flex flex-col gap-2.5`}>
           <h4 className="font-semibold">{t("sync.useRecovery")}</h4>
-          <p className="text-[12px] text-faint">{t("sync.useRecoveryBody")}</p>
+          <p className="text-[13px] text-faint">{t("sync.useRecoveryBody")}</p>
           <Input
-            className="font-mono text-[12px]"
+            className="font-mono text-[13px]"
             aria-label={t("sync.useRecovery")}
             placeholder={t("sync.recoveryPlaceholder")}
             value={text}
@@ -74,7 +74,7 @@ export function JoinOrRecover({ onNotNow }: { onNotNow?: () => void }) {
             }}
           />
           {wrong && (
-            <p role="alert" className="text-[12px] text-red">
+            <p role="alert" className="text-[13px] text-red">
               {t("errors.sync.wrong_recovery_key")}
             </p>
           )}

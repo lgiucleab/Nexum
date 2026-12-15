@@ -39,7 +39,7 @@ export function AccountRing({ account, status, fiveHourPct, className, ...rest }
         <ClientBadge client={account.client} size={18} />
       </span>
       <span
-        className="absolute -top-0.5 -left-0.5 grid h-4 w-4 place-items-center rounded-full bg-background text-[9px] leading-none font-bold"
+        className="absolute -top-0.5 -left-0.5 grid h-4 w-4 place-items-center rounded-full bg-background text-[10px] leading-none font-bold"
         data-testid="account-mark"
       >
         {accountMark(account)}

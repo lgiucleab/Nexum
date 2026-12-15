@@ -42,11 +42,11 @@ export function MergeScreen({
         >
           <Switch size="sm" checked={ticked.has(p.local)} onCheckedChange={() => toggle(p.local)} />
           <b>{p.name}</b>
-          <span className="text-[12px] text-faint">
+          <span className="text-[13px] text-faint">
             {t(p.kind === "project" ? "sync.kindProject" : "sync.kindAccount")}
           </span>
           <ArrowRightIcon className="ml-auto text-faint" />
-          <span className="text-[12px] text-faint">{t("sync.synced")}</span>
+          <span className="text-[13px] text-faint">{t("sync.synced")}</span>
         </label>
       ))}
       <div className={footer}>

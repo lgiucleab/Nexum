@@ -1,6 +1,6 @@
 /*
- * Global styles: Tailwind plus Nexum's theme (shadcn token names, the warm
- * "Blend" palette, monochrome primary, clay attention).
+ * Global styles: Tailwind plus Nexum's theme (shadcn token names; dark values
+ * sampled from Claude's desktop app, monochrome primary, clay attention).
  * Values: docs/superpowers/specs/2026-12-12-visual-refresh-design.md.
  */
 @import "tailwindcss";
@@ -8,22 +8,22 @@
 
 @theme {
   /* shadcn token names; "Blend" values come from the visual refresh spec's "Tokens" table. */
-  --color-background: #141413;
-  --color-foreground: #f2f1ec;
-  --color-card: #1c1c1b;
+  --color-background: #181818;
+  --color-foreground: #f2f2f2;
+  --color-card: #202020;
   --color-card-foreground: var(--color-foreground);
-  --color-popover: #1c1c1b;
+  --color-popover: #202020;
   --color-popover-foreground: var(--color-foreground);
   /* The sidebar and composer surfaces. */
-  --color-panel: #191918;
+  --color-panel: #282624;
   /* The hover surface. */
-  --color-muted: rgba(255, 250, 235, 0.055);
-  --color-muted-foreground: #a6a49b;
-  --color-border: rgba(255, 250, 235, 0.07);
-  --color-input: rgba(255, 250, 235, 0.12);
-  --color-faint: #706e67;
+  --color-muted: rgba(255, 255, 255, 0.16);
+  --color-muted-foreground: #a3a1a0;
+  --color-border: #303030;
+  --color-input: rgba(255, 255, 255, 0.12);
+  --color-faint: #908e8c;
   /* The secondary button. */
-  --color-secondary: #3a3a38;
+  --color-secondary: #5b5958;
   --color-secondary-foreground: var(--color-foreground);
   --color-accent: var(--color-input);
   --color-accent-foreground: var(--color-foreground);
@@ -39,10 +39,13 @@
   --color-destructive: var(--color-red);
   /* Highlight on the effort slider only. */
   --color-glint: #ffffff;
-  --color-green: #7fbf8a;
+  /* On switches and links, as in Claude's app. */
+  --color-blue: #267cdf;
+  --color-link: #7daee2;
+  --color-green: #7bab7f;
   --color-red: #e07a6e;
-  --color-bubble: #1f1f1d;
-  --color-code: #10100f;
+  --color-bubble: #303030;
+  --color-code: #2a2a2a;
   /* Text on tinted backgrounds: added lines, removed lines and errors. */
   --color-green-text: #a7f3c0;
   --color-red-text: #fecaca;
@@ -52,10 +55,8 @@
   --color-warn-text: #f0d3a0;
   /* Cautions (plugins that add hooks). */
   --color-caution: #e0b05a;
-  /* The system font: San Francisco on macOS, Segoe UI on Windows, the desktop's own on Linux. */
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, Ubuntu,
-    Cantarell, "Noto Sans", sans-serif;
+  /* Instrument Sans: a free font close to Anthropic Sans (Claude's own, not licensable). */
+  --font-sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -109,7 +110,7 @@ body,
 
 body {
   @apply bg-background font-sans text-foreground antialiased;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
   /* A desktop app: text is selectable where it matters (messages), not everywhere. */
   user-select: none;

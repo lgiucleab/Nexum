@@ -95,21 +95,21 @@ function Row({ row }: { row: SetupRow }) {
       </Button>
     );
   else if (row.state === "signedIn")
-    action = <span className="text-[12px] text-green">{t("setup.done")}</span>;
+    action = <span className="text-[13px] text-green">{t("setup.done")}</span>;
 
   return (
     <li className="flex flex-col gap-2 border-b border-border py-2.5 last:border-0">
       <div className="flex items-center gap-2.5">
         <span className="h-2.5 w-2.5 rounded-full" style={{ background: account.color }} />
         <div className="min-w-0 flex-1">
-          <b className="text-[13px]">{account.name}</b>
-          <p className="text-[11.5px] text-faint">
+          <b className="text-[14px]">{account.name}</b>
+          <p className="text-[12.5px] text-faint">
             {t("setup.row", { client: t(`clients.${account.client}`), state: t(stateLabel(row)) })}
           </p>
         </div>
         {action}
       </div>
-      {failed && <p className="text-[12px] text-caution">{t("setup.installFailed")}</p>}
+      {failed && <p className="text-[13px] text-caution">{t("setup.installFailed")}</p>}
       {open === "consent" && check.method && (
         <ConsentDialog
           consent={{ kind: "install", command: check.method.command }}
@@ -163,7 +163,7 @@ export function SetupDevice() {
           ))}
         </ul>
         <div className="mt-4 flex items-center justify-between">
-          <label className="flex items-center gap-2 text-[12px]">
+          <label className="flex items-center gap-2 text-[13px]">
             <Switch size="sm" checked={off} onCheckedChange={setOff} />
             {t("setup.dontShowAgain")}
           </label>

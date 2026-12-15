@@ -20,7 +20,7 @@ export function TurnFooter({ item }: { item: Extract<Item, { kind: "turn" }> }) 
   return (
     <div
       className={
-        item.isError ? "font-mono text-[11px] text-red" : "font-mono text-[11px] text-faint"
+        item.isError ? "font-mono text-[12px] text-red" : "font-mono text-[12px] text-faint"
       }
     >
       {parts.join(DOT)}

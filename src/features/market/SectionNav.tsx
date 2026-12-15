@@ -32,7 +32,7 @@ export function SectionNav({
       aria-current={on ? "page" : undefined}
       onClick={onClick}
       className={cn(
-        "rounded-md px-2.5 py-1.5 text-left text-[12.5px]",
+        "rounded-md px-2.5 py-1.5 text-left text-[13.5px]",
         on ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
       )}
     >

@@ -106,7 +106,7 @@ export function SharedConfigPanel({ onClose }: { onClose?: () => void }) {
 
   return (
     <>
-      <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+      <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
         {t("shared.from")}
         <Select
           value={source}
@@ -130,12 +130,12 @@ export function SharedConfigPanel({ onClose }: { onClose?: () => void }) {
         </Select>
       </label>
       {status && status.targets.length === 0 && (
-        <p className="text-[12px] text-caution">{t("shared.noTargets")}</p>
+        <p className="text-[13px] text-caution">{t("shared.noTargets")}</p>
       )}
       {status && status.targets.length > 0 && (
-        <table className="w-full border-collapse text-[12.5px]">
+        <table className="w-full border-collapse text-[13.5px]">
           <thead>
-            <tr className="border-b border-border text-left text-[11px] text-faint">
+            <tr className="border-b border-border text-left text-[12px] text-faint">
               <th className="px-2 py-1.5 font-medium">{t("shared.item")}</th>
               {status.targets.map((x) => {
                 const a = claude.find((c) => c.id === x.accountId);
@@ -187,7 +187,7 @@ export function SharedConfigPanel({ onClose }: { onClose?: () => void }) {
                     <td
                       key={x.accountId}
                       className={cn(
-                        "px-2 py-1.5 text-center font-mono text-[11px]",
+                        "px-2 py-1.5 text-center font-mono text-[12px]",
                         st && STATE_CLASS[st],
                       )}
                     >
@@ -201,12 +201,12 @@ export function SharedConfigPanel({ onClose }: { onClose?: () => void }) {
         </table>
       )}
       {status && status.hooks.length > 0 && (
-        <div className="rounded-lg border border-warn-line bg-warn-bg px-3 py-2.5 text-[12px] text-muted-foreground">
+        <div className="rounded-lg border border-warn-line bg-warn-bg px-3 py-2.5 text-[13px] text-muted-foreground">
           <b className="text-warn-text">
             {t("shared.hooksTitle", { count: status.hooks.length, account: sourceName })}
           </b>
           {status.hooks.map((h) => (
-            <div key={`${h.event} ${h.command}`} className="flex gap-2 font-mono text-[11.5px]">
+            <div key={`${h.event} ${h.command}`} className="flex gap-2 font-mono text-[12.5px]">
               <span className="text-faint">{h.event}</span>
               <span className="text-foreground">{h.command}</span>
             </div>
@@ -215,9 +215,9 @@ export function SharedConfigPanel({ onClose }: { onClose?: () => void }) {
         </div>
       )}
       {done !== null && (
-        <p className="text-[12px] text-green">{t("shared.done", { count: done })}</p>
+        <p className="text-[13px] text-green">{t("shared.done", { count: done })}</p>
       )}
-      <div className="flex items-center gap-2 text-[12px] text-faint">
+      <div className="flex items-center gap-2 text-[13px] text-faint">
         {t("shared.backupNote")}
         <div className="ml-auto flex gap-1.5">
           {onClose && (

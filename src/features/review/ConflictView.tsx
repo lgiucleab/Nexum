@@ -61,7 +61,7 @@ export function ConflictView({ conflict, ours, theirs, busy, onResolve }: Props)
 
   if (conflict.segments.length === 0)
     return (
-      <div className="flex flex-col gap-3 text-[12.5px] text-muted-foreground">
+      <div className="flex flex-col gap-3 text-[13.5px] text-muted-foreground">
         <p>{t("review.wholeFile")}</p>
         <div className="flex">{choices(null)}</div>
       </div>
@@ -72,7 +72,7 @@ export function ConflictView({ conflict, ours, theirs, busy, onResolve }: Props)
     (_, i) => conflict.segments.slice(0, i).filter((x) => x.kind === "conflict").length,
   );
   return (
-    <div className="flex flex-col gap-3 font-mono text-[12px]">
+    <div className="flex flex-col gap-3 font-mono text-[13px]">
       {conflict.segments.map((s, i) => {
         if (s.kind === "text") {
           // Long unchanged runs shrink to their ends, so conflicts stay in view.
@@ -95,7 +95,7 @@ export function ConflictView({ conflict, ours, theirs, busy, onResolve }: Props)
         return (
           <section key={i} className="overflow-hidden rounded-[9px] border border-caution/40">
             <div className="flex items-center gap-2 border-b border-border bg-muted px-3 py-1 font-sans">
-              <span className="text-[11.5px] text-caution">{t("review.conflict")}</span>
+              <span className="text-[12.5px] text-caution">{t("review.conflict")}</span>
               {choices(n)}
             </div>
             <div
@@ -104,7 +104,7 @@ export function ConflictView({ conflict, ours, theirs, busy, onResolve }: Props)
             >
               {columns.map(([label, lines, tint], c) => (
                 <div key={c} className="min-w-0 border-r border-border last:border-r-0">
-                  <div className="border-b border-border px-3 py-0.5 font-sans text-[11px] text-faint">
+                  <div className="border-b border-border px-3 py-0.5 font-sans text-[12px] text-faint">
                     {label}
                   </div>
                   <pre

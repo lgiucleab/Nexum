@@ -43,7 +43,7 @@ function SourceLine({ catalog, onRefresh }: { catalog: CatalogInfo; onRefresh: (
     ? t("market.source", { source: catalog.source, when: ago(catalog.fetchedAt, i18n.language) })
     : t("market.sourceNever", { source: catalog.source });
   return (
-    <span className={cn("ml-auto text-[11.5px]", catalog.stale ? "text-caution" : "text-faint")}>
+    <span className={cn("ml-auto text-[12.5px]", catalog.stale ? "text-caution" : "text-faint")}>
       {text}
       {catalog.stale && ` · ${t("market.stale")}`}
       {catalog.stale && catalog.error && ` (${catalog.error})`}
@@ -76,7 +76,7 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (v: View) => voi
           aria-checked={v === view}
           onClick={() => onChange(v)}
           className={cn(
-            "rounded-md px-3 py-0.5 text-[12px]",
+            "rounded-md px-3 py-0.5 text-[13px]",
             v === view
               ? "text-foreground shadow-[inset_0_0_0_1.5px_var(--color-primary)]"
               : "text-muted-foreground",
@@ -137,7 +137,7 @@ export function PluginsScreen() {
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="border-b border-border px-6 pt-4">
         <div className="mb-3 flex items-center gap-3">
-          <h2 className="text-[17px] font-semibold">{t("market.title")}</h2>
+          <h2 className="text-[18px] font-semibold">{t("market.title")}</h2>
           <AccountPicker accounts={accounts} />
         </div>
         <ProviderTabs value={m.client} onChange={setClient} />
@@ -155,7 +155,7 @@ export function PluginsScreen() {
         />
         <div className="flex min-w-0 flex-1 flex-col">
           {!hasAccount ? (
-            <div className="m-6 flex items-center gap-3 rounded-[10px] border border-input bg-card px-4 py-3 text-[12.5px] text-muted-foreground">
+            <div className="m-6 flex items-center gap-3 rounded-[10px] border border-input bg-card px-4 py-3 text-[13.5px] text-muted-foreground">
               {t("market.noAccounts", { client: clientName })}
               <button
                 type="button"
@@ -210,17 +210,17 @@ export function PluginsScreen() {
                 </div>
               )}
               {m.page?.cliMissing && (
-                <p className="mx-6 mb-3 rounded-[10px] border border-warn-line bg-warn-bg px-3 py-2 text-[12px] text-warn-text">
+                <p className="mx-6 mb-3 rounded-[10px] border border-warn-line bg-warn-bg px-3 py-2 text-[13px] text-warn-text">
                   {t("market.cliMissing", { client: clientName })}
                 </p>
               )}
               {noCatalog && (
-                <p className="mx-6 mb-3 text-[12px] text-faint">
+                <p className="mx-6 mb-3 text-[13px] text-faint">
                   {t("market.noCatalog", { client: clientName })}
                 </p>
               )}
               {!m.page && m.busy && (
-                <p className="px-6 py-6 text-[12.5px] text-faint">{t("market.loading")}</p>
+                <p className="px-6 py-6 text-[13.5px] text-faint">{t("market.loading")}</p>
               )}
               {m.page && (
                 <ItemGrid

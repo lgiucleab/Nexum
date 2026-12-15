@@ -41,7 +41,7 @@ export function UserAvatar({
   return (
     <Avatar className={className}>
       {profile?.photo && <AvatarImage src={profile.photo} alt={""} />}
-      <AvatarFallback className="text-[11px] font-medium">
+      <AvatarFallback className="text-[12px] font-medium">
         {letters || <UserIcon aria-hidden className="size-[55%]" />}
       </AvatarFallback>
     </Avatar>
@@ -83,16 +83,16 @@ export function ProfileSection() {
   return (
     <div className={card}>
       <div className="flex flex-wrap items-center gap-4">
-        <UserAvatar profile={profile} className="size-16 text-[18px]" />
+        <UserAvatar profile={profile} className="size-16 text-[19px]" />
         <div className="min-w-0 flex-1">
-          <div className="text-[14px] font-medium">
+          <div className="text-[15px] font-medium">
             {profile?.name || t("settings.profile.noName")}
           </div>
           {profile?.email && (
-            <div className="text-[12px] text-muted-foreground">{profile.email}</div>
+            <div className="text-[13px] text-muted-foreground">{profile.email}</div>
           )}
           {profile?.source === "sync" && (
-            <div className="text-[11.5px] text-faint">{t("settings.profile.fromSignIn")}</div>
+            <div className="text-[12.5px] text-faint">{t("settings.profile.fromSignIn")}</div>
           )}
         </div>
         <div className="flex gap-1.5">
@@ -135,13 +135,13 @@ export function ProfileSection() {
         </Button>
       ) : (
         !named && (
-          <p className="mt-2 text-[12px] text-muted-foreground">
+          <p className="mt-2 text-[13px] text-muted-foreground">
             {t("settings.profile.signedOut")}
           </p>
         )
       )}
       {error && (
-        <p role="alert" className="mt-2 text-[12.5px] text-red">
+        <p role="alert" className="mt-2 text-[13.5px] text-red">
           {error}
         </p>
       )}
@@ -160,7 +160,7 @@ function NameFields({ profile }: { profile: Profile }) {
     if (fullName.trim() === (profile.name ?? "") && alias.trim() === (profile.alias ?? "")) return;
     void api.profileSetNames(fullName, alias).then(loadProfile, () => {});
   };
-  const field = "grid gap-1 text-[12.5px] text-muted-foreground";
+  const field = "grid gap-1 text-[13.5px] text-muted-foreground";
   return (
     <div className="mt-4 grid gap-3 sm:grid-cols-2">
       <label className={field}>
@@ -183,7 +183,7 @@ function NameFields({ profile }: { profile: Profile }) {
             onBlur={save}
           />
         </label>
-        <span id="alias-hint" className="text-[11.5px] text-faint">
+        <span id="alias-hint" className="text-[12.5px] text-faint">
           {t("settings.profile.aliasHint")}
         </span>
       </div>

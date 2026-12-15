@@ -26,7 +26,7 @@ export function QueuedCard({ item, account, canSendNow, lost, onCancel, onSendNo
   const window = t(item.window === "five_hour" ? "queue.fiveHour" : "queue.sevenDay");
   return (
     <div className="mx-[18px] mb-2.5 rounded-[10px] border border-dashed border-primary/50 bg-primary-soft px-3 py-2.5">
-      <div className="mb-1 flex items-center gap-2 text-[11px] text-primary">
+      <div className="mb-1 flex items-center gap-2 text-[12px] text-primary">
         <ClockIcon width={12} height={12} />
         {t("queue.queuedAt", {
           time: sendTime(item.runAfter, i18n.language),
@@ -35,7 +35,7 @@ export function QueuedCard({ item, account, canSendNow, lost, onCancel, onSendNo
         })}
       </div>
       <p className="whitespace-pre-wrap text-foreground">{item.prompt}</p>
-      <p className="mt-1.5 text-[11px] text-faint">
+      <p className="mt-1.5 text-[12px] text-faint">
         {t(
           lost
             ? "queue.sendingElsewhere"

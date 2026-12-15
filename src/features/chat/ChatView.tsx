@@ -51,7 +51,7 @@ export function Empty({
           <button
             type="button"
             onClick={action.run}
-            className="rounded-[7px] bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground"
+            className="rounded-[7px] bg-primary px-3 py-1 text-[13px] font-semibold text-primary-foreground"
           >
             {action.label}
           </button>
@@ -81,14 +81,14 @@ export function ConfirmStop({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-[7px] border border-input bg-muted px-3 py-1 text-[12px]"
+            className="rounded-[7px] border border-input bg-muted px-3 py-1 text-[13px]"
           >
             {t("chat.confirmStop.cancel")}
           </button>
           <button
             type="button"
             onClick={onOk}
-            className="rounded-[7px] bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground"
+            className="rounded-[7px] bg-primary px-3 py-1 text-[13px] font-semibold text-primary-foreground"
           >
             {t("chat.confirmStop.ok")}
           </button>
@@ -113,19 +113,19 @@ function WorktreeNotice({ projectId }: { projectId: string }) {
   const st = state.git[`p:${projectId}`];
   if (st === null)
     return (
-      <div className="mx-[18px] my-2.5 flex items-center gap-2.5 rounded-[10px] border border-dashed border-input px-3 py-2.5 text-[12px] text-muted-foreground">
+      <div className="mx-[18px] my-2.5 flex items-center gap-2.5 rounded-[10px] border border-dashed border-input px-3 py-2.5 text-[13px] text-muted-foreground">
         <span className="flex-1">{t("changes.notRepo")}</span>
         <button
           type="button"
           onClick={() => void state.initGit(projectId)}
-          className="rounded-[7px] border border-input bg-muted px-2.5 py-1 text-[12px] text-foreground"
+          className="rounded-[7px] border border-input bg-muted px-2.5 py-1 text-[13px] text-foreground"
         >
           {t("changes.init")}
         </button>
       </div>
     );
   if (worktreeOn(state, projectId) || !anotherActive(state, projectId)) return null;
-  return <p className="mx-[18px] mb-2 text-[11.5px] text-caution">{t("chat.sharedWarning")}</p>;
+  return <p className="mx-[18px] mb-2 text-[12.5px] text-caution">{t("chat.sharedWarning")}</p>;
 }
 
 /** Props: the session or draft to show, and whether it sits in a smaller pane. */
@@ -270,7 +270,7 @@ export function ChatView({ content, compact }: Props) {
           actions={!remote && projectId && <CompareButton onOpen={() => setComparing(true)} />}
           viewSwitch={
             remote ? (
-              <span className="flex gap-1.5 text-[11px] text-muted-foreground">
+              <span className="flex gap-1.5 text-[12px] text-muted-foreground">
                 <span className="rounded-full border border-input px-2 py-px">
                   {t("sidebar.fromOther")}
                 </span>

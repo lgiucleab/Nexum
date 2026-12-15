@@ -51,34 +51,34 @@ export function ItemCard({
       <div className="flex min-w-0 items-center gap-2">
         <span
           aria-hidden="true"
-          className="grid h-7 w-7 flex-none place-items-center rounded-md bg-muted text-[11px] font-semibold text-muted-foreground"
+          className="grid h-7 w-7 flex-none place-items-center rounded-md bg-muted text-[12px] font-semibold text-muted-foreground"
         >
           {initials(item.name)}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{item.name}</span>
-          <span className="block truncate font-mono text-[11px] text-faint">
+          <span className="block truncate font-mono text-[12px] text-faint">
             {item.author ?? item.source}
           </span>
         </span>
         {item.installed && item.enabled === false ? (
-          <span className="flex-none text-[11px] text-faint">{t("market.disabledPill")}</span>
+          <span className="flex-none text-[12px] text-faint">{t("market.disabledPill")}</span>
         ) : item.installed ? (
-          <span className="flex-none text-[11px] text-green">{t("market.installedPill")}</span>
+          <span className="flex-none text-[12px] text-green">{t("market.installedPill")}</span>
         ) : (
           popularity && (
-            <span className="flex-none text-[11px] text-muted-foreground">{popularity}</span>
+            <span className="flex-none text-[12px] text-muted-foreground">{popularity}</span>
           )
         )}
       </div>
       {item.description && (
-        <p className="line-clamp-2 text-[12.5px] text-muted-foreground">{item.description}</p>
+        <p className="line-clamp-2 text-[13.5px] text-muted-foreground">{item.description}</p>
       )}
       <div className="flex flex-wrap gap-1.5">
         {kinds.map((k) => (
           <span
             key={k}
-            className="rounded-[5px] bg-muted px-1.5 text-[10.5px] text-muted-foreground"
+            className="rounded-[5px] bg-muted px-1.5 text-[11.5px] text-muted-foreground"
           >
             {t(`market.kinds.${k}`)}
           </span>
@@ -87,7 +87,7 @@ export function ItemCard({
           <Tip label={t("market.hooksTip")}>
             <span
               data-testid="hooks-flag"
-              className="rounded-[5px] bg-caution/10 px-1.5 text-[10.5px] text-caution"
+              className="rounded-[5px] bg-caution/10 px-1.5 text-[11.5px] text-caution"
             >
               {t("market.hooks")}
             </span>

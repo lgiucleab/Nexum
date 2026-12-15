@@ -64,13 +64,13 @@ export function DialogSheetContent({
 
 /** The dialog's heading (required by screen readers). */
 export function DialogTitle({ className, ...props }: ComponentProps<typeof D.Title>) {
-  return <D.Title className={cn("mb-3 text-[14px] font-semibold", className)} {...props} />;
+  return <D.Title className={cn("mb-3 text-[15px] font-semibold", className)} {...props} />;
 }
 
 /** Secondary text under the title. */
 export function DialogDescription({ className, ...props }: ComponentProps<typeof D.Description>) {
   return (
-    <D.Description className={cn("mb-4 text-[12px] text-muted-foreground", className)} {...props} />
+    <D.Description className={cn("mb-4 text-[13px] text-muted-foreground", className)} {...props} />
   );
 }
 

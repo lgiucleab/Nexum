@@ -41,7 +41,7 @@ export type ModelMenuProps = {
 
 /** One menu row's look. */
 const row =
-  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] outline-none hover:bg-muted focus-visible:bg-muted aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent";
+  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13.5px] outline-none hover:bg-muted focus-visible:bg-muted aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent";
 
 /** The model button and its menu. */
 export function ModelMenu(p: ModelMenuProps) {
@@ -70,7 +70,7 @@ export function ModelMenu(p: ModelMenuProps) {
           type="button"
           disabled={p.disabled}
           className={cn(
-            "flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11.5px] whitespace-nowrap hover:bg-muted disabled:opacity-50",
+            "flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[12.5px] whitespace-nowrap hover:bg-muted disabled:opacity-50",
             open && "bg-muted",
           )}
         >
@@ -101,7 +101,7 @@ export function ModelMenu(p: ModelMenuProps) {
               className={row}
             >
               {displayModel(m)}
-              <span aria-hidden="true" className="ml-auto text-[11px] text-faint">
+              <span aria-hidden="true" className="ml-auto text-[12px] text-faint">
                 {m === p.model ? "✓" : i < 9 ? i + 1 : ""}
               </span>
             </button>
@@ -177,7 +177,7 @@ function SwitchPane(p: {
   return (
     <div
       className={cn(
-        "absolute flex w-[260px] flex-col gap-px rounded-xl border border-input bg-popover p-1.5 text-[12.5px] text-popover-foreground shadow-md",
+        "absolute flex w-[260px] flex-col gap-px rounded-xl border border-input bg-popover p-1.5 text-[13.5px] text-popover-foreground shadow-md",
         p.className,
       )}
     >
@@ -187,7 +187,7 @@ function SwitchPane(p: {
         if (list.length === 0) return null;
         return (
           <div key={client} role="group" aria-label={t(`clients.${client}`)}>
-            <div className="px-2 pt-1.5 pb-0.5 text-[11px] text-faint">
+            <div className="px-2 pt-1.5 pb-0.5 text-[12px] text-faint">
               {t(`clients.${client}`)}
             </div>
             {list.map(({ account, state, pct }) => {
@@ -212,7 +212,7 @@ function SwitchPane(p: {
                   {state === "ok" && pct != null && (
                     <small
                       className={cn(
-                        "ml-auto font-mono text-[11px]",
+                        "ml-auto font-mono text-[12px]",
                         pct >= 90 ? "text-warn-text" : "text-faint",
                       )}
                     >
@@ -220,7 +220,7 @@ function SwitchPane(p: {
                     </small>
                   )}
                   {(state === "current" || state === "soon") && (
-                    <small className="ml-auto text-[11px] text-faint">
+                    <small className="ml-auto text-[12px] text-faint">
                       {t(state === "current" ? "chat.thisChat" : "chat.chatSoon")}
                     </small>
                   )}
@@ -230,7 +230,7 @@ function SwitchPane(p: {
           </div>
         );
       })}
-      <p className="px-2 pt-1.5 pb-1 text-[11px] text-faint">{t("chat.switchHint")}</p>
+      <p className="px-2 pt-1.5 pb-1 text-[12px] text-faint">{t("chat.switchHint")}</p>
     </div>
   );
 }

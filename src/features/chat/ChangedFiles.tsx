@@ -87,7 +87,7 @@ export function ChangedFiles({
   };
 
   return (
-    <div className="overflow-hidden rounded-[14px] border border-border bg-card text-[13.5px] animate-rise">
+    <div className="overflow-hidden rounded-[14px] border border-border bg-card text-[14.5px] animate-rise">
       <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
         <span>{t("chat.changedFiles", { count: item.files })}</span>
         {onUndo &&
@@ -100,7 +100,7 @@ export function ChangedFiles({
                   {t("chat.undo.button")}
                 </button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-64 p-3 text-[13px] leading-snug">
+              <PopoverContent align="end" className="w-64 p-3 text-[14px] leading-snug">
                 <p>{t("chat.undo.confirm", { count: item.files })}</p>
                 {error && <p className="mt-2 text-red">{error}</p>}
                 <div className="mt-3 flex justify-end gap-1.5">

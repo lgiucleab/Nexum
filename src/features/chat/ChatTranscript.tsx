@@ -69,11 +69,11 @@ function Entry({
       return (
         <div className={cn("flex max-w-[75%] flex-col items-end self-end", rise && "animate-rise")}>
           {item.from && (
-            <span className="mb-0.5 text-[11px] text-primary">
+            <span className="mb-0.5 text-[12px] text-primary">
               {t("teams.from", { role: t(`teams.roles.${item.from}`) })}
             </span>
           )}
-          <div className="rounded-2xl bg-bubble px-3.5 py-2 text-[15px] leading-[1.55] whitespace-pre-wrap select-text">
+          <div className="rounded-2xl bg-bubble px-3.5 py-2 text-[16px] leading-[1.55] whitespace-pre-wrap select-text">
             {item.text}
           </div>
           <SentChips items={item.attachments} />
@@ -88,7 +88,7 @@ function Entry({
             <button
               type="button"
               onClick={() => onSendText(item.text)}
-              className="mt-1 rounded-md border border-input px-2 py-0.5 text-[11.5px] text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="mt-1 rounded-md border border-input px-2 py-0.5 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               {t("sidechat.sendToMain")}
             </button>
@@ -104,16 +104,16 @@ function Entry({
     case "turn":
       return <TurnFooter item={item} />;
     case "notice":
-      return <div className="text-[12px] text-caution select-text">{item.text}</div>;
+      return <div className="text-[13px] text-caution select-text">{item.text}</div>;
     case "resumed":
       return (
-        <div className="flex items-center gap-2.5 text-[12px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+        <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
           {item.model ? t("chat.resumedModel", { model: item.model }) : t("chat.resumed")}
         </div>
       );
     case "cliView":
       return (
-        <div className="flex items-center gap-2.5 text-[12px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+        <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
           {t("chat.cliDivider")}
         </div>
       );
@@ -256,7 +256,7 @@ export function ChatTranscript({
         ))}
         {thinking && (
           <div className="mx-auto w-full max-w-[760px]">
-            <span className="shimmer text-[13.5px]">{t("chat.thinking")}</span>
+            <span className="shimmer text-[14.5px]">{t("chat.thinking")}</span>
           </div>
         )}
       </div>
