@@ -19,7 +19,10 @@
         "minWidth": 900,
         "minHeight": 600,
         "titleBarStyle": "Overlay",
-        "trafficLightPosition": { "x": 18, "y": 16 },
+        "trafficLightPosition": {
+          "x": 18,
+          "y": 16
+        },
         "hiddenTitle": true
       }
     ],
@@ -38,7 +41,31 @@
       "icons/icon.ico"
     ],
     "shortDescription": "Several AI coding CLIs and accounts in one app",
-    "license": "FSL-1.1-ALv2"
+    "license": "FSL-1.1-ALv2",
+    "macOS": {
+      "dmg": {
+        "background": "macos/dmg-background.png",
+        "windowSize": {
+          "width": 660,
+          "height": 400
+        },
+        "appPosition": {
+          "x": 180,
+          "y": 200
+        },
+        "applicationFolderPosition": {
+          "x": 480,
+          "y": 200
+        }
+      }
+    },
+    "windows": {
+      "nsis": {
+        "template": "windows/installer.nsi",
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico"
+      }
+    }
   },
   "plugins": {
     "updater": {
