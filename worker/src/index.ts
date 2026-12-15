@@ -130,7 +130,8 @@ async function verifyEmail(req: Request, env: Env): Promise<Response> {
           : "bad_code",
     );
   }
-  // The session lives only for this request: it is signed out below.
+  // Not signed out afterwards: the authorization code is tied to this
+  // session, and the app's token exchange fails once it is gone.
   const cookie = signedIn.headers
     .getSetCookie()
     .map((c) => c.split(";")[0])
@@ -151,12 +152,6 @@ async function verifyEmail(req: Request, env: Env): Promise<Response> {
     );
     location = consented.ok ? (((await consented.json()) as { url?: string }).url ?? "") : "";
   }
-  await auth.handler(
-    new Request(`${env.BASE_URL}/api/auth/sign-out`, {
-      method: "POST",
-      headers: { cookie, origin: env.BASE_URL },
-    }),
-  );
   // Only ever hand back the app's own loopback redirect, never a page or another site.
   const redirect = new URLSearchParams(authorize).get("redirect_uri") ?? "";
   const loopback = URL.canParse(redirect) && new URL(redirect).hostname === "127.0.0.1";

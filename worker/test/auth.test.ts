@@ -225,6 +225,27 @@ describe("email code sign-in", () => {
     expect(loc.searchParams.get("state")).toBe("st");
   });
 
+  it("the returned code gets the app its tokens", async () => {
+    const otp = await sendAndRead("tokens@example.com");
+    const r = await verify(otp, "tokens@example.com");
+    const code = new URL(((await r.json()) as { location: string }).location).searchParams.get("code")!;
+    const t = await SELF.fetch(`${BASE}/api/auth/oauth2/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: "http://127.0.0.1:53690/callback",
+        client_id: env.NEXUM_CLIENT_ID,
+        // RFC 7636's example verifier for the challenge `authorize` sends.
+        code_verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+        resource: resourceOf(env),
+      }),
+    });
+    expect(t.status).toBe(200);
+    expect(((await t.json()) as { access_token?: string }).access_token).toBeTruthy();
+  });
+
   it("a wrong code is refused with bad_code", async () => {
     await sendAndRead("other@example.com");
     const r = await verify("000000", "other@example.com");
