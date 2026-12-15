@@ -26,6 +26,7 @@ pub mod storage;
 pub mod sync;
 pub mod tasks;
 pub mod teams;
+pub mod undo;
 pub mod usage;
 
 /// Builds and runs the Tauri application. Called from `main.rs`, and as the
@@ -180,6 +181,7 @@ pub fn run() {
             browser::browser_go,
             commands::open_project_file,
             commands::ponytail_band,
+            commands::chat_undo,
             commands::ponytail_board,
             commands::files_read,
             commands::search_project,

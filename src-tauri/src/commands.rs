@@ -1597,6 +1597,44 @@ pub fn ponytail_board(app: tauri::AppHandle) -> Result<(), ApiError> {
         .map_err(|e| ApiError::new("unknown", e.to_string()))
 }
 
+/// One recorded edit of a reply, for `chat_undo`.
+#[derive(serde::Deserialize)]
+pub struct UndoDiff {
+    path: String,
+    unified: String,
+}
+
+/// Puts back the files a reply changed, as they were before it. The CLI
+/// reports absolute paths; each must be a file inside the chat's folder that
+/// is not private, and nothing is written unless every file still matches.
+#[tauri::command]
+pub fn chat_undo(
+    state: State<'_, AppState>,
+    session_id: Uuid,
+    diffs: Vec<UndoDiff>,
+) -> Result<(), ApiError> {
+    let r = state.ready()?;
+    let (dir, extra) = project_folder(r, Some(session_id), None)?;
+    let root = dir.canonicalize().map_err(|_| files::FileError::Outside)?;
+    let home = home_dir();
+    let mut checked = Vec::new();
+    for d in diffs {
+        // Canonical on both sides, so a folder behind a link (macOS /var) still matches.
+        let full = std::path::Path::new(&d.path)
+            .canonicalize()
+            .map_err(|_| files::FileError::Outside)?;
+        let rel = full
+            .strip_prefix(&root)
+            .map_err(|_| files::FileError::Outside)?;
+        let path = files::resolve(&dir, &rel.to_string_lossy(), &home, &extra)?;
+        checked.push((path, d.unified));
+    }
+    crate::undo::undo(&checked).map_err(|e| match e {
+        crate::undo::UndoError::Changed(name) => ApiError::new("undo.changed", name),
+        e => ApiError::new("unknown", e.to_string()),
+    })
+}
+
 /// Marks a conflicted file resolved as it is now.
 #[tauri::command]
 pub async fn conflict_mark_resolved(
