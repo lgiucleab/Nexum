@@ -36,7 +36,6 @@ import { buildTranscript, sessionLine, type TimedEvent } from "../chat/transcrip
 import { MessageHits } from "./MessageHits";
 import { ProjectGroup, SettledFold } from "./ProjectGroup";
 import { isSettled, useNow } from "./settled";
-import { AddCommandDialog } from "./AddCommandDialog";
 import { SessionRow } from "./SessionRow";
 import { ChatMenu, SectionHeading } from "./ChatMenu";
 import { arrange, type Entry } from "./arrange";
@@ -164,19 +163,16 @@ function ProjectTeams({ projectId, onNew }: { projectId: string; onNew: () => vo
   );
 }
 
-/** A project's "Terminals and commands" part: rows, then "+ Terminal" and "+ Command". */
+/** A project's open terminals and saved commands; nothing when it has none (new ones start from the chat's options). */
 function TermsSection(props: {
   commands: SavedCommand[];
   terminals: { id: string }[];
   /** Every open terminal of the project, so numbering does not change while searching. */
   allTerminals: { id: string }[];
   shortcut: (kind: "command" | "terminal", id: string) => number | null;
-  onAddTerminal: () => void;
-  onAddCommand: () => void;
 }) {
   const { t } = useTranslation();
-  const add =
-    "flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground hover:bg-muted hover:text-foreground";
+  if (props.commands.length + props.terminals.length === 0) return null;
   return (
     <>
       <div className="px-3.5 pt-2.5 pb-1 text-[11px] text-faint">{t("sidebar.terminals")}</div>
@@ -191,16 +187,6 @@ function TermsSection(props: {
           shortcut={props.shortcut("terminal", x.id)}
         />
       ))}
-      <div className="flex gap-1 px-3 py-0.5">
-        <button type="button" onClick={props.onAddTerminal} className={add}>
-          <PlusIcon width="11" height="11" />
-          {t("sidebar.addTerminal")}
-        </button>
-        <button type="button" onClick={props.onAddCommand} className={add}>
-          <PlusIcon width="11" height="11" />
-          {t("sidebar.addCommand")}
-        </button>
-      </div>
     </>
   );
 }
@@ -226,8 +212,6 @@ export function Sidebar() {
   const commands = useApp((s) => s.commands);
   const terminals = useApp((s) => s.terminalsByProject);
   const runCommand = useApp((s) => s.runCommand);
-  const openTerminal = useApp((s) => s.openTerminal);
-  const [adding, setAdding] = useState<string | null>(null);
   const [teaming, setTeaming] = useState<string | null>(null);
   const teamingNoRepo = useApp((s) => !!teaming && noRepo(s, teaming));
   const teams = useApp((s) => s.teams);
@@ -442,8 +426,6 @@ export function Sidebar() {
                   terminals={shells}
                   allTerminals={terminals[project.id] ?? []}
                   shortcut={shortcut}
-                  onAddTerminal={() => void openTerminal(project.id)}
-                  onAddCommand={() => setAdding(project.id)}
                 />
               </ProjectGroup>
             ),
@@ -463,9 +445,6 @@ export function Sidebar() {
             onCreate={createTeam}
             onClose={() => setTeaming(null)}
           />
-        )}
-        {adding && (
-          <AddCommandDialog projectId={adding} open onOpenChange={(o) => !o && setAdding(null)} />
         )}
         <div className="border-t border-border">
           <ProfileMenu />

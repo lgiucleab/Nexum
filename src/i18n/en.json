@@ -251,8 +251,6 @@
     "removeCommand": "Remove",
     "closeTerminal": "Close terminal",
     "terminalN": "Terminal {{n}}",
-    "addTerminal": "Terminal",
-    "addCommand": "Command",
     "addCommandTitle": "Save a command",
     "addCommandHint": "It runs in the project's folder, in your shell.",
     "command": "Command",
