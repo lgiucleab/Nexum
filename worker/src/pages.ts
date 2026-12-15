@@ -58,7 +58,7 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--
 main{display:flex;flex-direction:column;align-items:center;gap:14px;box-sizing:border-box;width:min(340px,calc(100% - 32px));padding:28px 24px;border:1px solid var(--border);border-radius:12px;background:var(--card);text-align:center;animation:in .4s ease-out}
 @keyframes in{from{opacity:0;transform:translateY(4px)}}
 @media (prefers-reduced-motion: reduce){main{animation:none}}
-.mark{width:34px;height:34px;display:grid;place-items:center;box-sizing:border-box;border:1.5px solid var(--fg);font-size:16px;font-weight:600}
+.mark{width:40px;height:40px}
 h1{margin:0;font-size:18px;font-weight:500}p{margin:0;color:var(--dim)}
 .actions{display:flex;flex-direction:column;gap:8px;width:100%}.actions.row{flex-direction:row}.row button{flex:1}
 button{display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;padding:8px 12px;border-radius:7px;border:1px solid var(--input);background:var(--muted);color:var(--fg);cursor:pointer}
@@ -117,7 +117,7 @@ export function loginPage(lang: Lang): Response {
   return page(
     lang,
     t.title,
-    `<div class="mark" aria-hidden="true">N</div><h1>${t.title}</h1>
+    `<svg class="mark" aria-hidden="true" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#d97757"/><g transform="translate(32 32) scale(0.8) translate(-32 -32)" fill="#fff"><path d="M16 48V16L48 48V16" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="16" cy="48" r="7"/><circle cx="16" cy="16" r="7"/><circle cx="48" cy="48" r="7"/><circle cx="48" cy="16" r="7"/></g></svg><h1>${t.title}</h1>
 <p id="opening" role="status" aria-live="polite" hidden></p>
 <div class="actions"><button id="gh">${GITHUB_MARK}${t.github}</button><button id="gg">${GOOGLE_MARK}${t.google}</button></div>
 <a class="small" href="/privacy">${t.privacy}</a>`,

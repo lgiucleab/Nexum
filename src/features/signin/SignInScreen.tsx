@@ -1,6 +1,6 @@
 /**
  * The required first-launch sign-in: a full window (no rail, sidebar or
- * panes) with the Nexum mark, the headline and a card holding "Continue with
+ * panes) with the Nexum logo, the headline and a card holding "Continue with
  * GitHub" and "Continue with Google". Pressing one opens the browser straight
  * to that provider; the card then waits for the browser, with Cancel. Below
  * them, email sign-in stays in the app: an address, then the emailed code. App
@@ -10,6 +10,7 @@ import { Trans, useTranslation } from "react-i18next";
 import * as api from "../../lib/api";
 import { useSync } from "../../stores/sync";
 import { EmailSignIn } from "./EmailSignIn";
+import { NexumMark } from "../../components/NexumMark";
 
 /** The sign-in buttons' shared look: full-width, as in the mockup. */
 const optionClass =
@@ -30,11 +31,8 @@ export function SignInScreen() {
     <div className="relative flex h-full flex-col items-center justify-center bg-background px-4 pb-10 text-foreground">
       {/* The macOS overlay title bar has no strip of its own here: this keeps the window draggable. */}
       <div data-tauri-drag-region className="absolute inset-x-0 top-0 h-10" />
-      <div
-        aria-hidden
-        className="mb-[26px] grid h-10 w-10 place-items-center rounded-[11px] bg-primary text-[18px] font-bold text-primary-foreground"
-      >
-        {t("app.title").charAt(0)}
+      <div className="mb-[26px]">
+        <NexumMark size={44} />
       </div>
       <h1 className="mb-3.5 text-center text-[40px] leading-[1.05] font-semibold tracking-[-0.02em] sm:text-[60px]">
         {t("signin.headline")}
