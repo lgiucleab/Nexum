@@ -14,7 +14,7 @@ export function SyncSection() {
     return () => useSync.getState().setPageOpen(false);
   }, []);
   return (
-    <div className="rounded-[10px] border border-border p-5">
+    <div>
       <SyncSettings />
     </div>
   );

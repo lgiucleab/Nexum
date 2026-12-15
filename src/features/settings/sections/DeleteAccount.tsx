@@ -47,8 +47,13 @@ export function DeleteAccount() {
   };
 
   return (
-    <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
-      <p className="text-[13px] text-muted-foreground">{t("settings.deleteAccount.body")}</p>
+    <div className="flex items-center justify-between gap-6 py-3.5">
+      <div className="min-w-0">
+        <div className="text-[14px]">{t("settings.deleteAccount.button")}</div>
+        <p className="mt-0.5 text-[13.5px] text-muted-foreground">
+          {t("settings.deleteAccount.body")}
+        </p>
+      </div>
       <Button type="button" size="sm" variant="destructive" onClick={() => toggle(true)}>
         {t("settings.deleteAccount.button")}
       </Button>

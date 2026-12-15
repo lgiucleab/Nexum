@@ -2,22 +2,23 @@
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import { useUpdates } from "../../updates/store";
-import { card } from "../../sync/ui";
+import { ROWS, SettingRow } from "../rows";
 
 /** The Updates section; the result shows in the update banner. */
 export function UpdatesSection() {
   const { t } = useTranslation();
   return (
-    <div className={`${card} flex items-center gap-3`}>
-      <p className="flex-1 text-[13.5px] text-muted-foreground">{t("settings.updates.body")}</p>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        onClick={() => void useUpdates.getState().checkNow(true)}
-      >
-        {t("updates.menu")}
-      </Button>
+    <div className={ROWS}>
+      <SettingRow title={t("updates.menu")} description={t("settings.updates.body")}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => void useUpdates.getState().checkNow(true)}
+        >
+          {t("updates.menu")}
+        </Button>
+      </SettingRow>
     </div>
   );
 }

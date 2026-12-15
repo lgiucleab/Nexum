@@ -1,54 +1,21 @@
-/**
- * Settings → Language: English or Spanish, kept on this device. Also holds
- * `Choice`, the text radio both this section and Appearance use.
- */
-import type { ReactNode } from "react";
+/** Settings → Language: English or Spanish, kept on this device. */
 import { useTranslation } from "react-i18next";
 import { setLanguage } from "../../../i18n";
-import { cn } from "../../../lib/cn";
-import { card } from "../../sync/ui";
-
-/** One option of a text radio group: a dot that fills when picked. */
-export function Choice(p: { on: boolean; onPick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={p.on}
-      onClick={p.onPick}
-      className={cn(
-        "flex items-center gap-2 py-1 text-left text-[14px]",
-        p.on ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "grid size-3.5 place-items-center rounded-full border",
-          p.on ? "border-primary" : "border-input",
-        )}
-      >
-        {p.on && <span className="size-1.5 rounded-full bg-primary" />}
-      </span>
-      {p.children}
-    </button>
-  );
-}
+import { ROWS, Segmented, SettingRow } from "../rows";
 
 /** The Language section. */
 export function LanguageSection() {
   const { t, i18n } = useTranslation();
   return (
-    <div
-      className={`${card} flex flex-wrap gap-5`}
-      role="radiogroup"
-      aria-label={t("settings.language")}
-    >
-      {(["en", "es"] as const).map((lng) => (
-        <Choice key={lng} on={i18n.language === lng} onPick={() => setLanguage(lng)}>
-          {t(`settings.${lng}`)}
-        </Choice>
-      ))}
+    <div className={ROWS}>
+      <SettingRow title={t("settings.language")}>
+        <Segmented
+          label={t("settings.language")}
+          value={i18n.language.startsWith("es") ? "es" : "en"}
+          onChange={(v) => void setLanguage(v)}
+          options={(["en", "es"] as const).map((v) => ({ value: v, label: t(`settings.${v}`) }))}
+        />
+      </SettingRow>
     </div>
   );
 }

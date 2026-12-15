@@ -1,7 +1,7 @@
 /**
  * The Settings window: a large dialog over the app with a search box and the
- * section list on the left (grouped, the active icon in the accent colour)
- * and the chosen section on the right, which blurs in as it opens. ✕ or Esc
+ * section list on the left (grouped, on a darker strip, as in Claude's
+ * settings) and the chosen section on the right, shown at once. ✕ or Esc
  * closes it. At phone width it fills the screen and the list is its own
  * view: picking a section shows it alone, with a back button to the list.
  */
@@ -101,7 +101,7 @@ export function SettingsWindow() {
             <nav
               aria-label={t("settings.title")}
               className={cn(
-                "flex w-[220px] flex-none flex-col gap-0.5 overflow-y-auto border-r border-border p-2.5",
+                "flex w-[220px] flex-none flex-col gap-0.5 overflow-y-auto border-r border-border bg-background p-2.5",
                 listOnly && "w-full border-r-0",
               )}
             >
@@ -135,15 +135,18 @@ export function SettingsWindow() {
                           setPicked(true);
                         }}
                         className={cn(
-                          "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[14px] text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                          "flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-[14px] text-foreground hover:bg-muted/60",
                           id === section && !listOnly && "bg-muted text-foreground",
                           listOnly && "py-2.5 text-[15px]",
                         )}
                       >
                         <Icon
                           aria-hidden
-                          size={15}
-                          className={cn("flex-none", id === section && "text-primary")}
+                          size={16}
+                          className={cn(
+                            "flex-none",
+                            id === section ? "text-primary" : "text-muted-foreground",
+                          )}
                         />
                         {t(`settings.sections.${id}`)}
                       </button>
@@ -162,14 +165,14 @@ export function SettingsWindow() {
               <div
                 key={section}
                 className={cn(
-                  "flex flex-col gap-3 px-7 py-[22px]",
+                  "flex flex-col gap-2 px-7 py-[22px]",
                   !WIDE.includes(section) && "max-w-[720px]",
                   WIDE.includes(section) && "min-h-full p-0",
                   phone && "p-4",
                 )}
               >
                 {(!WIDE.includes(section) || bodyOnly) && (
-                  <h2 className="flex items-center gap-1 text-[16px] font-medium">
+                  <h2 className="flex items-center gap-1 text-[15px] font-semibold">
                     {bodyOnly && (
                       <button
                         type="button"

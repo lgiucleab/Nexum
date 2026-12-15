@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import * as api from "../../../lib/api";
 import type { ApiError, Profile } from "../../../lib/api";
 import { useSettings } from "../../../stores/settings";
-import { card } from "../../sync/ui";
+import { ROWS, SettingRow } from "../rows";
 import { useSync } from "../../../stores/sync";
 import { toAvatarPng } from "../avatar";
 import { DeleteAccount } from "./DeleteAccount";
@@ -81,9 +81,9 @@ export function ProfileSection() {
 
   const named = profile?.name || profile?.email;
   return (
-    <div className={card}>
-      <div className="flex flex-wrap items-center gap-4">
-        <UserAvatar profile={profile} className="size-16 text-[19px]" />
+    <div className="flex flex-col">
+      <div className="flex flex-wrap items-center gap-4 pb-4">
+        <UserAvatar profile={profile} className="size-14 text-[18px]" />
         <div className="min-w-0 flex-1">
           <div className="text-[15px] font-medium">
             {profile?.name || t("settings.profile.noName")}
@@ -123,7 +123,10 @@ export function ProfileSection() {
           }}
         />
       </div>
-      {profile && <NameFields key={`${profile.name}|${profile.alias}`} profile={profile} />}
+      <div className={ROWS + " border-t border-border"}>
+        {profile && <NameFields key={`${profile.name}|${profile.alias}`} profile={profile} />}
+        {signedIn && <DeleteAccount />}
+      </div>
       {profile?.needsSignInAgain ? (
         <Button
           type="button"
@@ -145,7 +148,6 @@ export function ProfileSection() {
           {error}
         </p>
       )}
-      {signedIn && <DeleteAccount />}
     </div>
   );
 }
@@ -160,33 +162,33 @@ function NameFields({ profile }: { profile: Profile }) {
     if (fullName.trim() === (profile.name ?? "") && alias.trim() === (profile.alias ?? "")) return;
     void api.profileSetNames(fullName, alias).then(loadProfile, () => {});
   };
-  const field = "grid gap-1 text-[13.5px] text-muted-foreground";
+  const input = "w-[260px] max-w-full";
   return (
-    <div className="mt-4 grid gap-3 sm:grid-cols-2">
-      <label className={field}>
-        {t("settings.profile.fullName")}
+    <>
+      <SettingRow title={<label htmlFor="full-name">{t("settings.profile.fullName")}</label>}>
         <Input
+          id="full-name"
+          className={input}
           value={fullName}
           maxLength={80}
           onChange={(e) => setFullName(e.target.value)}
           onBlur={save}
         />
-      </label>
-      <div className={field}>
-        <label className={field}>
-          {t("settings.profile.alias")}
-          <Input
-            value={alias}
-            maxLength={80}
-            aria-describedby="alias-hint"
-            onChange={(e) => setAlias(e.target.value)}
-            onBlur={save}
-          />
-        </label>
-        <span id="alias-hint" className="text-[12.5px] text-faint">
-          {t("settings.profile.aliasHint")}
-        </span>
-      </div>
-    </div>
+      </SettingRow>
+      <SettingRow
+        title={<label htmlFor="alias">{t("settings.profile.alias")}</label>}
+        description={<span id="alias-hint">{t("settings.profile.aliasHint")}</span>}
+      >
+        <Input
+          id="alias"
+          className={input}
+          value={alias}
+          maxLength={80}
+          aria-describedby="alias-hint"
+          onChange={(e) => setAlias(e.target.value)}
+          onBlur={save}
+        />
+      </SettingRow>
+    </>
   );
 }
