@@ -306,8 +306,8 @@
     "fiveHour": "5-hour limit {{pct}}%",
     "workedFor": "Worked for {{duration}}",
     "worked": "Worked",
-    "changedFiles_one": "{{count}} changed file",
-    "changedFiles_other": "{{count}} changed files",
+    "changedFiles_one": "Changed 1 file",
+    "changedFiles_other": "Changed {{count}} files",
     "openDiff": "Open diff",
     "showAll": "Show all ({{count}} lines)",
     "input": "Input",
@@ -405,7 +405,29 @@
     "chatSoon": "Chat coming soon",
     "switchUsed": "{{pct}}% used",
     "switchHint": "Picking one hands this chat off: its CLI writes a summary and a new chat starts there.",
-    "switchRow": "{{provider}} · {{name}}"
+    "switchRow": "{{provider}} · {{name}}",
+    "showMore": "Show {{count}} more",
+    "viewChanges": "View changes",
+    "thinking": "Thinking…",
+    "step": {
+      "read": "Reading {{name}}…",
+      "edit": "Editing {{name}}…",
+      "write": "Writing {{name}}…",
+      "run": "Running {{name}}…",
+      "search": "Searching…",
+      "web": "Searching the web…",
+      "agent": "Running an agent…",
+      "other": "Working…"
+    },
+    "undo": {
+      "button": "Undo",
+      "confirm_one": "Put this file back as it was before this reply?",
+      "confirm_other": "Put these {{count}} files back as they were before this reply?",
+      "go": "Undo changes",
+      "done": "Undone",
+      "changed": "{{name}} changed since this reply, so nothing was undone.",
+      "failed": "Could not undo the changes."
+    }
   },
   "panes": {
     "dropHere": "Drop a session, terminal or command here",

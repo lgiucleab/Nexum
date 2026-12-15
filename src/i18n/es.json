@@ -306,7 +306,7 @@
     "fiveHour": "límite de 5 horas {{pct}} %",
     "workedFor": "Trabajó {{duration}}",
     "worked": "Trabajó",
-    "changedFiles_one": "{{count}} archivo cambiado",
+    "changedFiles_one": "1 archivo cambiado",
     "changedFiles_other": "{{count}} archivos cambiados",
     "openDiff": "Ver cambios",
     "showAll": "Ver todo ({{count}} líneas)",
@@ -405,7 +405,29 @@
     "chatSoon": "Chat muy pronto",
     "switchUsed": "{{pct}} % usado",
     "switchHint": "Al elegir una, este chat se traspasa: su CLI escribe un resumen y empieza un chat nuevo allí.",
-    "switchRow": "{{provider}} · {{name}}"
+    "switchRow": "{{provider}} · {{name}}",
+    "showMore": "Mostrar {{count}} más",
+    "viewChanges": "Ver cambios",
+    "thinking": "Pensando…",
+    "step": {
+      "read": "Leyendo {{name}}…",
+      "edit": "Editando {{name}}…",
+      "write": "Escribiendo {{name}}…",
+      "run": "Ejecutando {{name}}…",
+      "search": "Buscando…",
+      "web": "Buscando en la web…",
+      "agent": "Ejecutando un agente…",
+      "other": "Trabajando…"
+    },
+    "undo": {
+      "button": "Deshacer",
+      "confirm_one": "¿Devolver este archivo a como estaba antes de esta respuesta?",
+      "confirm_other": "¿Devolver estos {{count}} archivos a como estaban antes de esta respuesta?",
+      "go": "Deshacer cambios",
+      "done": "Deshecho",
+      "changed": "{{name}} cambió después de esta respuesta, así que no se deshizo nada.",
+      "failed": "No se pudieron deshacer los cambios."
+    }
   },
   "panes": {
     "dropHere": "Suelta aquí una sesión, terminal o comando",

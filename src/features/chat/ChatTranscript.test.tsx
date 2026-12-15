@@ -166,8 +166,8 @@ test("the changed-files card sums the turn and opens the diff", async () => {
       onOpenDiff={onOpenDiff}
     />,
   );
-  expect(screen.getByText("1 changed file")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: en.chat.openDiff }));
+  expect(screen.getByText("Changed 1 file")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: /View changes/ }));
   expect(onOpenDiff).toHaveBeenCalled();
 });
 
@@ -196,4 +196,36 @@ test("a side chat's answer has Send to main chat, which hands over its text", as
 test("an ordinary chat's answers have no Send to main chat", () => {
   render(<ChatTranscript items={items("An answer")} client="claude" onAnswer={() => {}} />);
   expect(screen.queryByRole("button", { name: /main chat/ })).not.toBeInTheDocument();
+});
+
+test("while a reply runs, its changed-files card waits and Thinking shows after a send", () => {
+  const ev = (event: AgentEvent, at: number) => ({ event, at });
+  const done = buildTranscript([
+    ev({ type: "user_message", text: "go" } as AgentEvent, 0),
+    ev({ type: "diff", path: "a.rs", unified: "@@ -1 +1 @@\n+a\n-b" }, 1),
+    ev({ type: "turn_end", cost_usd: null, is_error: false }, 2),
+  ]);
+  const { rerender } = render(
+    <ChatTranscript items={done} client="claude" onAnswer={() => {}} running />,
+  );
+  expect(screen.queryByText("Changed 1 file")).toBeNull();
+  rerender(<ChatTranscript items={done} client="claude" onAnswer={() => {}} running={false} />);
+  expect(screen.getByText("Changed 1 file")).toBeInTheDocument();
+  const sent = buildTranscript([ev({ type: "user_message", text: "go" } as AgentEvent, 0)]);
+  rerender(<ChatTranscript items={sent} client="claude" onAnswer={() => {}} running />);
+  expect(screen.getByText(en.chat.thinking)).toBeInTheDocument();
+});
+
+test("a message sent in view rises; a loaded history does not", () => {
+  const ev = (text: string, at: number) => ({
+    event: { type: "user_message", text } as AgentEvent,
+    at,
+  });
+  const { rerender } = render(<ChatTranscript items={[]} client="claude" onAnswer={() => {}} />);
+  const history = buildTranscript([ev("one", 0), ev("two", 1)]);
+  rerender(<ChatTranscript items={history} client="claude" onAnswer={() => {}} />);
+  expect(screen.getByText("two").parentElement).not.toHaveClass("animate-rise");
+  const sent = buildTranscript([ev("one", 0), ev("two", 1), ev("three", 2)]);
+  rerender(<ChatTranscript items={sent} client="claude" onAnswer={() => {}} />);
+  expect(screen.getByText("three").parentElement).toHaveClass("animate-rise");
 });

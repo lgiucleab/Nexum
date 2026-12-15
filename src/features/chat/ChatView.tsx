@@ -296,6 +296,15 @@ export function ChatView({ content, compact }: Props) {
             jumpTo={jump?.sessionId === content.id ? jump.index : undefined}
             onJumped={clearJump}
             client={session?.client ?? "claude"}
+            running={running}
+            onUndo={
+              session && !remote
+                ? async (diffs) => {
+                    await api.chatUndo(session.id, diffs);
+                    void refreshGit({ sessionId: session.id });
+                  }
+                : undefined
+            }
             onAnswer={(id, d) => session && void answer(session.id, id, d)}
             // The right panel the diff opens in is not drawn at phone width.
             onOpenDiff={phone ? undefined : () => useApp.getState().showChanges()}
