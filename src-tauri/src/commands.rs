@@ -1563,6 +1563,40 @@ pub fn open_project_file(
         .map_err(|e| ApiError::new("unknown", e.to_string()))
 }
 
+/// The ponytail band of a Claude chat, from ponytail's own ledger; `None` when
+/// ponytail never ran in it, it has no CLI session yet, or the band is hidden.
+#[tauri::command]
+pub fn ponytail_band(
+    state: State<'_, AppState>,
+    session_id: Uuid,
+) -> Result<Option<crate::ponytail::Band>, ApiError> {
+    let r = state.ready()?;
+    let session = sessions::get(&r.db, session_id)?.ok_or(ServiceError::NotFound(session_id))?;
+    let Some(cli) = session
+        .cli_session_id
+        .filter(|_| session.client == ClientKind::Claude)
+    else {
+        return Ok(None);
+    };
+    let home = home_dir();
+    let dir = shared::account_dir(account(r, session.account_id)?.config_dir.as_deref(), &home);
+    Ok(crate::ponytail::read(
+        &crate::ponytail::ledger_dir(&home),
+        &dir,
+        &cli,
+    ))
+}
+
+/// Opens ponytail's board (every task of every project) in the default browser app.
+#[tauri::command]
+pub fn ponytail_board(app: tauri::AppHandle) -> Result<(), ApiError> {
+    use tauri_plugin_opener::OpenerExt;
+    let file = crate::ponytail::ledger_dir(&home_dir()).join("board.html");
+    app.opener()
+        .open_path(file.to_string_lossy(), None::<&str>)
+        .map_err(|e| ApiError::new("unknown", e.to_string()))
+}
+
 /// Marks a conflicted file resolved as it is now.
 #[tauri::command]
 pub async fn conflict_mark_resolved(

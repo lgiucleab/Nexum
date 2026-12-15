@@ -15,6 +15,7 @@ pub mod keep_awake;
 pub mod layouts;
 pub mod market;
 pub mod market_commands;
+pub mod ponytail;
 pub mod process;
 pub mod profile;
 pub mod projects;
@@ -178,6 +179,8 @@ pub fn run() {
             browser::browser_hide,
             browser::browser_go,
             commands::open_project_file,
+            commands::ponytail_band,
+            commands::ponytail_board,
             commands::files_read,
             commands::search_project,
             sync::commands::sync_sign_in,
