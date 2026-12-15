@@ -24,7 +24,6 @@ import {
 } from "lucide-react";
 import { lazy, Suspense, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
-import { BlurFade } from "@/components/ui/blur-fade";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useBreakpoint } from "../../lib/breakpoint";
 import { cn } from "../../lib/cn";
@@ -159,8 +158,8 @@ export function SettingsWindow() {
           )}
           {!listOnly && (
             <div className="min-w-0 flex-1 overflow-auto">
-              {/* Keyed by section so each one blurs in as it opens. */}
-              <BlurFade
+              {/* Keyed by section so each opens scrolled to the top; shown at once. */}
+              <div
                 key={section}
                 className={cn(
                   "flex flex-col gap-3 px-7 py-[22px]",
@@ -187,7 +186,7 @@ export function SettingsWindow() {
                 <Suspense fallback={null}>
                   <Body />
                 </Suspense>
-              </BlurFade>
+              </div>
             </div>
           )}
         </div>

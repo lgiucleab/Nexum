@@ -7,7 +7,6 @@ import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
 import { XIcon } from "../icons";
-import { BlurFade } from "./blur-fade";
 
 /** The dialog root; control it with `open` / `onOpenChange`. */
 export const Dialog = D.Root;
@@ -28,7 +27,7 @@ export function DialogContent({ className, children, ...props }: ComponentProps<
         )}
         {...props}
       >
-        <BlurFade duration={0.25}>{children}</BlurFade>
+        {children}
         <D.Close
           className="absolute top-3 right-3 grid h-7 w-7 place-items-center rounded-md text-faint hover:text-foreground"
           aria-label={t("common.close")}

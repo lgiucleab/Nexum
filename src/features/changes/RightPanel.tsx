@@ -200,13 +200,13 @@ export function RightPanel() {
   }, [open]);
 
   return (
-    // Slides like the left sidebar: the width animates, the content inside keeps its width
-    // (no reflow). While the edge is dragged there is no transition: the edge follows the pointer.
+    // Opens and shuts at once, like the left sidebar and Claude's app: a width animation
+    // reflows every frame and stutters in Windows' web view.
     <aside
       inert={!open}
       style={{ width: open ? width : 0 }}
       className={cn(
-        "relative flex-none overflow-hidden border-l border-border bg-card transition-[width] duration-[250ms] motion-reduce:transition-none",
+        "relative flex-none overflow-hidden border-l border-border bg-card",
         !open && "border-l-0",
         resizing && "transition-none",
       )}

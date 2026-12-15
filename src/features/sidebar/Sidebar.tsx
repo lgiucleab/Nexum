@@ -321,12 +321,12 @@ export function Sidebar() {
     return () => window.removeEventListener("keydown", onKey);
   }, [firstNine, open, runCommand]);
 
-  // 268 px (200 at tablet width); fills the drawer at phone width. Collapsing animates the outer width to 0.
+  // 268 px (200 at tablet width); fills the drawer at phone width. Collapsing sets the outer width to 0 at once (no animation).
   return (
     <aside
       inert={collapsed}
       className={cn(
-        "flex-none overflow-hidden border-r border-border bg-panel transition-[width] duration-[250ms] motion-reduce:transition-none max-sm:min-w-0 max-sm:flex-1 max-sm:border-r-0",
+        "flex-none overflow-hidden border-r border-border bg-panel max-sm:min-w-0 max-sm:flex-1 max-sm:border-r-0",
         collapsed ? "w-0 border-r-0" : "w-[268px] max-lg:w-[200px] max-sm:w-auto",
       )}
     >

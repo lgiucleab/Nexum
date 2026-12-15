@@ -18,7 +18,6 @@ import { watchAddresses } from "./features/browser/addresses";
 import { useApp } from "./stores/app";
 import { useSync } from "./stores/sync";
 import { useSettings } from "./stores/settings";
-import { BlurFade } from "./components/ui/blur-fade";
 import { SignInScreen } from "./features/signin/SignInScreen";
 
 // Screens opened now and then load the first time they are shown, so a start
@@ -54,11 +53,11 @@ export default function App() {
   // A failed first status read leaves `checked` set and the status null: the app shows.
   if (!checked) return null;
   if (signInGate) return <SignInScreen />;
-  /** A screen that blurs in as it opens. */
+  /** A screen, shown at once (no fade: Claude's app switches screens instantly). */
   const fade = (node: ReactNode) => (
-    <BlurFade key={screen} className="flex min-h-0 flex-1 flex-col">
+    <div key={screen} className="flex min-h-0 flex-1 flex-col">
       <Suspense fallback={null}>{node}</Suspense>
-    </BlurFade>
+    </div>
   );
   return (
     <TooltipProvider>

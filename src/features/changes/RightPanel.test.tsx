@@ -187,12 +187,12 @@ test("the panel toggle uses the foreground color when open, never the accent", a
   expect(button.className).not.toMatch(/text-(primary|attention)/);
 });
 
-test("closing slides the panel shut and keeps its content until the slide ends", () => {
+test("closing shuts the panel at once and drops its content shortly after", () => {
   vi.useFakeTimers();
   useApp.setState({ panelTabs: tabs("changes") });
   const { container } = render(<RightPanel />);
   const aside = container.querySelector("aside")!;
-  expect(aside).toHaveClass("transition-[width]");
+  expect(aside).not.toHaveClass("transition-[width]"); // shuts at once, no slide
   expect(aside).toHaveStyle({ width: "300px" });
   act(() => useApp.setState({ rightPanel: false }));
   // Still drawn while it narrows, but out of reach.
