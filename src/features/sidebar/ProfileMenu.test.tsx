@@ -22,12 +22,20 @@ test("the profile button shows the user's name and opens Settings from its menu"
   useSettings.setState({
     open: false,
     section: "about",
-    profile: { name: "Ada", email: null, photo: null, source: "own", needsSignInAgain: false },
+    profile: {
+      name: "Ada Lovelace",
+      alias: "Ada",
+      email: null,
+      photo: null,
+      source: "own",
+      needsSignInAgain: false,
+    },
     loadProfile: async () => {},
   });
   render(<ProfileMenu />);
   const button = screen.getByRole("button", { name: en.profileMenu.open });
   expect(button).toHaveTextContent("Ada");
+  expect(button).not.toHaveTextContent("Lovelace");
   press(button);
   fireEvent.click(await screen.findByRole("menuitem", { name: /Settings/ }));
   expect(useSettings.getState().open).toBe(true);

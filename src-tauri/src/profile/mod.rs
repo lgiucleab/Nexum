@@ -1,4 +1,5 @@
-//! The user's profile picture. Two files live under `<data_dir>/profile/`:
+//! The user's profile picture and own names. Under `<data_dir>/profile/`:
+//! `names.json` (the full name and alias the user typed) and two pictures:
 //! `sync.img` (the picture the sign-in provider gave, downloaded once after
 //! sign-in) and `own.img` (a PNG the user picked; it wins). Photos reach the
 //! page as data URLs, so the page CSP never has to allow a remote image.
@@ -142,6 +143,46 @@ fn write(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), ProfileError> {
     Ok(std::fs::write(dir.join(name), bytes)?)
 }
 
+/// The full name and alias the user typed; each wins over the sign-in name.
+#[derive(Debug, Default, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Names {
+    pub full_name: Option<String>,
+    pub alias: Option<String>,
+}
+
+/// Longest name kept, in characters.
+const MAX_NAME: usize = 80;
+
+/// The stored names; none when never set or unreadable.
+pub fn names(data_dir: &Path) -> Names {
+    std::fs::read(dir(data_dir).join("names.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+/// Stores `names`, trimmed and cut to 80 characters; a blank one is cleared.
+pub fn set_names(data_dir: &Path, names: &Names) -> Result<Names, ProfileError> {
+    let clean = |n: &Option<String>| {
+        let n: String = n
+            .as_deref()
+            .unwrap_or("")
+            .trim()
+            .chars()
+            .take(MAX_NAME)
+            .collect();
+        (!n.is_empty()).then_some(n)
+    };
+    let kept = Names {
+        full_name: clean(&names.full_name),
+        alias: clean(&names.alias),
+    };
+    let json = serde_json::to_vec(&kept).map_err(std::io::Error::other)?;
+    write(&dir(data_dir), "names.json", &json)?;
+    Ok(kept)
+}
+
 /// The picture to show as a data URL, and whether it is the user's own.
 /// `own.img` wins over `sync.img`; a stored file of an unknown type is skipped.
 pub fn current_photo(data_dir: &Path) -> Option<(String, bool)> {
@@ -256,6 +297,33 @@ mod tests {
             set_photo(t.path(), &big),
             Err(ProfileError::InvalidPhoto)
         ));
+    }
+
+    #[test]
+    fn names_are_trimmed_cut_and_cleared() {
+        let t = tempfile::tempdir().unwrap();
+        assert_eq!(names(t.path()), Names::default());
+        let long = "x".repeat(100);
+        let kept = set_names(
+            t.path(),
+            &Names {
+                full_name: Some("  Ada Lovelace ".into()),
+                alias: Some(long),
+            },
+        )
+        .unwrap();
+        assert_eq!(kept.full_name.as_deref(), Some("Ada Lovelace"));
+        assert_eq!(kept.alias.as_ref().map(|a| a.len()), Some(80));
+        assert_eq!(names(t.path()), kept);
+        set_names(
+            t.path(),
+            &Names {
+                full_name: Some("  ".into()),
+                alias: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(names(t.path()), Names::default());
     }
 
     #[test]

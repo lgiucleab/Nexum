@@ -42,6 +42,7 @@ const { useApp } = await import("./app");
 
 const signedOut: Profile = {
   name: "Ana",
+  alias: null,
   email: null,
   photo: null,
   source: "own",
@@ -49,6 +50,7 @@ const signedOut: Profile = {
 };
 const signedIn: Profile = {
   name: "Ana B",
+  alias: null,
   email: "ana@example.com",
   photo: "data:image/png;base64,AA==",
   source: "sync",

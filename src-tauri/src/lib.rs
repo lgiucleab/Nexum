@@ -208,6 +208,7 @@ pub fn run() {
             profile::commands::profile_get,
             profile::commands::profile_set_photo,
             profile::commands::profile_clear_photo,
+            profile::commands::profile_set_names,
         ])
         // Window focus is a reason to sync now.
         .on_window_event(|window, event| {

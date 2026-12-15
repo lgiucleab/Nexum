@@ -190,7 +190,10 @@
       "signInAgain": "Sign in again to get your photo",
       "choosePhoto": "Choose photo",
       "removePhoto": "Remove photo",
-      "fromSignIn": "Picture from your sign-in"
+      "fromSignIn": "Picture from your sign-in",
+      "fullName": "Full name",
+      "alias": "Alias",
+      "aliasHint": "Shown at the bottom of the sidebar instead of your full name."
     },
     "deleteAccount": {
       "button": "Delete account",

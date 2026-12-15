@@ -190,7 +190,10 @@
       "signInAgain": "Vuelve a iniciar sesión para ver tu foto",
       "choosePhoto": "Elegir foto",
       "removePhoto": "Quitar foto",
-      "fromSignIn": "Foto de tu inicio de sesión"
+      "fromSignIn": "Foto de tu inicio de sesión",
+      "fullName": "Nombre completo",
+      "alias": "Alias",
+      "aliasHint": "Se muestra abajo en la barra lateral en lugar de tu nombre completo."
     },
     "deleteAccount": {
       "button": "Eliminar cuenta",

@@ -3,16 +3,21 @@
  * link, and the sections that took over the rail's old gear menu (theme,
  * language, updates, shared config and setup).
  */
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Profile } from "../../lib/api";
 import type { SectionId } from "../../stores/settings";
 
 let profile: Profile;
+let saved: [string, string][] = [];
 let editors: { id: string; name: string }[] = [];
 vi.mock("../../lib/api", async (orig) => ({
   ...(await orig<object>()),
   profileGet: async () => profile,
+  profileSetNames: async (fullName: string, alias: string) => {
+    saved.push([fullName, alias]);
+    profile = { ...profile, name: fullName.trim() || null, alias: alias.trim() || null };
+  },
   listEditors: async () => editors,
   sharedConfigStatus: async () => ({ items: [], targets: [], hooks: [] }),
   syncMergeCandidates: async () => [{ kind: "project", local: "l", remote: "r", name: "nexum" }],
@@ -47,6 +52,7 @@ const synced = {
 
 const base: Profile = {
   name: null,
+  alias: null,
   email: null,
   photo: null,
   source: "none",
@@ -335,4 +341,17 @@ test("editor section says when no editor is found", async () => {
   editors = [];
   page("editor");
   expect(await screen.findByText("No code editor found on this computer.")).toBeInTheDocument();
+});
+
+test("the alias is saved on leaving its field and replaces the name at the bottom of the sidebar", async () => {
+  saved = [];
+  profile = { ...base, name: "Ada Lovelace" };
+  page("profile");
+  const alias = await screen.findByRole("textbox", { name: en.settings.profile.alias });
+  fireEvent.blur(alias);
+  expect(saved).toEqual([]); // unchanged: nothing to save
+  fireEvent.change(alias, { target: { value: "Ada" } });
+  fireEvent.blur(alias);
+  expect(saved).toEqual([["Ada Lovelace", "Ada"]]);
+  await waitFor(() => expect(useSettings.getState().profile?.alias).toBe("Ada"));
 });

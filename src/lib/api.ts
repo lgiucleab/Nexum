@@ -909,7 +909,10 @@ export const teamDismissHandover = (id: string) => call<void>("team_dismiss_hand
 
 /** The user's name, email and picture (`profile::commands::Profile`). */
 export type Profile = {
+  /** The user's own full name, else the sign-in one. */
   name: string | null;
+  /** The short name shown at the bottom of the sidebar, when set. */
+  alias: string | null;
   email: string | null;
   /** The picture as a data URL. */
   photo: string | null;
@@ -926,5 +929,8 @@ export const profileSetPhoto = async (bytes: Uint8Array): Promise<void> => {
     throw toApiError(e);
   }
 };
+/** Saves the user's own full name and alias; a blank one is cleared. */
+export const profileSetNames = (fullName: string, alias: string) =>
+  call<void>("profile_set_names", { names: { fullName, alias } });
 /** Removes the user's own picture. */
 export const profileClearPhoto = () => call<void>("profile_clear_photo");

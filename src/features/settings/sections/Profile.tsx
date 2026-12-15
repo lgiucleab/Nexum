@@ -1,5 +1,5 @@
 /**
- * Settings → Profile: the user's name, email and photo, and the avatar that
+ * Settings → Profile: the user's name, alias, email and photo, and the avatar that
  * draws them (also used at the bottom of the rail). The photo is the sign-in
  * picture until the user chooses their own.
  */
@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import * as api from "../../../lib/api";
 import type { ApiError, Profile } from "../../../lib/api";
 import { useSettings } from "../../../stores/settings";
@@ -122,6 +123,7 @@ export function ProfileSection() {
           }}
         />
       </div>
+      {profile && <NameFields key={`${profile.name}|${profile.alias}`} profile={profile} />}
       {profile?.needsSignInAgain ? (
         <Button
           type="button"
@@ -144,6 +146,47 @@ export function ProfileSection() {
         </p>
       )}
       {signedIn && <DeleteAccount />}
+    </div>
+  );
+}
+
+/** Full name and alias fields; each saves when it loses focus with a changed value. */
+function NameFields({ profile }: { profile: Profile }) {
+  const { t } = useTranslation();
+  const loadProfile = useSettings((s) => s.loadProfile);
+  const [fullName, setFullName] = useState(profile.name ?? "");
+  const [alias, setAlias] = useState(profile.alias ?? "");
+  const save = () => {
+    if (fullName.trim() === (profile.name ?? "") && alias.trim() === (profile.alias ?? "")) return;
+    void api.profileSetNames(fullName, alias).then(loadProfile, () => {});
+  };
+  const field = "grid gap-1 text-[12.5px] text-muted-foreground";
+  return (
+    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <label className={field}>
+        {t("settings.profile.fullName")}
+        <Input
+          value={fullName}
+          maxLength={80}
+          onChange={(e) => setFullName(e.target.value)}
+          onBlur={save}
+        />
+      </label>
+      <div className={field}>
+        <label className={field}>
+          {t("settings.profile.alias")}
+          <Input
+            value={alias}
+            maxLength={80}
+            aria-describedby="alias-hint"
+            onChange={(e) => setAlias(e.target.value)}
+            onBlur={save}
+          />
+        </label>
+        <span id="alias-hint" className="text-[11.5px] text-faint">
+          {t("settings.profile.aliasHint")}
+        </span>
+      </div>
     </div>
   );
 }

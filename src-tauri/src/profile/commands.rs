@@ -3,7 +3,7 @@
 use serde::Serialize;
 use tauri::State;
 
-use super::{ProfileError, clear_photo, current_photo, set_photo};
+use super::{Names, ProfileError, clear_photo, current_photo, names, set_names, set_photo};
 use crate::commands::{ApiError, AppState};
 
 impl From<ProfileError> for ApiError {
@@ -16,7 +16,10 @@ impl From<ProfileError> for ApiError {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Profile {
+    /// The full name: the user's own, else the sign-in one.
     pub name: Option<String>,
+    /// The short name shown at the bottom of the sidebar, when set.
+    pub alias: Option<String>,
     pub email: Option<String>,
     /// The picture as a data URL.
     pub photo: Option<String>,
@@ -35,8 +38,12 @@ pub async fn profile_get(state: State<'_, AppState>) -> Result<Profile, ApiError
         None => None,
     };
     let photo = current_photo(&ready.data_dir);
+    let own = names(&ready.data_dir);
     Ok(Profile {
-        name: id.as_ref().and_then(|i| i.name.clone()),
+        name: own
+            .full_name
+            .or_else(|| id.as_ref().and_then(|i| i.name.clone())),
+        alias: own.alias,
         email: id.as_ref().and_then(|i| i.email.clone()),
         source: match &photo {
             Some((_, true)) => "own",
@@ -64,4 +71,11 @@ pub async fn profile_set_photo(
 #[tauri::command]
 pub async fn profile_clear_photo(state: State<'_, AppState>) -> Result<(), ApiError> {
     Ok(clear_photo(&state.ready()?.data_dir)?)
+}
+
+/// Stores the user's own full name and alias (blank clears one).
+#[tauri::command]
+pub async fn profile_set_names(names: Names, state: State<'_, AppState>) -> Result<(), ApiError> {
+    set_names(&state.ready()?.data_dir, &names)?;
+    Ok(())
 }

@@ -76,7 +76,7 @@ export function ProfileMenu() {
   const signedIn = useSync((s) => !!s.status?.signedIn);
   useEffect(() => void loadProfile(), [loadProfile]);
   useSettingsShortcut();
-  const name = profile?.name || profile?.email || t("settings.profile.noName");
+  const name = profile?.alias || profile?.name || profile?.email || t("settings.profile.noName");
   const language = i18n.language.startsWith("es") ? "es" : "en";
   return (
     <DropdownMenu>
