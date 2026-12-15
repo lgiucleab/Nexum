@@ -1,6 +1,6 @@
 # Release: on a v* tag, check the tag matches the app version and the update
 # public key is set, build installers and signed update files (one universal
-# macOS app, one Windows setup .exe, and .deb, .rpm and AppImage for Linux),
+# macOS app, one Windows setup .exe and one Linux AppImage),
 # and attach them to a draft GitHub release. The update files come from
 # src-tauri/tauri.release.conf.json, merged over the base config. Publishing
 # the draft (by hand) is what makes it visible to installed copies' updater.
@@ -26,8 +26,9 @@ jobs:
           # One Windows installer: the setup .exe (NSIS), which the updater also uses.
           - os: windows-latest
             args: --bundles nsis
+          # One Linux installer: the AppImage, which runs on any distribution.
           - os: ubuntu-22.04
-            args: ""
+            args: --bundles appimage
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -63,6 +64,8 @@ jobs:
           releaseDraft: true
           # GitHub's "latest release" link (the updater's feed) skips prereleases.
           prerelease: false
+          # The signatures are inside latest.json; separate .sig files only clutter the release.
+          uploadUpdaterSignatures: false
           args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
       - name: Build (signed and notarized macOS)
         if: steps.apple.outputs.signed == 'true'
@@ -82,4 +85,6 @@ jobs:
           releaseName: Nexum ${{ github.ref_name }}
           releaseDraft: true
           prerelease: false
+          # The signatures are inside latest.json; separate .sig files only clutter the release.
+          uploadUpdaterSignatures: false
           args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
