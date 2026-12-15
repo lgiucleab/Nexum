@@ -723,6 +723,26 @@ export const openProjectFile = (
   target: { sessionId: string } | { projectId: string },
   path: string,
 ) => call<void>("open_project_file", { ...target, path });
+/** One task's numbers from the ponytail plugin's ledger (`ponytail::Band`). */
+export interface PonytailBand {
+  level: string | null;
+  costUsd: number;
+  turns: number;
+  agentMinutes: number;
+  tokensTotal: number;
+  /** Null until reused + new reaches 3. */
+  reusePct: number | null;
+  reused: number;
+  created: number;
+  callersOpen: number;
+  /** `12 passed`, `2 failed`, `stale` or `not run`. */
+  tests: string;
+}
+/** A Claude chat's ponytail band, or null when ponytail is not running in it. */
+export const ponytailBand = (sessionId: string) =>
+  call<PonytailBand | null>("ponytail_band", { sessionId });
+/** Opens ponytail's board of every task in the default app. */
+export const ponytailBoard = () => call<void>("ponytail_board");
 /** A commit message for the session's changes, from a one-shot CLI run. */
 export const gitWriteMessage = (sessionId: string) =>
   call<string>("git_write_message", { sessionId });
