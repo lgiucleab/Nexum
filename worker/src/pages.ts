@@ -109,8 +109,8 @@ ${script}
 }
 
 /**
- * The GitHub/Google chooser. When the app opens it with `?provider=github|google`
- * the script starts that sign-in at once; the buttons stay as a fallback.
+ * The GitHub/Google chooser. With `?provider=github|google` the Worker redirects before this page renders;
+ * if that fails, the script retries it from the browser; the buttons stay as a fallback.
  */
 export function loginPage(lang: Lang): Response {
   const t = TEXT[lang];

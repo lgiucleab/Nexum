@@ -37,13 +37,40 @@ async function caller(req: Request, env: Env): Promise<Claims> {
 /** The caller's Durable Object. */
 const stubFor = (env: Env, sub: string) => env.USER.get(env.USER.idFromName(sub));
 
+/**
+ * The app already picked GitHub or Google: start that sign-in here and
+ * redirect, so the browser never paints the chooser page first. Falls back to
+ * the page (which retries from the browser) if Better Auth refuses.
+ */
+async function startSocial(req: Request, env: Env, provider: string): Promise<Response> {
+  const url = new URL(req.url);
+  const headers = new Headers({ "content-type": "application/json", origin: env.BASE_URL });
+  const cookie = req.headers.get("cookie");
+  if (cookie) headers.set("cookie", cookie);
+  const r = await authFor(env).handler(
+    new Request(`${env.BASE_URL}/api/auth/sign-in/social`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ provider, oauth_query: url.search.slice(1) }),
+    }),
+  );
+  const target = r.ok ? ((await r.json()) as { url?: string }).url : undefined;
+  if (!target) return loginPage(pickLang(req.headers.get("accept-language")));
+  const out = new Headers({ location: target, "referrer-policy": "no-referrer" });
+  for (const c of r.headers.getSetCookie()) out.append("set-cookie", c);
+  return new Response(null, { status: 302, headers: out });
+}
+
 /** Routes one request. */
 async function route(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   const path = url.pathname;
   if (path.startsWith("/api/auth/")) return authFor(env).handler(req);
-  if (req.method === "GET" && path === "/login")
+  if (req.method === "GET" && path === "/login") {
+    const provider = url.searchParams.get("provider");
+    if (provider === "github" || provider === "google") return startSocial(req, env, provider);
     return loginPage(pickLang(req.headers.get("accept-language")));
+  }
   if (req.method === "GET" && path === "/privacy")
     return privacyPage(pickLang(req.headers.get("accept-language")));
   if (req.method === "GET" && path === "/consent") {

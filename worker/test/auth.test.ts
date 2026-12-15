@@ -103,6 +103,25 @@ describe("sign-in", () => {
     expect(loc.searchParams.get("provider")).toBe("github");
   });
 
+  it("the login page goes straight to the picked provider, with no page in between", async () => {
+    const r = await SELF.fetch(
+      authorize("http://127.0.0.1:53690/callback") + "&provider=github&prompt=login",
+      { redirect: "manual" },
+    );
+    const login = await SELF.fetch(new URL(r.headers.get("location")!, BASE), {
+      redirect: "manual",
+    });
+    expect(login.status).toBe(302);
+    expect(new URL(login.headers.get("location")!).host).toBe("github.com");
+    // Better Auth's state cookie, so the provider's callback is accepted.
+    expect(login.headers.get("set-cookie")).toBeTruthy();
+  });
+
+  it("an unknown provider still shows the chooser page", async () => {
+    const r = await SELF.fetch(`${BASE}/login?sig=x&provider=evil`, { redirect: "manual" });
+    expect(r.status).toBe(200);
+  });
+
   it("the app's client row allows every scope the desktop app asks for", async () => {
     const row = await env.AUTH_DB.prepare('SELECT "scopes" FROM "oauthClient" WHERE "clientId" = ?')
       .bind(env.NEXUM_CLIENT_ID)
