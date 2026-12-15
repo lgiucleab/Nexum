@@ -41,10 +41,6 @@ database_id = "11783c32-5f83-4158-8c58-b36e523cecb7"
 migrations_dir = "migrations"
 
 # Public values. The client secrets and BETTER_AUTH_SECRET are Worker secrets.
-# Sign-in codes by email (Cloudflare Email Service; the domain must be onboarded).
-[[send_email]]
-name = "EMAIL"
-
 [vars]
 EMAIL_FROM = "signin@nexumai.dev"
 BASE_URL = "https://sync.nexumai.dev"

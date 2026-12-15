@@ -2,7 +2,7 @@
 
 # Nexum Privacy Policy
 
-Version 2026-12-11
+Version 2026-12-16
 
 This policy covers the sign-in and sync service that the Nexum desktop app uses. Nexum itself runs on your computer; the service only exists so you can sign in and sync between your devices.
 
@@ -12,7 +12,7 @@ The Nexum project runs it. To contact us, open an issue in the repository: [http
 
 ## What the server stores
 
-- Your name, email address and profile picture URL, as given by GitHub or Google when you sign in.
+- Your name, email address and profile picture URL, as given by GitHub or Google when you sign in, or the email address you type to sign in with a code.
 - Sign-in records and tokens.
 - Encrypted sync data. It is encrypted on your computer and the server cannot read it.
 - Your devices' public keys and pairing requests.
@@ -25,7 +25,7 @@ The Nexum project runs it. To contact us, open an issue in the repository: [http
 
 ## Where it runs
 
-On Cloudflare: Workers, D1 and Durable Objects.
+On Cloudflare: Workers, D1 and Durable Objects. Sign-in codes are emailed through Resend, which receives your email address and the code.
 
 ## How long data is kept
 

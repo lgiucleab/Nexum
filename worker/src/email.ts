@@ -1,6 +1,6 @@
 /**
- * The sign-in code email, in English or Spanish, sent through Cloudflare
- * Email Service (the `EMAIL` binding).
+ * The sign-in code email, in English or Spanish, sent through Resend's API
+ * (the key is the `RESEND_API_KEY` secret).
  */
 import type { Env } from "./env";
 import { pickLang } from "./pages";
@@ -21,11 +21,25 @@ const TEXT = {
 /** Emails `code` to `to`, in `lang` (`en` or `es`; anything else is English). */
 export async function sendCode(env: Env, to: string, code: string, lang: string) {
   const t = TEXT[pickLang(lang)];
-  await env.EMAIL.send({
-    from: { email: env.EMAIL_FROM, name: "Nexum" },
-    to,
-    subject: t.subject(code),
-    text: `${t.body}\n\n${code}\n\n${t.ignore}`,
-    html: `<p>${t.body}</p><p style="font:600 28px/1 monospace;letter-spacing:6px">${code}</p><p style="color:#777">${t.ignore}</p>`,
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${env.RESEND_API_KEY}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      from: `Nexum <${env.EMAIL_FROM}>`,
+      to: [to],
+      subject: t.subject(code),
+      text: `${t.body}\n\n${code}\n\n${t.ignore}`,
+      html: `<p>${t.body}</p><p style="font:600 28px/1 monospace;letter-spacing:6px">${code}</p><p style="color:#777">${t.ignore}</p>`,
+    }),
   });
+  if (!r.ok) {
+    // Resend's errors are `{name, message}`; the caller logs them.
+    const e = (await r.json().catch(() => ({}))) as { name?: string; message?: string };
+    throw Object.assign(new Error(e.message ?? `resend ${r.status}`), {
+      code: e.name ?? String(r.status),
+    });
+  }
 }

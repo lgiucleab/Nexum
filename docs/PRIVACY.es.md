@@ -2,7 +2,7 @@
 
 # Política de privacidad de Nexum
 
-Versión 2026-12-11
+Versión 2026-12-16
 
 Esta política cubre el servicio de inicio de sesión y sincronización que usa la aplicación de escritorio de Nexum. Nexum se ejecuta en tu ordenador; el servicio solo existe para que puedas iniciar sesión y sincronizar tus dispositivos.
 
@@ -12,7 +12,7 @@ El proyecto Nexum. Para contactarnos, abre una incidencia en el repositorio: [ht
 
 ## Qué guarda el servidor
 
-- Tu nombre, tu correo electrónico y la URL de tu foto de perfil, tal como los da GitHub o Google al iniciar sesión.
+- Tu nombre, tu correo electrónico y la URL de tu foto de perfil, tal como los da GitHub o Google al iniciar sesión, o el correo que escribes para entrar con un código.
 - Registros de inicio de sesión y tokens.
 - Datos de sincronización cifrados. Se cifran en tu ordenador y el servidor no puede leerlos.
 - Las claves públicas de tus dispositivos y las solicitudes de emparejamiento.
@@ -25,7 +25,7 @@ El proyecto Nexum. Para contactarnos, abre una incidencia en el repositorio: [ht
 
 ## Dónde se ejecuta
 
-En Cloudflare: Workers, D1 y Durable Objects.
+En Cloudflare: Workers, D1 y Durable Objects. Los códigos de acceso se envían por correo a través de Resend, que recibe tu dirección y el código.
 
 ## Cuánto tiempo se guardan los datos
 

@@ -10,9 +10,7 @@ export interface Env {
   USER: DurableObjectNamespace<UserSync>;
   RELAY: DurableObjectNamespace<Relay>;
   AUTH_DB: D1Database;
-  /** Sends the sign-in codes. */
-  EMAIL: SendEmail;
-  /** The address sign-in codes come from (a domain onboarded to Email Service). */
+  /** The address sign-in codes come from (a domain verified in Resend). */
   EMAIL_FROM: string;
   /** Public URL of this Worker, without a trailing slash. */
   BASE_URL: string;
@@ -23,4 +21,6 @@ export interface Env {
   BETTER_AUTH_SECRET: string;
   GITHUB_CLIENT_SECRET: string;
   GOOGLE_CLIENT_SECRET: string;
+  /** Resend API key, for the sign-in code emails. */
+  RESEND_API_KEY: string;
 }

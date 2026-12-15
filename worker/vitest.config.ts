@@ -32,6 +32,7 @@ export default defineConfig(async () => ({
           GITHUB_CLIENT_SECRET: "gh-test-secret",
           GOOGLE_CLIENT_ID: "google-test",
           GOOGLE_CLIENT_SECRET: "google-test-secret",
+          RESEND_API_KEY: "re_test",
         },
       },
     }),

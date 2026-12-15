@@ -5,7 +5,7 @@
  */
 import { env } from "cloudflare:workers";
 import { SELF } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resourceOf } from "../src/auth";
 import { token, v1 } from "./helpers";
 
@@ -165,6 +165,40 @@ describe("sign-in", () => {
 });
 
 describe("email code sign-in", () => {
+  /** Emails "sent" through Resend in this test; `failWith` makes Resend refuse. */
+  let sent: { to: string[]; subject: string; from: string; auth: string | null }[] = [];
+  let failWith: number | null = null;
+  const realFetch = globalThis.fetch;
+  beforeEach(() => {
+    sent = [];
+    failWith = null;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const req = new Request(input, init);
+      if (!req.url.startsWith("https://api.resend.com/")) return realFetch(input, init);
+      if (failWith)
+        return Response.json({ name: "validation_error", message: "nope" }, { status: failWith });
+      sent.push({ ...(await req.json()), auth: req.headers.get("authorization") });
+      return Response.json({ id: "1" });
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("the code goes out through Resend, from Nexum, with the key", async () => {
+    await sendAndRead("resend@example.com");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toEqual(["resend@example.com"]);
+    expect(sent[0].from).toBe(`Nexum <${env.EMAIL_FROM}>`);
+    expect(sent[0].auth).toBe("Bearer re_test");
+    expect(sent[0].subject).toMatch(/^\d{6} is your Nexum sign-in code$/);
+  });
+
+  it("a send Resend refuses is reported as email_failed", async () => {
+    failWith = 422;
+    const r = await sendCode("refused@example.com");
+    expect(r.status).toBe(502);
+    expect(((await r.json()) as { message: string }).message).toBe("email_failed");
+  });
+
   const email = "someone@example.com";
   const query = () => new URL(authorize("http://127.0.0.1:53690/callback")).search.slice(1);
 
