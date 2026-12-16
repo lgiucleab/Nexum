@@ -17,7 +17,14 @@ import { issuerOf, makeAuth, resourceOf, type Auth } from "./auth";
 import type { Env } from "./env";
 import { HttpError } from "./errors";
 import { sendCode } from "./email";
-import { billingDonePage, consentPage, loginPage, pickLang, privacyPage } from "./pages";
+import {
+  billingBackPage,
+  billingDonePage,
+  consentPage,
+  loginPage,
+  pickLang,
+  privacyPage,
+} from "./pages";
 import { cancelFor, checkout, planFor, portal, requirePro, webhook } from "./billing";
 import { verifyAccess, type Claims } from "./verify";
 
@@ -184,6 +191,8 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (req.method === "POST" && path === "/billing/webhook") return webhook(req, env);
   if (req.method === "GET" && path === "/billing/done")
     return billingDonePage(pickLang(req.headers.get("accept-language")));
+  if (req.method === "GET" && path === "/billing/back")
+    return billingBackPage(pickLang(req.headers.get("accept-language")));
   if (req.method === "POST" && path === "/v1/plan") {
     const { sub } = await caller(req, env);
     return Response.json(await planFor(env, sub));

@@ -13,6 +13,8 @@ const API = "https://api.stripe.com/v1";
 const STRIPE_VERSION = "2026-11-18.endive";
 /** Free trial for a first subscription; someone who had one before pays from day one. */
 const TRIAL_DAYS = 14;
+/** Tags this app's sessions in Stripe's Dashboard (Stripe asks for an 8-letter random suffix). */
+const INTEGRATION_ID = "nexum-desktop-pro-qkzwtbmr";
 /** How old a webhook signature may be, in seconds (Stripe's own default). */
 const TOLERANCE = 300;
 
@@ -131,6 +133,8 @@ export async function checkout(env: Env, sub: string, plan: unknown): Promise<st
     client_reference_id: sub,
     "subscription_data[metadata][user_id]": sub,
     success_url: `${env.BASE_URL}/billing/done`,
+    cancel_url: `${env.BASE_URL}/billing/back`,
+    integration_identifier: INTEGRATION_ID,
   };
   // Any earlier subscription (even an ended one) means the trial was used.
   if (!row) form["subscription_data[trial_period_days]"] = String(TRIAL_DAYS);
@@ -156,7 +160,7 @@ export async function portal(env: Env, sub: string): Promise<string> {
   if (!row?.customerId) throw new HttpError(404, "no subscription");
   const r = await stripe(env, "POST", "/billing_portal/sessions", {
     customer: row.customerId,
-    return_url: `${env.BASE_URL}/billing/done`,
+    return_url: `${env.BASE_URL}/billing/back`,
   });
   const url = r.ok ? ((await r.json()) as { url?: string }).url : undefined;
   if (!url) throw new HttpError(502, "portal_failed");

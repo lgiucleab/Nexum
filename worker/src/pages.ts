@@ -29,6 +29,8 @@ const TEXT = {
     failed: "Something went wrong. Close this tab and try again from Nexum.",
     proTitle: "Welcome to Nexum Pro",
     proBody: "You can close this tab. Nexum turns on sync within a few seconds.",
+    backTitle: "Back to Nexum",
+    backBody: "You can close this tab. Nexum shows your plan as it is now.",
   },
   es: {
     title: "Inicia sesión en Nexum",
@@ -44,6 +46,8 @@ const TEXT = {
     failed: "Algo salió mal. Cierra esta pestaña y vuelve a intentarlo desde Nexum.",
     proTitle: "Bienvenido a Nexum Pro",
     proBody: "Ya puedes cerrar esta pestaña. Nexum activa la sincronización en unos segundos.",
+    backTitle: "Vuelve a Nexum",
+    backBody: "Ya puedes cerrar esta pestaña. Nexum muestra tu plan tal como está ahora.",
   },
 } as const;
 
@@ -163,4 +167,10 @@ export function privacyPage(lang: Lang): Response {
 export function billingDonePage(lang: Lang): Response {
   const t = TEXT[lang];
   return page(lang, t.proTitle, `${LOGO}<h1>${t.proTitle}</h1><p>${t.proBody}</p>`, "");
+}
+
+/** Where a closed checkout and the subscription page return: no promise of Pro. */
+export function billingBackPage(lang: Lang): Response {
+  const t = TEXT[lang];
+  return page(lang, t.backTitle, `${LOGO}<h1>${t.backTitle}</h1><p>${t.backBody}</p>`, "");
 }

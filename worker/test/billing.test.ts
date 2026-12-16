@@ -200,7 +200,10 @@ describe("Stripe calls", () => {
       "subscription_data[metadata][user_id]": "bill-5",
       "subscription_data[trial_period_days]": "14",
       customer_email: "bill-5@example.com",
+      cancel_url: `${BASE}/billing/back`,
     });
+    // Dynamic payment methods: Stripe picks them from the Dashboard.
+    expect(calls[0].form).not.toHaveProperty("payment_method_types[0]");
   });
 
   it("someone who had a subscription gets no second trial and keeps their customer", async () => {
