@@ -159,7 +159,7 @@ export function privacyPage(lang: Lang): Response {
   return page(lang, TEXT[lang].privacy, `<div class="doc">${PRIVACY_HTML[lang]}</div>`, "");
 }
 
-/** Where the Lemon Squeezy checkout returns after paying (or starting the trial). */
+/** Where the Stripe checkout and portal return after paying (or starting the trial). */
 export function billingDonePage(lang: Lang): Response {
   const t = TEXT[lang];
   return page(lang, t.proTitle, `${LOGO}<h1>${t.proTitle}</h1><p>${t.proBody}</p>`, "");

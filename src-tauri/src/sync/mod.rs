@@ -96,7 +96,7 @@ pub enum SyncError {
     /// Sync needs Nexum Pro (HTTP 402): sync pauses until the user subscribes.
     #[error("sync needs Nexum Pro")]
     ProRequired,
-    /// The server has no Lemon Squeezy store configured yet (HTTP 503).
+    /// The server has no Stripe account configured yet (HTTP 503).
     #[error("payments are not set up on the server")]
     BillingNotSetUp,
 }

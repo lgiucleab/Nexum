@@ -1,4 +1,4 @@
-//! Nexum Pro (sync between computers), sold through Lemon Squeezy. The app
+//! Nexum Pro (sync between computers), sold through Stripe. The app
 //! only asks the sync server: the caller's plan, a checkout link and a
 //! subscription-management link, both opened in the default browser. Card
 //! details never pass through the app or the server.
@@ -15,11 +15,12 @@ use serde_json::{Value, json};
 pub struct Plan {
     /// Sync may run: on trial, paid, or cancelled but not yet ended.
     pub pro: bool,
-    /// Lemon Squeezy's status (`on_trial`, `active`, `cancelled`…); `None` with no subscription.
+    /// Stripe's status (`trialing`, `active`, `past_due`, `canceled`…); `None` with no subscription.
     pub status: Option<String>,
     /// `monthly` or `yearly`.
     pub plan: Option<String>,
     pub renews_at: Option<String>,
+    /// Set when cancelled: Pro stays until then.
     pub ends_at: Option<String>,
     pub trial_ends_at: Option<String>,
 }
@@ -80,7 +81,7 @@ mod tests {
     #[test]
     fn plan_reads_the_server_reply() {
         let p: Plan = serde_json::from_value(json!({
-            "pro": true, "status": "on_trial", "plan": "yearly",
+            "pro": true, "status": "trialing", "plan": "yearly",
             "renewsAt": null, "endsAt": null, "trialEndsAt": "2027-01-01T00:00:00Z"
         }))
         .unwrap();

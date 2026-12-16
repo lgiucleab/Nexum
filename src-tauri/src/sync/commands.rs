@@ -626,7 +626,7 @@ pub async fn sync_plan(state: State<'_, AppState>) -> Result<billing::Plan, ApiE
     Ok(billing::plan(&parts(&state)?.auth).await?)
 }
 
-/// Opens Lemon Squeezy's checkout for `plan` (`monthly` or `yearly`) in the browser.
+/// Opens Stripe's checkout for `plan` (`monthly` or `yearly`) in the browser.
 #[tauri::command]
 pub async fn sync_checkout(
     app: AppHandle,

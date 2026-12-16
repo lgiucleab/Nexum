@@ -1,12 +1,12 @@
 /**
- * Nexum Pro through Lemon Squeezy: who counts as Pro, the signed webhook,
- * sync refused without Pro, the checkout request, and cancelling on account
- * deletion. Lemon Squeezy's API is stubbed; nothing leaves the test.
+ * Nexum Pro through Stripe: who counts as Pro, the signed webhook, sync
+ * refused without Pro, the checkout request, and cancelling on account
+ * deletion. Stripe's API is stubbed; nothing leaves the test.
  */
 import { env } from "cloudflare:workers";
 import { SELF } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isPro } from "../src/billing";
+import { isPro, verifySignature } from "../src/billing";
 import { token, v1 } from "./helpers";
 
 const BASE = env.BASE_URL;
@@ -22,8 +22,8 @@ async function addUser(id: string) {
     .run();
 }
 
-/** Hex HMAC-SHA256 of `body` with the test webhook secret. */
-async function sign(body: string): Promise<string> {
+/** A `Stripe-Signature` header for `body`, signed now with the test secret. */
+async function sign(body: string, t = Math.floor(Date.now() / 1000)): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode("whsec_test"),
@@ -31,22 +31,43 @@ async function sign(body: string): Promise<string> {
     false,
     ["sign"],
   );
-  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)));
-  return [...sig].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const mac = new Uint8Array(
+    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${t}.${body}`)),
+  );
+  return `t=${t},v1=${[...mac].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** Sends a subscription webhook for `user`; `signature` overrides the real one. */
-async function hook(user: string, attrs: Record<string, unknown>, signature?: string) {
+/** Sends a `customer.subscription.updated` event for `user`; `signature` overrides the real one. */
+async function hook(
+  user: string,
+  sub: Record<string, unknown>,
+  created = 1_800_000_000,
+  signature?: string,
+) {
   const body = JSON.stringify({
-    meta: { event_name: "subscription_updated", custom_data: { user_id: user } },
-    data: { type: "subscriptions", id: `sub-${user}`, attributes: attrs },
+    type: "customer.subscription.updated",
+    created,
+    data: {
+      object: {
+        object: "subscription",
+        id: `sub_${user}`,
+        customer: `cus_${user}`,
+        metadata: { user_id: user },
+        ...sub,
+      },
+    },
   });
   return SELF.fetch(`${BASE}/billing/webhook`, {
     method: "POST",
-    headers: { "x-signature": signature ?? (await sign(body)) },
+    headers: { "stripe-signature": signature ?? (await sign(body)) },
     body,
   });
 }
+
+/** A subscription item on `price`. */
+const items = (price: string, end = 1_900_000_000) => ({
+  data: [{ price: { id: price }, current_period_end: end }],
+});
 
 /** The plan `/v1/plan` reports for `user`. */
 async function plan(user: string) {
@@ -56,49 +77,76 @@ async function plan(user: string) {
 
 describe("isPro", () => {
   const row = (status: string, endsAt: string | null = null) => ({
-    lsId: "1",
+    stripeId: "sub_1",
+    customerId: null,
     status,
-    variantId: null,
+    priceId: null,
     renewsAt: null,
     endsAt,
     trialEndsAt: null,
   });
-  it("trial, paid and retrying count; paused, expired and unpaid don't", () => {
-    for (const s of ["on_trial", "active", "past_due"]) expect(isPro(row(s))).toBe(true);
-    for (const s of ["paused", "expired", "unpaid"]) expect(isPro(row(s))).toBe(false);
+  it("trial, paid and retrying count; ended, unpaid and paused don't", () => {
+    for (const s of ["trialing", "active", "past_due"]) expect(isPro(row(s))).toBe(true);
+    for (const s of ["canceled", "unpaid", "paused", "incomplete"])
+      expect(isPro(row(s))).toBe(false);
     expect(isPro(null)).toBe(false);
   });
-  it("cancelled stays Pro until the paid period ends", () => {
-    expect(isPro(row("cancelled", "2030-01-01T00:00:00Z"), Date.parse("2029-12-31"))).toBe(true);
-    expect(isPro(row("cancelled", "2030-01-01T00:00:00Z"), Date.parse("2030-01-02"))).toBe(false);
+  it("cancelled stays Pro until its end date", () => {
+    expect(isPro(row("active", "2030-01-01T00:00:00Z"), Date.parse("2029-12-31"))).toBe(true);
+    expect(isPro(row("active", "2030-01-01T00:00:00Z"), Date.parse("2030-01-02"))).toBe(false);
+  });
+});
+
+describe("verifySignature", () => {
+  it("refuses an old timestamp even with the right MAC", async () => {
+    const old = Math.floor(Date.now() / 1000) - 3600;
+    expect(await verifySignature("whsec_test", await sign("{}", old), "{}")).toBe(false);
+    expect(await verifySignature("whsec_test", await sign("{}"), "{}")).toBe(true);
+    expect(await verifySignature("whsec_test", await sign("{}"), "{ }")).toBe(false);
   });
 });
 
 describe("webhook and plan", () => {
-  it("a signed event makes the user Pro, with the plan from the variant", async () => {
+  it("a signed event makes the user Pro, with the plan from the price", async () => {
     await addUser("bill-1");
     expect((await plan("bill-1")).pro).toBe(false);
     const r = await hook("bill-1", {
-      status: "on_trial",
-      variant_id: 11,
-      updated_at: "2026-12-16T10:00:00Z",
+      status: "trialing",
+      trial_end: 1_800_100_000,
+      items: items("price_m"),
     });
     expect(r.status).toBe(204);
-    expect(await plan("bill-1")).toMatchObject({ pro: true, status: "on_trial", plan: "monthly" });
+    expect(await plan("bill-1")).toMatchObject({
+      pro: true,
+      status: "trialing",
+      plan: "monthly",
+      trialEndsAt: new Date(1_800_100_000_000).toISOString(),
+    });
   });
 
   it("a bad signature is refused and stores nothing", async () => {
     await addUser("bill-2");
-    const r = await hook("bill-2", { status: "active" }, "00".repeat(32));
+    const r = await hook("bill-2", { status: "active" }, undefined, "t=1,v1=00");
     expect(r.status).toBe(401);
     expect((await plan("bill-2")).pro).toBe(false);
   });
 
   it("an older event doesn't undo a newer one", async () => {
     await addUser("bill-3");
-    await hook("bill-3", { status: "expired", updated_at: "2026-12-16T12:00:00Z" });
-    await hook("bill-3", { status: "active", updated_at: "2026-12-16T11:00:00Z" });
-    expect((await plan("bill-3")).status).toBe("expired");
+    await hook("bill-3", { status: "canceled" }, 1_800_000_200);
+    await hook("bill-3", { status: "active" }, 1_800_000_100);
+    expect((await plan("bill-3")).status).toBe("canceled");
+  });
+
+  it("cancel at period end shows the end date instead of a renewal", async () => {
+    await addUser("bill-7");
+    await hook("bill-7", { status: "active", cancel_at: 1_900_000_000, items: items("price_y") });
+    expect(await plan("bill-7")).toMatchObject({
+      pro: true,
+      plan: "yearly",
+      renewsAt: null,
+      endsAt: new Date(1_900_000_000_000).toISOString(),
+    });
   });
 });
 
@@ -109,57 +157,74 @@ describe("sync needs Pro", () => {
     const before = await v1("trust_get", {}, tok);
     expect(before.status).toBe(402);
     expect(await before.json()).toEqual({ message: "pro_required" });
-    await hook("bill-4", { status: "active", updated_at: "2026-12-16T10:00:00Z" });
+    await hook("bill-4", { status: "active" });
     expect((await v1("trust_get", {}, tok)).status).toBe(200);
   });
 });
 
-describe("Lemon Squeezy calls", () => {
-  let calls: { url: string; method: string; body: unknown }[] = [];
+describe("Stripe calls", () => {
+  let calls: { url: string; method: string; form: Record<string, string> }[] = [];
   beforeEach(() => {
     calls = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const req = new Request(input, init);
-      if (!req.url.startsWith("https://api.lemonsqueezy.com/")) return realFetch(input, init);
-      const text = await req.text();
-      calls.push({ url: req.url, method: req.method, body: text ? JSON.parse(text) : null });
-      return Response.json({ data: { attributes: { url: "https://pay.example/checkout/1" } } });
+      if (!req.url.startsWith("https://api.stripe.com/")) return realFetch(input, init);
+      calls.push({
+        url: req.url,
+        method: req.method,
+        form: Object.fromEntries(new URLSearchParams(await req.text())),
+      });
+      return Response.json({ url: "https://checkout.stripe.com/c/pay/cs_1" });
     });
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("checkout is for the chosen price and carries the user id", async () => {
-    await addUser("bill-5");
-    const r = await SELF.fetch(`${BASE}/v1/checkout`, {
+  /** Asks for a checkout as `user`. */
+  async function buy(user: string, plan: string) {
+    return SELF.fetch(`${BASE}/v1/checkout`, {
       method: "POST",
-      headers: { authorization: `Bearer ${await token({ sub: "bill-5" })}` },
-      body: JSON.stringify({ plan: "yearly" }),
+      headers: { authorization: `Bearer ${await token({ sub: user })}` },
+      body: JSON.stringify({ plan }),
     });
-    expect(await r.json()).toEqual({ url: "https://pay.example/checkout/1" });
-    const body = calls[0].body as {
-      data: {
-        attributes: { checkout_data: { email: string; custom: { user_id: string } } };
-        relationships: { variant: { data: { id: string } } };
-      };
-    };
-    expect(body.data.relationships.variant.data.id).toBe("12");
-    expect(body.data.attributes.checkout_data).toEqual({
-      email: "bill-5@example.com",
-      custom: { user_id: "bill-5" },
+  }
+
+  it("a first checkout has the price, the user id, Managed Payments and the trial", async () => {
+    await addUser("bill-5");
+    const r = await buy("bill-5", "yearly");
+    expect(await r.json()).toEqual({ url: "https://checkout.stripe.com/c/pay/cs_1" });
+    expect(calls[0].url).toBe("https://api.stripe.com/v1/checkout/sessions");
+    expect(calls[0].form).toMatchObject({
+      mode: "subscription",
+      "managed_payments[enabled]": "true",
+      "line_items[0][price]": "price_y",
+      "subscription_data[metadata][user_id]": "bill-5",
+      "subscription_data[trial_period_days]": "14",
+      customer_email: "bill-5@example.com",
     });
+  });
+
+  it("someone who had a subscription gets no second trial and keeps their customer", async () => {
+    await addUser("bill-8");
+    await hook("bill-8", { status: "canceled" });
+    await buy("bill-8", "monthly");
+    expect(calls[0].form["subscription_data[trial_period_days]"]).toBeUndefined();
+    expect(calls[0].form.customer).toBe("cus_bill-8");
+  });
+
+  it("a Pro user can't start a second subscription", async () => {
+    await addUser("bill-9");
+    await hook("bill-9", { status: "active" });
+    expect((await buy("bill-9", "monthly")).status).toBe(409);
+    expect(calls).toEqual([]);
   });
 
   it("deleting the account cancels a running subscription first", async () => {
     await addUser("bill-6");
-    await hook("bill-6", { status: "active", updated_at: "2026-12-16T10:00:00Z" });
+    await hook("bill-6", { status: "active" });
     const r = await v1("account_delete", {}, await token({ sub: "bill-6" }));
     expect(r.status).toBe(204);
     expect(calls).toEqual([
-      {
-        url: "https://api.lemonsqueezy.com/v1/subscriptions/sub-bill-6",
-        method: "DELETE",
-        body: null,
-      },
+      { url: "https://api.stripe.com/v1/subscriptions/sub_bill-6", method: "DELETE", form: {} },
     ]);
   });
 });

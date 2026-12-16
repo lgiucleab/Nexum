@@ -1,25 +1,30 @@
 /**
- * Nexum Pro through Lemon Squeezy: Pro is sync between computers. The app asks
- * for a hosted checkout (opened in the browser, tied to the account through
- * `custom_data.user_id`); Lemon Squeezy's signed webhooks keep one
- * `subscription` row per user in D1; sync routes check that row. The trial
- * (14 days) is set on the Lemon Squeezy product, not here. Card details never
- * reach this server.
+ * Nexum Pro through Stripe Managed Payments (Stripe is the merchant of record
+ * and handles tax): Pro is sync between computers. The app asks for a
+ * Checkout Session tied to the account (`subscription_data.metadata.user_id`);
+ * Stripe's signed webhooks keep one `subscription` row per user in D1; sync
+ * routes check that row. Card details never reach this server.
  */
 import type { Env } from "./env";
 import { HttpError } from "./errors";
 
-/** Lemon Squeezy's API. */
-const API = "https://api.lemonsqueezy.com/v1";
+/** Stripe's API, and the API version the field shapes below follow. */
+const API = "https://api.stripe.com/v1";
+const STRIPE_VERSION = "2026-11-18.endive";
+/** Free trial for a first subscription; someone who had one before pays from day one. */
+const TRIAL_DAYS = 14;
+/** How old a webhook signature may be, in seconds (Stripe's own default). */
+const TOLERANCE = 300;
 
 /** The two prices. */
 export type PlanName = "monthly" | "yearly";
 
 /** One user's subscription, as stored. */
 type Row = {
-  lsId: string;
+  stripeId: string;
+  customerId: string | null;
   status: string;
-  variantId: string | null;
+  priceId: string | null;
   renewsAt: string | null;
   endsAt: string | null;
   trialEndsAt: string | null;
@@ -28,28 +33,29 @@ type Row = {
 /** What the app is told about the caller's plan. */
 export type Plan = {
   pro: boolean;
-  /** Lemon Squeezy's status (`on_trial`, `active`, `cancelled`…), or null with no subscription. */
+  /** Stripe's status (`trialing`, `active`, `past_due`, `canceled`…), or null with no subscription. */
   status: string | null;
   plan: PlanName | null;
   renewsAt: string | null;
+  /** Set when the subscription is cancelled: Pro stays until then. */
   endsAt: string | null;
   trialEndsAt: string | null;
 };
 
 /**
  * Whether `row` gives Pro at `now`: on trial, paid, or still being retried
- * after a failed payment; a cancelled one until its paid period ends.
+ * after a failed payment, and not past a cancellation date (a guard in case
+ * Stripe's final `deleted` event is late).
  */
 export function isPro(row: Row | null, now = Date.now()): boolean {
-  if (!row) return false;
-  if (["on_trial", "active", "past_due"].includes(row.status)) return true;
-  return row.status === "cancelled" && !!row.endsAt && Date.parse(row.endsAt) > now;
+  if (!row || !["trialing", "active", "past_due"].includes(row.status)) return false;
+  return !row.endsAt || Date.parse(row.endsAt) > now;
 }
 
 /** The caller's stored subscription. */
 async function rowFor(env: Env, sub: string): Promise<Row | null> {
   return env.AUTH_DB.prepare(
-    'SELECT "lsId", "status", "variantId", "renewsAt", "endsAt", "trialEndsAt" FROM "subscription" WHERE "userId" = ?',
+    'SELECT "stripeId", "customerId", "status", "priceId", "renewsAt", "endsAt", "trialEndsAt" FROM "subscription" WHERE "userId" = ?',
   )
     .bind(sub)
     .first<Row>();
@@ -59,9 +65,9 @@ async function rowFor(env: Env, sub: string): Promise<Row | null> {
 export async function planFor(env: Env, sub: string): Promise<Plan> {
   const row = await rowFor(env, sub);
   const plan: PlanName | null =
-    row?.variantId === env.LEMONSQUEEZY_VARIANT_YEARLY
+    row?.priceId === env.STRIPE_PRICE_YEARLY
       ? "yearly"
-      : row?.variantId === env.LEMONSQUEEZY_VARIANT_MONTHLY
+      : row?.priceId === env.STRIPE_PRICE_MONTHLY
         ? "monthly"
         : null;
   return {
@@ -85,51 +91,58 @@ export async function requirePro(env: Env, sub: string): Promise<void> {
   throw user ? new HttpError(402, "pro_required") : new HttpError(401, "account deleted");
 }
 
-/** A Lemon Squeezy API call with the store's key; refuses when billing isn't set up. */
-async function ls(env: Env, path: string, init: RequestInit = {}): Promise<Response> {
-  if (!env.LEMONSQUEEZY_API_KEY) throw new HttpError(503, "billing_not_set_up");
+/** A Stripe API call (form-encoded) with the secret key; refuses when billing isn't set up. */
+async function stripe(
+  env: Env,
+  method: string,
+  path: string,
+  form?: Record<string, string>,
+): Promise<Response> {
+  if (!env.STRIPE_SECRET_KEY) throw new HttpError(503, "billing_not_set_up");
   return fetch(`${API}${path}`, {
-    ...init,
+    method,
     headers: {
-      accept: "application/vnd.api+json",
-      "content-type": "application/vnd.api+json",
-      authorization: `Bearer ${env.LEMONSQUEEZY_API_KEY}`,
+      authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+      "content-type": "application/x-www-form-urlencoded",
+      "stripe-version": STRIPE_VERSION,
     },
+    body: form ? new URLSearchParams(form) : undefined,
   });
 }
 
-/** A hosted checkout for `plan`, tied to the caller; returns its URL. */
+/** A Stripe Checkout page for `plan`, tied to the caller; returns its URL. */
 export async function checkout(env: Env, sub: string, plan: unknown): Promise<string> {
-  const variant =
+  const price =
     plan === "yearly"
-      ? env.LEMONSQUEEZY_VARIANT_YEARLY
+      ? env.STRIPE_PRICE_YEARLY
       : plan === "monthly"
-        ? env.LEMONSQUEEZY_VARIANT_MONTHLY
+        ? env.STRIPE_PRICE_MONTHLY
         : null;
-  if (variant === null) throw new HttpError(400, "plan must be monthly or yearly");
-  if (!variant || !env.LEMONSQUEEZY_STORE_ID) throw new HttpError(503, "billing_not_set_up");
-  const user = await env.AUTH_DB.prepare('SELECT "email" FROM "user" WHERE id = ?')
-    .bind(sub)
-    .first<{ email: string }>();
-  const r = await ls(env, "/checkouts", {
-    method: "POST",
-    body: JSON.stringify({
-      data: {
-        type: "checkouts",
-        attributes: {
-          checkout_data: { ...(user ? { email: user.email } : {}), custom: { user_id: sub } },
-          product_options: { redirect_url: `${env.BASE_URL}/billing/done` },
-        },
-        relationships: {
-          store: { data: { type: "stores", id: env.LEMONSQUEEZY_STORE_ID } },
-          variant: { data: { type: "variants", id: variant } },
-        },
-      },
-    }),
-  });
-  const url = r.ok
-    ? ((await r.json()) as { data?: { attributes?: { url?: string } } }).data?.attributes?.url
-    : undefined;
+  if (price === null) throw new HttpError(400, "plan must be monthly or yearly");
+  if (!price) throw new HttpError(503, "billing_not_set_up");
+  const row = await rowFor(env, sub);
+  // A second subscription would bill twice: changing plan goes through the portal.
+  if (isPro(row)) throw new HttpError(409, "already_pro");
+  const form: Record<string, string> = {
+    mode: "subscription",
+    "managed_payments[enabled]": "true",
+    "line_items[0][price]": price,
+    "line_items[0][quantity]": "1",
+    client_reference_id: sub,
+    "subscription_data[metadata][user_id]": sub,
+    success_url: `${env.BASE_URL}/billing/done`,
+  };
+  // Any earlier subscription (even an ended one) means the trial was used.
+  if (!row) form["subscription_data[trial_period_days]"] = String(TRIAL_DAYS);
+  if (row?.customerId) form.customer = row.customerId;
+  else {
+    const user = await env.AUTH_DB.prepare('SELECT "email" FROM "user" WHERE id = ?')
+      .bind(sub)
+      .first<{ email: string }>();
+    if (user) form.customer_email = user.email;
+  }
+  const r = await stripe(env, "POST", "/checkout/sessions", form);
+  const url = r.ok ? ((await r.json()) as { url?: string }).url : undefined;
   if (!url) {
     console.error("checkout failed", r.status);
     throw new HttpError(502, "checkout_failed");
@@ -137,40 +150,35 @@ export async function checkout(env: Env, sub: string, plan: unknown): Promise<st
   return url;
 }
 
-/** A fresh customer-portal link (Lemon Squeezy's links expire after a day). */
+/** A fresh Stripe customer-portal link (change plan or card, cancel, invoices). */
 export async function portal(env: Env, sub: string): Promise<string> {
   const row = await rowFor(env, sub);
-  if (!row) throw new HttpError(404, "no subscription");
-  const r = await ls(env, `/subscriptions/${encodeURIComponent(row.lsId)}`);
-  const url = r.ok
-    ? (
-        (await r.json()) as {
-          data?: { attributes?: { urls?: { customer_portal?: string } } };
-        }
-      ).data?.attributes?.urls?.customer_portal
-    : undefined;
+  if (!row?.customerId) throw new HttpError(404, "no subscription");
+  const r = await stripe(env, "POST", "/billing_portal/sessions", {
+    customer: row.customerId,
+    return_url: `${env.BASE_URL}/billing/done`,
+  });
+  const url = r.ok ? ((await r.json()) as { url?: string }).url : undefined;
   if (!url) throw new HttpError(502, "portal_failed");
   return url;
 }
 
 /**
- * Cancels the caller's subscription at Lemon Squeezy and forgets it, when the
- * account is deleted, so nobody keeps paying for an account that is gone.
+ * Cancels the caller's subscription at Stripe right away and forgets it, when
+ * the account is deleted, so nobody keeps paying for an account that is gone.
  */
 export async function cancelFor(env: Env, sub: string): Promise<void> {
   const row = await rowFor(env, sub);
-  if (row && isPro(row) && row.status !== "cancelled") {
-    const r = await ls(env, `/subscriptions/${encodeURIComponent(row.lsId)}`, {
-      method: "DELETE",
-    });
-    // Refused if Lemon Squeezy didn't cancel: the user must not be billed for a deleted account.
+  if (row && !["canceled", "incomplete_expired"].includes(row.status)) {
+    const r = await stripe(env, "DELETE", `/subscriptions/${encodeURIComponent(row.stripeId)}`);
+    // Refused if Stripe didn't cancel: the user must not be billed for a deleted account.
     if (!r.ok) throw new HttpError(502, "cancel_failed");
   }
   await env.AUTH_DB.prepare('DELETE FROM "subscription" WHERE "userId" = ?').bind(sub).run();
 }
 
-/** Hex HMAC-SHA256 of `body` under `secret`. */
-async function hmacHex(secret: string, body: ArrayBuffer): Promise<string> {
+/** Hex HMAC-SHA256 of `text` under `secret`. */
+async function hmacHex(secret: string, text: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),
@@ -178,72 +186,106 @@ async function hmacHex(secret: string, body: ArrayBuffer): Promise<string> {
     false,
     ["sign"],
   );
-  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, body));
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text)));
   return [...sig].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** The webhook body fields this server reads. */
-type Hook = {
-  meta?: { event_name?: string; custom_data?: { user_id?: unknown } };
+/**
+ * Checks a `Stripe-Signature` header (`t=…,v1=…`): one `v1` must be the HMAC
+ * of `t.body`, and `t` must be recent so an old event can't be replayed.
+ */
+export async function verifySignature(
+  secret: string,
+  header: string,
+  body: string,
+  now = Date.now(),
+): Promise<boolean> {
+  const parts = header.split(",").map((p) => p.split("="));
+  const t = parts.find(([k]) => k === "t")?.[1];
+  if (!t || !/^\d+$/.test(t) || Math.abs(now / 1000 - Number(t)) > TOLERANCE) return false;
+  const want = new TextEncoder().encode(await hmacHex(secret, `${t}.${body}`));
+  return parts
+    .filter(([k]) => k === "v1")
+    .some(([, v]) => {
+      const given = new TextEncoder().encode(v ?? "");
+      return given.byteLength === want.byteLength && crypto.subtle.timingSafeEqual(given, want);
+    });
+}
+
+/** The event fields this server reads. */
+type Event = {
+  type?: string;
+  created?: number;
   data?: {
-    type?: string;
-    id?: string;
-    attributes?: {
+    object?: {
+      object?: string;
+      id?: string;
+      customer?: string;
       status?: string;
-      variant_id?: number | string;
-      renews_at?: string | null;
-      ends_at?: string | null;
-      trial_ends_at?: string | null;
-      updated_at?: string;
+      metadata?: { user_id?: unknown };
+      cancel_at?: number | null;
+      trial_end?: number | null;
+      current_period_end?: number;
+      items?: { data?: { price?: { id?: string }; current_period_end?: number }[] };
     };
   };
 };
 
+/** A Stripe timestamp (seconds) as ISO text. */
+const iso = (s: number | null | undefined) => (s ? new Date(s * 1000).toISOString() : null);
+
 /**
- * Lemon Squeezy's webhook: checks the `X-Signature` HMAC over the raw body,
- * then stores subscription events for the user named in `custom_data` (set
- * by `checkout`). An older event than the stored one is ignored (they can
- * arrive out of order). Anything else is acknowledged and dropped.
+ * Stripe's webhook: checks the signature, then stores `customer.subscription.*`
+ * events for the user in the subscription's metadata (set by `checkout`). An
+ * older event than the stored one is ignored (they can arrive out of order).
+ * Anything else is acknowledged and dropped.
  */
 export async function webhook(req: Request, env: Env): Promise<Response> {
-  if (!env.LEMONSQUEEZY_WEBHOOK_SECRET) return new Response("not set up", { status: 503 });
-  const raw = await req.arrayBuffer();
-  const given = new TextEncoder().encode(req.headers.get("x-signature") ?? "");
-  const want = new TextEncoder().encode(await hmacHex(env.LEMONSQUEEZY_WEBHOOK_SECRET, raw));
-  if (given.byteLength !== want.byteLength || !crypto.subtle.timingSafeEqual(given, want))
+  if (!env.STRIPE_WEBHOOK_SECRET) return new Response("not set up", { status: 503 });
+  const raw = await req.text();
+  const signature = req.headers.get("stripe-signature") ?? "";
+  if (!(await verifySignature(env.STRIPE_WEBHOOK_SECRET, signature, raw)))
     return new Response("bad signature", { status: 401 });
-  let hook: Hook;
+  let ev: Event;
   try {
-    hook = JSON.parse(new TextDecoder().decode(raw)) as Hook;
+    ev = JSON.parse(raw) as Event;
   } catch {
     return new Response("bad body", { status: 400 });
   }
-  const userId = hook.meta?.custom_data?.user_id;
-  const d = hook.data;
-  const a = d?.attributes;
-  // Invoice events (`subscription_payment_*`) carry `subscription-invoices`: the
-  // matching `subscription_updated` has the status, so they are skipped.
-  if (typeof userId !== "string" || d?.type !== "subscriptions" || !d.id || !a?.status)
+  const s = ev.data?.object;
+  const userId = s?.metadata?.user_id;
+  if (
+    !ev.type?.startsWith("customer.subscription.") ||
+    s?.object !== "subscription" ||
+    typeof userId !== "string" ||
+    !s.id ||
+    !s.status
+  )
     return new Response(null, { status: 204 });
-  const updated = Date.parse(a.updated_at ?? "") || Date.now();
+  const item = s.items?.data?.[0];
+  // Cancelled at the period's end: Stripe keeps it `active` with a `cancel_at` date.
+  const endsAt = iso(s.cancel_at);
+  const renewsAt = endsAt ? null : iso(item?.current_period_end ?? s.current_period_end);
   await env.AUTH_DB.prepare(
-    `INSERT INTO "subscription" ("userId", "lsId", "status", "variantId", "renewsAt", "endsAt", "trialEndsAt", "updatedAt")
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+    `INSERT INTO "subscription" ("userId", "stripeId", "customerId", "status", "priceId", "renewsAt", "endsAt", "trialEndsAt", "updatedAt")
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
      ON CONFLICT ("userId") DO UPDATE SET
-       "lsId" = excluded."lsId", "status" = excluded."status", "variantId" = excluded."variantId",
+       "stripeId" = excluded."stripeId", "customerId" = excluded."customerId",
+       "status" = excluded."status", "priceId" = excluded."priceId",
        "renewsAt" = excluded."renewsAt", "endsAt" = excluded."endsAt",
        "trialEndsAt" = excluded."trialEndsAt", "updatedAt" = excluded."updatedAt"
      WHERE excluded."updatedAt" >= "subscription"."updatedAt"`,
   )
     .bind(
       userId,
-      d.id,
-      a.status,
-      a.variant_id === undefined ? null : String(a.variant_id),
-      a.renews_at ?? null,
-      a.ends_at ?? null,
-      a.trial_ends_at ?? null,
-      updated,
+      s.id,
+      s.customer ?? null,
+      s.status,
+      item?.price?.id ?? null,
+      renewsAt,
+      endsAt,
+      s.status === "trialing" ? iso(s.trial_end) : null,
+      (ev.created ?? 0) * 1000 || Date.now(),
     )
     .run();
   return new Response(null, { status: 204 });

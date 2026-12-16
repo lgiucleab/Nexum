@@ -1,11 +1,12 @@
--- Nexum Pro: one Lemon Squeezy subscription per user, kept current by the
--- signed webhook (src/billing.ts). No foreign key: a webhook can name a user
--- whose row is written by another request; account deletion removes it.
+-- Nexum Pro: one Stripe subscription per user, kept current by the signed
+-- webhook (src/billing.ts). No foreign key: a webhook can name a user whose
+-- row is written by another request; account deletion removes it.
 CREATE TABLE "subscription" (
   "userId" TEXT PRIMARY KEY,
-  "lsId" TEXT NOT NULL,
+  "stripeId" TEXT NOT NULL,
+  "customerId" TEXT,
   "status" TEXT NOT NULL,
-  "variantId" TEXT,
+  "priceId" TEXT,
   "renewsAt" TEXT,
   "endsAt" TEXT,
   "trialEndsAt" TEXT,

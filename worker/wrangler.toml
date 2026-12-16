@@ -43,10 +43,9 @@ migrations_dir = "migrations"
 # Public values. The client secrets and BETTER_AUTH_SECRET are Worker secrets.
 [vars]
 EMAIL_FROM = "signin@nexumai.dev"
-# Lemon Squeezy store and Pro price ids (Settings → Stores, Products → variant).
-LEMONSQUEEZY_STORE_ID = ""
-LEMONSQUEEZY_VARIANT_MONTHLY = ""
-LEMONSQUEEZY_VARIANT_YEARLY = ""
+# Stripe price ids of Nexum Pro (Product catalog → Nexum Pro → each price, "price_…").
+STRIPE_PRICE_MONTHLY = ""
+STRIPE_PRICE_YEARLY = ""
 BASE_URL = "https://sync.nexumai.dev"
 NEXUM_CLIENT_ID = "nexum-desktop"
 GITHUB_CLIENT_ID = "Ov23liPqn41NIToBJvae"

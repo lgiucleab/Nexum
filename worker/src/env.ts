@@ -23,12 +23,11 @@ export interface Env {
   GOOGLE_CLIENT_SECRET: string;
   /** Resend API key, for the sign-in code emails. */
   RESEND_API_KEY: string;
-  /** Lemon Squeezy store and the Pro prices (public ids; empty until set up). */
-  LEMONSQUEEZY_STORE_ID: string;
-  LEMONSQUEEZY_VARIANT_MONTHLY: string;
-  LEMONSQUEEZY_VARIANT_YEARLY: string;
-  /** Lemon Squeezy API key (secret). */
-  LEMONSQUEEZY_API_KEY: string;
-  /** Signing secret of the Lemon Squeezy webhook (secret). */
-  LEMONSQUEEZY_WEBHOOK_SECRET: string;
+  /** Stripe price ids of Nexum Pro (public; empty until set up). */
+  STRIPE_PRICE_MONTHLY: string;
+  STRIPE_PRICE_YEARLY: string;
+  /** Stripe secret API key (secret). */
+  STRIPE_SECRET_KEY: string;
+  /** Signing secret of the Stripe webhook endpoint (secret). */
+  STRIPE_WEBHOOK_SECRET: string;
 }

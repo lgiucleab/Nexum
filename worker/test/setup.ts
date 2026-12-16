@@ -5,7 +5,7 @@ import { applyD1Migrations } from "cloudflare:test";
 await applyD1Migrations(env.AUTH_DB, env.TEST_MIGRATIONS);
 
 // Every test user has Pro, so sync routes run; billing.test.ts uses users without it.
-// Cancelled but paid far ahead: Pro, and deleting the account calls no Lemon Squeezy API.
+// Their Stripe API calls (cancelling on account deletion) get an empty success.
 for (const user of [
   "user-1",
   "user-a",
@@ -18,7 +18,13 @@ for (const user of [
   "del-5",
 ])
   await env.AUTH_DB.prepare(
-    `INSERT OR IGNORE INTO "subscription" ("userId", "lsId", "status", "endsAt", "updatedAt") VALUES (?, ?, 'cancelled', '2999-01-01T00:00:00Z', 0)`,
+    `INSERT OR IGNORE INTO "subscription" ("userId", "stripeId", "status", "updatedAt") VALUES (?, ?, 'active', 0)`,
   )
-    .bind(user, `ls-${user}`)
+    .bind(user, `sub_${user}`)
     .run();
+
+const realFetch = globalThis.fetch;
+globalThis.fetch = (input, init) =>
+  new Request(input, init).url.startsWith("https://api.stripe.com/")
+    ? Promise.resolve(Response.json({}))
+    : realFetch(input, init);

@@ -17,7 +17,7 @@ El proyecto Nexum. Para contactarnos, abre una incidencia en el repositorio: [ht
 - Datos de sincronización cifrados. Se cifran en tu ordenador y el servidor no puede leerlos.
 - Las claves públicas de tus dispositivos y las solicitudes de emparejamiento.
 - Conexiones de retransmisión para el control desde el móvil. Pasan mensajes entre tu ordenador y tu móvil sin guardarlos.
-- Si te suscribes a Nexum Pro: el estado de tu suscripción, su precio y sus fechas de renovación o fin. Los datos de tarjeta y de facturación se quedan en Lemon Squeezy.
+- Si te suscribes a Nexum Pro: el estado de tu suscripción, su precio y sus fechas de renovación o fin. Los datos de tarjeta y de facturación se quedan en Stripe.
 
 ## Qué nunca sale de tu ordenador
 
@@ -26,7 +26,7 @@ El proyecto Nexum. Para contactarnos, abre una incidencia en el repositorio: [ht
 
 ## Dónde se ejecuta
 
-En Cloudflare: Workers, D1 y Durable Objects. Los códigos de acceso se envían por correo a través de Resend, que recibe tu dirección y el código. Nexum Pro se vende a través de Lemon Squeezy, el vendedor oficial (merchant of record): gestiona el pago, tus datos de pago y las facturas según su propia política de privacidad, y recibe tu correo y el identificador aleatorio de tu cuenta para vincular la suscripción a ella.
+En Cloudflare: Workers, D1 y Durable Objects. Los códigos de acceso se envían por correo a través de Resend, que recibe tu dirección y el código. Nexum Pro se vende a través de Stripe, el vendedor oficial (merchant of record, con Stripe Managed Payments): gestiona el pago, tus datos de pago, los impuestos y las facturas según su propia política de privacidad, y recibe tu correo y el identificador aleatorio de tu cuenta para vincular la suscripción a ella.
 
 ## Cuánto tiempo se guardan los datos
 
@@ -34,7 +34,7 @@ Tus datos se guardan hasta que elimines tu cuenta. Cerrar sesión no elimina la 
 
 ## Cómo eliminarlo todo
 
-En la aplicación, ve a Ajustes → Perfil → Eliminar cuenta. Esto cancela una suscripción activa a Nexum Pro y borra del servidor tu inicio de sesión, el estado de tu suscripción, tus datos sincronizados cifrados y tus dispositivos y móviles emparejados. Lemon Squeezy conserva sus propios registros de pagos anteriores, como exige la ley. Todo lo que hay en tus ordenadores, y tus inicios de sesión en las CLI, se queda donde está.
+En la aplicación, ve a Ajustes → Perfil → Eliminar cuenta. Esto cancela una suscripción activa a Nexum Pro y borra del servidor tu inicio de sesión, el estado de tu suscripción, tus datos sincronizados cifrados y tus dispositivos y móviles emparejados. Stripe conserva sus propios registros de pagos anteriores, como exige la ley. Todo lo que hay en tus ordenadores, y tus inicios de sesión en las CLI, se queda donde está.
 
 ## Qué no hace nunca Nexum
 
