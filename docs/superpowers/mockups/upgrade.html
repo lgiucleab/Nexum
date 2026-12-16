@@ -1,7 +1,6 @@
 <!doctype html>
 <!-- Mockup: the Upgrade window (opened from the profile menu), modelled on
-     Claude's. A: plans (Free and Pro). B: first purchase, with Lemon
-     Squeezy's own card form embedded on the right (Nexum never sees the
+     Claude's. A: plans (Free and Pro). B: first purchase, with Stripe's own card form embedded on the right (Nexum never sees the
      card). C: switching monthly/annual later, fully Nexum's own screen with
      the saved card. Replaces pro.html's offer card. -->
 <html lang="en">
@@ -247,27 +246,45 @@
         margin-top: 2px;
       }
       .ls {
-        border: 1px dashed #4a4a4a;
         border-radius: 12px;
-        padding: 18px;
-        background: #f7f7f7;
-        color: #222;
+        padding: 4px 0 0;
+        color: #f2f2f2;
+      }
+      .ls .lbl {
+        color: #a3a1a0;
+        font-size: 12.5px;
+        margin-top: 12px;
       }
       .ls .field {
-        background: #fff;
-        border: 1px solid #ddd;
+        background: #232323;
+        border: 1px solid #333;
         border-radius: 8px;
-        padding: 10px;
-        margin: 8px 0;
-        color: #999;
+        padding: 10px 12px;
+        margin: 5px 0 0;
+        color: #6f6d6c;
+      }
+      .ls .row2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
       }
       .ls .pay {
-        background: #7047eb;
-        color: #fff;
+        background: #f2f2f2;
+        color: #181818;
+        font-weight: 500;
         text-align: center;
-        border-radius: 8px;
+        border-radius: 10px;
         padding: 11px;
+        margin-top: 16px;
+      }
+      .ls .terms {
+        color: #908e8c;
+        font-size: 12px;
         margin-top: 10px;
+        line-height: 1.5;
+      }
+      .ls .terms a {
+        color: #7daee2;
       }
       .card-saved {
         border: 1px solid #333;
@@ -363,7 +380,7 @@
       </div>
     </div>
 
-    <div class="label">B · First purchase: the card form is Lemon Squeezy's, embedded</div>
+    <div class="label">B · First purchase: the card form is Stripe's, embedded</div>
     <div class="win">
       <div class="bar">Upgrade <span class="x">✕</span></div>
       <div class="body split">
@@ -406,15 +423,28 @@
         <div class="panel">
           <h2>Payment</h2>
           <div class="ls">
-            <b>Lemon Squeezy secure checkout</b>
-            <div class="field">Email</div>
-            <div class="field">Card number</div>
-            <div class="field">MM / YY · CVC</div>
-            <div class="field">Country · Postcode</div>
-            <div class="pay">Start trial</div>
+            <div class="lbl">Email</div>
+            <div class="field">you@example.com</div>
+            <div class="lbl">Card</div>
+            <div class="field">1234 1234 1234 1234</div>
+            <div class="row2">
+              <div class="field">MM / YY</div>
+              <div class="field">CVC</div>
+            </div>
+            <div class="lbl">Billing address</div>
+            <div class="row2">
+              <div class="field">Spain</div>
+              <div class="field">Postcode</div>
+            </div>
+            <div class="pay">Start free trial</div>
+            <div class="terms">
+              Stripe sells Nexum Pro as its reseller. <a>Terms</a> · <a>Privacy</a>
+            </div>
           </div>
           <p class="note">
-            The card form, tax and terms are Lemon Squeezy's. Nexum never sees your card.
+            This part is Stripe's embedded checkout with Nexum's background, button colour, font and
+            corner style. Stripe draws it, so details may differ slightly. Nexum never sees your
+            card.
           </p>
         </div>
       </div>
@@ -472,9 +502,8 @@
           <div class="agree">
             <div class="box"></div>
             <div>
-              You agree that Lemon Squeezy, Nexum's seller, charges your card the amount above now
-              and every year until you cancel, under its terms. You can cancel any time from
-              Settings.
+              You agree that Stripe, Nexum's reseller, charges your card the amount above now and
+              every year until you cancel, under its terms. You can cancel any time from Settings.
             </div>
           </div>
           <span class="btn dim">Subscribe and pay</span>
