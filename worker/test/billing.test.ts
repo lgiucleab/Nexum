@@ -64,6 +64,16 @@ async function hook(
   });
 }
 
+/** Sends a signed event of `type` with `object`. */
+async function event(type: string, object: Record<string, unknown>) {
+  const body = JSON.stringify({ type, created: 1_800_000_500, data: { object } });
+  return SELF.fetch(`${BASE}/billing/webhook`, {
+    method: "POST",
+    headers: { "stripe-signature": await sign(body) },
+    body,
+  });
+}
+
 /** A subscription item on `price`. */
 const items = (price: string, end = 1_900_000_000) => ({
   data: [{ price: { id: price }, current_period_end: end }],
@@ -174,6 +184,9 @@ describe("Stripe calls", () => {
         method: req.method,
         form: Object.fromEntries(new URLSearchParams(await req.text())),
       });
+      // A charge lookup (dispute, fraud warning) answers with the customer it names.
+      if (req.url.includes("/v1/charges/"))
+        return Response.json({ customer: `cus_${req.url.split("/charges/ch_")[1]}` });
       return Response.json({ url: "https://checkout.stripe.com/c/pay/cs_1" });
     });
   });
@@ -229,5 +242,34 @@ describe("Stripe calls", () => {
     expect(calls).toEqual([
       { url: "https://api.stripe.com/v1/subscriptions/sub_bill-6", method: "DELETE", form: {} },
     ]);
+  });
+
+  it("a full refund, a dispute or a fraud warning ends Pro at once", async () => {
+    for (const [user, send] of [
+      [
+        "risk-1",
+        () =>
+          event("charge.refunded", { object: "charge", refunded: true, customer: "cus_risk-1" }),
+      ],
+      ["risk-2", () => event("charge.dispute.created", { object: "dispute", charge: "ch_risk-2" })],
+      ["risk-3", () => event("radar.early_fraud_warning.created", { charge: "ch_risk-3" })],
+    ] as const) {
+      await addUser(user);
+      await hook(user, { status: "active" });
+      expect((await send()).status).toBe(204);
+      expect(calls.at(-1)).toMatchObject({
+        url: `https://api.stripe.com/v1/subscriptions/sub_${user}`,
+        method: "DELETE",
+      });
+      expect((await plan(user)).pro).toBe(false);
+    }
+  });
+
+  it("a partial refund keeps Pro", async () => {
+    await addUser("risk-4");
+    await hook("risk-4", { status: "active" });
+    await event("charge.refunded", { object: "charge", refunded: false, customer: "cus_risk-4" });
+    expect(calls).toEqual([]);
+    expect((await plan("risk-4")).pro).toBe(true);
   });
 });

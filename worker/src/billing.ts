@@ -216,6 +216,55 @@ export async function verifySignature(
     });
 }
 
+/** Events that end Pro at once: a full refund, a dispute, a likely-fraud warning. */
+const RISK_EVENTS = [
+  "charge.refunded",
+  "charge.dispute.created",
+  "radar.early_fraud_warning.created",
+];
+
+/**
+ * Cancels, right away, the subscription paid by the charge in a risk event.
+ * The charge's customer is the user's (one customer per user here). A partial
+ * refund (a goodwill credit) keeps Pro. A failed cancel answers 500, so Stripe
+ * sends the event again.
+ */
+async function revoke(env: Env, ev: RiskEvent): Promise<Response> {
+  const o = ev.data?.object;
+  let charge: { customer?: unknown; refunded?: boolean } | undefined = o;
+  if (ev.type === "charge.refunded") {
+    if (!o?.refunded) return new Response(null, { status: 204 });
+  } else {
+    // A dispute or fraud warning names the charge by id: fetch it for its customer.
+    if (typeof o?.charge !== "string") return new Response(null, { status: 204 });
+    const r = await stripe(env, "GET", `/charges/${encodeURIComponent(o.charge)}`);
+    if (!r.ok) return new Response("charge lookup failed", { status: 500 });
+    charge = (await r.json()) as typeof charge;
+  }
+  const customer = charge?.customer;
+  if (typeof customer !== "string") return new Response(null, { status: 204 });
+  const row = await env.AUTH_DB.prepare(
+    'SELECT "userId", "stripeId", "status" FROM "subscription" WHERE "customerId" = ?',
+  )
+    .bind(customer)
+    .first<{ userId: string; stripeId: string; status: string }>();
+  if (!row || ["canceled", "incomplete_expired"].includes(row.status))
+    return new Response(null, { status: 204 });
+  const r = await stripe(env, "DELETE", `/subscriptions/${encodeURIComponent(row.stripeId)}`);
+  if (!r.ok) return new Response("cancel failed", { status: 500 });
+  // Pro ends now, without waiting for Stripe's `customer.subscription.deleted`.
+  await env.AUTH_DB.prepare('UPDATE "subscription" SET "status" = \'canceled\' WHERE "userId" = ?')
+    .bind(row.userId)
+    .run();
+  return new Response(null, { status: 204 });
+}
+
+/** The fields read from a risk event's object (a Charge, Dispute or EarlyFraudWarning). */
+type RiskEvent = {
+  type?: string;
+  data?: { object?: { charge?: unknown; customer?: unknown; refunded?: boolean } };
+};
+
 /** The event fields this server reads. */
 type Event = {
   type?: string;
@@ -239,7 +288,8 @@ type Event = {
 const iso = (s: number | null | undefined) => (s ? new Date(s * 1000).toISOString() : null);
 
 /**
- * Stripe's webhook: checks the signature, then stores `customer.subscription.*`
+ * Stripe's webhook: checks the signature, ends Pro on a refund, dispute or
+ * fraud warning (`revoke`), then stores `customer.subscription.*`
  * events for the user in the subscription's metadata (set by `checkout`). An
  * older event than the stored one is ignored (they can arrive out of order).
  * Anything else is acknowledged and dropped.
@@ -256,6 +306,7 @@ export async function webhook(req: Request, env: Env): Promise<Response> {
   } catch {
     return new Response("bad body", { status: 400 });
   }
+  if (RISK_EVENTS.includes(ev.type ?? "")) return revoke(env, ev);
   const s = ev.data?.object;
   const userId = s?.metadata?.user_id;
   if (
