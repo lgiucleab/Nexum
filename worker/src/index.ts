@@ -192,11 +192,12 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (req.method === "POST" && path === "/billing/webhook") return webhook(req, env);
   if (req.method === "GET" && path === "/billing/done")
     return billingDonePage(pickLang(req.headers.get("accept-language")));
-  if (req.method === "GET" && path === "/billing/checkout")
-    return billingCheckoutPage(
-      pickLang(req.headers.get("accept-language")),
-      env.STRIPE_PUBLISHABLE_KEY,
-    );
+  if (req.method === "GET" && path === "/billing/checkout") {
+    const key = env.STRIPE_PUBLISHABLE_KEY ?? "";
+    // Only a publishable key may go into a public page, never a secret one pasted by mistake.
+    if (!key.startsWith("pk_")) return new Response("billing_not_set_up", { status: 503 });
+    return billingCheckoutPage(pickLang(req.headers.get("accept-language")), key);
+  }
   if (req.method === "GET" && path === "/billing/back")
     return billingBackPage(pickLang(req.headers.get("accept-language")));
   if (req.method === "POST" && path === "/v1/plan") {

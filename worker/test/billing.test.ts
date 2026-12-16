@@ -289,4 +289,14 @@ describe("checkout page", () => {
     expect(html).toContain('src="https://js.stripe.com/v3/"');
     expect(html).toContain('"pk_test_x"');
   });
+
+  it("never puts a secret key into the page", async () => {
+    const { default: worker } = await import("../src/index");
+    const r = await worker.fetch(new Request(`${BASE}/billing/checkout`), {
+      ...env,
+      STRIPE_PUBLISHABLE_KEY: "sk_test_oops",
+    });
+    expect(r.status).toBe(503);
+    expect(await r.text()).not.toContain("sk_test_oops");
+  });
 });
