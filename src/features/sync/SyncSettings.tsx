@@ -6,12 +6,14 @@
  */
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import { LockIcon } from "../../components/icons";
 import { useSetup } from "../../stores/setup";
+import { usePro } from "../../stores/pro";
 import { useSync } from "../../stores/sync";
+import { planLine } from "../pro/UpgradeDialog";
 import { Devices } from "./Devices";
 import { JoinOrRecover } from "./JoinOrRecover";
 import { MergeScreen } from "./MergeScreen";
@@ -197,6 +199,7 @@ function Synced({ onClose }: { onClose?: () => void }) {
           </div>
         </div>
       )}
+      <PlanRow />
       {s.clockSkew && <p className="text-[13px] text-caution">{t("sync.clockSkew")}</p>}
       <Devices />
       <p className="text-[13px] text-faint">{t("sync.removeNote")}</p>
@@ -252,6 +255,38 @@ function Stopped() {
           </Button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Nexum Pro on the synced view: "paused" without it, else the plan's state and "Manage subscription". */
+function PlanRow() {
+  const { t, i18n } = useTranslation();
+  const paused = useSync((s) => s.paused);
+  const plan = usePro((s) => s.plan);
+  const busy = usePro((s) => s.busy);
+  useEffect(() => void usePro.getState().load(), []);
+  if (paused || (plan && !plan.pro))
+    return (
+      <p role="status" className={`${card} border-caution/40 text-[13.5px] text-caution`}>
+        {t("sync.paused")}
+      </p>
+    );
+  if (!plan) return null;
+  return (
+    <div className={`${card} flex items-center gap-3`}>
+      <div className="flex-1">
+        <b>{t("profileMenu.pro")}</b>
+        <p className="text-[13px] text-faint">{planLine(plan, t, i18n.language)}</p>
+      </div>
+      <Button
+        type="button"
+        variant="secondary"
+        disabled={busy}
+        onClick={() => void usePro.getState().manage()}
+      >
+        {t("pro.manage")}
+      </Button>
     </div>
   );
 }

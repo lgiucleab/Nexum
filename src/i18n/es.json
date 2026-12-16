@@ -75,7 +75,7 @@
       "too_many_tries": "Demasiados intentos. Espera un minuto y pide un código nuevo.",
       "bad_email": "Esa dirección de correo no parece correcta.",
       "email_failed": "No pudimos enviar el correo. Inténtalo de nuevo en un momento, o entra con GitHub o Google.",
-      "pro_required": "La sincronización necesita Nexum Pro. Tus datos sincronizados se conservan; suscríbete en Ajustes → Sincronización y dispositivos para reactivarla.",
+      "pro_required": "La sincronización necesita Nexum Pro. Tus datos sincronizados se conservan; elige Mejorar a Pro en el menú de perfil para reactivarla.",
       "billing_not_set_up": "Los pagos aún no están disponibles. Inténtalo más tarde."
     },
     "clients": {
@@ -718,7 +718,8 @@
     "wiped": "Tus datos sincronizados se borraron desde otro dispositivo. No se cambió nada en este equipo.",
     "removed": "Este dispositivo se quitó de la sincronización.",
     "startAgainNote": "Empezar de nuevo crea una clave de recuperación nueva y sube los datos de este dispositivo.",
-    "startAgain": "Empezar de nuevo"
+    "startAgain": "Empezar de nuevo",
+    "paused": "La sincronización está en pausa: necesita Nexum Pro. Tus datos sincronizados se conservan y cada ordenador sigue teniendo su copia. Mejora tu plan desde el menú de perfil."
   },
   "setup": {
     "title": "Configura este dispositivo",
@@ -1167,7 +1168,9 @@
     "phoneApp": "Obtener la app para el móvil",
     "more": "Más",
     "setUpDevice": "Configurar este dispositivo",
-    "logOut": "Cerrar sesión"
+    "logOut": "Cerrar sesión",
+    "upgrade": "Mejorar a Pro",
+    "pro": "Nexum Pro"
   },
   "chatMenu": {
     "openPr": "Abrir PR",
@@ -1252,5 +1255,54 @@
     "minimize": "Minimizar",
     "maximize": "Maximizar",
     "close": "Cerrar"
+  },
+  "pro": {
+    "title": "Mejorar plan",
+    "heading": "Tu trabajo, en todos tus ordenadores",
+    "monthly": "Mensual",
+    "annual": "Anual",
+    "save": "Ahorra un 17 %",
+    "free": {
+      "name": "Gratis",
+      "tagline": "Todas las CLI y cuentas en este ordenador",
+      "forever": "para siempre",
+      "features": [
+        "Claude Code, Codex, Gemini y OpenCode",
+        "Varias cuentas a la vez, en chat o terminal",
+        "Plugins, skills y conectores",
+        "Control desde el móvil"
+      ]
+    },
+    "name": "Pro",
+    "tagline": "Sincronización entre todos tus ordenadores",
+    "perMonth": "USD / mes",
+    "billedYearly": "{{price}} al año + impuestos",
+    "billedMonthly": "Facturado cada mes + impuestos",
+    "localCurrency": "Se cobra en tu moneda local al pagar",
+    "current": "Tu plan actual",
+    "trial": "Empezar prueba gratis de 14 días",
+    "subscribe": "Suscribirse",
+    "noCommitment": "Sin permanencia · Cancela cuando quieras",
+    "plus": "Todo lo de Gratis, y además:",
+    "features": [
+      "Chats, proyectos y ajustes en todos tus ordenadores",
+      "Cifrado de extremo a extremo, poscuántico",
+      "Sincronización de plugins, skills y conectores"
+    ],
+    "waiting": "Termina en tu navegador",
+    "waitingBody": "Nexum activa la sincronización en cuanto termine el pago.",
+    "cancel": "Cancelar",
+    "manage": "Gestionar suscripción",
+    "welcome": "Ya tienes Pro. La sincronización vuelve a estar activa.",
+    "line": {
+      "trial": "Prueba gratis · termina el {{date}}",
+      "renews": "Se renueva el {{date}}",
+      "ends": "Cancelada · Pro hasta el {{date}}",
+      "pastDue": "Pago fallido · Stripe lo volverá a intentar",
+      "active": "Activa"
+    },
+    "footnote": "Pagos con Stripe, revendedor de Nexum. Los datos de tu tarjeta nunca llegan a Nexum.",
+    "signInFirst": "Primero inicia sesión en tu cuenta de Nexum (Ajustes → Sincronización y dispositivos).",
+    "joined": "{{a}} · {{b}}"
   }
 }

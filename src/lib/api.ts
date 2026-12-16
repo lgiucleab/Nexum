@@ -48,6 +48,8 @@ export const ERROR_CODES = [
   "sync.account_deleted",
   "sync.wrong_recovery_key",
   "sync.code_mismatch",
+  "sync.pro_required",
+  "sync.billing_not_set_up",
   "command.bad_icon",
   "command.bad_path",
   "file.private",
@@ -863,6 +865,26 @@ export const syncWipe = () => call<void>("sync_wipe");
 export const syncStartAgain = () => call<string>("sync_start_again");
 export const syncMergeCandidates = () => call<MergePair[]>("sync_merge_candidates");
 export const syncMerge = (picks: MergePair[]) => call<void>("sync_merge", { picks });
+
+/** The account's Nexum Pro plan (`sync::billing::Plan`). */
+export type Plan = {
+  /** Sync may run: on trial, paid, or cancelled but not yet ended. */
+  pro: boolean;
+  /** Stripe's status (`trialing`, `active`, `past_due`, `canceled`…); null = never subscribed. */
+  status: string | null;
+  plan: "monthly" | "yearly" | null;
+  renewsAt: string | null;
+  /** Set when cancelled: Pro stays until then. */
+  endsAt: string | null;
+  trialEndsAt: string | null;
+};
+export const syncPlan = () => call<Plan>("sync_plan");
+/** Opens Stripe's checkout for `plan` in the browser. */
+export const syncCheckout = (plan: "monthly" | "yearly") => call<void>("sync_checkout", { plan });
+/** Opens Stripe's subscription page (change plan or card, cancel) in the browser. */
+export const syncBillingPortal = () => call<void>("sync_billing_portal");
+/** Starts the sync loop again after the plan turned Pro. */
+export const syncResume = () => call<void>("sync_resume");
 
 /** A role in a team's built-in template. */
 export type TeamRole = "planner" | "builder" | "reviewer";

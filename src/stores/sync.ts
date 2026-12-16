@@ -3,7 +3,7 @@
  * device status, the one-time recovery key, the join, pending approvals,
  * devices, merge pairs and upload progress. It listens to the engine's
  * `sync://*` events. Errors go to the app store's error bar, except the
- * ones that stop sync (wiped, removed), which the dialog shows itself, and
+ * ones that stop sync (wiped, removed, no Pro), which the dialog shows itself, and
  * the sign-in's, which the sign-in screen shows. A deletion of the account on
  * another computer signs this one out, back to the sign-in screen.
  */
@@ -54,6 +54,8 @@ export type SyncState = {
   lastSync: number | null;
   /** Sync stopped: the data was wiped elsewhere or this device was removed. */
   stopped: "wiped" | "removed" | null;
+  /** Sync stopped because the account has no Nexum Pro; it starts again when it does. */
+  paused: boolean;
   clockSkew: boolean;
   busy: boolean;
 };
@@ -114,6 +116,7 @@ export const initialSync: SyncState = {
   progress: null,
   lastSync: null,
   stopped: null,
+  paused: false,
   clockSkew: false,
   busy: false,
 };
@@ -150,6 +153,8 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
     const err = e as ApiError;
     const stop = STOPPING[err.code];
     if (err.code === "sync.account_deleted") void accountDeleted();
+    // No Pro: Sync settings shows "paused", not an error.
+    else if (err.code === "sync.pro_required") set({ paused: true });
     else if (stop) set({ stopped: stop });
     else useApp.setState({ error: err });
     return err.code;
@@ -407,7 +412,10 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
           else fail(e.payload);
         }),
         listen("sync://changed", () => void useApp.getState().load()),
-        listen("sync://synced", () => void get().synced()),
+        listen("sync://synced", () => {
+          set({ paused: false });
+          void get().synced();
+        }),
       ];
       let tick = 0;
       const timer = setInterval(() => {

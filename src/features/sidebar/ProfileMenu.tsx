@@ -1,6 +1,6 @@
 /**
  * The profile button at the bottom of the sidebar: the user's picture and
- * name, opening a menu with Settings (⌘,), Profile, Language, Help, feedback,
+ * name, opening a menu with Upgrade to Pro (signed in), Settings (⌘,), Profile, Language, Help, feedback,
  * Limits, Plugins, the phone app, a "More" submenu with the less-used
  * screens, and Log out (only while signed in to sync). Also holds the ⌘,
  * (Ctrl+,) shortcut that opens Settings.
@@ -23,6 +23,7 @@ import {
   RefreshCwIcon,
   SettingsIcon,
   SmartphoneIcon,
+  SparklesIcon,
   UserIcon,
   UsersIcon,
 } from "lucide-react";
@@ -45,6 +46,7 @@ import { openLink } from "../../lib/api";
 import { modHeld, modLabel } from "../../lib/platform";
 import { useSettings } from "../../stores/settings";
 import { useSetup } from "../../stores/setup";
+import { usePro } from "../../stores/pro";
 import { useSync } from "../../stores/sync";
 import { UserAvatar } from "../settings/sections/Profile";
 
@@ -74,7 +76,12 @@ export function ProfileMenu() {
   const loadProfile = useSettings((s) => s.loadProfile);
   const show = useSettings((s) => s.show);
   const signedIn = useSync((s) => !!s.status?.signedIn);
+  const isPro = usePro((s) => !!s.plan?.pro);
   useEffect(() => void loadProfile(), [loadProfile]);
+  // The menu says "Upgrade to Pro" or "Nexum Pro" from the account's plan.
+  useEffect(() => {
+    if (signedIn) void usePro.getState().load();
+  }, [signedIn]);
   useSettingsShortcut();
   const name = profile?.alias || profile?.name || profile?.email || t("settings.profile.noName");
   const language = i18n.language.startsWith("es") ? "es" : "en";
@@ -94,6 +101,12 @@ export function ProfileMenu() {
       <DropdownMenuContent side="top" align="start" className="w-[240px]">
         {profile?.email && (
           <DropdownMenuLabel className="truncate">{profile.email}</DropdownMenuLabel>
+        )}
+        {signedIn && (
+          <DropdownMenuItem onSelect={() => usePro.getState().show()}>
+            <SparklesIcon aria-hidden />
+            {isPro ? t("profileMenu.pro") : t("profileMenu.upgrade")}
+          </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => show()}>
           <SettingsIcon aria-hidden />

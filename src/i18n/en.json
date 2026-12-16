@@ -75,7 +75,7 @@
       "too_many_tries": "Too many tries. Wait a minute, then send a new code.",
       "bad_email": "That email address doesn't look right.",
       "email_failed": "We couldn't send the email. Try again in a moment, or sign in with GitHub or Google.",
-      "pro_required": "Sync needs Nexum Pro. Your synced data is kept; subscribe in Settings → Sync and devices to turn it back on.",
+      "pro_required": "Sync needs Nexum Pro. Your synced data is kept; choose Upgrade to Pro in the profile menu to turn it back on.",
       "billing_not_set_up": "Payments aren't available yet. Try again later."
     },
     "clients": {
@@ -718,7 +718,8 @@
     "wiped": "Your synced data was deleted from another device. Nothing on this computer was changed.",
     "removed": "This device was removed from sync.",
     "startAgainNote": "Start again makes a new recovery key and uploads this device's data.",
-    "startAgain": "Start again"
+    "startAgain": "Start again",
+    "paused": "Sync is paused: it needs Nexum Pro. Your synced data is kept, and each computer still has its own copy. Upgrade from the profile menu."
   },
   "setup": {
     "title": "Set up this device",
@@ -1167,7 +1168,9 @@
     "phoneApp": "Get the phone app",
     "more": "More",
     "setUpDevice": "Set up this device",
-    "logOut": "Log out"
+    "logOut": "Log out",
+    "upgrade": "Upgrade to Pro",
+    "pro": "Nexum Pro"
   },
   "chatMenu": {
     "openPr": "Open PR",
@@ -1252,5 +1255,54 @@
     "minimize": "Minimize",
     "maximize": "Maximize",
     "close": "Close"
+  },
+  "pro": {
+    "title": "Upgrade",
+    "heading": "Your work, on every computer",
+    "monthly": "Monthly",
+    "annual": "Annual",
+    "save": "Save 17%",
+    "free": {
+      "name": "Free",
+      "tagline": "Every CLI and account on this computer",
+      "forever": "forever",
+      "features": [
+        "Claude Code, Codex, Gemini and OpenCode",
+        "Several accounts at once, chat or terminal",
+        "Plugins, skills and connectors",
+        "Phone control"
+      ]
+    },
+    "name": "Pro",
+    "tagline": "Sync between all your computers",
+    "perMonth": "USD / month",
+    "billedYearly": "{{price}} billed annually + tax",
+    "billedMonthly": "Billed monthly + tax",
+    "localCurrency": "Charged in your local currency at checkout",
+    "current": "Your current plan",
+    "trial": "Start 14-day free trial",
+    "subscribe": "Subscribe",
+    "noCommitment": "No commitment · Cancel anytime",
+    "plus": "Everything in Free, plus:",
+    "features": [
+      "Chats, projects and settings on every computer",
+      "End-to-end encrypted, post-quantum",
+      "Plugin, skill and connector sync"
+    ],
+    "waiting": "Finish in your browser",
+    "waitingBody": "Nexum turns on sync as soon as the checkout is done.",
+    "cancel": "Cancel",
+    "manage": "Manage subscription",
+    "welcome": "You're on Pro. Sync is back on.",
+    "line": {
+      "trial": "Free trial · ends {{date}}",
+      "renews": "Renews {{date}}",
+      "ends": "Cancelled · Pro until {{date}}",
+      "pastDue": "Payment failed · Stripe will try again",
+      "active": "Active"
+    },
+    "footnote": "Payments by Stripe, Nexum's reseller. Card details never reach Nexum.",
+    "signInFirst": "Sign in to your Nexum account first (Settings → Sync and devices).",
+    "joined": "{{a}} · {{b}}"
   }
 }

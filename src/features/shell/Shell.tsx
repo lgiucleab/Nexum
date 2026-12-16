@@ -19,6 +19,7 @@ import { useSettings } from "../../stores/settings";
 import { Sidebar } from "../sidebar/Sidebar";
 import { ApproveDevice } from "../sync/ApproveDevice";
 import { SyncDialog } from "../sync/SyncSettings";
+import { UpgradeDialog } from "../pro/UpgradeDialog";
 import { ErrorBar } from "./ErrorBar";
 import { Titlebar } from "./Titlebar";
 import { WindowButtons } from "./WindowButtons";
@@ -79,6 +80,7 @@ export function Shell({ main }: { main: ReactNode }) {
         {work && !phone && <RightPanel />}
       </div>
       <SyncDialog />
+      <UpgradeDialog />
       <ApproveDevice />
     </div>
   );
