@@ -1,0 +1,225 @@
+<!doctype html>
+<!-- Mockup: Nexum Pro in Settings → Sync and devices. Four states: no Pro
+     (trial offer), waiting for the browser checkout, Pro (trial or paid),
+     and sync paused after Pro ended. Claude-style settings rows. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Nexum: Pro</title>
+    <style>
+      body {
+        margin: 0;
+        background: #111;
+        color: #f2f2f2;
+        font: 14px system-ui;
+        padding: 28px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(440px, 560px));
+        gap: 28px;
+        justify-content: center;
+      }
+      .label {
+        color: #908e8c;
+        font-size: 12px;
+        margin-bottom: 6px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .pane {
+        background: #202020;
+        border: 1px solid #303030;
+        border-radius: 14px;
+        padding: 22px 26px;
+        min-height: 300px;
+      }
+      h2 {
+        font-size: 15px;
+        margin: 0 0 14px;
+      }
+      .muted {
+        color: #a3a1a0;
+      }
+      .small {
+        font-size: 12.5px;
+        color: #908e8c;
+      }
+      .offer {
+        border: 1px solid #303030;
+        border-radius: 12px;
+        padding: 18px;
+      }
+      .offer h3 {
+        margin: 0 0 4px;
+        font-size: 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .pro {
+        font-size: 11px;
+        font-weight: 600;
+        color: #d97757;
+        border: 1px solid #d9775766;
+        border-radius: 5px;
+        padding: 0 5px;
+      }
+      ul {
+        margin: 12px 0;
+        padding-left: 18px;
+        color: #a3a1a0;
+        line-height: 1.7;
+      }
+      .seg {
+        display: flex;
+        gap: 2px;
+        background: #2e2e2e;
+        border-radius: 8px;
+        padding: 2px;
+        width: fit-content;
+        margin: 12px 0;
+      }
+      .seg span {
+        padding: 5px 12px;
+        border-radius: 6px;
+        color: #a3a1a0;
+      }
+      .seg .on {
+        background: #5b5958;
+        color: #f2f2f2;
+      }
+      .save {
+        color: #7bab7f;
+        font-size: 12px;
+        margin-left: 4px;
+      }
+      .btn {
+        display: inline-block;
+        background: #f2f2f2;
+        color: #181818;
+        font-weight: 600;
+        border-radius: 8px;
+        padding: 8px 14px;
+      }
+      .ghost {
+        display: inline-block;
+        background: #303030;
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 13.5px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 13px 0;
+        border-bottom: 1px solid #303030;
+      }
+      .row .t {
+        flex: 1;
+      }
+      .spin {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 2px solid #444;
+        border-top-color: #d97757;
+      }
+      .banner {
+        background: #2a2318;
+        border: 1px solid #5a4526;
+        color: #e8c48a;
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 13.5px;
+        margin-bottom: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <div>
+      <div class="label">1 · No Pro yet</div>
+      <div class="pane">
+        <h2>Sync and devices</h2>
+        <div class="offer">
+          <h3>Nexum Pro <span class="pro">PRO</span></h3>
+          <div class="muted">Keep your chats, projects and plugins on every computer.</div>
+          <ul>
+            <li>Sync between all your computers, end-to-end encrypted</li>
+            <li>Plugin, skill and connector sync</li>
+            <li>Phone control stays free</li>
+          </ul>
+          <div class="seg">
+            <span class="on">$8 / month</span><span>$80 / year<span class="save">−17%</span></span>
+          </div>
+          <div><span class="btn">Start 14-day free trial</span></div>
+          <p class="small">
+            Then $8 a month. Cancel any time before the trial ends and you pay nothing. Checkout
+            opens in your browser; payments by Lemon Squeezy.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="label">2 · Waiting for the browser</div>
+      <div class="pane">
+        <h2>Sync and devices</h2>
+        <div class="offer" style="display: flex; gap: 12px; align-items: center">
+          <div class="spin"></div>
+          <div style="flex: 1">
+            Finish in your browser
+            <div class="small">Nexum turns on sync as soon as the checkout is done.</div>
+          </div>
+          <span class="ghost">Cancel</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="label">3 · Pro (trial or paid): top of the usual page</div>
+      <div class="pane">
+        <h2>Sync and devices</h2>
+        <div class="row">
+          <div class="t">
+            Nexum Pro <span class="pro">PRO</span>
+            <div class="small">Free trial · ends 30 Dec 2026, then $8 a month</div>
+          </div>
+          <span class="ghost">Manage subscription</span>
+        </div>
+        <div class="row">
+          <div class="t">
+            This computer
+            <div class="small">MacBook Pro · synced just now</div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="t">
+            Office PC
+            <div class="small">Windows · synced 2 hours ago</div>
+          </div>
+          <span class="ghost">Remove</span>
+        </div>
+        <p class="small">
+          Other plan texts: "Renews 16 Jan 2027" · "Cancelled · sync stays on until 16 Jan 2027"
+        </p>
+      </div>
+    </div>
+
+    <div>
+      <div class="label">4 · Pro ended: sync paused</div>
+      <div class="pane">
+        <h2>Sync and devices</h2>
+        <div class="banner">
+          Sync is paused. Your synced data is kept, and each computer still has its own copy.
+        </div>
+        <div class="offer">
+          <h3>Nexum Pro <span class="pro">PRO</span></h3>
+          <div class="seg">
+            <span class="on">$8 / month</span><span>$80 / year<span class="save">−17%</span></span>
+          </div>
+          <div><span class="btn">Subscribe again</span></div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
