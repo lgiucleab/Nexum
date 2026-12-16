@@ -624,7 +624,20 @@
     "disabledPill": "Desactivado",
     "setupHintAsk": "Responde a las preguntas en el terminal; las claves y los secretos se quedan en la CLI.",
     "consentInstall": "Nexum ejecutará este comando de instalación oficial en un terminal:",
-    "loading": "Cargando…"
+    "loading": "Cargando…",
+    "addFromSource": "Añadir desde una fuente",
+    "syncTitle": "Sincronizar con mis otros ordenadores",
+    "pro": "Pro",
+    "syncBody": "Muestra aquí los plugins, skills y conectores de tus otros ordenadores para instalarlos con un clic. Tus sesiones de las CLI nunca se sincronizan.",
+    "syncOff": "Configura antes la sincronización en Ajustes → Sincronización y dispositivos.",
+    "groups": {
+      "connectors": "Conectores (MCP)",
+      "plugins": "Plugins",
+      "skills": "Skills",
+      "elsewhere": "En tus otros ordenadores"
+    },
+    "emptyInstalled": "Aún no hay nada instalado para {{client}}. Añade algo desde una fuente o desde la CLI.",
+    "enabledLabel": "{{name}} activado"
   },
   "sync": {
     "title": "Sincronización",

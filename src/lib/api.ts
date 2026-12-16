@@ -766,6 +766,15 @@ export const marketDetails = (accountId: string, id: string) =>
   call<MarketDetails>("market_details", { accountId, id });
 export const marketMarketplaces = (accountId: string) =>
   call<Marketplace[]>("market_marketplaces", { accountId });
+/** A plugin installed on one of the user's computers (`market::synced::SyncedPlugin`). */
+export type SyncedPlugin = { itemId: string; name: string };
+/** Whether plugin sync is on. */
+export const marketSyncGet = () => call<boolean>("market_sync_get");
+/** Turns plugin sync on or off. */
+export const marketSyncSet = (on: boolean) => call<void>("market_sync_set", { on });
+/** Plugins recorded for `client` on any of the user's computers. */
+export const marketSynced = (client: ClientKind) =>
+  call<SyncedPlugin[]>("market_synced", { client });
 /** Runs `action` once per account, one after another; one result each. */
 export const marketRun = (accountIds: string[], action: MarketAction) =>
   call<RunResult[]>("market_run", { accountIds, action });

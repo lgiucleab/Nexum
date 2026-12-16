@@ -73,7 +73,7 @@ export const initialMarket: MarketState = {
   accountByClient: {},
   allAccounts: false,
   section: "all",
-  view: "discover",
+  view: "installed",
   search: "",
   page: null,
   marketplaces: null,
