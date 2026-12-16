@@ -17,6 +17,7 @@ The Nexum project runs it. To contact us, open an issue in the repository: [http
 - Encrypted sync data. It is encrypted on your computer and the server cannot read it.
 - Your devices' public keys and pairing requests.
 - Relay connections for phone control. They pass messages between your computer and your phone without keeping them.
+- If you subscribe to Nexum Pro: your subscription's status, price and renewal or end dates. Card and billing details stay with Lemon Squeezy.
 
 ## What never leaves your computer
 
@@ -25,7 +26,7 @@ The Nexum project runs it. To contact us, open an issue in the repository: [http
 
 ## Where it runs
 
-On Cloudflare: Workers, D1 and Durable Objects. Sign-in codes are emailed through Resend, which receives your email address and the code.
+On Cloudflare: Workers, D1 and Durable Objects. Sign-in codes are emailed through Resend, which receives your email address and the code. Nexum Pro is sold through Lemon Squeezy, the merchant of record: it handles the checkout, your payment details and the invoices under its own privacy policy, and receives your email address and your account's random id to link the subscription to your account.
 
 ## How long data is kept
 
@@ -33,7 +34,7 @@ Your data is kept until you delete your account. Signing out does not delete you
 
 ## How to delete everything
 
-In the app, go to Settings → Profile → Delete account. This erases your sign-in, your encrypted synced data, and your paired devices and phones from the server. Everything on your computers, and your CLI logins, stays where it is.
+In the app, go to Settings → Profile → Delete account. This cancels a running Nexum Pro subscription and erases your sign-in, your subscription status, your encrypted synced data, and your paired devices and phones from the server. Lemon Squeezy keeps its own records of past payments, as the law requires. Everything on your computers, and your CLI logins, stays where it is.
 
 ## What Nexum never does
 

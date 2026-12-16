@@ -17,7 +17,8 @@ import { issuerOf, makeAuth, resourceOf, type Auth } from "./auth";
 import type { Env } from "./env";
 import { HttpError } from "./errors";
 import { sendCode } from "./email";
-import { consentPage, loginPage, pickLang, privacyPage } from "./pages";
+import { billingDonePage, consentPage, loginPage, pickLang, privacyPage } from "./pages";
+import { cancelFor, checkout, planFor, portal, requirePro, webhook } from "./billing";
 import { verifyAccess, type Claims } from "./verify";
 
 export { Relay } from "./relay";
@@ -180,8 +181,25 @@ async function route(req: Request, env: Env): Promise<Response> {
       return new Response("invalid request", { status: 400 });
     return consentPage(pickLang(req.headers.get("accept-language")));
   }
+  if (req.method === "POST" && path === "/billing/webhook") return webhook(req, env);
+  if (req.method === "GET" && path === "/billing/done")
+    return billingDonePage(pickLang(req.headers.get("accept-language")));
+  if (req.method === "GET" && path === "/v1/plan") {
+    const { sub } = await caller(req, env);
+    return Response.json(await planFor(env, sub));
+  }
+  if (req.method === "POST" && path === "/v1/checkout") {
+    const { sub } = await caller(req, env);
+    const body = (await req.json().catch(() => ({}))) as { plan?: unknown };
+    return Response.json({ url: await checkout(env, sub, body.plan) });
+  }
+  if (req.method === "POST" && path === "/v1/billing_portal") {
+    const { sub } = await caller(req, env);
+    return Response.json({ url: await portal(env, sub) });
+  }
   if (req.method === "GET" && path === "/v1/live") {
     const { sub, exp } = await caller(req, env);
+    await requirePro(env, sub);
     const headers = new Headers(req.headers);
     headers.set("x-token-exp", String(exp));
     return stubFor(env, sub).fetch(new Request(req, { headers }));
@@ -204,6 +222,8 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
   if (req.method === "POST" && path === "/v1/account_delete") {
     const { sub } = await caller(req, env);
+    // First, so a failed cancel leaves the account (and the user can retry) rather than a paid ghost.
+    await cancelFor(env, sub);
     await stubFor(env, sub).erase();
     // Auth rows after the erase: the tombstone already refuses the access token.
     const d = env.AUTH_DB;
@@ -218,6 +238,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   const fn = path.match(/^\/v1\/([a-z_]+)$/)?.[1];
   if (req.method === "POST" && fn) {
     const { sub } = await caller(req, env);
+    await requirePro(env, sub);
     let args: unknown;
     try {
       args = await req.json();

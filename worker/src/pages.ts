@@ -27,6 +27,8 @@ const TEXT = {
     allow: "Allow",
     cancel: "Cancel",
     failed: "Something went wrong. Close this tab and try again from Nexum.",
+    proTitle: "Welcome to Nexum Pro",
+    proBody: "You can close this tab. Nexum turns on sync within a few seconds.",
   },
   es: {
     title: "Inicia sesión en Nexum",
@@ -40,6 +42,8 @@ const TEXT = {
     allow: "Permitir",
     cancel: "Cancelar",
     failed: "Algo salió mal. Cierra esta pestaña y vuelve a intentarlo desde Nexum.",
+    proTitle: "Bienvenido a Nexum Pro",
+    proBody: "Ya puedes cerrar esta pestaña. Nexum activa la sincronización en unos segundos.",
   },
 } as const;
 
@@ -52,6 +56,9 @@ const GOOGLE_MARK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.48
  * The pages' styles: the app's tokens (dark by default, light when the system
  * asks), the system UI font, and a centered card that fades in.
  */
+/** Nexum's linked-N logo (the app icon's drawing, see src/components/NexumMark.tsx). */
+const LOGO = `<svg class="mark" aria-hidden="true" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#d97757"/><g transform="translate(32 32) scale(0.8) translate(-32 -32)" fill="#fff"><path d="M16 48V16L48 48V16" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="16" cy="48" r="7"/><circle cx="16" cy="16" r="7"/><circle cx="48" cy="48" r="7"/><circle cx="48" cy="16" r="7"/></g></svg>`;
+
 const STYLE = `:root{color-scheme:dark;--bg:#141413;--card:#1c1c1b;--muted:#3a3a38;--border:rgba(255,250,235,.07);--input:rgba(255,250,235,.12);--fg:#f2f1ec;--dim:#a6a49b;--primary:#f2f1ec;--on-primary:#141413;--focus:#d97757;--link:#e8a088;--red:#e07a6e}
 @media (prefers-color-scheme: light){:root{color-scheme:light;--bg:#fbfaf7;--card:#fff;--muted:#e7e5de;--border:#e7e5de;--input:#d9d6cc;--fg:#1a1a19;--dim:#66655f;--primary:#1a1a19;--on-primary:#fbfaf7;--focus:#c6613f;--link:#a64d2f;--red:#c2463a}}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
@@ -117,7 +124,7 @@ export function loginPage(lang: Lang): Response {
   return page(
     lang,
     t.title,
-    `<svg class="mark" aria-hidden="true" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#d97757"/><g transform="translate(32 32) scale(0.8) translate(-32 -32)" fill="#fff"><path d="M16 48V16L48 48V16" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="16" cy="48" r="7"/><circle cx="16" cy="16" r="7"/><circle cx="48" cy="48" r="7"/><circle cx="48" cy="16" r="7"/></g></svg><h1>${t.title}</h1>
+    `${LOGO}<h1>${t.title}</h1>
 <p id="opening" role="status" aria-live="polite" hidden></p>
 <div class="actions"><button id="gh">${GITHUB_MARK}${t.github}</button><button id="gg">${GOOGLE_MARK}${t.google}</button></div>
 <a class="small" href="/privacy">${t.privacy}</a>`,
@@ -150,4 +157,10 @@ document.getElementById("no").onclick = () => post("/api/auth/oauth2/consent", {
 /** The privacy policy, bundled from docs/PRIVACY*.md (see scripts/privacy.ts). */
 export function privacyPage(lang: Lang): Response {
   return page(lang, TEXT[lang].privacy, `<div class="doc">${PRIVACY_HTML[lang]}</div>`, "");
+}
+
+/** Where the Lemon Squeezy checkout returns after paying (or starting the trial). */
+export function billingDonePage(lang: Lang): Response {
+  const t = TEXT[lang];
+  return page(lang, t.proTitle, `${LOGO}<h1>${t.proTitle}</h1><p>${t.proBody}</p>`, "");
 }
