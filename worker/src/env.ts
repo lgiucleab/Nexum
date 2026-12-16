@@ -26,7 +26,7 @@ export interface Env {
   /** Stripe price ids of Nexum Pro (public; empty until set up). */
   STRIPE_PRICE_MONTHLY: string;
   STRIPE_PRICE_YEARLY: string;
-  /** Stripe publishable key, for Stripe.js on the checkout page (public). */
+  /** Stripe publishable key, for Stripe.js on the checkout page (set as a secret). */
   STRIPE_PUBLISHABLE_KEY: string;
   /** Stripe secret API key (secret). */
   STRIPE_SECRET_KEY: string;

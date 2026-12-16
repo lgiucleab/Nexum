@@ -46,8 +46,8 @@ EMAIL_FROM = "signin@nexumai.dev"
 # Stripe price ids of Nexum Pro (Product catalog → Nexum Pro → each price, "price_…").
 STRIPE_PRICE_MONTHLY = "price_1UnJEz1SOtPQj9Mwbw6ETzjt"
 STRIPE_PRICE_YEARLY = "price_1UnJF01SOtPQj9MwRaNN2tN4"
-# Publishable key ("pk_…", public) for Stripe.js on /billing/checkout.
-STRIPE_PUBLISHABLE_KEY = ""
+# STRIPE_PUBLISHABLE_KEY (Stripe.js on /billing/checkout) is a Worker secret:
+# a var of the same name here would clash with it.
 BASE_URL = "https://sync.nexumai.dev"
 NEXUM_CLIENT_ID = "nexum-desktop"
 GITHUB_CLIENT_ID = "Ov23liPqn41NIToBJvae"
