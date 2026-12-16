@@ -142,6 +142,15 @@ struct SectionFields {
     created_at: i64,
 }
 
+/// Synced plugin body (`crate::market::synced`).
+#[derive(Serialize, Deserialize)]
+struct PluginFields {
+    client: ClientKind,
+    item_id: String,
+    name: String,
+    created_at: i64,
+}
+
 /// Message body: one stored event, append-only.
 #[derive(Serialize, Deserialize)]
 struct MessageFields {
@@ -299,6 +308,19 @@ pub fn encode(
                 })
             },
         )?,
+        RecordKind::Plugin => one(
+            conn,
+            "SELECT client, item_id, name, created_at FROM synced_plugins WHERE id = ?1",
+            id,
+            |r| {
+                Ok(PluginFields {
+                    client: enum_from(&r.get::<_, String>(0)?)?,
+                    item_id: r.get(1)?,
+                    name: r.get(2)?,
+                    created_at: r.get(3)?,
+                })
+            },
+        )?,
         RecordKind::Message => one(
             conn,
             "SELECT session_id, seq, role, kind, payload_json, created_at FROM messages WHERE id = ?1",
@@ -413,6 +435,7 @@ pub fn version(conn: &Connection, id: Uuid, kind: RecordKind) -> rusqlite::Resul
         RecordKind::Layout => ("layouts", "updated_at"),
         RecordKind::QueueItem => ("queue_items", "updated_at"),
         RecordKind::Section => ("sidebar_sections", "updated_at"),
+        RecordKind::Plugin => ("synced_plugins", "updated_at"),
         RecordKind::TrustList | RecordKind::EpochKeys | RecordKind::Unknown => return Ok(None),
     };
     conn.query_row(
@@ -506,6 +529,7 @@ pub fn apply(
             RecordKind::Layout => fields(&body).map(|f| put_layout(conn, id, t, f)),
             RecordKind::QueueItem => fields(&body).map(|f| put_queue_item(conn, id, t, f)),
             RecordKind::Section => fields(&body).map(|f| put_section(conn, id, t, f)),
+            RecordKind::Plugin => fields(&body).map(|f| put_plugin(conn, id, t, f)),
             RecordKind::TrustList | RecordKind::EpochKeys => {
                 return Err(SyncError::Invalid(format!(
                     "{:?} is applied by sync::keys",
@@ -618,6 +642,7 @@ fn delete(conn: &Connection, id: Uuid) -> Result<Applied, SyncError> {
         "layouts",
         "queue_items",
         "sidebar_sections",
+        "synced_plugins",
     ] {
         if conn.execute(
             &format!("DELETE FROM {table} WHERE id = ?1"),
@@ -851,6 +876,30 @@ fn put_layout(conn: &Connection, id: Uuid, t: i64, f: LayoutFields) -> Result<Ap
 }
 
 /// Inserts or updates a sidebar section; parked until its project is here.
+/// Writes a pulled plugin row, last writer wins.
+fn put_plugin(conn: &Connection, id: Uuid, t: i64, f: PluginFields) -> Result<Applied, SyncError> {
+    match local_stamp(conn, "synced_plugins", id)? {
+        Some(local) if local >= t => return Ok(Applied::Unchanged),
+        Some(_) => conn.execute(
+            "UPDATE synced_plugins SET name = ?2, updated_at = ?3 WHERE id = ?1",
+            params![id.to_string(), f.name, t],
+        )?,
+        None => conn.execute(
+            "INSERT INTO synced_plugins (id, client, item_id, name, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                id.to_string(),
+                enum_text(&f.client),
+                f.item_id,
+                f.name,
+                f.created_at,
+                t
+            ],
+        )?,
+    };
+    Ok(Applied::Written)
+}
+
 fn put_section(
     conn: &Connection,
     id: Uuid,

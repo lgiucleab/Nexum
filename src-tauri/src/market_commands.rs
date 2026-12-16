@@ -3,6 +3,7 @@
 //! account ids, item ids and actions, never a filesystem path.
 
 use crate::accounts::Account;
+use crate::adapters::ClientKind;
 use crate::adapters::discovery::find_cli;
 use crate::adapters::pty::PtyService;
 use crate::commands::{
@@ -11,6 +12,7 @@ use crate::commands::{
 use crate::market::catalog::HttpFetcher;
 use crate::market::runner::for_each;
 use crate::market::service::{self, Ctx, Details, ItemsPage, MarketState, TerminalAction};
+use crate::market::synced::{self, SyncedPlugin};
 use crate::market::{Action, MarketError, Marketplace, RunResult, Section, View, opencode};
 use std::path::Path;
 use std::sync::OnceLock;
@@ -57,7 +59,7 @@ pub async fn market_items(
 ) -> Result<ItemsPage, ApiError> {
     let r = state.ready()?;
     let (a, home) = (account(r, account_id)?, home_dir());
-    Ok(service::items(
+    let page = service::items(
         &ctx(r, &a, &home)?,
         &market,
         view,
@@ -65,7 +67,50 @@ pub async fn market_items(
         &search,
         refresh,
     )
-    .await?)
+    .await?;
+    // The full Installed list is what plugin sync records (a no-op while it's off).
+    if matches!(view, View::Installed) && matches!(section, Section::All) && search.is_empty() {
+        let here: Vec<SyncedPlugin> = page
+            .items
+            .iter()
+            .filter(|i| i.installed)
+            .map(|i| SyncedPlugin {
+                item_id: synced_key(a.client, i),
+                name: i.name.clone(),
+            })
+            .collect();
+        synced::remember(&r.db, a.client, &here)?;
+    }
+    Ok(page)
+}
+
+/// What plugin sync stores an item by: Gemini installs by URL, the rest by id.
+fn synced_key(client: ClientKind, item: &crate::market::Item) -> String {
+    match (client, &item.url) {
+        (ClientKind::Gemini, Some(url)) => url.clone(),
+        _ => item.id.clone(),
+    }
+}
+
+/// Whether plugin sync is on.
+#[tauri::command]
+pub fn market_sync_get(state: State<'_, AppState>) -> Result<bool, ApiError> {
+    Ok(synced::is_on(&state.ready()?.db)?)
+}
+
+/// Turns plugin sync on or off.
+#[tauri::command]
+pub fn market_sync_set(state: State<'_, AppState>, on: bool) -> Result<(), ApiError> {
+    Ok(synced::set_on(&state.ready()?.db, on)?)
+}
+
+/// The plugins recorded for `client` on any of the user's computers.
+#[tauri::command]
+pub fn market_synced(
+    state: State<'_, AppState>,
+    client: ClientKind,
+) -> Result<Vec<SyncedPlugin>, ApiError> {
+    Ok(synced::list(&state.ready()?.db, client)?)
 }
 
 /// What the detail panel shows about `id`.
@@ -128,6 +173,17 @@ pub async fn market_run(
     .await;
     for a in &accounts {
         market.invalidate(a.id);
+    }
+    // A removal the user made here is forgotten on every computer.
+    let removed = match &action {
+        Action::Uninstall { id } => Some(id),
+        Action::ConnectorRemove { name } => Some(name),
+        _ => None,
+    };
+    if let (Some(key), Some(a)) = (removed, accounts.first())
+        && results.iter().any(|r| r.ok)
+    {
+        synced::forget(&r.db, a.client, key)?;
     }
     Ok(results)
 }

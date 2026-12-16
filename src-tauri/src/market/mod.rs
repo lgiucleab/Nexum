@@ -20,6 +20,7 @@ mod opencode_tests;
 pub mod runner;
 pub mod service;
 pub mod skills;
+pub mod synced;
 
 use crate::adapters::AdapterError;
 use serde::{Deserialize, Serialize};

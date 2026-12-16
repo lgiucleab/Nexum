@@ -214,6 +214,18 @@ pub const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX sections_by_project ON sidebar_sections (project_id, position);
     "#,
+    // 11: plugin sync (`market::synced`). Synced. One row per (client, item);
+    // the id is derived from both, so every computer uses the same one.
+    r#"
+    CREATE TABLE synced_plugins (
+        id TEXT PRIMARY KEY,
+        client TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL DEFAULT 0
+    );
+    "#,
 ];
 
 /// The schema version a fully migrated database has.
