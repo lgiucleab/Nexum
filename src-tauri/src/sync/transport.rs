@@ -334,6 +334,7 @@ impl CloudflareTransport {
                 400 => SyncError::Invalid(format!("{f}: {msg}")),
                 401 if msg == "account deleted" => SyncError::AccountDeleted,
                 401 | 403 => SyncError::Unauthorized,
+                402 => SyncError::ProRequired,
                 409 => SyncError::Conflict(msg),
                 410 => SyncError::Wiped,
                 _ => SyncError::Server(format!("{f}: {status}: {msg}")),

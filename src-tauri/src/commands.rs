@@ -163,6 +163,8 @@ pub const ERROR_CODES: &[&str] = &[
     "sync.account_deleted",
     "sync.wrong_recovery_key",
     "sync.code_mismatch",
+    "sync.pro_required",
+    "sync.billing_not_set_up",
     "sync.bad_code",
     "sync.code_expired",
     "sync.too_many_tries",

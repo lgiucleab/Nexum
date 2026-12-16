@@ -16,6 +16,7 @@ use super::auth::{
     AppAuth, AuthStatus, Provider, REDIRECT_PORTS, ResultTexts, await_callback, clear_if_closed,
     listen_once, pkce, random_state, sign_in_url,
 };
+use super::billing;
 use super::devices::{DeviceInfo, Devices, JoinState, Pending, bind_account};
 use super::engine::{Engine, KeyHandle, Signal, SyncSink, Warning};
 use super::merge::{self, MergePair};
@@ -148,7 +149,7 @@ pub fn start(app: &AppHandle) {
         loop {
             match engine.run(&mut rx).await {
                 Ok(()) => return,
-                // Wiped or removed (already reported), or the account was
+                // Wiped, removed or without Pro (already reported), or the account was
                 // deleted (forgotten here, then reported): wait until the
                 // user starts again, recovers, rejoins or signs in.
                 Err(e) => {
@@ -608,6 +609,47 @@ pub async fn sync_merge_candidates(state: State<'_, AppState>) -> Result<Vec<Mer
 #[tauri::command]
 pub async fn sync_merge(state: State<'_, AppState>, picks: Vec<MergePair>) -> Result<(), ApiError> {
     merge::merge(&state.ready()?.db, &picks)?;
+    parts(&state)?.signal(Signal::Start);
+    Ok(())
+}
+
+/// Opens an https link from the server in the default browser.
+fn open_in_browser(app: &AppHandle, url: &str) -> Result<(), ApiError> {
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| SyncError::Server(format!("could not open the browser: {e}")).into())
+}
+
+/// The signed-in user's Nexum Pro plan.
+#[tauri::command]
+pub async fn sync_plan(state: State<'_, AppState>) -> Result<billing::Plan, ApiError> {
+    Ok(billing::plan(&parts(&state)?.auth).await?)
+}
+
+/// Opens Lemon Squeezy's checkout for `plan` (`monthly` or `yearly`) in the browser.
+#[tauri::command]
+pub async fn sync_checkout(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    plan: String,
+) -> Result<(), ApiError> {
+    let url = billing::checkout_url(&parts(&state)?.auth, &plan).await?;
+    open_in_browser(&app, &url)
+}
+
+/// Opens the subscription's management page (change plan, cancel) in the browser.
+#[tauri::command]
+pub async fn sync_billing_portal(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), ApiError> {
+    let url = billing::portal_url(&parts(&state)?.auth).await?;
+    open_in_browser(&app, &url)
+}
+
+/// After the plan turned Pro: starts the sync loop again (it stops on a 402).
+#[tauri::command]
+pub fn sync_resume(state: State<'_, AppState>) -> Result<(), ApiError> {
     parts(&state)?.signal(Signal::Start);
     Ok(())
 }

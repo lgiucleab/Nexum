@@ -74,7 +74,9 @@
       "code_expired": "Ese código ha caducado. Pide uno nuevo.",
       "too_many_tries": "Demasiados intentos. Espera un minuto y pide un código nuevo.",
       "bad_email": "Esa dirección de correo no parece correcta.",
-      "email_failed": "No pudimos enviar el correo. Inténtalo de nuevo en un momento, o entra con GitHub o Google."
+      "email_failed": "No pudimos enviar el correo. Inténtalo de nuevo en un momento, o entra con GitHub o Google.",
+      "pro_required": "La sincronización necesita Nexum Pro. Tus datos sincronizados se conservan; suscríbete en Ajustes → Sincronización y dispositivos para reactivarla.",
+      "billing_not_set_up": "Los pagos aún no están disponibles. Inténtalo más tarde."
     },
     "clients": {
       "no_method": "Ningún método de instalación funciona aquí sin permisos de administrador. Sigue los pasos."

@@ -184,7 +184,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (req.method === "POST" && path === "/billing/webhook") return webhook(req, env);
   if (req.method === "GET" && path === "/billing/done")
     return billingDonePage(pickLang(req.headers.get("accept-language")));
-  if (req.method === "GET" && path === "/v1/plan") {
+  if (req.method === "POST" && path === "/v1/plan") {
     const { sub } = await caller(req, env);
     return Response.json(await planFor(env, sub));
   }

@@ -50,9 +50,7 @@ async function hook(user: string, attrs: Record<string, unknown>, signature?: st
 
 /** The plan `/v1/plan` reports for `user`. */
 async function plan(user: string) {
-  const r = await SELF.fetch(`${BASE}/v1/plan`, {
-    headers: { authorization: `Bearer ${await token({ sub: user })}` },
-  });
+  const r = await v1("plan", {}, await token({ sub: user }));
   return (await r.json()) as { pro: boolean; status: string | null; plan: string | null };
 }
 

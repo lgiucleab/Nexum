@@ -442,6 +442,11 @@ impl AppAuth {
     }
 
     /// The sync server this account signs in to.
+    /// The HTTP client (shared with the billing calls).
+    pub fn http(&self) -> &reqwest::Client {
+        &self.http
+    }
+
     pub fn config(&self) -> &SyncConfig {
         &self.cfg
     }

@@ -244,7 +244,10 @@ impl Engine {
                         return Err(e);
                     }
                     self.sink.error(&e);
-                    if matches!(e, SyncError::Wiped | SyncError::Removed) {
+                    if matches!(
+                        e,
+                        SyncError::Wiped | SyncError::Removed | SyncError::ProRequired
+                    ) {
                         return Err(e);
                     }
                 }
