@@ -9,7 +9,7 @@ import { UpgradeDialog } from "./UpgradeDialog";
 
 const api = vi.hoisted(() => ({
   plan: null as Plan | null,
-  checkout: vi.fn(async (_plan: string) => {}),
+  checkout: vi.fn(async (plan: string) => void plan),
   portal: vi.fn(async () => {}),
   resume: vi.fn(async () => {}),
 }));
