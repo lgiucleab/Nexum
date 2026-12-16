@@ -44,8 +44,8 @@ migrations_dir = "migrations"
 [vars]
 EMAIL_FROM = "signin@nexumai.dev"
 # Stripe price ids of Nexum Pro (Product catalog → Nexum Pro → each price, "price_…").
-STRIPE_PRICE_MONTHLY = ""
-STRIPE_PRICE_YEARLY = ""
+STRIPE_PRICE_MONTHLY = "price_1UnJEz1SOtPQj9Mwbw6ETzjt"
+STRIPE_PRICE_YEARLY = "price_1UnJF01SOtPQj9MwRaNN2tN4"
 BASE_URL = "https://sync.nexumai.dev"
 NEXUM_CLIENT_ID = "nexum-desktop"
 GITHUB_CLIENT_ID = "Ov23liPqn41NIToBJvae"
