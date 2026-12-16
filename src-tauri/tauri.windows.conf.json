@@ -2,7 +2,7 @@
   "app": {
     "windows": [
       {
-        "title": "Nexum",
+        "title": "NexumAI Studio",
         "dragDropEnabled": false,
         "width": 1280,
         "height": 800,

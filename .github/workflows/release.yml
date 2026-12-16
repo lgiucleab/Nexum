@@ -60,7 +60,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: Nexum ${{ github.ref_name }}
+          releaseName: NexumAI Studio ${{ github.ref_name }}
           releaseDraft: true
           # GitHub's "latest release" link (the updater's feed) skips prereleases.
           prerelease: false
@@ -82,7 +82,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: Nexum ${{ github.ref_name }}
+          releaseName: NexumAI Studio ${{ github.ref_name }}
           releaseDraft: true
           prerelease: false
           # The signatures are inside latest.json; separate .sig files only clutter the release.

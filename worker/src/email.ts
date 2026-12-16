@@ -7,13 +7,13 @@ import { pickLang } from "./pages";
 
 const TEXT = {
   en: {
-    subject: (code: string) => `${code} is your Nexum sign-in code`,
-    body: "Enter this code in Nexum to sign in. It works for 10 minutes.",
+    subject: (code: string) => `${code} is your NexumAI sign-in code`,
+    body: "Enter this code in NexumAI Studio to sign in. It works for 10 minutes.",
     ignore: "If you didn't ask for it, you can ignore this email.",
   },
   es: {
-    subject: (code: string) => `${code} es tu código para entrar en Nexum`,
-    body: "Escribe este código en Nexum para entrar. Sirve durante 10 minutos.",
+    subject: (code: string) => `${code} es tu código para entrar en NexumAI Studio`,
+    body: "Escribe este código en NexumAI Studio para entrar. Sirve durante 10 minutos.",
     ignore: "Si no lo has pedido, puedes ignorar este correo.",
   },
 };
@@ -28,7 +28,7 @@ export async function sendCode(env: Env, to: string, code: string, lang: string)
       "content-type": "application/json",
     },
     body: JSON.stringify({
-      from: `Nexum <${env.EMAIL_FROM}>`,
+      from: `NexumAI Studio <${env.EMAIL_FROM}>`,
       to: [to],
       subject: t.subject(code),
       text: `${t.body}\n\n${code}\n\n${t.ignore}`,

@@ -183,13 +183,13 @@ describe("email code sign-in", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("the code goes out through Resend, from Nexum, with the key", async () => {
+  it("the code goes out through Resend, from NexumAI Studio, with the key", async () => {
     await sendAndRead("resend@example.com");
     expect(sent).toHaveLength(1);
     expect(sent[0].to).toEqual(["resend@example.com"]);
-    expect(sent[0].from).toBe(`Nexum <${env.EMAIL_FROM}>`);
+    expect(sent[0].from).toBe(`NexumAI Studio <${env.EMAIL_FROM}>`);
     expect(sent[0].auth).toBe("Bearer re_test");
-    expect(sent[0].subject).toMatch(/^\d{6} is your Nexum sign-in code$/);
+    expect(sent[0].subject).toMatch(/^\d{6} is your NexumAI sign-in code$/);
   });
 
   it("a send Resend refuses is reported as email_failed", async () => {

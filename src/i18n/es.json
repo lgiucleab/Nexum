@@ -7,14 +7,14 @@
     "remove": "Quitar"
   },
   "app": {
-    "title": "Nexum"
+    "title": "NexumAI Studio"
   },
   "errors": {
     "storage": {
-      "key_unavailable": "Nexum no pudo leer la clave de su base de datos del almacén seguro del sistema. Desbloquéalo (o permite el acceso) y reinicia Nexum.",
-      "wrong_key": "La clave de la base de datos de Nexum no coincide con su base de datos. Tus datos no se han modificado.",
-      "sql": "Nexum no pudo leer ni guardar sus datos.",
-      "io": "Nexum no pudo abrir un archivo o carpeta que necesita."
+      "key_unavailable": "NexumAI Studio no pudo leer la clave de su base de datos del almacén seguro del sistema. Desbloquéalo (o permite el acceso) y reinicia NexumAI Studio.",
+      "wrong_key": "La clave de la base de datos de NexumAI Studio no coincide con su base de datos. Tus datos no se han modificado.",
+      "sql": "NexumAI Studio no pudo leer ni guardar sus datos.",
+      "io": "NexumAI Studio no pudo abrir un archivo o carpeta que necesita."
     },
     "session": {
       "not_found": "Ese elemento ya no existe.",
@@ -24,7 +24,7 @@
       "bad_nest": "Un chat no se puede anidar bajo sí mismo, bajo un chat anidado en él ni bajo un chat de otro proyecto."
     },
     "cli": {
-      "missing": "La CLI no está instalada o Nexum no la encuentra.",
+      "missing": "La CLI no está instalada o NexumAI Studio no la encuentra.",
       "failed": "La CLI no pudo iniciarse o se detuvo inesperadamente."
     },
     "unknown": "Algo ha fallado.",
@@ -47,7 +47,7 @@
       "cli_failed": "La CLI devolvió un error."
     },
     "git": {
-      "missing": "Git no está instalado o Nexum no lo encuentra.",
+      "missing": "Git no está instalado o NexumAI Studio no lo encuentra.",
       "not_repo": "Esta carpeta no es un repositorio git.",
       "failed": "Git no pudo hacerlo.",
       "timeout": "Git tardó demasiado y se detuvo.",
@@ -58,15 +58,15 @@
       "detached": "La carpeta del proyecto no tiene ninguna rama activa."
     },
     "sync": {
-      "signed_out": "Cerraste sesión en tu cuenta de Nexum. Vuelve a iniciar sesión para sincronizar.",
+      "signed_out": "Cerraste sesión en tu cuenta de NexumAI. Vuelve a iniciar sesión para sincronizar.",
       "disabled": "La sincronización no está disponible para esta cuenta o esta versión.",
-      "network": "Nexum no pudo conectar con el servidor de sincronización. Lo intentará de nuevo.",
+      "network": "NexumAI Studio no pudo conectar con el servidor de sincronización. Lo intentará de nuevo.",
       "untrusted": "Los datos sincronizados no pasaron la comprobación de integridad y no se aplicaron.",
       "wiped": "Tus datos sincronizados se borraron desde otro dispositivo.",
       "removed": "Este dispositivo se quitó de la sincronización.",
       "server": "El servidor de sincronización no pudo hacerlo. Inténtalo más tarde.",
       "cancelled": "Se canceló el inicio de sesión.",
-      "account_deleted": "Tu cuenta de Nexum fue eliminada.",
+      "account_deleted": "Tu cuenta de NexumAI fue eliminada.",
       "sign_in_failed": "El inicio de sesión no terminó. Inténtalo de nuevo.",
       "wrong_recovery_key": "Esa no es la clave de recuperación de esta cuenta. Revísala e inténtalo de nuevo.",
       "code_mismatch": "Los códigos no coinciden. No apruebes este dispositivo.",
@@ -75,17 +75,17 @@
       "too_many_tries": "Demasiados intentos. Espera un minuto y pide un código nuevo.",
       "bad_email": "Esa dirección de correo no parece correcta.",
       "email_failed": "No pudimos enviar el correo. Inténtalo de nuevo en un momento, o entra con GitHub o Google.",
-      "pro_required": "La sincronización necesita Nexum Pro. Tus datos sincronizados se conservan; elige Mejorar a Pro en el menú de perfil para reactivarla.",
+      "pro_required": "La sincronización necesita Studio Pro. Tus datos sincronizados se conservan; elige Mejorar a Pro en el menú de perfil para reactivarla.",
       "billing_not_set_up": "Los pagos aún no están disponibles. Inténtalo más tarde."
     },
     "clients": {
       "no_method": "Ningún método de instalación funciona aquí sin permisos de administrador. Sigue los pasos."
     },
     "gh": {
-      "missing": "La CLI de GitHub (gh) no está instalada o Nexum no la encuentra. Instálala y ejecuta gh auth login en una terminal de Nexum."
+      "missing": "La CLI de GitHub (gh) no está instalada o NexumAI Studio no la encuentra. Instálala y ejecuta gh auth login en una terminal de NexumAI Studio."
     },
     "profile": {
-      "invalid_photo": "Ese archivo no es una imagen que Nexum pueda usar."
+      "invalid_photo": "Ese archivo no es una imagen que NexumAI Studio pueda usar."
     },
     "shared": {
       "not_claude": "Solo las cuentas de Claude pueden compartir configuración.",
@@ -100,7 +100,7 @@
       "failed": "No se pudo abrir el editor de código."
     },
     "file": {
-      "private": "Nexum no abre archivos de la carpeta de ajustes de una CLI.",
+      "private": "NexumAI Studio no abre archivos de la carpeta de ajustes de una CLI.",
       "failed": "No se pudo leer ni guardar el archivo.",
       "no_preview": "No se puede previsualizar este archivo."
     },
@@ -111,13 +111,13 @@
       "type": "Solo se pueden adjuntar imágenes, .md y PDF.",
       "too_big": "Un archivo adjunto supera el tamaño máximo (imágenes 5 MB, PDF 32 MB, .md 1 MB).",
       "too_many": "Hasta 10 archivos por mensaje.",
-      "outside": "Nexum no adjunta archivos de la carpeta de configuración de una CLI.",
+      "outside": "NexumAI Studio no adjunta archivos de la carpeta de configuración de una CLI.",
       "failed": "No se pudo guardar el archivo adjunto.",
       "missing": "Un archivo adjunto se movió o se borró. Adjúntalo de nuevo."
     },
     "phone": {
-      "sign_in": "Primero inicia sesión en tu cuenta de Nexum.",
-      "unreachable": "Nexum no ha podido conectar con su servidor. Comprueba la conexión y vuelve a intentarlo."
+      "sign_in": "Primero inicia sesión en tu cuenta de NexumAI.",
+      "unreachable": "NexumAI Studio no ha podido conectar con su servidor. Comprueba la conexión y vuelve a intentarlo."
     },
     "teams": {
       "invalid": "Un equipo necesita un nombre, una cuenta por rol y de 1 a 10 rondas."
@@ -140,7 +140,7 @@
     "namePlaceholder": "Trabajo, Personal…",
     "color": "Color",
     "useDefault": "Usar el inicio de sesión que ya tengo",
-    "useDefaultHint": "Nexum ejecuta {{client}} con su carpeta de configuración normal, así que se usa tu sesión actual tal cual.",
+    "useDefaultHint": "NexumAI Studio ejecuta {{client}} con su carpeta de configuración normal, así que se usa tu sesión actual tal cual.",
     "provider": "Proveedor",
     "create": "Añadir",
     "save": "Guardar",
@@ -204,8 +204,8 @@
     },
     "deleteAccount": {
       "button": "Eliminar cuenta",
-      "body": "Elimina de forma permanente tu cuenta de Nexum y todo lo que el servidor guarda de ella.",
-      "title": "¿Eliminar tu cuenta de Nexum?",
+      "body": "Elimina de forma permanente tu cuenta de NexumAI y todo lo que el servidor guarda de ella.",
+      "title": "¿Eliminar tu cuenta de NexumAI?",
       "goes": "Se elimina tu inicio de sesión, tus datos sincronizados cifrados, y tus dispositivos y teléfonos vinculados.",
       "stays": "Todo lo que hay en este ordenador y tus inicios de sesión en las CLI se quedan.",
       "irreversible": "No se puede deshacer.",
@@ -219,16 +219,16 @@
       "addButton": "Añadir"
     },
     "updates": {
-      "body": "Nexum busca una versión nueva poco después de arrancar. También puedes buscarla ahora."
+      "body": "NexumAI Studio busca una versión nueva poco después de arrancar. También puedes buscarla ahora."
     },
     "about": {
-      "body": "Nexum es software libre bajo la GNU Affero General Public License 3.0.",
+      "body": "NexumAI Studio es software libre bajo la GNU Affero General Public License 3.0.",
       "credits": "Créditos",
       "lumesec": "lumesec: licencia MIT, Copyright (c) 2026 LumeSec Technologies GmbH. Texto completo en LICENSES/lumesec.txt.",
       "lobe": "Lobe Icons: licencia MIT, para los logotipos de los clientes de IA.",
       "simpleIcons": "Simple Icons: CC0, para las marcas de GitHub y Google.",
       "magicUi": "Magic UI: licencia MIT, para la animación BlurFade.",
-      "version": "Nexum {{version}}"
+      "version": "NexumAI Studio {{version}}"
     },
     "search": "Buscar",
     "noMatch": "Ninguna sección coincide."
@@ -286,7 +286,7 @@
     "projects": "Proyectos"
   },
   "shell": {
-    "startupFailed": "Nexum no se pudo iniciar",
+    "startupFailed": "NexumAI Studio no se pudo iniciar",
     "rail": "Cuentas",
     "menu": "Abrir menú",
     "navigation": "Navegación"
@@ -625,7 +625,7 @@
     "iRemovedIt": "Ya lo quité",
     "disabledPill": "Desactivado",
     "setupHintAsk": "Responde a las preguntas en el terminal; las claves y los secretos se quedan en la CLI.",
-    "consentInstall": "Nexum ejecutará este comando de instalación oficial en un terminal:",
+    "consentInstall": "NexumAI Studio ejecutará este comando de instalación oficial en un terminal:",
     "loading": "Cargando…",
     "addFromSource": "Añadir desde una fuente",
     "syncTitle": "Sincronizar con mis otros ordenadores",
@@ -645,12 +645,12 @@
     "title": "Sincronización",
     "on": "Activa",
     "result": {
-      "approved": "Has iniciado sesión en Nexum",
-      "close": "Ya puedes cerrar esta pestaña y volver a Nexum.",
+      "approved": "Has iniciado sesión en NexumAI Studio",
+      "close": "Ya puedes cerrar esta pestaña y volver a NexumAI Studio.",
       "refused": "No se pudo iniciar sesión",
-      "retry": "Vuelve a Nexum e inténtalo de nuevo."
+      "retry": "Vuelve a NexumAI Studio e inténtalo de nuevo."
     },
-    "notConfigured": "La sincronización no está disponible en esta versión de Nexum.",
+    "notConfigured": "La sincronización no está disponible en esta versión de NexumAI Studio.",
     "notAllowed": "La sincronización no está activada para esta cuenta.",
     "heroTitle": "Tus proyectos y chats en todos tus equipos",
     "heroBody": "Cifrado de extremo a extremo. Solo tus dispositivos y tu clave de recuperación pueden leer tus datos; el servidor de sincronización no.",
@@ -658,10 +658,10 @@
     "signIn": "Iniciar sesión para sincronizar",
     "signingIn": "Termina de iniciar sesión en tu navegador…",
     "setupTitle": "Configurar la sincronización",
-    "setupBody": "Este es el primer dispositivo de esta cuenta. Nexum creará una clave de recuperación para que la guardes.",
+    "setupBody": "Este es el primer dispositivo de esta cuenta. NexumAI Studio creará una clave de recuperación para que la guardes.",
     "setupButton": "Configurar la sincronización en este dispositivo",
     "recoveryTitle": "Guarda tu clave de recuperación",
-    "recoveryBody": "Si pierdes todos tus dispositivos, esta clave es la única forma de recuperar tus datos sincronizados. Nexum no guarda una copia y no puede restablecerla.",
+    "recoveryBody": "Si pierdes todos tus dispositivos, esta clave es la única forma de recuperar tus datos sincronizados. NexumAI Studio no guarda una copia y no puede restablecerla.",
     "copy": "Copiar",
     "copied": "Copiada",
     "recoveryHint": "Guárdala en un gestor de contraseñas o en papel.",
@@ -672,7 +672,7 @@
     "joinTitle": "Añadir este dispositivo",
     "joinBody": "Tu cuenta ya se sincroniza desde otro dispositivo.",
     "fromOther": "Aprobar desde otro dispositivo",
-    "fromOtherBody": "Abre Nexum en un dispositivo que ya sincronice. Las dos pantallas mostrarán el mismo código.",
+    "fromOtherBody": "Abre NexumAI Studio en un dispositivo que ya sincronice. Las dos pantallas mostrarán el mismo código.",
     "joinStart": "Mostrar un código",
     "compareHint": "Compáralo con la otra pantalla y apruébalo allí.",
     "waiting": "Esperando la aprobación…",
@@ -710,7 +710,7 @@
     "signOut": "Cerrar sesión",
     "notNow": "Ahora no",
     "wipeTitle": "¿Borrar los datos sincronizados?",
-    "wipeBody": "Esto elimina todo lo que Nexum guardó en el servidor de sincronización. Los datos de este equipo se conservan. Tus otros dispositivos dejarán de sincronizar.",
+    "wipeBody": "Esto elimina todo lo que NexumAI Studio guardó en el servidor de sincronización. Los datos de este equipo se conservan. Tus otros dispositivos dejarán de sincronizar.",
     "wipeType": "Escribe {{word}} para confirmar",
     "wipeWord": "BORRAR",
     "wipeButton": "Borrar los datos sincronizados",
@@ -719,7 +719,7 @@
     "removed": "Este dispositivo se quitó de la sincronización.",
     "startAgainNote": "Empezar de nuevo crea una clave de recuperación nueva y sube los datos de este dispositivo.",
     "startAgain": "Empezar de nuevo",
-    "paused": "La sincronización está en pausa: necesita Nexum Pro. Tus datos sincronizados se conservan y cada ordenador sigue teniendo su copia. Mejora tu plan desde el menú de perfil."
+    "paused": "La sincronización está en pausa: necesita Studio Pro. Tus datos sincronizados se conservan y cada ordenador sigue teniendo su copia. Mejora tu plan desde el menú de perfil."
   },
   "setup": {
     "title": "Configura este dispositivo",
@@ -790,7 +790,7 @@
     "likelyOut": "A este ritmo, puede que ya esté agotado",
     "nearly": "Casi agotado",
     "noReadings": "Aún no hay lecturas: llegan con el próximo turno de chat de esta cuenta.",
-    "notReported": "Esta CLI no informa de sus límites a Nexum.",
+    "notReported": "Esta CLI no informa de sus límites a NexumAI Studio.",
     "duration": "{{h}} h {{m}} min",
     "durationDays": "{{d}} d {{h}} h",
     "ago": {
@@ -883,7 +883,7 @@
     "noChanges": "No hay cambios que revisar.",
     "pick": "Elige un archivo.",
     "undoTitle": "¿Deshacer este cambio?",
-    "undoChunkBody": "El bloque vuelve a como estaba en el archivo. Nexum no puede recuperarlo.",
+    "undoChunkBody": "El bloque vuelve a como estaba en el archivo. NexumAI Studio no puede recuperarlo.",
     "undoFileBody": "El archivo vuelve a su último commit, incluidos los bloques aceptados. Un archivo nuevo se borra.",
     "undoConfirm": "Deshacer",
     "cancel": "Cancelar",
@@ -979,9 +979,9 @@
     "terminalHint": "Un terminal o un comando guardado terminó, y si salió bien.",
     "queued": "Prompt en cola enviado",
     "queuedHint": "Salió un prompt que esperaba al reinicio de un límite.",
-    "onlyUnfocused": "Solo cuando Nexum no está delante",
+    "onlyUnfocused": "Solo cuando NexumAI Studio no está delante",
     "onlyUnfocusedHint": "Silencio mientras miras la app.",
-    "clickNote": "En macOS, al pulsar una notificación, Nexum pasa al frente.",
+    "clickNote": "En macOS, al pulsar una notificación, NexumAI Studio pasa al frente.",
     "close": "Cerrar"
   },
   "agent": {
@@ -1004,12 +1004,12 @@
     "noTools": "Aún no se han usado herramientas."
   },
   "updates": {
-    "ready": "Nexum {{version}} está listo",
+    "ready": "NexumAI Studio {{version}} está listo",
     "restart": "Reiniciar para actualizar",
     "later": "Más tarde",
     "download": "Descargar",
     "downloading": "Descargando la actualización… {{pct}}",
-    "upToDate": "Nexum está al día",
+    "upToDate": "NexumAI Studio está al día",
     "confirmRunning": "Reiniciar detiene las sesiones y terminales en curso. ¿Reiniciar igualmente?",
     "restartAnyway": "Reiniciar",
     "cancel": "Cancelar",
@@ -1018,11 +1018,11 @@
   },
   "phone": {
     "title": "Teléfono",
-    "body": "Mira tus sesiones, responde a las solicitudes de permiso y envía mensajes desde tu teléfono. Nexum tiene que seguir abierto en este ordenador.",
+    "body": "Mira tus sesiones, responde a las solicitudes de permiso y envía mensajes desde tu teléfono. NexumAI Studio tiene que seguir abierto en este ordenador.",
     "allow": "Permitir el control desde el teléfono",
     "qr": "Código QR para emparejar",
     "scan": "Escanéalo con la cámara del teléfono.",
-    "how": "Abre Nexum en el navegador. Añádelo a la pantalla de inicio para tenerlo a un toque.",
+    "how": "Abre NexumAI Studio en el navegador. Añádelo a la pantalla de inicio para tenerlo a un toque.",
     "private": "Los mensajes se cifran en este ordenador y en el teléfono; el servidor solo reenvía texto cifrado.",
     "phones": "Teléfonos emparejados",
     "none": "Todavía no se ha conectado ningún teléfono.",
@@ -1030,17 +1030,17 @@
     "notConnected": "Sin conexión",
     "forget": "Olvidar teléfonos",
     "forgetHint": "Desconecta todos los teléfonos emparejados y muestra un código QR nuevo.",
-    "signInBody": "El control desde el teléfono usa tu cuenta de Nexum, la misma que la sincronización.",
+    "signInBody": "El control desde el teléfono usa tu cuenta de NexumAI, la misma que la sincronización.",
     "signIn": "Iniciar sesión"
   },
   "mobile": {
-    "title": "Nexum",
+    "title": "NexumAI Studio",
     "computer": "Tu ordenador",
     "online": "Conectado",
     "offline": "Ordenador sin conexión",
     "connecting": "Conectando…",
     "pairTitle": "Empareja este teléfono",
-    "pairBody": "En tu ordenador, abre Nexum → Ajustes → Teléfono, activa el control desde el teléfono y escanea el código QR con la cámara de este teléfono.",
+    "pairBody": "En tu ordenador, abre NexumAI Studio → Ajustes → Teléfono, activa el control desde el teléfono y escanea el código QR con la cámara de este teléfono.",
     "noSessions": "No hay sesiones abiertas en tu ordenador.",
     "waiting": "Esperando tu respuesta",
     "working": "Trabajando…",
@@ -1125,7 +1125,7 @@
     "tagline": "Tus CLI de IA para programar, lado a lado, en cada ordenador",
     "github": "Continuar con GitHub",
     "google": "Continuar con Google",
-    "legal": "Al continuar aceptas la <privacy>Política de privacidad</privacy> de Nexum.",
+    "legal": "Al continuar aceptas la <privacy>Política de privacidad</privacy> de NexumAI Studio.",
     "footer": "Tus inicios de sesión de Claude Code, Codex, Gemini y OpenCode se quedan en este ordenador y nunca se sincronizan.",
     "waitTitle": "Termina de iniciar sesión en tu navegador",
     "waitBody": "Abrimos una página de {{provider}}. Vuelve aquí cuando diga que terminaste.",
@@ -1170,7 +1170,7 @@
     "setUpDevice": "Configurar este dispositivo",
     "logOut": "Cerrar sesión",
     "upgrade": "Mejorar a Pro",
-    "pro": "Nexum Pro"
+    "pro": "Studio Pro"
   },
   "chatMenu": {
     "openPr": "Abrir PR",
@@ -1196,7 +1196,7 @@
     "unarchive": "Desarchivar",
     "delete": "Eliminar",
     "deleteTitle": "¿Eliminar «{{title}}»?",
-    "deleteBody": "El chat y sus mensajes se quitan de Nexum en todos los dispositivos. No se puede deshacer.",
+    "deleteBody": "El chat y sus mensajes se quitan de NexumAI Studio en todos los dispositivos. No se puede deshacer.",
     "removeWorktree": "Quitar también su carpeta de worktree",
     "pinned": "Fijado",
     "unread": "No leído",
@@ -1214,7 +1214,7 @@
     "newSection": "Nueva sección…",
     "remove": "Quitar proyecto",
     "removeTitle": "¿Quitar «{{name}}»?",
-    "removeBody": "Sus chats se quitan de Nexum en todos los dispositivos. La carpeta del disco se queda.",
+    "removeBody": "Sus chats se quitan de NexumAI Studio en todos los dispositivos. La carpeta del disco se queda.",
     "running": "Detén primero sus chats en marcha."
   },
   "ponytail": {
@@ -1290,7 +1290,7 @@
       "Sincronización de plugins, skills y conectores"
     ],
     "waiting": "Termina en la ventana de pago",
-    "waitingBody": "Nexum activa la sincronización en cuanto termines.",
+    "waitingBody": "NexumAI Studio activa la sincronización en cuanto termines.",
     "cancel": "Cancelar",
     "manage": "Gestionar suscripción",
     "welcome": "Ya tienes Pro. La sincronización vuelve a estar activa.",
@@ -1301,8 +1301,8 @@
       "pastDue": "Pago fallido · Stripe lo volverá a intentar",
       "active": "Activa"
     },
-    "footnote": "Pagos con Stripe, revendedor de Nexum. Los datos de tu tarjeta nunca llegan a Nexum.",
-    "signInFirst": "Primero inicia sesión en tu cuenta de Nexum (Ajustes → Sincronización y dispositivos).",
+    "footnote": "Pagos con Stripe, revendedor de NexumAI. Los datos de tu tarjeta nunca llegan a NexumAI Studio.",
+    "signInFirst": "Primero inicia sesión en tu cuenta de NexumAI (Ajustes → Sincronización y dispositivos).",
     "joined": "{{a}} · {{b}}"
   }
 }

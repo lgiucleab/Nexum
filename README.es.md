@@ -1,8 +1,8 @@
-# Nexum
+# NexumAI Studio
 
 [English](README.md)
 
-Nexum es una aplicación de escritorio de código abierto para programar con varios clientes de IA y varias cuentas a la vez, desde una sola interfaz.
+NexumAI Studio es una aplicación de escritorio de código abierto para programar con varios clientes de IA y varias cuentas a la vez, desde una sola interfaz.
 
 No habla con ningún proveedor de modelos por su cuenta. Lanza las CLI oficiales que ya tienes instaladas (Claude Code, Codex CLI, Gemini CLI, OpenCode) y las muestra como un chat o una terminal. Cada cuenta vive en su propia carpeta de configuración, así que dos cuentas pueden trabajar a la vez, en proyectos distintos o en el mismo (cada sesión tiene su propio git worktree).
 
@@ -11,21 +11,21 @@ No habla con ningún proveedor de modelos por su cuenta. Lanza las CLI oficiales
 ## Principios
 
 1. Sin APIs de proveedores ni claves de API. Solo las CLI oficiales.
-2. Nexum nunca lee, copia, mueve ni envía tus credenciales. El inicio de sesión lo hace siempre la CLI oficial, en la terminal integrada.
+2. NexumAI Studio nunca lee, copia, mueve ni envía tus credenciales. El inicio de sesión lo hace siempre la CLI oficial, en la terminal integrada.
 3. El cambio de cuenta es siempre manual.
 4. macOS, Windows y Linux.
 5. Interfaz en inglés y español.
 
 ## Instalar
 
-Descarga el instalador para tu sistema desde la [página de versiones](https://github.com/lgiucleab/Nexum/releases/latest): `.dmg` para macOS, `.msi` o `.exe` para Windows, `.AppImage` o `.deb` para Linux. Después Nexum se actualiza solo: cuando sale una versión nueva, un aviso ofrece «Reiniciar para actualizar».
+Descarga el instalador para tu sistema desde la [página de versiones](https://github.com/lgiucleab/Nexum/releases/latest): `.dmg` para macOS, `.msi` o `.exe` para Windows, `.AppImage` o `.deb` para Linux. Después NexumAI Studio se actualiza solo: cuando sale una versión nueva, un aviso ofrece «Reiniciar para actualizar».
 
 Las primeras versiones aún no están firmadas, así que la primera vez hace falta un paso más:
 
-- **macOS:** clic derecho sobre Nexum en Aplicaciones, elige **Abrir** y luego **Abrir** otra vez.
+- **macOS:** clic derecho sobre NexumAI Studio en Aplicaciones, elige **Abrir** y luego **Abrir** otra vez.
 - **Windows:** si SmartScreen dice «Windows protegió su PC», pulsa **Más información** y luego **Ejecutar de todas formas**.
 
-En el primer arranque Nexum te pide iniciar sesión con GitHub o Google; el inicio de sesión termina en tu navegador. Los inicios de sesión de tus CLI de IA se quedan en tu equipo y nunca se sincronizan. Consulta la [política de privacidad](docs/PRIVACY.es.md).
+En el primer arranque NexumAI Studio te pide iniciar sesión con GitHub o Google; el inicio de sesión termina en tu navegador. Los inicios de sesión de tus CLI de IA se quedan en tu equipo y nunca se sincronizan. Consulta la [política de privacidad](docs/PRIVACY.es.md).
 
 ## Compilar desde el código
 
@@ -49,4 +49,4 @@ Consulta [CONTRIBUTING.md](CONTRIBUTING.md) (en inglés). Para contribuir hay qu
 
 ## Licencia
 
-[Functional Source License 1.1 con licencia futura Apache 2.0](LICENSE) (FSL-1.1-ALv2): puedes leer, usar, cambiar y compartir el código para todo salvo un producto que compita con Nexum, y cada versión pasa a Apache 2.0 dos años después de publicarse. Las versiones hasta la 0.2.0 siguen bajo AGPL-3.0.
+[Functional Source License 1.1 con licencia futura Apache 2.0](LICENSE) (FSL-1.1-ALv2): puedes leer, usar, cambiar y compartir el código para todo salvo un producto que compita con NexumAI Studio, y cada versión pasa a Apache 2.0 dos años después de publicarse. Las versiones hasta la 0.2.0 siguen bajo AGPL-3.0.

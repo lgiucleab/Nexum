@@ -1,8 +1,8 @@
-# Nexum
+# NexumAI Studio
 
 [Español](README.es.md)
 
-Nexum is an open source desktop app for coding with several AI coding clients and several accounts at once, from a single interface.
+NexumAI Studio is an open source desktop app for coding with several AI coding clients and several accounts at once, from a single interface.
 
 It does not talk to any model provider itself. It launches the official CLIs you already have installed (Claude Code, Codex CLI, Gemini CLI, OpenCode) and shows them as a chat or a terminal. Each account lives in its own config folder, so two accounts can work at the same time, on different projects or on the same one (each session gets its own git worktree).
 
@@ -11,21 +11,21 @@ It does not talk to any model provider itself. It launches the official CLIs you
 ## Principles
 
 1. No provider APIs and no API keys. Only the official CLIs.
-2. Nexum never reads, copies, moves or sends your credentials. Sign-in is always done by the official CLI, in the built-in terminal.
+2. NexumAI Studio never reads, copies, moves or sends your credentials. Sign-in is always done by the official CLI, in the built-in terminal.
 3. Switching accounts is always manual.
 4. macOS, Windows and Linux.
 5. English and Spanish interface.
 
 ## Install
 
-Download the installer for your system from the [Releases page](https://github.com/lgiucleab/Nexum/releases/latest): `.dmg` for macOS, `.msi` or `.exe` for Windows, `.AppImage` or `.deb` for Linux. Nexum then updates itself: when a new version is out, a banner offers "Restart to update".
+Download the installer for your system from the [Releases page](https://github.com/lgiucleab/Nexum/releases/latest): `.dmg` for macOS, `.msi` or `.exe` for Windows, `.AppImage` or `.deb` for Linux. NexumAI Studio then updates itself: when a new version is out, a banner offers "Restart to update".
 
 Early builds are not code-signed yet, so the first open needs one extra step:
 
-- **macOS:** right-click Nexum in Applications, choose **Open**, then **Open** again.
+- **macOS:** right-click NexumAI Studio in Applications, choose **Open**, then **Open** again.
 - **Windows:** if SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**.
 
-On first launch Nexum asks you to sign in with GitHub or Google; sign-in finishes in your browser. Your AI CLI logins stay on your computer and never sync. See the [privacy policy](docs/PRIVACY.md).
+On first launch NexumAI Studio asks you to sign in with GitHub or Google; sign-in finishes in your browser. Your AI CLI logins stay on your computer and never sync. See the [privacy policy](docs/PRIVACY.md).
 
 ## Build from source
 
@@ -49,4 +49,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions require signing the [CLA](
 
 ## License
 
-[Functional Source License 1.1, Apache 2.0 future license](LICENSE) (FSL-1.1-ALv2): you may read, use, change and share the code for anything except a product that competes with Nexum, and each version becomes Apache 2.0 two years after its release. Versions up to 0.2.0 stay under AGPL-3.0.
+[Functional Source License 1.1, Apache 2.0 future license](LICENSE) (FSL-1.1-ALv2): you may read, use, change and share the code for anything except a product that competes with NexumAI Studio, and each version becomes Apache 2.0 two years after its release. Versions up to 0.2.0 stay under AGPL-3.0.

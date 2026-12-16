@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an idea for Nexum
+description: Suggest an idea for NexumAI Studio
 labels: [enhancement]
 body:
   - type: textarea

@@ -3,7 +3,7 @@
  * Accept-Language): the two the browser shows during sign-in, the
  * GitHub/Google chooser (Better Auth's `loginPage`) and the consent step
  * (`consentPage`), plus the privacy policy (`privacyPage`). Plain HTML in
- * Nexum's palette (dark or light, following the system) with everything
+ * NexumAI Studio's palette (dark or light, following the system) with everything
  * inline, so nothing loads from another site. The two sign-in pages have one
  * inline script each; it posts the signed query Better Auth put in the URL
  * back to it, which resumes the authorize flow.
@@ -16,40 +16,41 @@ export type Lang = "en" | "es";
 
 const TEXT = {
   en: {
-    title: "Sign in to Nexum",
+    title: "Sign in to NexumAI Studio",
     privacy: "Privacy Policy",
     github: "Continue with GitHub",
     google: "Continue with Google",
     openingGithub: "Opening GitHub…",
     openingGoogle: "Opening Google…",
-    consentTitle: "Allow Nexum to sync?",
-    consentBody: "Nexum on this computer wants to sync with your account.",
+    consentTitle: "Allow NexumAI Studio to sync?",
+    consentBody: "NexumAI Studio on this computer wants to sync with your account.",
     allow: "Allow",
     cancel: "Cancel",
-    failed: "Something went wrong. Close this tab and try again from Nexum.",
-    proTitle: "Welcome to Nexum Pro",
-    proBody: "You can close this tab. Nexum turns on sync within a few seconds.",
-    backTitle: "Back to Nexum",
-    checkoutTitle: "Nexum Pro checkout",
-    backBody: "You can close this tab. Nexum shows your plan as it is now.",
+    failed: "Something went wrong. Close this tab and try again from NexumAI Studio.",
+    proTitle: "Welcome to Studio Pro",
+    proBody: "You can close this tab. NexumAI Studio turns on sync within a few seconds.",
+    backTitle: "Back to NexumAI Studio",
+    checkoutTitle: "Studio Pro checkout",
+    backBody: "You can close this tab. NexumAI Studio shows your plan as it is now.",
   },
   es: {
-    title: "Inicia sesión en Nexum",
+    title: "Inicia sesión en NexumAI Studio",
     privacy: "Política de privacidad",
     github: "Continuar con GitHub",
     google: "Continuar con Google",
     openingGithub: "Abriendo GitHub…",
     openingGoogle: "Abriendo Google…",
-    consentTitle: "¿Permitir que Nexum sincronice?",
-    consentBody: "Nexum en este ordenador quiere sincronizar con tu cuenta.",
+    consentTitle: "¿Permitir que NexumAI Studio sincronice?",
+    consentBody: "NexumAI Studio en este ordenador quiere sincronizar con tu cuenta.",
     allow: "Permitir",
     cancel: "Cancelar",
-    failed: "Algo salió mal. Cierra esta pestaña y vuelve a intentarlo desde Nexum.",
-    proTitle: "Bienvenido a Nexum Pro",
-    proBody: "Ya puedes cerrar esta pestaña. Nexum activa la sincronización en unos segundos.",
-    backTitle: "Vuelve a Nexum",
-    checkoutTitle: "Pago de Nexum Pro",
-    backBody: "Ya puedes cerrar esta pestaña. Nexum muestra tu plan tal como está ahora.",
+    failed: "Algo salió mal. Cierra esta pestaña y vuelve a intentarlo desde NexumAI Studio.",
+    proTitle: "Bienvenido a Studio Pro",
+    proBody:
+      "Ya puedes cerrar esta pestaña. NexumAI Studio activa la sincronización en unos segundos.",
+    backTitle: "Vuelve a NexumAI Studio",
+    checkoutTitle: "Pago de Studio Pro",
+    backBody: "Ya puedes cerrar esta pestaña. NexumAI Studio muestra tu plan tal como está ahora.",
   },
 } as const;
 
@@ -62,7 +63,7 @@ const GOOGLE_MARK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.48
  * The pages' styles: the app's tokens (dark by default, light when the system
  * asks), the system UI font, and a centered card that fades in.
  */
-/** Nexum's linked-N logo (the app icon's drawing, see src/components/NexumMark.tsx). */
+/** NexumAI Studio's linked-N logo (the app icon's drawing, see src/components/NexumMark.tsx). */
 const LOGO = `<svg class="mark" aria-hidden="true" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1f1e1d"/><rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".1"/><g transform="translate(32 32) scale(0.82) translate(-32 -32)"><g stroke="#f2f1ec" stroke-width="3.5" stroke-linecap="round"><line x1="32" y1="32" x2="17" y2="17"/><line x1="32" y1="32" x2="47" y2="17"/><line x1="32" y1="32" x2="47" y2="47"/><line x1="32" y1="32" x2="17" y2="47"/></g><circle cx="32" cy="32" r="8.5" fill="#f2f1ec"/><g fill="#d97757"><circle cx="16" cy="16" r="5.5"/><circle cx="48" cy="16" r="5.5"/><circle cx="48" cy="48" r="5.5"/><circle cx="16" cy="48" r="5.5"/></g></g></svg>`;
 
 const STYLE = `:root{color-scheme:dark;--bg:#141413;--card:#1c1c1b;--muted:#3a3a38;--border:rgba(255,250,235,.07);--input:rgba(255,250,235,.12);--fg:#f2f1ec;--dim:#a6a49b;--primary:#f2f1ec;--on-primary:#141413;--focus:#d97757;--link:#e8a088;--red:#e07a6e}
@@ -200,7 +201,7 @@ const STRIPE_CSP = {
 };
 
 /**
- * Stripe's embedded checkout, shown in Nexum's own small checkout window. The
+ * Stripe's embedded checkout, shown in NexumAI Studio's own small checkout window. The
  * session's client secret comes in the URL fragment, which never reaches this
  * server or its logs, and is removed from the address once read.
  */

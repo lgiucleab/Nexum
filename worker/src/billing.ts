@@ -117,7 +117,7 @@ const BRANDING = {
   "branding_settings[background_color]": "#1a1a1a",
   "branding_settings[button_color]": "#f2f2f2",
   "branding_settings[border_style]": "rounded",
-  "branding_settings[display_name]": "Nexum",
+  "branding_settings[display_name]": "NexumAI Studio",
 };
 
 /**

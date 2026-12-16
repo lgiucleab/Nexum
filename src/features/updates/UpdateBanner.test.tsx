@@ -38,7 +38,7 @@ test("shows the found version and restarts after installing", async () => {
   const install = found();
   render(<UpdateBanner />);
   await act(() => useUpdates.getState().checkNow(false));
-  expect(screen.getByText("Nexum 0.2.0 is ready")).toBeInTheDocument();
+  expect(screen.getByText("NexumAI Studio 0.2.0 is ready")).toBeInTheDocument();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Restart to update" })));
   expect(install).toHaveBeenCalled();
   expect(relaunch).toHaveBeenCalled();
@@ -87,7 +87,7 @@ test("a manual check with nothing new says up to date", async () => {
   check.mockResolvedValue(null);
   render(<UpdateBanner />);
   await act(() => useUpdates.getState().checkNow(true));
-  expect(screen.getByText("Nexum is up to date")).toBeInTheDocument();
+  expect(screen.getByText("NexumAI Studio is up to date")).toBeInTheDocument();
 });
 
 test("a manual check shows a dismissed update again", async () => {
@@ -95,9 +95,9 @@ test("a manual check shows a dismissed update again", async () => {
   render(<UpdateBanner />);
   await act(() => useUpdates.getState().checkNow(false));
   fireEvent.click(screen.getByRole("button", { name: "Later" }));
-  expect(screen.queryByText("Nexum 0.2.0 is ready")).toBeNull();
+  expect(screen.queryByText("NexumAI Studio 0.2.0 is ready")).toBeNull();
   await act(() => useUpdates.getState().checkNow(true));
-  expect(screen.getByText("Nexum 0.2.0 is ready")).toBeInTheDocument();
+  expect(screen.getByText("NexumAI Studio 0.2.0 is ready")).toBeInTheDocument();
 });
 
 test("asks before restarting over a running CLI view, terminal or command", async () => {

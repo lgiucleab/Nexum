@@ -97,7 +97,7 @@ test("account deleted elsewhere returns to the sign-in screen", async () => {
     .mockResolvedValue(status(false));
   await act(() => useSync.getState().refresh());
   expect(screen.getByRole("button", { name: "Continue with GitHub" })).toBeInTheDocument();
-  expect(screen.getByRole("alert")).toHaveTextContent("Your Nexum account was deleted.");
+  expect(screen.getByRole("alert")).toHaveTextContent("Your NexumAI account was deleted.");
   expect(api.syncSignOut).not.toHaveBeenCalled();
 });
 
