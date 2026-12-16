@@ -19,6 +19,7 @@ import { HttpError } from "./errors";
 import { sendCode } from "./email";
 import {
   billingBackPage,
+  billingCheckoutPage,
   billingDonePage,
   consentPage,
   loginPage,
@@ -191,6 +192,11 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (req.method === "POST" && path === "/billing/webhook") return webhook(req, env);
   if (req.method === "GET" && path === "/billing/done")
     return billingDonePage(pickLang(req.headers.get("accept-language")));
+  if (req.method === "GET" && path === "/billing/checkout")
+    return billingCheckoutPage(
+      pickLang(req.headers.get("accept-language")),
+      env.STRIPE_PUBLISHABLE_KEY,
+    );
   if (req.method === "GET" && path === "/billing/back")
     return billingBackPage(pickLang(req.headers.get("accept-language")));
   if (req.method === "POST" && path === "/v1/plan") {

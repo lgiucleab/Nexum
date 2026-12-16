@@ -626,7 +626,13 @@ pub async fn sync_plan(state: State<'_, AppState>) -> Result<billing::Plan, ApiE
     Ok(billing::plan(&parts(&state)?.auth).await?)
 }
 
-/// Opens Stripe's checkout for `plan` (`monthly` or `yearly`) in the browser.
+/// The label of the small checkout window.
+const CHECKOUT_WINDOW: &str = "checkout";
+
+/// Opens Stripe's checkout for `plan` (`monthly` or `yearly`) in a small
+/// Nexum window. It shows a page from the sync server and has no
+/// capabilities (only the `main` webview has any, and remote pages get no
+/// IPC), so Stripe's script there can't call Nexum's commands.
 #[tauri::command]
 pub async fn sync_checkout(
     app: AppHandle,
@@ -634,7 +640,30 @@ pub async fn sync_checkout(
     plan: String,
 ) -> Result<(), ApiError> {
     let url = billing::checkout_url(&parts(&state)?.auth, &plan).await?;
-    open_in_browser(&app, &url)
+    let url: tauri::Url = url
+        .parse()
+        .map_err(|e| SyncError::Server(format!("bad checkout link: {e}")))?;
+    let fail = |e: tauri::Error| ApiError::from(SyncError::Server(format!("checkout window: {e}")));
+    if let Some(old) = app.get_webview_window(CHECKOUT_WINDOW) {
+        old.close().map_err(fail)?;
+    }
+    tauri::WebviewWindowBuilder::new(&app, CHECKOUT_WINDOW, tauri::WebviewUrl::External(url))
+        .title("Nexum Pro")
+        .inner_size(520.0, 760.0)
+        .min_inner_size(400.0, 560.0)
+        // Stripe's pages and bank checks are all https; nothing else may load here.
+        .on_navigation(|u| u.scheme() == "https")
+        .build()
+        .map_err(fail)?;
+    Ok(())
+}
+
+/// Closes the checkout window, if open (after the upgrade, or on Cancel).
+#[tauri::command]
+pub fn sync_checkout_close(app: AppHandle) {
+    if let Some(w) = app.get_webview_window(CHECKOUT_WINDOW) {
+        let _ = w.close();
+    }
 }
 
 /// Opens the subscription's management page (change plan, cancel) in the browser.

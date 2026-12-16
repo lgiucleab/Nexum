@@ -112,7 +112,19 @@ async function stripe(
   });
 }
 
-/** A Stripe Checkout page for `plan`, tied to the caller; returns its URL. */
+/** Nexum's colours for Stripe's embedded checkout (it draws the form itself). */
+const BRANDING = {
+  "branding_settings[background_color]": "#1a1a1a",
+  "branding_settings[button_color]": "#f2f2f2",
+  "branding_settings[border_style]": "rounded",
+  "branding_settings[display_name]": "Nexum",
+};
+
+/**
+ * An embedded Stripe Checkout for `plan`, tied to the caller. Returns the URL
+ * of this server's checkout page with the session's client secret in the
+ * fragment; the app opens it in its own small window.
+ */
 export async function checkout(env: Env, sub: string, plan: unknown): Promise<string> {
   const price =
     plan === "yearly"
@@ -132,9 +144,10 @@ export async function checkout(env: Env, sub: string, plan: unknown): Promise<st
     "line_items[0][quantity]": "1",
     client_reference_id: sub,
     "subscription_data[metadata][user_id]": sub,
-    success_url: `${env.BASE_URL}/billing/done`,
-    cancel_url: `${env.BASE_URL}/billing/back`,
+    ui_mode: "embedded_page",
+    return_url: `${env.BASE_URL}/billing/done`,
     integration_identifier: INTEGRATION_ID,
+    ...BRANDING,
   };
   // Any earlier subscription (even an ended one) means the trial was used.
   if (!row) form["subscription_data[trial_period_days]"] = String(TRIAL_DAYS);
@@ -145,8 +158,10 @@ export async function checkout(env: Env, sub: string, plan: unknown): Promise<st
       .first<{ email: string }>();
     if (user) form.customer_email = user.email;
   }
+  if (!env.STRIPE_PUBLISHABLE_KEY) throw new HttpError(503, "billing_not_set_up");
   const r = await stripe(env, "POST", "/checkout/sessions", form);
-  const url = r.ok ? ((await r.json()) as { url?: string }).url : undefined;
+  const secret = r.ok ? ((await r.json()) as { client_secret?: string }).client_secret : undefined;
+  const url = secret && `${env.BASE_URL}/billing/checkout#${secret}`;
   if (!url) {
     console.error("checkout failed", r.status);
     throw new HttpError(502, "checkout_failed");

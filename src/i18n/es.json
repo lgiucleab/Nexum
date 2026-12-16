@@ -1289,8 +1289,8 @@
       "Cifrado de extremo a extremo, poscuántico",
       "Sincronización de plugins, skills y conectores"
     ],
-    "waiting": "Termina en tu navegador",
-    "waitingBody": "Nexum activa la sincronización en cuanto termine el pago.",
+    "waiting": "Termina en la ventana de pago",
+    "waitingBody": "Nexum activa la sincronización en cuanto termines.",
     "cancel": "Cancelar",
     "manage": "Gestionar suscripción",
     "welcome": "Ya tienes Pro. La sincronización vuelve a estar activa.",

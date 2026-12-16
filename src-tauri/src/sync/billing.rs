@@ -1,6 +1,7 @@
 //! Nexum Pro (sync between computers), sold through Stripe. The app
 //! only asks the sync server: the caller's plan, a checkout link and a
-//! subscription-management link, both opened in the default browser. Card
+//! subscription-management link (the checkout opens in a small Nexum window,
+//! the management page in the default browser). Card
 //! details never pass through the app or the server.
 
 use super::SyncError;

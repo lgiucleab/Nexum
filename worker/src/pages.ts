@@ -30,6 +30,7 @@ const TEXT = {
     proTitle: "Welcome to Nexum Pro",
     proBody: "You can close this tab. Nexum turns on sync within a few seconds.",
     backTitle: "Back to Nexum",
+    checkoutTitle: "Nexum Pro checkout",
     backBody: "You can close this tab. Nexum shows your plan as it is now.",
   },
   es: {
@@ -47,6 +48,7 @@ const TEXT = {
     proTitle: "Bienvenido a Nexum Pro",
     proBody: "Ya puedes cerrar esta pestaña. Nexum activa la sincronización en unos segundos.",
     backTitle: "Vuelve a Nexum",
+    checkoutTitle: "Pago de Nexum Pro",
     backBody: "Ya puedes cerrar esta pestaña. Nexum muestra tu plan tal como está ahora.",
   },
 } as const;
@@ -90,8 +92,17 @@ export function pickLang(accept: string | null): Lang {
   return "en";
 }
 
-/** A page with `body` and `script`; the CSP allows only that script, by nonce. */
-function page(lang: Lang, title: string, body: string, script: string): Response {
+/**
+ * A page with `body` and `script`; the CSP allows only that script, by nonce,
+ * plus the outside sources in `allow` (only the checkout page has any).
+ */
+function page(
+  lang: Lang,
+  title: string,
+  body: string,
+  script: string,
+  allow: { script: string; connect: string; frame: string; img: string } | null = null,
+): Response {
   const nonce = crypto.randomUUID();
   const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
@@ -113,7 +124,11 @@ ${script}
   return new Response(html, {
     headers: {
       "content-type": "text/html; charset=utf-8",
-      "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'`,
+      "content-security-policy":
+        `default-src 'none'; script-src 'nonce-${nonce}'${allow ? ` ${allow.script}` : ""}; ` +
+        `style-src 'unsafe-inline'; connect-src 'self'${allow ? ` ${allow.connect}` : ""}; ` +
+        (allow ? `frame-src ${allow.frame}; img-src ${allow.img}; ` : "") +
+        `form-action 'none'; frame-ancestors 'none'`,
       "referrer-policy": "no-referrer",
     },
   });
@@ -173,4 +188,36 @@ export function billingDonePage(lang: Lang): Response {
 export function billingBackPage(lang: Lang): Response {
   const t = TEXT[lang];
   return page(lang, t.backTitle, `${LOGO}<h1>${t.backTitle}</h1><p>${t.backBody}</p>`, "");
+}
+
+/** What Stripe.js and its embedded checkout load (Stripe's published CSP list). */
+const STRIPE_CSP = {
+  script: "https://js.stripe.com https://*.js.stripe.com",
+  connect: "https://api.stripe.com https://*.stripe.com",
+  frame:
+    "https://js.stripe.com https://*.js.stripe.com https://checkout.stripe.com https://hooks.stripe.com",
+  img: "https://*.stripe.com data:",
+};
+
+/**
+ * Stripe's embedded checkout, shown in Nexum's own small checkout window. The
+ * session's client secret comes in the URL fragment, which never reaches this
+ * server or its logs, and is removed from the address once read.
+ */
+export function billingCheckoutPage(lang: Lang, publishableKey: string): Response {
+  const t = TEXT[lang];
+  return page(
+    lang,
+    t.checkoutTitle,
+    `<div id="checkout"></div><script src="https://js.stripe.com/v3/"></script>`,
+    `const secret = location.hash.slice(1);
+history.replaceState(null, "", location.pathname);
+try {
+  Stripe(${JSON.stringify(publishableKey)}, { locale: ${JSON.stringify(lang)} })
+    .initEmbeddedCheckout({ fetchClientSecret: async () => secret })
+    .then((c) => c.mount("#checkout"))
+    .catch(() => { document.getElementById("err").hidden = false; });
+} catch { document.getElementById("err").hidden = false; }`,
+    STRIPE_CSP,
+  );
 }

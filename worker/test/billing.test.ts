@@ -187,7 +187,10 @@ describe("Stripe calls", () => {
       // A charge lookup (dispute, fraud warning) answers with the customer it names.
       if (req.url.includes("/v1/charges/"))
         return Response.json({ customer: `cus_${req.url.split("/charges/ch_")[1]}` });
-      return Response.json({ url: "https://checkout.stripe.com/c/pay/cs_1" });
+      return Response.json({
+        url: "https://billing.stripe.com/p/session/1",
+        client_secret: "cs_1_secret_x",
+      });
     });
   });
   afterEach(() => vi.restoreAllMocks());
@@ -204,7 +207,7 @@ describe("Stripe calls", () => {
   it("a first checkout has the price, the user id, Managed Payments and the trial", async () => {
     await addUser("bill-5");
     const r = await buy("bill-5", "yearly");
-    expect(await r.json()).toEqual({ url: "https://checkout.stripe.com/c/pay/cs_1" });
+    expect(await r.json()).toEqual({ url: `${BASE}/billing/checkout#cs_1_secret_x` });
     expect(calls[0].url).toBe("https://api.stripe.com/v1/checkout/sessions");
     expect(calls[0].form).toMatchObject({
       mode: "subscription",
@@ -213,7 +216,9 @@ describe("Stripe calls", () => {
       "subscription_data[metadata][user_id]": "bill-5",
       "subscription_data[trial_period_days]": "14",
       customer_email: "bill-5@example.com",
-      cancel_url: `${BASE}/billing/back`,
+      ui_mode: "embedded_page",
+      return_url: `${BASE}/billing/done`,
+      "branding_settings[background_color]": "#1a1a1a",
     });
     // Dynamic payment methods: Stripe picks them from the Dashboard.
     expect(calls[0].form).not.toHaveProperty("payment_method_types[0]");
@@ -271,5 +276,17 @@ describe("Stripe calls", () => {
     await event("charge.refunded", { object: "charge", refunded: false, customer: "cus_risk-4" });
     expect(calls).toEqual([]);
     expect((await plan("risk-4")).pro).toBe(true);
+  });
+});
+
+describe("checkout page", () => {
+  it("loads Stripe.js under a CSP that allows only Stripe besides its own script", async () => {
+    const r = await SELF.fetch(`${BASE}/billing/checkout`);
+    const csp = r.headers.get("content-security-policy") ?? "";
+    expect(csp).toMatch(/script-src 'nonce-[^']+' https:\/\/js\.stripe\.com /);
+    expect(csp).toContain("frame-ancestors 'none'");
+    const html = await r.text();
+    expect(html).toContain('src="https://js.stripe.com/v3/"');
+    expect(html).toContain('"pk_test_x"');
   });
 });

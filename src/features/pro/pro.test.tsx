@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   checkout: vi.fn(async (plan: string) => void plan),
   portal: vi.fn(async () => {}),
   resume: vi.fn(async () => {}),
+  close: vi.fn(async () => {}),
 }));
 vi.mock("../../lib/api", async (orig) => ({
   ...(await orig<typeof import("../../lib/api")>()),
@@ -19,6 +20,7 @@ vi.mock("../../lib/api", async (orig) => ({
   syncCheckout: (p: string) => api.checkout(p),
   syncBillingPortal: () => api.portal(),
   syncResume: () => api.resume(),
+  syncCheckoutClose: () => api.close(),
 }));
 
 const none: Plan = {
@@ -59,7 +61,7 @@ test("a first-time buyer is offered the trial for the chosen period", async () =
   fireEvent.click(screen.getByRole("button", { name: "Monthly" }));
   fireEvent.click(trial);
   await vi.waitFor(() => expect(api.checkout).toHaveBeenCalledWith("monthly"));
-  expect(await screen.findByText("Finish in your browser")).toBeInTheDocument();
+  expect(await screen.findByText("Finish in the checkout window")).toBeInTheDocument();
 });
 
 test("someone who subscribed before gets Subscribe, not a second trial", async () => {
@@ -82,6 +84,7 @@ test("the wait ends when the plan turns Pro, and sync starts again", async () =>
   expect(usePro.getState()).toMatchObject({ waiting: false, welcomed: true });
   expect(useSync.getState().paused).toBe(false);
   expect(api.resume).toHaveBeenCalled();
+  expect(api.close).toHaveBeenCalled();
 });
 
 test("a Pro account sees its plan and Manage subscription", async () => {

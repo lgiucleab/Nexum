@@ -83,6 +83,7 @@ pub fn run() {
             market_commands::market_run,
             sync::commands::sync_plan,
             sync::commands::sync_checkout,
+            sync::commands::sync_checkout_close,
             sync::commands::sync_billing_portal,
             sync::commands::sync_resume,
             market_commands::market_sync_get,

@@ -879,8 +879,10 @@ export type Plan = {
   trialEndsAt: string | null;
 };
 export const syncPlan = () => call<Plan>("sync_plan");
-/** Opens Stripe's checkout for `plan` in the browser. */
+/** Opens Stripe's checkout for `plan` in a small Nexum window. */
 export const syncCheckout = (plan: "monthly" | "yearly") => call<void>("sync_checkout", { plan });
+/** Closes the checkout window, if open. */
+export const syncCheckoutClose = () => call<void>("sync_checkout_close");
 /** Opens Stripe's subscription page (change plan or card, cancel) in the browser. */
 export const syncBillingPortal = () => call<void>("sync_billing_portal");
 /** Starts the sync loop again after the plan turned Pro. */

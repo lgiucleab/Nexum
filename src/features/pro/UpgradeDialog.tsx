@@ -1,7 +1,7 @@
 /**
  * The Upgrade window, opened from the profile menu: a Monthly / Annual switch
- * and two plan cards, Free and Pro. Pro's button opens Stripe's checkout in
- * the browser and then waits for the plan to turn Pro; when the account
+ * and two plan cards, Free and Pro. Pro's button opens Stripe's checkout in a
+ * small Nexum window and then waits for the plan to turn Pro; when the account
  * already has Pro, the card shows the plan's state and "Manage subscription".
  */
 import type { TFunction } from "i18next";

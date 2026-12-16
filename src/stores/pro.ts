@@ -1,8 +1,9 @@
 /**
  * Nexum Pro (sync between computers) for the Upgrade window and the plan line
- * in Sync settings: the account's plan, the browser checkout and the wait for
- * it. Stripe's checkout opens in the browser; this store then re-reads the
- * plan every few seconds until it turns Pro, and starts sync again.
+ * in Sync settings: the account's plan, the checkout and the wait for it.
+ * Stripe's checkout opens in a small Nexum window; this store then re-reads
+ * the plan every few seconds until it turns Pro, closes that window and
+ * starts sync again.
  */
 import { create } from "zustand";
 import * as api from "../lib/api";
@@ -18,7 +19,7 @@ const WAIT_MS = 10 * 60 * 1000;
 export type ProState = {
   open: boolean;
   plan: Plan | null;
-  /** The browser checkout is open; the plan is being watched. */
+  /** The checkout window is open; the plan is being watched. */
   waiting: boolean;
   /** The plan just turned Pro in this window. */
   welcomed: boolean;
@@ -33,7 +34,7 @@ export type ProActions = {
   load(): Promise<void>;
   /** Opens the checkout for `period` and waits for the plan to turn Pro. */
   buy(period: "monthly" | "yearly"): Promise<void>;
-  /** Stops waiting (the user closed the checkout). */
+  /** Stops waiting and closes the checkout window. */
   stopWaiting(): void;
   /** Opens the subscription page in the browser. */
   manage(): Promise<void>;
@@ -54,6 +55,7 @@ export const usePro = create<ProState & ProActions>()((set, get) => {
     if (timer) clearInterval(timer);
     timer = null;
     set({ waiting: false });
+    void api.syncCheckoutClose().catch(() => {});
   };
   /** Runs `f` with `busy` set; errors go to the error bar. */
   const busy = async (f: () => Promise<void>) => {

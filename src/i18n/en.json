@@ -1289,8 +1289,8 @@
       "End-to-end encrypted, post-quantum",
       "Plugin, skill and connector sync"
     ],
-    "waiting": "Finish in your browser",
-    "waitingBody": "Nexum turns on sync as soon as the checkout is done.",
+    "waiting": "Finish in the checkout window",
+    "waitingBody": "Nexum turns on sync as soon as you're done.",
     "cancel": "Cancel",
     "manage": "Manage subscription",
     "welcome": "You're on Pro. Sync is back on.",
