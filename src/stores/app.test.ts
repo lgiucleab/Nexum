@@ -870,6 +870,16 @@ test("handOff opens the new chat with the summary and marks the old one", async 
   expect(s.continuing).toBeNull();
 });
 
+test("handOff with a model sets it on the new chat", async () => {
+  impl.sessionsHandOff = () => ({ session: session("new", { accountId: "a2" }), text: "summary" });
+  await useApp.getState().load();
+  await useApp.getState().handOff("s1", "a2", "gpt-5.6");
+  expect(calls.sessionsSetOptions?.[calls.sessionsSetOptions.length - 1]?.slice(0, 2)).toEqual([
+    "new",
+    "gpt-5.6",
+  ]);
+});
+
 test("forkSession opens the fork; only a chat without a Claude conversation is briefed", async () => {
   impl.sessionsList = () => [session("s1", { cliSessionId: "c-1" }), session("s2")];
   impl.sessionsFork = () => session("f1", { title: "s1 (fork)" });

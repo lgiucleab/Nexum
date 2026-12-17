@@ -232,7 +232,8 @@ export type Actions = {
   /** Continues a session from another device in a new session on `accountId`. */
   continueHere(sessionId: string, accountId: string): Promise<void>;
   /** Hands a session to another account (any CLI): opens the new chat with its summary. */
-  handOff(sessionId: string, accountId: string): Promise<void>;
+  /** Hands a chat to another account; `model`, when given, is set on the new chat. */
+  handOff(sessionId: string, accountId: string, model?: string | null): Promise<void>;
   /** Opens two new chats side by side, one per account, and sends `text` to both. */
   startCompare(projectId: string, accountIds: [string, string], text: string): Promise<boolean>;
   /** Sends `text` to both compared chats. */
@@ -883,6 +884,7 @@ export const useApp = create<State & Actions>()((set, get) => {
       prefill: { ...s.prefill, [r.session.id]: r.text },
     }));
     await get().open({ kind: "session", id: r.session.id, view: "chat" });
+    return r.session;
   }
 
   /** Creates the draft's session; undefined when the draft is incomplete or creation failed. */
@@ -1390,9 +1392,11 @@ export const useApp = create<State & Actions>()((set, get) => {
       await summarized(sessionId, () => api.sessionsContinueHere(sessionId, accountId));
     },
 
-    async handOff(sessionId, accountId) {
+    async handOff(sessionId, accountId, model) {
       const projectId = findSession(get(), sessionId)?.projectId;
-      await summarized(sessionId, () => api.sessionsHandOff(sessionId, accountId));
+      const next = await summarized(sessionId, () => api.sessionsHandOff(sessionId, accountId));
+      // A model picked from another AI's rows goes on the new chat before its first turn.
+      if (next && model !== undefined) await get().setOptions(next.id, { model });
       // The old chat now records where it went.
       if (projectId) await refreshSessions(projectId);
     },

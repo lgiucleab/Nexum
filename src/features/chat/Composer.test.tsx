@@ -81,15 +81,8 @@ test("the model button shows the reported model and effort; the menu sets both",
   render(<Composer {...p} reportedModel="claude-opus-5-5" />);
   const button = screen.getByRole("button", { name: /^Opus 5\.5\s*High$/ });
   await userEvent.click(button);
-  // Exact model names, current and recent.
-  for (const name of [
-    "Fable 5.2",
-    "Opus 5.5",
-    "Haiku 5.5",
-    "Opus 4.1",
-    "Sonnet 4.5",
-    "Haiku 4.5",
-  ]) {
+  // The newest model of each family, by exact name.
+  for (const name of ["Opus 5.5", "Sonnet 5.5", "Fable 5.2", "Haiku 5.5"]) {
     expect(
       screen.getByRole("menuitem", { name: new RegExp(name.replace(".", "\\.")) }),
     ).toBeInTheDocument();

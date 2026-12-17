@@ -444,7 +444,8 @@
       "done": "Undone",
       "changed": "{{name}} changed since this reply, so nothing was undone.",
       "failed": "Could not undo the changes."
-    }
+    },
+    "switchAccount": "Switch account"
   },
   "panes": {
     "dropHere": "Drop a session, terminal or command here",

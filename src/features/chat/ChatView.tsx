@@ -262,8 +262,10 @@ export function ChatView({ content, compact }: Props) {
   const onSwitch = session
     ? running || handingOff
       ? undefined
-      : (accountId: string) => void state.handOff(session.id, accountId)
-    : (accountId: string) => void setOptions(null, { accountId });
+      : (accountId: string, model?: string | null) =>
+          void state.handOff(session.id, accountId, model)
+    : (accountId: string, model?: string | null) =>
+        void setOptions(null, model === undefined ? { accountId } : { accountId, model });
   const onOptions = (p: Partial<Options>) =>
     running ? setPending(p) : void setOptions(session?.id ?? null, p);
 

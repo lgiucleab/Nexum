@@ -32,6 +32,7 @@ import {
   type MentionDetail,
   type Token,
 } from "./mentions";
+import { MODELS } from "./models";
 import { ModelMenu } from "./ModelMenu";
 import { displayModel } from "./modelName";
 import { OptionPill, type Choice } from "./OptionPill";
@@ -86,26 +87,12 @@ export type ComposerProps = {
   reportedModel?: string | null;
   /** The accounts "More models" offers. */
   targets?: SwitchTarget[];
-  /** Picks one of `targets`; absent = none can be picked now. */
-  onSwitch?: (accountId: string) => void;
+  /** Hands to one of `targets`, with a model if picked; absent = none can be picked now. */
+  onSwitch?: (accountId: string, model?: string | null) => void;
   /** This chat is being handed off: the model button says so. */
   handingOff?: boolean;
 };
 
-/**
- * Exact Claude models (current, then recent), shown by name ("Sonnet 4.5"); null = the
- * CLI's default. Eight at most, so the 1–9 keys reach each one.
- */
-const MODELS = [
-  null,
-  "claude-fable-5-2",
-  "claude-opus-5-5",
-  "claude-sonnet-5-5",
-  "claude-haiku-5-5",
-  "claude-opus-4-1",
-  "claude-sonnet-4-5",
-  "claude-haiku-4-5",
-] as const;
 /** Permission modes offered; the modes that skip prompts are left out on purpose. */
 const MODES = [null, "acceptEdits", "plan"] as const;
 
@@ -391,7 +378,13 @@ export function Composer(p: ComposerProps) {
                 )
               }
               disabled={p.handingOff}
-              models={opencode ? [null, ...(p.cliOptions?.models ?? [])] : [...MODELS]}
+              client={client}
+              models={
+                opencode
+                  ? [null, ...(p.cliOptions?.models ?? [])]
+                  : [null, ...MODELS[client].main.map((m) => m.id)]
+              }
+              more={opencode ? [] : MODELS[client].more.map((m) => m.id)}
               model={model}
               onModel={(m) => p.onOptions({ model: m })}
               stops={stops}
