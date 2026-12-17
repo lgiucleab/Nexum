@@ -215,3 +215,15 @@ body {
 :root.custom-frame {
   --wc: 138px;
 }
+
+/* Syntax colours in file previews: Shiki gives each token both colours; the theme picks. */
+.shiki-token {
+  color: var(--shiki-dark);
+  font-style: var(--shiki-dark-font-style);
+  font-weight: var(--shiki-dark-font-weight);
+}
+:root[data-theme="light"] .shiki-token {
+  color: var(--shiki-light);
+  font-style: var(--shiki-light-font-style);
+  font-weight: var(--shiki-light-font-weight);
+}
