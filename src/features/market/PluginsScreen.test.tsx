@@ -107,7 +107,10 @@ test("items are grouped, and a known service gets its logo", () => {
   expect(screen.getByText("Connectors (MCP)")).toBeInTheDocument();
   expect(screen.getByText("Skills")).toBeInTheDocument();
   expect(screen.queryByText("not-installed")).toBeNull();
-  expect(screen.getAllByTestId("service-logo")).toHaveLength(1);
+  // One installed connector logo; the catalogue below adds one per catalogue connector.
+  const catalog = screen.getByRole("region", { name: "Connector catalogue" });
+  const logos = screen.getAllByTestId("service-logo");
+  expect(logos.filter((l) => !catalog.contains(l))).toHaveLength(1);
 });
 
 test("the switch disables and Remove uninstalls; a connector is removed by name", async () => {

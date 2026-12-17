@@ -25,6 +25,7 @@ import { AccountDialog } from "../../accounts/AccountDialog";
 import { AccountRing } from "../../accounts/AccountRing";
 import { SharedConfigPanel } from "../../accounts/SharedConfigDialog";
 import { SignInDialog } from "../../accounts/SignInDialog";
+import { ProvidersDialog } from "../../accounts/ProvidersDialog";
 
 /** The Accounts section. */
 export function AccountsSection() {
@@ -37,6 +38,7 @@ export function AccountsSection() {
   // `editing: null` adds a new account.
   const [dialog, setDialog] = useState<{ editing: Account | null } | null>(null);
   const [signIn, setSignIn] = useState<Account | null>(null);
+  const [providers, setProviders] = useState<Account | null>(null);
   /** Signs in, or opens "Set up this device" when the CLI is missing here. */
   const startSignIn = (a: Account) =>
     void useSetup
@@ -117,6 +119,11 @@ export function AccountsSection() {
                     <DropdownMenuItem onSelect={() => startSignIn(a)}>
                       {t(signedOut(a) ? "accounts.signInHere" : "accounts.signIn")}
                     </DropdownMenuItem>
+                    {a.client === "open_code" && (
+                      <DropdownMenuItem onSelect={() => setProviders(a)}>
+                        {t("accounts.providers.open")}
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem onSelect={() => void refreshAccount(a.id)}>
                       {t("accounts.checkStatus")}
                     </DropdownMenuItem>
@@ -161,6 +168,7 @@ export function AccountsSection() {
         />
       )}
       {signIn && <SignInDialog account={signIn} onClose={() => setSignIn(null)} />}
+      {providers && <ProvidersDialog account={providers} onClose={() => setProviders(null)} />}
       <div className={`flex items-center gap-3`}>
         <p className="flex-1 text-[13.5px] text-muted">{t("settings.accounts.setupBody")}</p>
         <Button

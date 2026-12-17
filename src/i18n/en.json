@@ -160,7 +160,15 @@
     "icon": "Icon",
     "iconInitial": "Initial",
     "menu": "{{name}} options",
-    "fiveHour": "5-hour limit {{pct}}%"
+    "fiveHour": "5-hour limit {{pct}}%",
+    "providers": {
+      "open": "AI providers",
+      "title": "AI providers for {{name}}",
+      "hint": "OpenCode can use models from these providers. Sign in runs OpenCode's own login in the terminal; the key goes straight into OpenCode.",
+      "signIn": "Sign in",
+      "signInOne": "Sign in to {{name}}",
+      "terminalHint": "Follow OpenCode's steps. The provider's models then show in the model menu."
+    }
   },
   "settings": {
     "back": "Back",
@@ -225,7 +233,7 @@
       "body": "NexumAI Studio is free software under the GNU Affero General Public License 3.0.",
       "credits": "Credits",
       "lumesec": "lumesec: MIT licence, Copyright (c) 2026 LumeSec Technologies GmbH. Full text in LICENSES/lumesec.txt.",
-      "lobe": "Lobe Icons: MIT licence, for the AI client logos.",
+      "lobe": "Lobe Icons: MIT licence, for the AI client and provider logos.",
       "simpleIcons": "Simple Icons: CC0, for the GitHub and Google marks.",
       "magicUi": "Magic UI: MIT licence, for the BlurFade motion.",
       "version": "NexumAI Studio {{version}}"
@@ -639,7 +647,30 @@
       "elsewhere": "On your other computers"
     },
     "emptyInstalled": "Nothing installed for {{client}} yet. Add something from a source or from the CLI.",
-    "enabledLabel": "{{name}} on"
+    "enabledLabel": "{{name}} on",
+    "catalog": {
+      "title": "Connector catalogue",
+      "hint": "Popular connectors, added with the CLI's own command. You sign in to the service when the CLI asks.",
+      "add": "Add",
+      "addOne": "Add {{name}}",
+      "added": "Added",
+      "terminalHint": "The CLI adds the connector here. If it asks you to sign in, follow its steps; keys stay in the CLI.",
+      "about": {
+        "github": "Issues, pull requests and code search",
+        "linear": "Issues and projects",
+        "notion": "Pages and databases",
+        "sentry": "Errors and traces",
+        "supabase": "Database, auth and edge functions",
+        "stripe": "Payments and billing",
+        "vercel": "Deployments and logs",
+        "figma": "Design files",
+        "atlassian": "Jira and Confluence",
+        "asana": "Tasks and projects",
+        "cloudflare-docs": "Cloudflare's documentation",
+        "huggingface": "Models, datasets and Spaces",
+        "paypal": "Payments and invoices"
+      }
+    }
   },
   "sync": {
     "title": "Sync",

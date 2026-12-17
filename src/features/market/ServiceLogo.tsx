@@ -29,6 +29,7 @@ import {
   siGoogledrive,
   siGooglegemini,
   siGrafana,
+  siHuggingface,
   siHubspot,
   siIntercom,
   siJira,
@@ -108,6 +109,7 @@ const KNOWN: [string, SimpleIcon][] = [
   ["anthropic", siAnthropic],
   ["box", siBox],
   ["npm", siNpm],
+  ["huggingface", siHuggingface],
 ];
 
 /** The known service whose key is in `name` (lower case, no spaces or dashes). */

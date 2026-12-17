@@ -19,6 +19,7 @@ import { AccountDialog } from "../accounts/AccountDialog";
 import { SignInDialog } from "../accounts/SignInDialog";
 import { AccountPicker } from "./AccountPicker";
 import { ConnectorActions } from "./ConnectorActions";
+import { ConnectorCatalog } from "./ConnectorCatalog";
 import { ConsentDialog } from "./ConsentDialog";
 import { DetailPanel } from "./DetailPanel";
 import { InstallFromSource } from "./InstallFromSource";
@@ -242,6 +243,13 @@ export function PluginsScreen() {
                 onRemove={(item) => void remove(item)}
                 onInstall={(p) => void m.select(p.itemId)}
               />
+              {current && m.page && (
+                <ConnectorCatalog
+                  account={current}
+                  installed={items}
+                  onDone={() => void load(true)}
+                />
+              )}
             </>
           )}
         </div>

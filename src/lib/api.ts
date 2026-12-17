@@ -297,7 +297,11 @@ export type RunResult = {
 };
 /** A run in the built-in terminal (`market::service::TerminalAction`). */
 export type TerminalAction =
-  { kind: "install"; id: string } | { kind: "setup"; id: string } | { kind: "addConnector" };
+  | { kind: "install"; id: string }
+  | { kind: "setup"; id: string }
+  | { kind: "addConnector" }
+  | { kind: "addKnownConnector"; id: string }
+  | { kind: "providerLogin"; id: string };
 
 export type PtyMessage = { kind: "data"; data: string } | { kind: "exit"; code: number | null };
 

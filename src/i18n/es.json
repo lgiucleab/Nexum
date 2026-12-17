@@ -160,7 +160,15 @@
     "icon": "Icono",
     "iconInitial": "Inicial",
     "menu": "Opciones de {{name}}",
-    "fiveHour": "Límite de 5 horas {{pct}} %"
+    "fiveHour": "Límite de 5 horas {{pct}} %",
+    "providers": {
+      "open": "Proveedores de IA",
+      "title": "Proveedores de IA de {{name}}",
+      "hint": "OpenCode puede usar modelos de estos proveedores. Iniciar sesión ejecuta el propio login de OpenCode en la terminal; la clave va directamente a OpenCode.",
+      "signIn": "Iniciar sesión",
+      "signInOne": "Iniciar sesión en {{name}}",
+      "terminalHint": "Sigue los pasos de OpenCode. Los modelos del proveedor aparecerán luego en el menú de modelos."
+    }
   },
   "settings": {
     "back": "Atrás",
@@ -225,7 +233,7 @@
       "body": "NexumAI Studio es software libre bajo la GNU Affero General Public License 3.0.",
       "credits": "Créditos",
       "lumesec": "lumesec: licencia MIT, Copyright (c) 2026 LumeSec Technologies GmbH. Texto completo en LICENSES/lumesec.txt.",
-      "lobe": "Lobe Icons: licencia MIT, para los logotipos de los clientes de IA.",
+      "lobe": "Lobe Icons: licencia MIT, para los logotipos de los clientes y proveedores de IA.",
       "simpleIcons": "Simple Icons: CC0, para las marcas de GitHub y Google.",
       "magicUi": "Magic UI: licencia MIT, para la animación BlurFade.",
       "version": "NexumAI Studio {{version}}"
@@ -639,7 +647,30 @@
       "elsewhere": "En tus otros ordenadores"
     },
     "emptyInstalled": "Aún no hay nada instalado para {{client}}. Añade algo desde una fuente o desde la CLI.",
-    "enabledLabel": "{{name}} activado"
+    "enabledLabel": "{{name}} activado",
+    "catalog": {
+      "title": "Catálogo de conectores",
+      "hint": "Conectores populares, añadidos con el propio comando de la CLI. Inicias sesión en el servicio cuando la CLI lo pida.",
+      "add": "Añadir",
+      "addOne": "Añadir {{name}}",
+      "added": "Añadido",
+      "terminalHint": "La CLI añade el conector aquí. Si te pide iniciar sesión, sigue sus pasos; las claves se quedan en la CLI.",
+      "about": {
+        "github": "Issues, pull requests y búsqueda de código",
+        "linear": "Issues y proyectos",
+        "notion": "Páginas y bases de datos",
+        "sentry": "Errores y trazas",
+        "supabase": "Base de datos, autenticación y edge functions",
+        "stripe": "Pagos y facturación",
+        "vercel": "Despliegues y registros",
+        "figma": "Archivos de diseño",
+        "atlassian": "Jira y Confluence",
+        "asana": "Tareas y proyectos",
+        "cloudflare-docs": "La documentación de Cloudflare",
+        "huggingface": "Modelos, datasets y Spaces",
+        "paypal": "Pagos y facturas"
+      }
+    }
   },
   "sync": {
     "title": "Sincronización",
