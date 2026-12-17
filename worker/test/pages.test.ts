@@ -35,7 +35,8 @@ describe("sign-in pages", () => {
       expect(page).toContain("prefers-color-scheme: light");
       expect(page).toContain("system-ui");
       expect(page).toContain("#141413");
-      expect(page).toContain("#d97757");
+      expect(page).toContain("#2dd8d3");
+      expect(page).not.toContain("#d97757");
       expect(page).not.toContain("#8654fb");
     }
   });
