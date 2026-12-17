@@ -78,7 +78,10 @@ test("lists every section in groups, the active one marked", () => {
   const nav = screen.getByRole("navigation", { name: en.settings.title });
   const items = within(nav).getAllByRole("button");
   expect(items.map((i) => i.textContent).sort()).toEqual(
-    Object.values(en.settings.sections).sort(),
+    // Language has no section of its own: it sits in Appearance (the label stays for the profile menu).
+    Object.values(en.settings.sections)
+      .filter((l) => l !== en.settings.sections.language)
+      .sort(),
   );
   for (const i of items) expect(i.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   // Only the active section's icon takes the accent color.
@@ -166,8 +169,8 @@ test("theme section offers system dark light", () => {
   localStorage.removeItem("nexum.theme");
 });
 
-test("language section marks the language in use", () => {
-  page("language");
+test("Appearance holds the language and marks the one in use", () => {
+  page("appearance");
   expect(screen.getByRole("radio", { name: en.settings.en })).toHaveAttribute(
     "aria-checked",
     "true",

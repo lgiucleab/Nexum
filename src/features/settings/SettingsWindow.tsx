@@ -11,7 +11,6 @@ import {
   CodeIcon,
   DownloadIcon,
   GaugeIcon,
-  GlobeIcon,
   InfoIcon,
   PuzzleIcon,
   RefreshCwIcon,
@@ -32,7 +31,6 @@ import { AboutSection } from "./sections/About";
 import { AccountsSection } from "./sections/Accounts";
 import { AppearanceSection } from "./sections/Appearance";
 import { EditorSection } from "./sections/Editor";
-import { LanguageSection } from "./sections/Language";
 import { NotificationsSection } from "./sections/Notifications";
 import { PhoneSection } from "./sections/Phone";
 import { ProfileSection } from "./sections/Profile";
@@ -54,7 +52,6 @@ const SECTION: Record<SectionId, { icon: LucideIcon; body: ComponentType }> = {
   limits: { icon: GaugeIcon, body: LimitsScreen },
   appearance: { icon: SunIcon, body: AppearanceSection },
   editor: { icon: CodeIcon, body: EditorSection },
-  language: { icon: GlobeIcon, body: LanguageSection },
   notifications: { icon: BellIcon, body: NotificationsSection },
   plugins: { icon: PuzzleIcon, body: PluginsScreen },
   sync: { icon: RefreshCwIcon, body: SyncSection },
