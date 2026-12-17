@@ -25,6 +25,7 @@ import { dueItems } from "../queue/due";
 import { QueuedCard } from "../queue/QueuedCard";
 import { HandOverCard } from "../teams/HandOverCard";
 import { TerminalView } from "../terminals/TerminalView";
+import { ViewSwitch } from "../panes/ViewSwitch";
 import { ChatHeader } from "./ChatHeader";
 import { Composer, type Options } from "./Composer";
 import { ChatTranscript } from "./ChatTranscript";
@@ -288,6 +289,8 @@ export function ChatView({ content, compact }: Props) {
                   {t("chat.remote.readOnly")}
                 </span>
               </span>
+            ) : session && content.kind === "session" ? (
+              <ViewSwitch session={session} view={content.view} />
             ) : null
           }
         />

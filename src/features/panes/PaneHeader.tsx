@@ -11,6 +11,7 @@ import { cn } from "../../lib/cn";
 import { useApp } from "../../stores/app";
 import type { PaneContent } from "../../stores/layout";
 import { dragContent } from "./drag";
+import { ViewSwitch } from "./ViewSwitch";
 
 /** Props: the pane's index, content, and its session when it shows one. */
 type Props = { index: number; content: NonNullable<PaneContent>; session?: Session };
@@ -60,11 +61,16 @@ export function PaneHeader({ index, content, session }: Props) {
         <span className={cn("h-[7px] w-[7px] rounded-full", running ? "bg-green" : "bg-input")} />
       ) : null}
       <span className="truncate">{title}</span>
+      <span className="ml-auto" />
+      {/* Every chat in the split has its own Chat / CLI switch; another device's chat is read-only. */}
+      {session && content.kind === "session" && !session.originDevice && (
+        <ViewSwitch session={session} view={content.view} mini />
+      )}
       <button
         type="button"
         aria-label={t("panes.close")}
         onClick={() => clearPane(index)}
-        className="ml-auto text-faint hover:text-foreground"
+        className="text-faint hover:text-foreground"
       >
         <XIcon width="12" height="12" />
       </button>

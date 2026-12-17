@@ -8,7 +8,6 @@ import type { Session } from "../../lib/api";
 import { useApp } from "../../stores/app";
 import type { PaneContent } from "../../stores/layout";
 import { UsageMeter } from "./UsageMeter";
-import { ViewSwitch } from "./ViewSwitch";
 
 /** Props: what the pane shows, and its session when it shows one. */
 type Props = { content: NonNullable<PaneContent>; session?: Session };
@@ -35,8 +34,6 @@ export function PaneFooter({ content, session }: Props) {
     <footer className="flex h-[30px] flex-none items-center gap-2.5 border-t border-border px-2.5 text-[12px] whitespace-nowrap text-faint">
       {content.kind === "session" && session && (
         <>
-          {/* A chat from another device has no CLI view here (read-only). */}
-          {!session.originDevice && <ViewSwitch session={session} view={content.view} mini />}
           {session.branch && (
             <span className="flex items-center gap-1 font-mono">
               <BranchIcon width="10" height="10" />

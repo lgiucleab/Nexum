@@ -1,7 +1,7 @@
 /**
  * The Chat / CLI switch: two icon buttons that show a session as Nexum's chat
- * or as the real CLI in a terminal (like Claude's chat / code switch). Used in
- * the window's top bar for the chat in focus and, smaller, in pane footers.
+ * or as the real CLI in a terminal (like Claude's chat / code switch). Each chat
+ * has its own: in the chat header and, smaller, in each split pane's header.
  */
 import { MessageCircleIcon, SquareTerminalIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -25,7 +25,7 @@ export function ViewSwitch({ session, view, mini = false }: Props) {
       // Claude's chat / code switch: light icons on a filled pill, the active one on a lighter chip.
       "grid place-items-center text-foreground disabled:text-faint",
       mini ? "h-5 w-6 rounded-[5px]" : "h-7 w-8 rounded-lg",
-      on ? "bg-secondary" : "enabled:hover:bg-default",
+      on ? "bg-default" : "enabled:hover:bg-default/60",
     );
   const cli = (
     <button
@@ -43,7 +43,10 @@ export function ViewSwitch({ session, view, mini = false }: Props) {
     <div
       role="group"
       aria-label={t("panes.viewSwitch")}
-      className={cn("flex gap-0.5 bg-[#313131]", mini ? "rounded-md p-px" : "rounded-[10px] p-0.5")}
+      className={cn(
+        "flex gap-0.5 bg-surface-secondary",
+        mini ? "rounded-md p-px" : "rounded-[10px] p-0.5",
+      )}
     >
       <Tip label={t("chat.chat")}>
         <button
