@@ -101,18 +101,25 @@ export function ProfileMenu() {
       <DropdownMenuContent
         side="top"
         align="start"
-        className="w-[240px]"
+        className="w-[260px]"
         // GitHub links (docs and issues) as one HeroUI button group under the list.
         footer={
-          <div className="border-t border-separator px-1.5 pt-1.5 pb-1">
-            <ButtonGroup size="sm" variant="tertiary" fullWidth>
-              <HeroButton onPress={() => void openLink(`${REPO}#readme`)}>
+          <div className="border-t border-separator p-1.5">
+            {/* min-w-0 + truncate: the two halves share the menu's width, never wider. */}
+            <ButtonGroup size="sm" variant="tertiary" fullWidth className="w-full">
+              <HeroButton
+                className="min-w-0 flex-auto gap-1.5 px-2 text-[13px] [&_svg]:size-3.5 [&_svg]:flex-none"
+                onPress={() => void openLink(`${REPO}#readme`)}
+              >
                 <BookOpenIcon aria-hidden />
-                {t("profileMenu.docs")}
+                <span className="truncate">{t("profileMenu.docs")}</span>
               </HeroButton>
-              <HeroButton onPress={() => void openLink(`${REPO}/issues/new`)}>
+              <HeroButton
+                className="min-w-0 flex-auto gap-1.5 px-2 text-[13px] [&_svg]:size-3.5 [&_svg]:flex-none"
+                onPress={() => void openLink(`${REPO}/issues/new`)}
+              >
                 <BugIcon aria-hidden />
-                {t("profileMenu.reportProblem")}
+                <span className="truncate">{t("profileMenu.reportProblem")}</span>
               </HeroButton>
             </ButtonGroup>
           </div>
