@@ -187,3 +187,11 @@ test("Settings' panel matches Claude desktop's Settings background", () => {
   expect(resolve(darkDecl, "panel")).toBe("#1f1f1f");
   expect(css).toMatch(/--color-panel: var\(--panel\)/);
 });
+
+test("Settings' fields and buttons match Claude desktop's Settings", () => {
+  expect(resolve(darkDecl, "panel-field")).toBe("#2a2a2a");
+  expect(resolve(darkDecl, "panel-button")).toBe("#404040");
+  // Scoped to the Settings window: fields take the field colour, outline and secondary buttons fill.
+  expect(css).toMatch(/\.settings-panel\s*\{[^}]*--field-background: var\(--panel-field\)/);
+  expect(css).toMatch(/\.settings-panel \.button--outline[^{]*\{[^}]*--button-bg: var\(--panel-button\)/);
+});

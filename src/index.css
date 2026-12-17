@@ -42,6 +42,8 @@
   --link: #7daee2;
   /* Claude desktop's Settings window background. */
   --panel: #1f1f1f;
+  --panel-field: #2a2a2a;
+  --panel-button: #404040;
 }
 
 /* The light theme (picked in Settings). */
@@ -65,12 +67,15 @@
   --accent-foreground: #ffffff;
   --link: #2f6fb5;
   --panel: #ffffff;
+  --panel-field: #f5f4ed;
+  --panel-button: #ecebe3;
 }
 
 @theme {
   /* App-only tokens, on top of HeroUI's. */
   --color-faint: var(--faint);
   --color-panel: var(--panel);
+  --color-panel-field: var(--panel-field);
   --color-input: var(--input);
   --color-secondary: var(--surface-tertiary);
   --color-secondary-foreground: var(--foreground);
@@ -230,6 +235,19 @@ body {
 }
 
 /* Syntax colours in file previews: Shiki gives each token both colours; the theme picks. */
+/* The Settings window, as Claude desktop's: darker fields, filled grey buttons. */
+.settings-panel {
+  --field-background: var(--panel-field);
+}
+.settings-panel .button--outline,
+.settings-panel .button--secondary {
+  --button-bg: var(--panel-button);
+  --button-bg-hover: color-mix(in srgb, var(--panel-button) 85%, var(--foreground));
+  --button-bg-pressed: var(--button-bg-hover);
+  --button-fg: var(--foreground);
+  border-color: transparent;
+}
+
 .shiki-token {
   color: var(--shiki-dark);
   font-style: var(--shiki-dark-font-style);

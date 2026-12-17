@@ -35,7 +35,7 @@ export function Segmented<T extends string>(p: {
   onChange: (v: T) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={p.label} className="flex rounded-lg bg-[#2e2e2e] p-0.5">
+    <div role="radiogroup" aria-label={p.label} className="flex rounded-lg bg-panel-field p-0.5">
       {p.options.map((o) => (
         <button
           key={o.value}

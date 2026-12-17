@@ -90,7 +90,7 @@ export function SettingsWindow() {
         aria-describedby={undefined}
         className={cn(
           // Claude's Settings colours: the panel on #1f1f1f, the section list on the main background.
-          "w-[1040px] max-w-[94vw] bg-panel p-0",
+          "settings-panel w-[1040px] max-w-[94vw] bg-panel p-0",
           phone && "h-full max-h-none w-full max-w-none rounded-none border-0",
         )}
       >
@@ -106,7 +106,7 @@ export function SettingsWindow() {
                 listOnly && "w-full border-r-0",
               )}
             >
-              <label className="mb-1.5 flex items-center gap-2 rounded-md bg-default px-2.5 py-1.5 text-faint">
+              <label className="mb-1.5 flex items-center gap-2 rounded-md bg-surface-secondary px-2.5 py-1.5 text-faint">
                 <SearchIcon aria-hidden size={14} />
                 <input
                   value={query}
