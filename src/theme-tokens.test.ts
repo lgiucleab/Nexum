@@ -176,3 +176,9 @@ test("no serif", () => {
   // Strip the allowed `sans-serif` fallbacks; any `serif` left is a serif family.
   expect(css.replace(/(?:ui-)?sans-serif/g, "")).not.toMatch(/serif/);
 });
+
+test("the dark theme uses Claude desktop's background colours", () => {
+  expect(resolve(darkDecl, "background")).toBe("#191919");
+  expect(resolve(darkDecl, "background-secondary")).toBe("#272625");
+  expect(resolve(darkDecl, "surface")).toBe("#303030");
+});

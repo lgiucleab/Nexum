@@ -8,25 +8,26 @@
 @import "tw-animate-css";
 @import "@heroui/styles";
 
-/* HeroUI's tokens, dark (the default). Unlayered, so they win over HeroUI's own theme. */
+/* HeroUI's tokens, dark (the default): Claude desktop's own colours (main #191919, sidebar
+   #272625, message box #303030). Unlayered, so they win over HeroUI's own theme. */
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --background: #262624;
-  --background-secondary: #1f1e1d;
+  --background: #191919;
+  --background-secondary: #272625;
   --foreground: #faf9f5;
-  --surface: #30302e;
+  --surface: #303030;
   --surface-foreground: var(--foreground);
-  --surface-secondary: #2b2b29;
+  --surface-secondary: #252525;
   --surface-tertiary: #3a3a37;
-  --overlay: #30302e;
+  --overlay: #303030;
   --overlay-foreground: var(--foreground);
   --default: #3a3a37;
   --default-foreground: var(--foreground);
   --muted: #a6a39a;
-  --border: #3d3d3a;
+  --border: #3d3b3a;
   --separator: #34342f;
-  --field-background: #30302e;
+  --field-background: #303030;
   --field-foreground: var(--foreground);
   --field-placeholder: #8a887f;
   /* Signal Teal: bright, so its button text is dark. */
