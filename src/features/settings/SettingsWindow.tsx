@@ -89,7 +89,8 @@ export function SettingsWindow() {
       <DialogContent
         aria-describedby={undefined}
         className={cn(
-          "w-[1040px] max-w-[94vw] p-0",
+          // Claude's Settings colours: the panel on #1f1f1f, the section list on the main background.
+          "w-[1040px] max-w-[94vw] bg-panel p-0",
           phone && "h-full max-h-none w-full max-w-none rounded-none border-0",
         )}
       >

@@ -182,3 +182,8 @@ test("the dark theme uses Claude desktop's background colours", () => {
   expect(resolve(darkDecl, "background-secondary")).toBe("#272625");
   expect(resolve(darkDecl, "surface")).toBe("#303030");
 });
+
+test("Settings' panel matches Claude desktop's Settings background", () => {
+  expect(resolve(darkDecl, "panel")).toBe("#1f1f1f");
+  expect(css).toMatch(/--color-panel: var\(--panel\)/);
+});

@@ -40,6 +40,8 @@
   --accent-soft-foreground: var(--foreground);
   --focus: var(--accent);
   --link: #7daee2;
+  /* Claude desktop's Settings window background. */
+  --panel: #1f1f1f;
 }
 
 /* The light theme (picked in Settings). */
@@ -62,11 +64,13 @@
   --accent: #0b7471;
   --accent-foreground: #ffffff;
   --link: #2f6fb5;
+  --panel: #ffffff;
 }
 
 @theme {
   /* App-only tokens, on top of HeroUI's. */
   --color-faint: var(--faint);
+  --color-panel: var(--panel);
   --color-input: var(--input);
   --color-secondary: var(--surface-tertiary);
   --color-secondary-foreground: var(--foreground);
