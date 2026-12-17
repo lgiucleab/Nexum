@@ -255,6 +255,7 @@ pub fn enqueue_existing(c: &Connection) -> rusqlite::Result<()> {
         ("queue_items", RecordKind::QueueItem),
         ("sidebar_sections", RecordKind::Section),
         ("synced_plugins", RecordKind::Plugin),
+        ("device_names", RecordKind::DeviceName),
     ] {
         let ids: Vec<String> = c
             .prepare(&format!("SELECT id FROM {table}"))?

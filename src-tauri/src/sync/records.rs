@@ -151,6 +151,12 @@ struct PluginFields {
     created_at: i64,
 }
 
+/// Device name body (`sync::names`).
+#[derive(Serialize, Deserialize)]
+struct DeviceNameFields {
+    name: String,
+}
+
 /// Message body: one stored event, append-only.
 #[derive(Serialize, Deserialize)]
 struct MessageFields {
@@ -321,6 +327,12 @@ pub fn encode(
                 })
             },
         )?,
+        RecordKind::DeviceName => one(
+            conn,
+            "SELECT name FROM device_names WHERE id = ?1",
+            id,
+            |r| Ok(DeviceNameFields { name: r.get(0)? }),
+        )?,
         RecordKind::Message => one(
             conn,
             "SELECT session_id, seq, role, kind, payload_json, created_at FROM messages WHERE id = ?1",
@@ -436,6 +448,7 @@ pub fn version(conn: &Connection, id: Uuid, kind: RecordKind) -> rusqlite::Resul
         RecordKind::QueueItem => ("queue_items", "updated_at"),
         RecordKind::Section => ("sidebar_sections", "updated_at"),
         RecordKind::Plugin => ("synced_plugins", "updated_at"),
+        RecordKind::DeviceName => ("device_names", "updated_at"),
         RecordKind::TrustList | RecordKind::EpochKeys | RecordKind::Unknown => return Ok(None),
     };
     conn.query_row(
@@ -530,6 +543,7 @@ pub fn apply(
             RecordKind::QueueItem => fields(&body).map(|f| put_queue_item(conn, id, t, f)),
             RecordKind::Section => fields(&body).map(|f| put_section(conn, id, t, f)),
             RecordKind::Plugin => fields(&body).map(|f| put_plugin(conn, id, t, f)),
+            RecordKind::DeviceName => fields(&body).map(|f| put_device_name(conn, id, t, f)),
             RecordKind::TrustList | RecordKind::EpochKeys => {
                 return Err(SyncError::Invalid(format!(
                     "{:?} is applied by sync::keys",
@@ -643,6 +657,7 @@ fn delete(conn: &Connection, id: Uuid) -> Result<Applied, SyncError> {
         "queue_items",
         "sidebar_sections",
         "synced_plugins",
+        "device_names",
     ] {
         if conn.execute(
             &format!("DELETE FROM {table} WHERE id = ?1"),
@@ -895,6 +910,23 @@ fn put_plugin(conn: &Connection, id: Uuid, t: i64, f: PluginFields) -> Result<Ap
                 f.created_at,
                 t
             ],
+        )?,
+    };
+    Ok(Applied::Written)
+}
+
+fn put_device_name(
+    conn: &Connection,
+    id: Uuid,
+    t: i64,
+    f: DeviceNameFields,
+) -> Result<Applied, SyncError> {
+    match local_stamp(conn, "device_names", id)? {
+        Some(local) if local >= t => return Ok(Applied::Unchanged),
+        _ => conn.execute(
+            "INSERT INTO device_names (id, name, updated_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT (id) DO UPDATE SET name = ?2, updated_at = ?3",
+            params![id.to_string(), f.name, t],
         )?,
     };
     Ok(Applied::Written)

@@ -20,6 +20,7 @@ pub mod engine;
 pub mod fake_server;
 pub mod keys;
 pub mod merge;
+pub mod names;
 pub mod outbox;
 pub mod realtime;
 pub mod records;

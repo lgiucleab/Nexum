@@ -752,7 +752,10 @@
     "removed": "Este dispositivo se quitó de la sincronización.",
     "startAgainNote": "Empezar de nuevo crea una clave de recuperación nueva y sube los datos de este dispositivo.",
     "startAgain": "Empezar de nuevo",
-    "paused": "La sincronización está en pausa: necesita Studio Pro. Tus datos sincronizados se conservan y cada ordenador sigue teniendo su copia. Mejora tu plan desde el menú de perfil."
+    "paused": "La sincronización está en pausa: necesita Studio Pro. Tus datos sincronizados se conservan y cada ordenador sigue teniendo su copia. Mejora tu plan desde el menú de perfil.",
+    "deviceName": "Nombre del dispositivo",
+    "rename": "Cambiar el nombre de {{name}}",
+    "renameShort": "Cambiar nombre"
   },
   "setup": {
     "title": "Configura este dispositivo",

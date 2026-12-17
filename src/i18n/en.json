@@ -752,7 +752,10 @@
     "removed": "This device was removed from sync.",
     "startAgainNote": "Start again makes a new recovery key and uploads this device's data.",
     "startAgain": "Start again",
-    "paused": "Sync is paused: it needs Studio Pro. Your synced data is kept, and each computer still has its own copy. Upgrade from the profile menu."
+    "paused": "Sync is paused: it needs Studio Pro. Your synced data is kept, and each computer still has its own copy. Upgrade from the profile menu.",
+    "deviceName": "Device name",
+    "rename": "Rename {{name}}",
+    "renameShort": "Rename"
   },
   "setup": {
     "title": "Set up this device",

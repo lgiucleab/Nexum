@@ -84,6 +84,8 @@ pub struct Pending {
 pub struct DeviceInfo {
     pub id: Uuid,
     pub this_device: bool,
+    /// What the user named it (`sync::names`); filled in by the command.
+    pub name: Option<String>,
 }
 
 /// The joining side's state between requests (memory only: a restart starts
@@ -718,6 +720,7 @@ impl Devices {
             .map(|d| DeviceInfo {
                 id: d.id,
                 this_device: d.id == me,
+                name: None,
             })
             .collect();
         self.adopt(&list, trust)?;

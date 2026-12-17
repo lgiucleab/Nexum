@@ -226,6 +226,14 @@ pub const MIGRATIONS: &[&str] = &[
         updated_at INTEGER NOT NULL DEFAULT 0
     );
     "#,
+    // 12: device names (`sync::names`). Synced. The id is the device's id.
+    r#"
+    CREATE TABLE device_names (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        updated_at INTEGER NOT NULL DEFAULT 0
+    );
+    "#,
 ];
 
 /// The schema version a fully migrated database has.

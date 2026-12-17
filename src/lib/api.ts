@@ -824,7 +824,7 @@ export type JoinState = {
 /** A device waiting for approval (`sync::devices::Pending`). */
 export type PendingDevice = { id: string; code: string | null; tampered: boolean };
 /** A trusted device (`sync::devices::DeviceInfo`). */
-export type DeviceInfo = { id: string; thisDevice: boolean };
+export type DeviceInfo = { id: string; thisDevice: boolean; name: string | null };
 /** A likely duplicate after joining (`sync::merge::MergePair`). */
 export type MergePair = {
   kind: "project" | "account";
@@ -865,6 +865,9 @@ export const syncReject = (id: string) => call<void>("sync_reject", { id });
 export const syncRecover = (text: string) => call<void>("sync_recover", { text });
 export const syncDevices = () => call<DeviceInfo[]>("sync_devices");
 export const syncRemoveDevice = (id: string) => call<void>("sync_remove_device", { id });
+/** Names a device (empty clears it); the name syncs, sealed, to every computer. */
+export const syncRenameDevice = (id: string, name: string) =>
+  call<void>("sync_rename_device", { id, name });
 export const syncWipe = () => call<void>("sync_wipe");
 export const syncStartAgain = () => call<string>("sync_start_again");
 export const syncMergeCandidates = () => call<MergePair[]>("sync_merge_candidates");

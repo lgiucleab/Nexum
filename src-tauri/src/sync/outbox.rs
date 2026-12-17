@@ -24,6 +24,8 @@ pub enum RecordKind {
     Section,
     /// A plugin installed on one of the user's computers (`crate::market::synced`).
     Plugin,
+    /// A device's name (`sync::names`).
+    DeviceName,
     /// The signed device trust list.
     TrustList,
     /// The per-epoch sync keys (see `sync::keys::EpochKeys`).

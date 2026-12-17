@@ -88,6 +88,8 @@ export type SyncActions = {
   /** Resolves false when the key is wrong. */
   recover(text: string): Promise<boolean>;
   removeDevice(id: string): Promise<void>;
+  /** Names device `id`; an empty name clears it. */
+  renameDevice(id: string, name: string): Promise<void>;
   wipe(): Promise<void>;
   startAgain(): Promise<void>;
   loadMerge(): Promise<void>;
@@ -351,6 +353,11 @@ export const useSync = create<SyncState & SyncActions>()((set, get) => {
       } finally {
         set({ busy: false });
       }
+    },
+
+    async renameDevice(id, name) {
+      await busy(() => api.syncRenameDevice(id, name));
+      await get().refresh();
     },
 
     async removeDevice(id) {

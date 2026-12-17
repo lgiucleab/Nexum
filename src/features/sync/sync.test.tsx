@@ -5,6 +5,7 @@ import "../../i18n";
 import type { MergePair, SyncStatus } from "../../lib/api";
 import { initialSync, useSync } from "../../stores/sync";
 import { ApproveDevice } from "./ApproveDevice";
+import { Devices } from "./Devices";
 import { MergeScreen } from "./MergeScreen";
 import { SetupRecovery } from "./SetupRecovery";
 import { SyncSettings } from "./SyncSettings";
@@ -86,7 +87,7 @@ test("merge_screen_sends_only_ticked_pairs", async () => {
 
 test("wipe_needs_confirmation", async () => {
   const wipe = vi.fn(async () => {});
-  useSync.setState({ status: synced, devices: [{ id: "d1", thisDevice: true }], wipe });
+  useSync.setState({ status: synced, devices: [{ id: "d1", thisDevice: true, name: null }], wipe });
   render(<SyncSettings />);
   fireEvent.click(screen.getByRole("button", { name: /Delete synced data/ }));
   const confirm = screen.getByRole("button", { name: "Delete synced data" });
@@ -152,4 +153,26 @@ test("no Not now while the recovery key is shown, or without onClose", () => {
   });
   render(<SyncSettings />);
   expect(screen.queryByRole("button", { name: "Not now" })).not.toBeInTheDocument();
+});
+
+test("devices show their names and can be renamed", async () => {
+  const renameDevice = vi.fn(async () => {});
+  useSync.setState({
+    status: synced,
+    devices: [
+      { id: "d1", thisDevice: true, name: "MacBook Pro" },
+      { id: "d2-abcdef", thisDevice: false, name: null },
+    ],
+    renameDevice,
+  });
+  render(<Devices />);
+  expect(screen.getByText("MacBook Pro")).toBeInTheDocument();
+  expect(screen.getByText("This device")).toBeInTheDocument();
+  // An unnamed device keeps its short id.
+  expect(screen.getByText("Device abcdef")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Rename Device abcdef" }));
+  const field = screen.getByRole("textbox", { name: "Device name" });
+  fireEvent.change(field, { target: { value: "Office PC" } });
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(renameDevice).toHaveBeenCalledWith("d2-abcdef", "Office PC");
 });

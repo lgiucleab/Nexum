@@ -575,7 +575,26 @@ pub async fn queue_claim(state: State<'_, AppState>, id: Uuid) -> Result<bool, A
 #[tauri::command]
 pub async fn sync_devices(state: State<'_, AppState>) -> Result<Vec<DeviceInfo>, ApiError> {
     let p = parts(&state)?;
-    checked(p, p.devices.list().await).await
+    let mut list = checked(p, p.devices.list().await).await?;
+    let mut names = super::names::all(&p.db)?;
+    for d in &mut list {
+        d.name = names.remove(&d.id);
+    }
+    Ok(list)
+}
+
+/// Names device `id` (an empty name clears it); the name syncs, sealed, to
+/// every computer.
+#[tauri::command]
+pub async fn sync_rename_device(
+    state: State<'_, AppState>,
+    id: Uuid,
+    name: String,
+) -> Result<(), ApiError> {
+    let p = parts(&state)?;
+    super::names::rename(&p.db, id, &name)?;
+    p.signal(Signal::LocalChange);
+    Ok(())
 }
 
 /// Removes a device and rotates the sync key.
