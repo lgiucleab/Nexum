@@ -25,7 +25,7 @@ import { accountMark } from "./mark";
 const STATE_CLASS: Record<ItemState, string> = {
   same: "text-faint",
   differs: "text-caution",
-  missing: "text-muted-foreground",
+  missing: "text-muted",
 };
 
 /** The dialog; `onClose` hides it. */
@@ -106,7 +106,7 @@ export function SharedConfigPanel({ onClose }: { onClose?: () => void }) {
 
   return (
     <>
-      <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
+      <label className="flex items-center gap-2 text-[13px] text-muted">
         {t("shared.from")}
         <Select
           value={source}
@@ -201,7 +201,7 @@ export function SharedConfigPanel({ onClose }: { onClose?: () => void }) {
         </table>
       )}
       {status && status.hooks.length > 0 && (
-        <div className="rounded-lg border border-warn-line bg-warn-bg px-3 py-2.5 text-[13px] text-muted-foreground">
+        <div className="rounded-lg border border-warn-line bg-warn-bg px-3 py-2.5 text-[13px] text-muted">
           <b className="text-warn-text">
             {t("shared.hooksTitle", { count: status.hooks.length, account: sourceName })}
           </b>

@@ -88,7 +88,7 @@ function Entry({
             <button
               type="button"
               onClick={() => onSendText(item.text)}
-              className="mt-1 rounded-md border border-input px-2 py-0.5 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="mt-1 rounded-md border border-input px-2 py-0.5 text-[12.5px] text-muted hover:bg-default hover:text-foreground"
             >
               {t("sidechat.sendToMain")}
             </button>
@@ -107,13 +107,13 @@ function Entry({
       return <div className="text-[13px] text-caution select-text">{item.text}</div>;
     case "resumed":
       return (
-        <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+        <div className="flex items-center gap-2.5 text-[13px] text-muted before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
           {item.model ? t("chat.resumedModel", { model: item.model }) : t("chat.resumed")}
         </div>
       );
     case "cliView":
       return (
-        <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+        <div className="flex items-center gap-2.5 text-[13px] text-muted before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
           {t("chat.cliDivider")}
         </div>
       );

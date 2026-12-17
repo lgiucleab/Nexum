@@ -78,7 +78,7 @@ export function SessionRow({
       }
       className={cn(
         "mx-2 my-px flex w-[calc(100%-16px)] items-start gap-2.5 rounded-[7px] border border-transparent px-2.5 py-1.5 text-left",
-        active ? "border-input bg-muted" : "hover:bg-muted/60",
+        active ? "border-input bg-default" : "hover:bg-default/60",
       )}
     >
       <span className="min-w-0 flex-1">
@@ -165,9 +165,7 @@ export function SessionRow({
           </span>
         )}
         {line?.kind === "text" && (
-          <span className="block truncate pr-3 text-[12.5px] text-muted-foreground">
-            {line.text}
-          </span>
+          <span className="block truncate pr-3 text-[12.5px] text-muted">{line.text}</span>
         )}
         <span className="block truncate font-mono text-[12px] text-faint">
           {[branch, t(`clients.${session.client}`)].filter(Boolean).join(" · ")}

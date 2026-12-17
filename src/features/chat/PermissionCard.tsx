@@ -52,15 +52,15 @@ export function PermissionCard({ item, client, onAnswer }: Props) {
     // "Use {tool}" with no telling field already names the tool: no code after it.
     const showSubject = !(d.kind === "other" && d.subject === item.tool);
     return (
-      <div className="max-w-[520px] rounded-[14px] border border-border bg-card px-4 py-3.5 focus-within:border-attention/60">
-        <p className="text-[15px] leading-[1.55] text-muted-foreground select-text">
+      <div className="max-w-[520px] rounded-[14px] border border-border bg-surface px-4 py-3.5 focus-within:border-attention/60">
+        <p className="text-[15px] leading-[1.55] text-muted select-text">
           {t(said, vars)}{" "}
           {showSubject && (
             <code
               title={d.detail ?? undefined}
               // Shown whole (an approval must not hide part of what it approves), but
               // a huge command scrolls inside its own box instead of stretching the card.
-              className="inline-block max-h-40 max-w-full overflow-auto rounded-[5px] bg-muted px-1.5 py-0.5 align-bottom font-mono text-[13.5px] break-all whitespace-pre-wrap text-foreground"
+              className="inline-block max-h-40 max-w-full overflow-auto rounded-[5px] bg-default px-1.5 py-0.5 align-bottom font-mono text-[13.5px] break-all whitespace-pre-wrap text-foreground"
             >
               {d.subject}
             </code>
@@ -131,7 +131,7 @@ export function PermissionCard({ item, client, onAnswer }: Props) {
   const what =
     d.kind !== "other" || d.subject === item.tool ? d.subject : item.tool + DOT + d.subject;
   return (
-    <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+    <div className="flex items-center gap-2 text-[13px] text-muted">
       {item.state === "denied" ? (
         <XIcon className="text-red" />
       ) : (

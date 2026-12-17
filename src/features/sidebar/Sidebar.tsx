@@ -326,7 +326,7 @@ export function Sidebar() {
     <aside
       inert={collapsed}
       className={cn(
-        "flex-none overflow-hidden border-r border-border bg-panel max-sm:min-w-0 max-sm:flex-1 max-sm:border-r-0",
+        "flex-none overflow-hidden border-r border-border bg-background-secondary max-sm:min-w-0 max-sm:flex-1 max-sm:border-r-0",
         collapsed ? "w-0 border-r-0" : "w-[268px] max-lg:w-[200px] max-sm:w-auto",
       )}
     >
@@ -355,7 +355,7 @@ export function Sidebar() {
               type="button"
               aria-label={t("sidebar.addProject")}
               onClick={() => void addProject()}
-              className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="grid h-6 w-6 place-items-center rounded-md text-muted hover:bg-default hover:text-foreground"
             >
               <PlusIcon />
             </button>

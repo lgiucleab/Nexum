@@ -55,7 +55,7 @@ export function PaneFooter({ content, session }: Props) {
             type="button"
             aria-label={running ? t("panes.stop") : t("panes.run")}
             onClick={() => void (running ? stopCommand(command.id) : runCommand(command.id))}
-            className="ml-auto text-muted-foreground hover:text-foreground"
+            className="ml-auto text-muted hover:text-foreground"
           >
             {running ? <StopIcon width="12" height="12" /> : <PlayIcon width="12" height="12" />}
           </button>

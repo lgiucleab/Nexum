@@ -30,7 +30,7 @@ export function CompareButton({ onOpen }: { onOpen: () => void }) {
       aria-disabled={!ready || undefined}
       onClick={() => ready && onOpen()}
       className={cn(
-        "rounded-[7px] border border-input bg-muted px-2.5 py-0.5 text-[13px]",
+        "rounded-[7px] border border-input bg-default px-2.5 py-0.5 text-[13px]",
         !ready && "cursor-default opacity-50",
       )}
     >
@@ -67,13 +67,13 @@ export function CompareDialog({ projectId, accountId, onClose }: Props) {
   }
 
   const picker = (label: string, value: string, set: (v: string) => void) => (
-    <label className="flex flex-1 flex-col gap-1 text-[13px] text-muted-foreground">
+    <label className="flex flex-1 flex-col gap-1 text-[13px] text-muted">
       {label}
       <select
         aria-label={label}
         value={value}
         onChange={(e) => set(e.target.value)}
-        className="rounded-md border border-input bg-muted px-2 py-1.5 text-[14px] text-foreground"
+        className="rounded-md border border-input bg-default px-2 py-1.5 text-[14px] text-foreground"
       >
         {usable.map((x) => (
           <option key={x.id} value={x.id}>
@@ -101,7 +101,7 @@ export function CompareDialog({ projectId, accountId, onClose }: Props) {
             {picker(t("compare.b"), b, setB)}
           </div>
           {same && <p className="text-[13px] text-caution">{t("compare.same")}</p>}
-          <label className="flex flex-col gap-1 text-[13px] text-muted-foreground">
+          <label className="flex flex-col gap-1 text-[13px] text-muted">
             {t("compare.prompt")}
             <textarea
               autoFocus

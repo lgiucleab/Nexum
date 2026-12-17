@@ -30,7 +30,7 @@ export function DeleteWorktreeDialog({ sessionId, branch, open, onOpenChange }: 
         <DialogTitle>{t("changes.deleteTitle")}</DialogTitle>
         <DialogDescription>{t("changes.deleteText", { branch })}</DialogDescription>
         <div className="flex justify-end gap-2">
-          <DialogClose className="rounded-[7px] border border-input bg-muted px-3 py-1 text-[13px]">
+          <DialogClose className="rounded-[7px] border border-input bg-default px-3 py-1 text-[13px]">
             {t("changes.cancel")}
           </DialogClose>
           <button

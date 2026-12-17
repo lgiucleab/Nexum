@@ -29,7 +29,7 @@ function Section(p: { title: string; children: React.ReactNode; last?: boolean }
 function Row(p: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
     <div className="flex justify-between gap-3 py-px text-[13.5px]">
-      <span className="text-muted-foreground">{p.label}</span>
+      <span className="text-muted">{p.label}</span>
       <span className={cn("truncate", p.mono && "font-mono")}>{p.value}</span>
     </div>
   );
@@ -144,7 +144,7 @@ export function AgentTab() {
         {stats.tools.length ? (
           <div className="flex flex-wrap gap-[5px]">
             {stats.tools.map(([name, n]) => (
-              <span key={name} className="rounded-[5px] bg-muted px-[7px] text-[12.5px]">
+              <span key={name} className="rounded-[5px] bg-default px-[7px] text-[12.5px]">
                 {name}
                 <b className="ml-[3px] font-normal text-faint">{n}</b>
               </span>

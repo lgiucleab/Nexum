@@ -1,7 +1,7 @@
 /**
  * Guards the theme tokens: no code may still use a pre-redesign colour name,
- * the stylesheet carries the Blend palette (monochrome primary, clay
- * attention), every listed text pair meets WCAG AA, and no serif is left.
+ * the stylesheet carries Claude's warm neutrals on HeroUI's tokens (monochrome primary, Clay
+ * accent), every listed text pair meets WCAG AA, and no serif is left.
  */
 /// <reference types="node" />
 import { expect, test } from "vitest";
@@ -35,25 +35,37 @@ test("no old theme token remains", () => {
   expect(hits).toEqual([]);
 });
 
-/** The `--color-*` declarations inside the block that starts at `start`. */
-function block(start: string): Record<string, string> {
-  const from = css.indexOf(start);
-  const body = css.slice(css.indexOf("{", from) + 1, css.indexOf("}", from));
+/** Every custom property declared in the blocks whose selector is exactly `selector`. */
+function blocks(selector: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const m of body.matchAll(/--color-([\w-]+):\s*([^;]+);/g)) out[m[1]] = m[2].trim();
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    // The selector is what follows the last comment or statement before the brace.
+    const sel = m[1]
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .split(";")
+      .pop()!
+      .trim();
+    if (sel !== selector) continue;
+    for (const d of m[2].matchAll(/--([\w-]+):\s*([^;]+);/g)) out[d[1]] = d[2].trim();
+  }
   return out;
 }
 
-const darkDecl = block("@theme");
-// The light theme overrides only some tokens; the rest come from `@theme`.
-const lightDecl = { ...darkDecl, ...block(':root[data-theme="light"]') };
+const darkDecl = {
+  ...blocks("@theme"),
+  ...blocks(":root"),
+  ...blocks(':root,\n:root[data-theme="dark"]'),
+};
+// The light theme overrides only some values; the rest are the dark ones.
+const lightDecl = { ...darkDecl, ...blocks(':root[data-theme="light"]') };
 
-/** A token's value with `var(--color-*)` references followed. */
-function resolve(decl: Record<string, string>, name: string): string {
-  const value = decl[name];
-  if (value === undefined) throw new Error(`missing --color-${name}`);
-  const ref = /^var\(--color-([\w-]+)\)$/.exec(value);
-  return ref ? resolve(decl, ref[1]) : value.toLowerCase();
+/** A token's value (`name` with or without its `color-` prefix) with `var()` references followed. */
+function resolve(decl: Record<string, string>, name: string, raw = false): string {
+  // A `var(--x)` reference names the property exactly; a token name may drop its `color-`.
+  const value = raw ? decl[name] : (decl[`color-${name}`] ?? decl[name]);
+  if (value === undefined) throw new Error(`missing --${name}`);
+  const ref = /^var\(--([\w-]+)\)$/.exec(value);
+  return ref ? resolve(decl, ref[1], true) : value.toLowerCase();
 }
 
 type Rgba = [number, number, number, number];
@@ -121,21 +133,21 @@ test("no violet remains", () => {
 test("contrast meets AA", () => {
   const pairs: [string, string, number][] = [
     ["foreground", "background", 4.5],
-    ["muted-foreground", "background", 4.5],
-    ["muted-foreground", "card", 4.5],
+    ["muted", "background", 4.5],
+    ["muted", "surface", 4.5],
     ["attention-text", "background", 4.5],
     ["foreground", "secondary", 4.5],
     ["primary-foreground", "primary", 4.5],
     ["faint", "background", 3],
     ["attention", "background", 3],
     ["green", "background", 4.5],
-    ["green", "panel", 4.5],
+    ["green", "background-secondary", 4.5],
     ["red", "background", 3],
     ["caution", "background", 4.5],
     ["warn-text", "warn-bg", 4.5],
-    ["faint", "panel", 3],
-    ["muted-foreground", "panel", 4.5],
-    ["faint", "muted", 3],
+    ["faint", "background-secondary", 3],
+    ["muted", "background-secondary", 4.5],
+    ["faint", "default", 3],
     ["attention-text", "attention-soft", 4.5],
   ];
   const fails: string[] = [];

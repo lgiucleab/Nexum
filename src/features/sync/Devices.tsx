@@ -22,7 +22,7 @@ export function Devices() {
           key={d.id}
           className="flex items-center gap-2.5 border-b border-border py-2 last:border-b-0"
         >
-          <span className="grid h-[30px] w-[30px] place-items-center rounded-lg bg-muted text-muted-foreground">
+          <span className="grid h-[30px] w-[30px] place-items-center rounded-lg bg-default text-muted">
             <DeviceIcon />
           </span>
           <b>

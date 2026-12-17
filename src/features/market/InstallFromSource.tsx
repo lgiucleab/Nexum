@@ -47,7 +47,7 @@ export function InstallFromSource({
         />
         <button
           type="submit"
-          className="rounded-[7px] border border-input bg-muted px-3 py-1 text-[13px]"
+          className="rounded-[7px] border border-input bg-default px-3 py-1 text-[13px]"
         >
           {t("market.install")}
         </button>

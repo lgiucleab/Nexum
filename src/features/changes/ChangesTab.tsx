@@ -16,7 +16,7 @@ import { WorktreeCard } from "./WorktreeCard";
 
 /** Small bordered button used for Pull, Push and Write. */
 const BUTTON =
-  "rounded-[7px] border border-input bg-muted px-2.5 py-1 text-[13px] text-foreground disabled:opacity-40";
+  "rounded-[7px] border border-input bg-default px-2.5 py-1 text-[13px] text-foreground disabled:opacity-40";
 
 /** The tab for whatever the panel follows. */
 export function ChangesTab() {
@@ -81,7 +81,7 @@ function Changes({ target }: { target: GitTarget }) {
     return <p className="px-3.5 py-2 text-[13px] text-faint">{t("changes.loading")}</p>;
   if (st === null)
     return (
-      <div className="m-3 flex flex-col gap-2.5 rounded-[10px] border border-dashed border-input p-3 text-[13px] text-muted-foreground">
+      <div className="m-3 flex flex-col gap-2.5 rounded-[10px] border border-dashed border-input p-3 text-[13px] text-muted">
         {t("changes.notRepo")}
         {projectId && (
           <button
@@ -111,7 +111,7 @@ function Changes({ target }: { target: GitTarget }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="flex items-center gap-1.5 px-3.5 py-1 font-mono text-[13px] text-muted-foreground">
+      <div className="flex items-center gap-1.5 px-3.5 py-1 font-mono text-[13px] text-muted">
         <BranchIcon />
         <span className="truncate">{st.branch ?? t("changes.detached")}</span>
       </div>
@@ -124,9 +124,7 @@ function Changes({ target }: { target: GitTarget }) {
             })}
           </b>
           {conflicts > 0 && (
-            <span className="text-muted-foreground">
-              {t("changes.conflicts", { count: conflicts })}
-            </span>
+            <span className="text-muted">{t("changes.conflicts", { count: conflicts })}</span>
           )}
           <div className="flex gap-1.5">
             {conflicts > 0 && (
@@ -190,7 +188,7 @@ function Changes({ target }: { target: GitTarget }) {
           </button>
         )}
       </div>
-      <div className="flex items-center gap-1 px-3.5 pt-2 pb-1 text-[13px] text-muted-foreground">
+      <div className="flex items-center gap-1 px-3.5 pt-2 pb-1 text-[13px] text-muted">
         <ChevronIcon className="rotate-90" />
         {t("changes.changeCount", { count: st.files.length })}
         {st.files.length > 0 && (
@@ -216,7 +214,7 @@ function Changes({ target }: { target: GitTarget }) {
       ) : (
         <p className="px-3.5 py-1 text-[13px] text-faint">{t("changes.noChanges")}</p>
       )}
-      <div className="mx-3 mt-3 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <div className="mx-3 mt-3 flex items-center gap-1.5 text-[13px] text-muted">
         <span className="mr-auto">{sync}</span>
         {/* Both sides moved on: a fast-forward pull can't work, a merge can. */}
         {st.ahead > 0 && st.behind > 0 && (

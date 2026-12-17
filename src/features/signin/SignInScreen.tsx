@@ -14,7 +14,7 @@ import { NexumMark } from "../../components/NexumMark";
 
 /** The sign-in buttons' shared look: full-width, as in the mockup. */
 const optionClass =
-  "mb-2.5 flex h-[42px] w-full items-center justify-center gap-2.5 rounded-[10px] border border-border bg-muted text-[15px] font-medium text-foreground outline-none hover:bg-input focus-visible:ring-[3px] focus-visible:ring-ring/50";
+  "mb-2.5 flex h-[42px] w-full items-center justify-center gap-2.5 rounded-[10px] border border-border bg-default text-[15px] font-medium text-foreground outline-none hover:bg-input focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 /** The full-window sign-in screen. */
 export function SignInScreen() {
@@ -38,9 +38,9 @@ export function SignInScreen() {
         {t("signin.headline")}
       </h1>
       <p className="mb-[34px] text-center text-[19px] text-foreground/80">{t("signin.tagline")}</p>
-      <div className="w-[440px] max-w-[calc(100%-32px)] rounded-[20px] border border-border bg-card px-7 pt-[26px] pb-5">
+      <div className="w-[440px] max-w-[calc(100%-32px)] rounded-[20px] border border-border bg-surface px-7 pt-[26px] pb-5">
         {signingIn ? (
-          <div className="flex flex-col items-center gap-3 pt-[18px] pb-2 text-center text-muted-foreground">
+          <div className="flex flex-col items-center gap-3 pt-[18px] pb-2 text-center text-muted">
             <span
               role="status"
               aria-label={t("signin.waiting")}
@@ -82,7 +82,7 @@ export function SignInScreen() {
                       // Without a server URL the link has nowhere to go; the gate never shows then.
                       disabled={!syncUrl}
                       onClick={() => void api.openLink(`${syncUrl}/privacy`)}
-                      className="rounded text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                      className="rounded text-muted underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     />
                   ),
                 }}

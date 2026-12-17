@@ -70,8 +70,8 @@ export function FileTree({ target, onPick, onMention, active, note }: Props) {
     <div
       key={path}
       className={cn(
-        "group flex items-center gap-1.5 rounded-[5px] pr-1.5 hover:bg-muted",
-        path === active && "bg-muted",
+        "group flex items-center gap-1.5 rounded-[5px] pr-1.5 hover:bg-default",
+        path === active && "bg-default",
       )}
       style={{ paddingLeft: 6 + depth * 12 + 14 }}
     >
@@ -124,13 +124,13 @@ export function FileTree({ target, onPick, onMention, active, note }: Props) {
         ? [
             <div
               key={n.path}
-              className="group flex items-center rounded-[5px] pr-1.5 hover:bg-muted"
+              className="group flex items-center rounded-[5px] pr-1.5 hover:bg-default"
             >
               <button
                 type="button"
                 aria-expanded={open.has(n.path)}
                 onClick={() => toggle(n.path)}
-                className="flex min-w-0 flex-1 items-center gap-1.5 py-[2px] text-left text-muted-foreground"
+                className="flex min-w-0 flex-1 items-center gap-1.5 py-[2px] text-left text-muted"
                 style={{ paddingLeft: 6 + depth * 12 }}
               >
                 <ChevronIcon

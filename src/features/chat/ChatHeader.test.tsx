@@ -28,15 +28,16 @@ test("header shows project / title with the switch on the right", () => {
   const { container } = setup("nexum");
   const header = container.querySelector("header")!;
   const text = header.textContent!;
-  expect(text.indexOf("nexum")).toBeLessThan(text.indexOf("/"));
-  expect(text.indexOf("/")).toBeLessThan(text.indexOf("Fix sign-in gate"));
+  const crumbs = [...header.querySelectorAll("ol > li")].map((li) => li.textContent);
+  expect(crumbs).toEqual(["nexum", "Fix sign-in gate"]);
+  expect(text.indexOf("nexum")).toBeLessThan(text.indexOf("Fix sign-in gate"));
   expect(screen.getByText("work")).toBeTruthy();
   expect(header.lastElementChild!.contains(screen.getByTestId("switch"))).toBe(true);
 });
 
-test("no project means no separator, and long names truncate", () => {
+test("no project means a single crumb, and long names truncate", () => {
   const { container } = setup("", "A very long title");
-  expect(container.querySelector("header")!.textContent).not.toContain("/");
+  expect(container.querySelectorAll("header ol > li")).toHaveLength(1);
   expect(screen.getByText("A very long title").className).toContain("truncate");
 });
 

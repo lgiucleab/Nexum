@@ -22,7 +22,7 @@ export function SidebarToggle() {
         type="button"
         aria-label={label}
         onClick={toggle}
-        className="grid h-7 w-7 flex-none place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground max-sm:hidden"
+        className="grid h-7 w-7 flex-none place-items-center rounded-md text-muted hover:bg-default hover:text-foreground max-sm:hidden"
       >
         <PanelLeftIcon aria-hidden size={16} />
       </button>

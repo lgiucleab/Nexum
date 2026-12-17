@@ -121,7 +121,7 @@ function SideChat({ mainKey }: { mainKey: string }) {
 
   return (
     <div data-side-chat className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-3 py-2 text-[13px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-3 py-2 text-[13px] text-muted">
         <span className="truncate text-foreground">{account?.name}</span>
         <span className="min-w-0 flex-1 truncate text-faint">
           {main ? t("sidechat.beside", { title: main.title }) : t("sidechat.inFolder")}
@@ -131,14 +131,14 @@ function SideChat({ mainKey }: { mainKey: string }) {
             <button
               type="button"
               onClick={() => newSideChat(mainKey)}
-              className="rounded-md px-1.5 py-0.5 hover:bg-muted hover:text-foreground"
+              className="rounded-md px-1.5 py-0.5 hover:bg-default hover:text-foreground"
             >
               {t("sidechat.new")}
             </button>
             <button
               type="button"
               onClick={() => void openAsChat(side.id)}
-              className="rounded-md px-1.5 py-0.5 hover:bg-muted hover:text-foreground"
+              className="rounded-md px-1.5 py-0.5 hover:bg-default hover:text-foreground"
             >
               {t("sidechat.openAsChat")}
             </button>
@@ -175,7 +175,7 @@ function SideChat({ mainKey }: { mainKey: string }) {
             type="button"
             disabled={asking || !account}
             onClick={() => void ask()}
-            className="rounded-full border border-input px-2.5 py-0.5 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+            className="rounded-full border border-input px-2.5 py-0.5 text-[12.5px] text-muted hover:bg-default hover:text-foreground disabled:opacity-50"
           >
             {asking ? t("sidechat.asking") : t("sidechat.ask")}
           </button>

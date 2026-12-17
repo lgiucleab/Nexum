@@ -268,7 +268,7 @@ export function ChatMenu({ session, children }: { session: Session; children: Re
         <Dialog open onOpenChange={(o) => !o && setDialog(null)}>
           <DialogContent aria-describedby={undefined}>
             <DialogTitle>{t("chatMenu.deleteTitle", { title: session.title })}</DialogTitle>
-            <p className="text-[14px] text-muted-foreground">{t("chatMenu.deleteBody")}</p>
+            <p className="text-[14px] text-muted">{t("chatMenu.deleteBody")}</p>
             {session.worktreePath && (
               <label className="flex items-center gap-2 text-[14px]">
                 <input

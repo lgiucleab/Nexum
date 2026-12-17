@@ -29,7 +29,7 @@ export function ContinueHere({ session }: { session: Session }) {
 
   return (
     <div className="mx-3.5 mb-3.5 flex flex-col gap-2.5 rounded-xl border border-input bg-background px-3.5 py-3">
-      <p className="text-muted-foreground">{t("chat.remote.body")}</p>
+      <p className="text-muted">{t("chat.remote.body")}</p>
       {usable.length === 0 ? (
         <p className="text-[13px] text-caution">{t("chat.remote.noAccount", { client })}</p>
       ) : (
@@ -39,7 +39,7 @@ export function ContinueHere({ session }: { session: Session }) {
               <span className="text-[13px] text-faint">{t("chat.remote.account")}</span>
               {account && <ClientBadge client={account.client} />}
               <select
-                className="rounded-lg border border-input bg-muted px-2 py-1"
+                className="rounded-lg border border-input bg-default px-2 py-1"
                 value={account?.id}
                 onChange={(e) => setPicked(e.target.value)}
               >
@@ -62,7 +62,7 @@ export function ContinueHere({ session }: { session: Session }) {
             ) : (
               <button
                 type="button"
-                className="ml-auto rounded-lg border border-input bg-muted px-3.5 py-1.5"
+                className="ml-auto rounded-lg border border-input bg-default px-3.5 py-1.5"
                 onClick={() => void chooseFolder(session.projectId)}
               >
                 {t("chat.remote.chooseFolderFirst")}

@@ -57,7 +57,7 @@ export function FilePreview({ target, path }: Props) {
           <button
             type="button"
             onClick={() => void editor.open(target, path)}
-            className="flex-none rounded-md px-1.5 py-0.5 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="flex-none rounded-md px-1.5 py-0.5 text-[12.5px] text-muted hover:bg-default hover:text-foreground"
           >
             {t("sidebar.openIn", { name: editor.current.name })}
           </button>
@@ -67,7 +67,7 @@ export function FilePreview({ target, path }: Props) {
         {body === undefined ? (
           <p className="px-1.5 text-[13px] text-faint">{t("chat.mention.loading")}</p>
         ) : body === null ? (
-          <p className="px-1.5 text-[13px] text-muted-foreground">{t("changes.noPreview")}</p>
+          <p className="px-1.5 text-[13px] text-muted">{t("changes.noPreview")}</p>
         ) : "diff" in body ? (
           <DiffBlock path={path} unified={body.diff} />
         ) : (

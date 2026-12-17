@@ -81,7 +81,7 @@ test("session row shows the last reply line otherwise", () => {
       onSelect={() => {}}
     />,
   );
-  expect(screen.getByText("Tests green.")).toHaveClass("text-muted-foreground");
+  expect(screen.getByText("Tests green.")).toHaveClass("text-muted");
 });
 
 test("session row shows the shortcut for the first nine rows only", () => {

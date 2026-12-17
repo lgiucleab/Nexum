@@ -22,7 +22,7 @@ import { cn } from "../../lib/cn";
 import { findSession, targetKey, useApp } from "../../stores/app";
 
 const BTN =
-  "rounded-[7px] border border-input bg-muted px-2.5 py-0.5 text-[13px] disabled:opacity-40";
+  "rounded-[7px] border border-input bg-default px-2.5 py-0.5 text-[13px] disabled:opacity-40";
 
 /** Line background and sign color per diff line kind. */
 const LINE: Record<string, string> = { "+": "bg-green/10", "-": "bg-red/10" };
@@ -69,9 +69,7 @@ export function ReviewScreen() {
         <div className="flex items-center gap-2 border-b border-border bg-warn-bg px-4 py-1.5 text-[13px]">
           <b className="text-warn-text">{t("review.merging", { from: st.merging, into })}</b>
           {unresolved > 0 && (
-            <span className="text-muted-foreground">
-              {t("review.conflictsLeft", { count: unresolved })}
-            </span>
+            <span className="text-muted">{t("review.conflictsLeft", { count: unresolved })}</span>
           )}
           <AskToResolve merging={st.merging} into={into} />
           <div className="ml-auto flex gap-2">
@@ -173,7 +171,7 @@ export function ReviewScreen() {
               onClick={() => void select(f.path)}
               className={cn(
                 "flex w-full items-center gap-2 px-3.5 py-1 text-left text-[13.5px]",
-                f.path === review.path && "bg-muted",
+                f.path === review.path && "bg-default",
               )}
             >
               <span className="truncate font-mono">
@@ -287,7 +285,7 @@ function Chunk({ hunk, path, untracked, busy, onKeep, onUndo }: ChunkProps) {
         hunk.kept && "opacity-70",
       )}
     >
-      <div className="flex items-center gap-2 border-b border-border bg-muted px-3 py-1">
+      <div className="flex items-center gap-2 border-b border-border bg-default px-3 py-1">
         <span className="font-mono text-[12.5px] text-faint">{hunk.header}</span>
         {hunk.kept && (
           <span className="flex items-center gap-1 text-[12.5px] text-green">
@@ -352,7 +350,7 @@ function LineComments({ path, line }: { path: string; line: DiffLine }) {
     c.path === path && c.line === lineNo(line) && c.code === line.text ? (
       <div
         key={i}
-        className="mx-3 my-1 rounded-[7px] border border-border bg-muted px-3 py-1.5 font-sans"
+        className="mx-3 my-1 rounded-[7px] border border-border bg-default px-3 py-1.5 font-sans"
       >
         <div className="flex items-center text-[12px] text-faint">
           {t("review.yourComment", { line: c.line })}

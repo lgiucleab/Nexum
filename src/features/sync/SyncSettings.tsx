@@ -41,7 +41,7 @@ export function SyncSettings({ onClose }: { onClose?: () => void }) {
   const s = useSync();
   const status = s.status;
   if (!status) return null;
-  if (!status.configured) return <p className="text-muted-foreground">{t("sync.notConfigured")}</p>;
+  if (!status.configured) return <p className="text-muted">{t("sync.notConfigured")}</p>;
   if (s.stopped) return <Stopped />;
   if (!status.signedIn) return <SignedOut />;
   if (s.recoveryKey) return <SetupRecovery />;
@@ -49,7 +49,7 @@ export function SyncSettings({ onClose }: { onClose?: () => void }) {
     return (
       <div className="flex flex-col gap-3">
         <h3 className={heading}>{t("sync.title")}</h3>
-        <p className="text-muted-foreground">{t("sync.notAllowed")}</p>
+        <p className="text-muted">{t("sync.notAllowed")}</p>
         <div className={footer}>
           <Button type="button" variant="ghost" onClick={() => void s.signOut()}>
             {t("sync.signOut")}
@@ -82,7 +82,7 @@ function SignedOut() {
         </span>
         <div>
           <b>{t("sync.heroTitle")}</b>
-          <p className="text-muted-foreground">{t("sync.heroBody")}</p>
+          <p className="text-muted">{t("sync.heroBody")}</p>
         </div>
       </div>
       <p className={`${card} text-[13px] text-faint`}>
@@ -106,7 +106,7 @@ function SetupFirst({ onNotNow }: { onNotNow?: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <h3 className={heading}>{t("sync.setupTitle")}</h3>
-      <p className="text-muted-foreground">{t("sync.setupBody")}</p>
+      <p className="text-muted">{t("sync.setupBody")}</p>
       <div className={footer}>
         {onNotNow && (
           <Button type="button" variant="ghost" onClick={onNotNow}>
@@ -136,7 +136,7 @@ function Synced({ onClose }: { onClose?: () => void }) {
     return (
       <div className="flex flex-col gap-3">
         <h3 className={heading}>{t("sync.wipeTitle")}</h3>
-        <p className="text-muted-foreground">{t("sync.wipeBody")}</p>
+        <p className="text-muted">{t("sync.wipeBody")}</p>
         <label className="flex flex-col gap-1.5">
           <span>{t("sync.wipeType", { word })}</span>
           <Input

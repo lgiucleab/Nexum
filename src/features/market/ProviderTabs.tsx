@@ -32,7 +32,7 @@ export function ProviderTabs({
             "flex items-center gap-2 border-b-2 px-3 pt-1.5 pb-2 font-medium",
             c === value
               ? "border-primary text-foreground"
-              : "border-transparent text-muted-foreground hover:text-foreground",
+              : "border-transparent text-muted hover:text-foreground",
           )}
         >
           <ClientBadge client={c} size={18} />

@@ -19,9 +19,9 @@ export function AboutSection() {
       {version && (
         <p className="text-[14px] font-medium">{t("settings.about.version", { version })}</p>
       )}
-      <p className="text-muted-foreground">{t("settings.about.body")}</p>
+      <p className="text-muted">{t("settings.about.body")}</p>
       <h3 className="mt-2 text-[14px] font-medium">{t("settings.about.credits")}</h3>
-      <ul className="flex flex-col gap-1 text-muted-foreground">
+      <ul className="flex flex-col gap-1 text-muted">
         {CREDITS.map((c) => (
           <li key={c}>{t(`settings.about.${c}`)}</li>
         ))}

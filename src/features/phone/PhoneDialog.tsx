@@ -78,7 +78,7 @@ export function PhonePanel({ onSignIn }: { onSignIn: () => void }) {
     <>
       {status && !status.signedIn && !status.enabled ? (
         <div className="flex items-center gap-3 border-t border-border pt-3">
-          <p className="flex-1 text-muted-foreground">{t("phone.signInBody")}</p>
+          <p className="flex-1 text-muted">{t("phone.signInBody")}</p>
           <Button type="button" variant="default" onClick={onSignIn}>
             {t("phone.signIn")}
           </Button>
@@ -101,7 +101,7 @@ export function PhonePanel({ onSignIn }: { onSignIn: () => void }) {
                 src={`data:image/svg+xml;utf8,${encodeURIComponent(status.qrSvg)}`}
                 className="h-[132px] w-[132px] flex-none rounded-lg bg-white"
               />
-              <div className="text-[13.5px] text-muted-foreground">
+              <div className="text-[13.5px] text-muted">
                 <p className="font-medium text-foreground">{t("phone.scan")}</p>
                 <p className="mt-1">{t("phone.how")}</p>
                 <p className="mt-3">{t("phone.private")}</p>

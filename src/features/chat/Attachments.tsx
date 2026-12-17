@@ -120,13 +120,13 @@ function Chip(p: {
           className="h-16 w-16 rounded-md border border-input object-cover"
         />
         {remove && (
-          <span className="absolute top-0.5 right-0.5 rounded bg-card/90 px-0.5">{remove}</span>
+          <span className="absolute top-0.5 right-0.5 rounded bg-surface/90 px-0.5">{remove}</span>
         )}
       </span>
     );
   return (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-input bg-muted px-2 py-1 text-[13px]">
-      <FileIcon className="shrink-0 text-muted-foreground" />
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-input bg-default px-2 py-1 text-[13px]">
+      <FileIcon className="shrink-0 text-muted" />
       <span className="max-w-48 shrink-0 truncate">{p.name}</span>
       {p.elsewhere && <span className="truncate text-faint">{t("chat.attach.elsewhere")}</span>}
       {remove}

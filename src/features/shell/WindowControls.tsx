@@ -13,7 +13,7 @@ import { isMac } from "../../lib/platform";
 
 /** Each button: 46px square, like the system's own. */
 const button =
-  "grid h-[46px] w-[46px] place-items-center text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:bg-muted";
+  "grid h-[46px] w-[46px] place-items-center text-muted outline-none hover:bg-default hover:text-foreground focus-visible:bg-default";
 
 /** The three window buttons; nothing on macOS. */
 export function WindowControls() {

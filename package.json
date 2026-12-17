@@ -16,6 +16,9 @@
   "dependencies": {
     "@fontsource/instrument-sans": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.0",
+    "@heroui/react": "3.2.9",
+    "@heroui/styles": "3.2.9",
+    "@internationalized/date": "^3.12.4",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
@@ -27,6 +30,8 @@
     "lucide-react": "^1.90.0",
     "radix-ui": "^1.8.4",
     "react": "^19.1.0",
+    "react-aria": "^3.54.0",
+    "react-aria-components": "^1.23.0",
     "react-dom": "^19.1.0",
     "react-i18next": "^18.0.3",
     "react-markdown": "^10.1.0",

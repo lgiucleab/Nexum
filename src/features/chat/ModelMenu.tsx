@@ -41,7 +41,7 @@ export type ModelMenuProps = {
 
 /** One menu row's look. */
 const row =
-  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13.5px] outline-none hover:bg-muted focus-visible:bg-muted aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent";
+  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13.5px] outline-none hover:bg-default focus-visible:bg-default aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent";
 
 /** The model button and its menu. */
 export function ModelMenu(p: ModelMenuProps) {
@@ -70,8 +70,8 @@ export function ModelMenu(p: ModelMenuProps) {
           type="button"
           disabled={p.disabled}
           className={cn(
-            "flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[12.5px] whitespace-nowrap hover:bg-muted disabled:opacity-50",
-            open && "bg-muted",
+            "flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[12.5px] whitespace-nowrap hover:bg-default disabled:opacity-50",
+            open && "bg-default",
           )}
         >
           {p.label}
@@ -115,13 +115,11 @@ export function ModelMenu(p: ModelMenuProps) {
               aria-expanded={pane === "effort"}
               onMouseEnter={() => setPane("effort")}
               onClick={() => setPane("effort")}
-              className={cn(row, pane === "effort" && "bg-muted")}
+              className={cn(row, pane === "effort" && "bg-default")}
             >
               {t("chat.options.effort")}
-              <span className="ml-auto text-muted-foreground">
-                {t(`effort.levels.${p.effort}`)}
-              </span>
-              <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground" />
+              <span className="ml-auto text-muted">{t(`effort.levels.${p.effort}`)}</span>
+              <ChevronRight aria-hidden="true" className="size-3.5 text-muted" />
             </button>
           )}
           <button
@@ -131,10 +129,10 @@ export function ModelMenu(p: ModelMenuProps) {
             aria-expanded={pane === "switch"}
             onMouseEnter={() => setPane("switch")}
             onClick={() => setPane("switch")}
-            className={cn(row, pane === "switch" && "bg-muted")}
+            className={cn(row, pane === "switch" && "bg-default")}
           >
             {t("chat.moreModels")}
-            <ChevronRight aria-hidden="true" className="ml-auto size-3.5 text-muted-foreground" />
+            <ChevronRight aria-hidden="true" className="ml-auto size-3.5 text-muted" />
           </button>
           {pane === "effort" && p.stops && (
             <div className={cn("absolute", paneAt)}>
@@ -177,11 +175,11 @@ function SwitchPane(p: {
   return (
     <div
       className={cn(
-        "absolute flex w-[260px] flex-col gap-px rounded-xl border border-input bg-popover p-1.5 text-[13.5px] text-popover-foreground shadow-md",
+        "absolute flex w-[260px] flex-col gap-px rounded-xl border border-input bg-overlay p-1.5 text-[13.5px] text-overlay-foreground shadow-md",
         p.className,
       )}
     >
-      <div className="px-2 py-1 text-muted-foreground">{t("chat.switchTitle")}</div>
+      <div className="px-2 py-1 text-muted">{t("chat.switchTitle")}</div>
       {CLIENT_ORDER.map((client) => {
         const list = p.targets.filter((x) => x.account.client === client);
         if (list.length === 0) return null;
@@ -203,7 +201,7 @@ function SwitchPane(p: {
                   className={cn(row, state === "current" && "aria-disabled:opacity-100")}
                 >
                   <span
-                    className="grid h-[18px] w-[18px] flex-none place-items-center rounded-full bg-muted"
+                    className="grid h-[18px] w-[18px] flex-none place-items-center rounded-full bg-default"
                     style={{ boxShadow: `0 0 0 1.5px ${account.color}` }}
                   >
                     <ClientBadge client={client} size={11} />

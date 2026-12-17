@@ -88,9 +88,7 @@ export function ProfileSection() {
           <div className="text-[15px] font-medium">
             {profile?.name || t("settings.profile.noName")}
           </div>
-          {profile?.email && (
-            <div className="text-[13px] text-muted-foreground">{profile.email}</div>
-          )}
+          {profile?.email && <div className="text-[13px] text-muted">{profile.email}</div>}
           {profile?.source === "sync" && (
             <div className="text-[12.5px] text-faint">{t("settings.profile.fromSignIn")}</div>
           )}
@@ -137,11 +135,7 @@ export function ProfileSection() {
           {t("settings.profile.signInAgain")}
         </Button>
       ) : (
-        !named && (
-          <p className="mt-2 text-[13px] text-muted-foreground">
-            {t("settings.profile.signedOut")}
-          </p>
-        )
+        !named && <p className="mt-2 text-[13px] text-muted">{t("settings.profile.signedOut")}</p>
       )}
       {error && (
         <p role="alert" className="mt-2 text-[13.5px] text-red">

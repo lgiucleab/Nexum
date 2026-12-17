@@ -27,7 +27,7 @@ export function ChangedFiles({
             key={f.path}
             className={cn(
               "flex items-center gap-2 px-3.5 py-1 text-[13.5px]",
-              onOpen && "cursor-pointer hover:bg-muted",
+              onOpen && "cursor-pointer hover:bg-default",
             )}
             title={f.path}
             onClick={onOpen && (() => onOpen(f.path))}

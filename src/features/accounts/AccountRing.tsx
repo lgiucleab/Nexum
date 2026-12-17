@@ -35,7 +35,7 @@ export function AccountRing({ account, status, fiveHourPct, className, ...rest }
       style={{ background: `conic-gradient(${account.color} ${pct}%, var(--color-input) 0)` }}
       {...rest}
     >
-      <span className="grid h-7 w-7 place-items-center rounded-full bg-muted">
+      <span className="grid h-7 w-7 place-items-center rounded-full bg-default">
         <ClientBadge client={account.client} size={18} />
       </span>
       <span

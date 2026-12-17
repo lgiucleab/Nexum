@@ -105,7 +105,7 @@ export function SettingsWindow() {
                 listOnly && "w-full border-r-0",
               )}
             >
-              <label className="mb-1.5 flex items-center gap-2 rounded-md bg-muted px-2.5 py-1.5 text-faint">
+              <label className="mb-1.5 flex items-center gap-2 rounded-md bg-default px-2.5 py-1.5 text-faint">
                 <SearchIcon aria-hidden size={14} />
                 <input
                   value={query}
@@ -135,8 +135,8 @@ export function SettingsWindow() {
                           setPicked(true);
                         }}
                         className={cn(
-                          "flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-[14px] text-foreground hover:bg-muted/60",
-                          id === section && !listOnly && "bg-muted text-foreground",
+                          "flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-[14px] text-foreground hover:bg-default/60",
+                          id === section && !listOnly && "bg-default text-foreground",
                           listOnly && "py-2.5 text-[15px]",
                         )}
                       >
@@ -145,7 +145,7 @@ export function SettingsWindow() {
                           size={16}
                           className={cn(
                             "flex-none",
-                            id === section ? "text-primary" : "text-muted-foreground",
+                            id === section ? "text-primary" : "text-muted",
                           )}
                         />
                         {t(`settings.sections.${id}`)}
@@ -178,7 +178,7 @@ export function SettingsWindow() {
                         type="button"
                         aria-label={t("settings.back")}
                         onClick={() => setPicked(false)}
-                        className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                        className="grid h-6 w-6 place-items-center rounded-md text-muted hover:bg-default hover:text-foreground"
                       >
                         <ChevronLeftIcon aria-hidden size={15} />
                       </button>

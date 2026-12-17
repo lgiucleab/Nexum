@@ -51,7 +51,7 @@ export function ConsentDialog({
             {consent.shown.command}
           </code>
           {consent.shown.mode && (
-            <span className="text-muted-foreground">
+            <span className="text-muted">
               {t("market.consentMode", { mode: consent.shown.mode })}
             </span>
           )}
@@ -70,7 +70,7 @@ export function ConsentDialog({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-[7px] border border-input bg-muted px-3 py-1.5"
+          className="rounded-[7px] border border-input bg-default px-3 py-1.5"
         >
           {t("market.cancel")}
         </button>

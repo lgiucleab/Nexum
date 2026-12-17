@@ -1,61 +1,75 @@
 /**
- * Button primitive (shadcn/ui new-york) sized for Nexum's compact, Linear-like look.
+ * Button primitive: a native <button> wearing HeroUI v3's button styles, so Radix triggers
+ * (`asChild`) keep working while the look follows DESIGN.md. Variants map to HeroUI's.
  */
 import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
+import { buttonVariants as heroButton } from "@heroui/styles";
 import { cn } from "@/lib/utils";
 import { Slot } from "radix-ui";
 
-const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-  {
-    variants: {
-      variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
-        outline:
-          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-        link: "text-primary underline-offset-4 hover:underline",
-      },
-      size: {
-        default: "h-8 px-3 text-[14px] has-[>svg]:px-2.5",
-        xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-7 gap-1.5 text-[13px] rounded-md px-3 has-[>svg]:px-2.5",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
-        icon: "size-8",
-        "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-8",
-        "icon-lg": "size-10",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
-  },
-);
+/** The app's variant names, mapped to HeroUI's. */
+const VARIANT = {
+  default: "primary",
+  destructive: "danger",
+  outline: "outline",
+  secondary: "secondary",
+  ghost: "ghost",
+  link: "ghost",
+} as const;
 
+/** Sizes: HeroUI's sm/md/lg, plus the app's compact extra-small and square icon sizes. */
+const SIZE = {
+  default: { size: "sm", extra: "" },
+  xs: { size: "sm", extra: "h-6 gap-1 px-2 text-xs md:h-6 [&_svg]:size-3" },
+  sm: { size: "sm", extra: "h-7 px-3 text-[13px] md:h-7" },
+  lg: { size: "lg", extra: "" },
+  icon: { size: "sm", extra: "", iconOnly: true },
+  "icon-xs": { size: "sm", extra: "size-6 md:size-6 [&_svg]:size-3", iconOnly: true },
+  "icon-sm": { size: "sm", extra: "", iconOnly: true },
+  "icon-lg": { size: "lg", extra: "", iconOnly: true },
+} as const;
+
+type Variant = keyof typeof VARIANT;
+type Size = keyof typeof SIZE;
+
+/** The class list for a variant and size (also used to style links as buttons). */
+function buttonVariants({
+  variant = "default",
+  size = "default",
+  className,
+}: { variant?: Variant | null; size?: Size | null; className?: string } = {}) {
+  const s = SIZE[size ?? "default"];
+  return cn(
+    heroButton({
+      variant: VARIANT[variant ?? "default"],
+      size: s.size,
+      isIconOnly: "iconOnly" in s,
+    }),
+    s.extra,
+    variant === "link" && "underline-offset-4 hover:underline",
+    className,
+  );
+}
+
+/** A button; `asChild` renders the child element instead (for Radix triggers and links). */
 function Button({
   className,
   variant = "default",
   size = "default",
   asChild = false,
   ...props
-}: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean;
-  }) {
+}: React.ComponentProps<"button"> & {
+  variant?: Variant | null;
+  size?: Size | null;
+  asChild?: boolean;
+}) {
   const Comp = asChild ? Slot.Root : "button";
-
   return (
     <Comp
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={buttonVariants({ variant, size, className })}
       {...props}
     />
   );

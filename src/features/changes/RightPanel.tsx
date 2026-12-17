@@ -168,8 +168,8 @@ function ResizeHandle({ width, max }: { width: number; max: number }) {
       {/* The hairline over the panel's border: shown on hover, while dragging, and on keyboard focus. */}
       <div
         className={cn(
-          "h-full w-px bg-transparent group-hover:bg-muted-foreground/60 group-focus-visible:bg-attention",
-          resizing && "bg-muted-foreground/60",
+          "h-full w-px bg-transparent group-hover:bg-muted/60 group-focus-visible:bg-attention",
+          resizing && "bg-muted/60",
         )}
       />
     </div>
@@ -206,7 +206,7 @@ export function RightPanel() {
       inert={!open}
       style={{ width: open ? width : 0 }}
       className={cn(
-        "relative flex-none overflow-hidden border-l border-border bg-card",
+        "relative flex-none overflow-hidden border-l border-border bg-surface",
         !open && "border-l-0",
         resizing && "transition-none",
       )}
@@ -225,7 +225,7 @@ export function RightPanel() {
                     type="button"
                     onClick={() => openItem(k)}
                     className={cn(
-                      "flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13.5px] text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                      "flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13.5px] text-muted hover:bg-default/60 hover:text-foreground",
                       // The divider above Side chat, as in the + card.
                       k === "sidechat" && "mt-1 border-t border-border pt-2",
                     )}
@@ -335,8 +335,8 @@ function TabButton({ tab, active }: { tab: PanelTab; active: boolean }) {
       className={cn(
         "group flex h-7 max-w-[160px] flex-none cursor-default items-center gap-1.5 rounded-[7px] pr-1 pl-2 text-[13px]",
         active
-          ? "bg-muted text-foreground"
-          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+          ? "bg-default text-foreground"
+          : "text-muted hover:bg-default/60 hover:text-foreground",
       )}
     >
       <Icon aria-hidden width={13} height={13} className="flex-none text-faint" />
@@ -352,7 +352,7 @@ function TabButton({ tab, active }: { tab: PanelTab; active: boolean }) {
           closePanelTab(tab.id);
         }}
         className={cn(
-          "grid h-4 w-4 flex-none place-items-center rounded text-faint hover:bg-muted hover:text-foreground focus-visible:opacity-100",
+          "grid h-4 w-4 flex-none place-items-center rounded text-faint hover:bg-default hover:text-foreground focus-visible:opacity-100",
           !active && "opacity-0 group-hover:opacity-100",
         )}
       >
@@ -388,7 +388,7 @@ function TabRow() {
             type="button"
             aria-label={t("changes.newTab")}
             title={t("changes.newTab")}
-            className="grid h-7 w-7 flex-none place-items-center rounded-[7px] text-faint hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground"
+            className="grid h-7 w-7 flex-none place-items-center rounded-[7px] text-faint hover:bg-default hover:text-foreground data-[state=open]:bg-default data-[state=open]:text-foreground"
           >
             <PlusIcon aria-hidden size={14} />
           </button>
@@ -464,8 +464,8 @@ export function PanelToggle() {
         aria-pressed={open}
         onClick={toggle}
         className={cn(
-          "grid h-7 w-7 flex-none place-items-center rounded-md hover:bg-muted hover:text-foreground max-sm:hidden",
-          open ? "text-foreground" : "text-muted-foreground",
+          "grid h-7 w-7 flex-none place-items-center rounded-md hover:bg-default hover:text-foreground max-sm:hidden",
+          open ? "text-foreground" : "text-muted",
         )}
       >
         <PanelRightIcon aria-hidden size={16} />

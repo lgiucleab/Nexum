@@ -1,105 +1,136 @@
 /*
- * Global styles: Tailwind plus Nexum's theme (shadcn token names; dark values
- * sampled from Claude's desktop app, monochrome primary, clay attention).
- * Values: docs/superpowers/specs/2026-12-12-visual-refresh-design.md.
+ * Global styles: Tailwind, HeroUI v3 and NexumAI Studio's theme. HeroUI's semantic tokens
+ * (background, surface, overlay, default, muted, accent…) carry Claude's warm neutrals and the
+ * Clay accent; the few app-only tokens below (faint, input, primary, attention…) build on them.
+ * Contract: DESIGN.md. Mockup: the HeroUI restyle preview (December 2026).
  */
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@heroui/styles";
+
+/* HeroUI's tokens, dark (the default). Unlayered, so they win over HeroUI's own theme. */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #262624;
+  --background-secondary: #1f1e1d;
+  --foreground: #faf9f5;
+  --surface: #30302e;
+  --surface-foreground: var(--foreground);
+  --surface-secondary: #2b2b29;
+  --surface-tertiary: #3a3a37;
+  --overlay: #30302e;
+  --overlay-foreground: var(--foreground);
+  --default: #3a3a37;
+  --default-foreground: var(--foreground);
+  --muted: #a6a39a;
+  --border: #3d3d3a;
+  --separator: #34342f;
+  --field-background: #30302e;
+  --field-foreground: var(--foreground);
+  --field-placeholder: #8a887f;
+  --accent: #d97757;
+  --accent-foreground: #ffffff;
+  --focus: var(--accent);
+  --link: #7daee2;
+}
+
+/* The light theme (picked in Settings). */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #faf9f5;
+  --background-secondary: #f5f4ed;
+  --foreground: #141413;
+  --surface: #ffffff;
+  --surface-secondary: #f5f4ed;
+  --surface-tertiary: #ecebe3;
+  --overlay: #ffffff;
+  --default: #ecebe3;
+  --muted: #6b6a64;
+  --border: #e5e3da;
+  --separator: #ecebe3;
+  --field-background: #ffffff;
+  --field-placeholder: #9c9a92;
+  --accent: #c6613f;
+  --link: #2f6fb5;
+}
 
 @theme {
-  /* shadcn token names; "Blend" values come from the visual refresh spec's "Tokens" table. */
-  --color-background: #181818;
-  --color-foreground: #f2f2f2;
-  --color-card: #202020;
-  --color-card-foreground: var(--color-foreground);
-  --color-popover: #202020;
-  --color-popover-foreground: var(--color-foreground);
-  /* The sidebar and composer surfaces. */
-  --color-panel: #282624;
-  /* The hover surface. */
-  --color-muted: rgba(255, 255, 255, 0.16);
-  --color-muted-foreground: #a3a1a0;
-  --color-border: #303030;
-  --color-input: rgba(255, 255, 255, 0.12);
-  --color-faint: #908e8c;
-  /* The secondary button. */
-  --color-secondary: #5b5958;
-  --color-secondary-foreground: var(--color-foreground);
-  --color-accent: var(--color-input);
-  --color-accent-foreground: var(--color-foreground);
-  /* Primary is monochrome: primary actions, active toggles and selected states. */
-  --color-primary: var(--color-foreground);
-  --color-primary-soft: rgba(242, 241, 236, 0.08);
-  --color-primary-foreground: var(--color-background);
-  /* Attention (clay) is only for an open permission question, running state and focus. */
-  --color-attention: #d97757;
-  --color-attention-soft: rgba(217, 119, 87, 0.13);
-  --color-attention-text: #e8a088;
-  --color-ring: var(--color-attention);
-  --color-destructive: var(--color-red);
+  /* App-only tokens, on top of HeroUI's. */
+  --color-faint: var(--faint);
+  --color-input: var(--input);
+  --color-secondary: var(--surface-tertiary);
+  --color-secondary-foreground: var(--foreground);
+  /* Selected states and toggles stay neutral; the accent is for primary actions and focus. */
+  --color-primary: var(--foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-foreground: var(--background);
+  /* Attention is the accent: an open permission question, running state and focus. */
+  --color-attention: var(--accent);
+  --color-attention-soft: var(--attention-soft);
+  --color-attention-text: var(--attention-text);
+  --color-ring: var(--focus);
+  --color-destructive: var(--danger);
   /* Highlight on the effort slider only. */
-  --color-glint: #ffffff;
-  /* On switches and links, as in Claude's app. */
-  --color-blue: #267cdf;
-  --color-link: #7daee2;
-  --color-green: #7bab7f;
-  --color-red: #e07a6e;
-  --color-bubble: #303030;
-  --color-code: #2a2a2a;
+  --color-glint: var(--glint);
+  --color-blue: var(--accent);
+  --color-green: var(--green);
+  --color-red: var(--red);
+  --color-bubble: var(--surface);
+  --color-code: var(--background-secondary);
   /* Text on tinted backgrounds: added lines, removed lines and errors. */
-  --color-green-text: #a7f3c0;
-  --color-red-text: #fecaca;
+  --color-green-text: var(--green-text);
+  --color-red-text: var(--red-text);
   /* Warning bars and search highlights. */
-  --color-warn-bg: #2a2117;
-  --color-warn-line: #5a4526;
-  --color-warn-text: #f0d3a0;
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-line: var(--warn-line);
+  --color-warn-text: var(--warn-text);
   /* Cautions (plugins that add hooks). */
-  --color-caution: #e0b05a;
+  --color-caution: var(--caution);
   /* Instrument Sans: a free font close to Anthropic Sans (Claude's own, not licensable). */
   --font-sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+/* Values behind the app-only tokens. */
 :root {
-  color-scheme: dark;
+  --primary-soft: rgba(250, 249, 245, 0.08);
+  --attention-soft: rgba(217, 119, 87, 0.13);
+  --attention-text: #e8a088;
+  --faint: #8f8d85;
+  --input: rgba(255, 255, 255, 0.12);
+  --glint: #ffffff;
+  --green: #7bab7f;
+  --red: #e07a6e;
+  --green-text: #a7f3c0;
+  --red-text: #fecaca;
+  --warn-bg: #2a2117;
+  --warn-line: #5a4526;
+  --warn-text: #f0d3a0;
+  --caution: #e0b05a;
+}
+:root[data-theme="light"] {
+  --primary-soft: rgba(20, 20, 19, 0.06);
+  --attention-soft: rgba(198, 97, 63, 0.1);
+  --attention-text: #a64d2f;
+  --faint: #84827a;
+  --input: #d9d6cc;
+  --glint: #b5b2a8;
+  --green: #337546;
+  --red: #c2463a;
+  --green-text: #15803d;
+  --red-text: #b91c1c;
+  --warn-bg: #f8efdf;
+  --warn-line: #ead4ab;
+  --warn-text: #80561a;
+  --caution: #9a5f12;
 }
 
-/* shadcn base rule: a bare `border` uses the border token, not currentColor. */
+/* A bare `border` uses the border token, not currentColor. */
 @layer base {
   * {
     border-color: var(--color-border);
   }
-}
-
-/* The light theme (picked in Settings; dark stays the default). */
-:root[data-theme="light"] {
-  color-scheme: light;
-  --color-background: #fbfaf7;
-  --color-foreground: #1a1a19;
-  --color-card: #ffffff;
-  --color-popover: #ffffff;
-  --color-panel: #f4f3ee;
-  --color-muted: #ecebe4;
-  --color-muted-foreground: #66655f;
-  --color-border: #e7e5de;
-  --color-input: #d9d6cc;
-  --color-faint: #84827a;
-  --color-secondary: #e7e5de;
-  --color-primary-soft: rgba(26, 26, 25, 0.06);
-  --color-attention: #c6613f;
-  --color-attention-soft: rgba(198, 97, 63, 0.1);
-  --color-attention-text: #a64d2f;
-  --color-glint: #b5b2a8;
-  --color-green: #337546;
-  --color-red: #c2463a;
-  --color-bubble: #f1f0ea;
-  --color-code: #f4f3ee;
-  --color-green-text: #15803d;
-  --color-red-text: #b91c1c;
-  --color-warn-bg: #f8efdf;
-  --color-warn-line: #ead4ab;
-  --color-warn-text: #80561a;
-  --color-caution: #9a5f12;
 }
 
 html,

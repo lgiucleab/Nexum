@@ -91,5 +91,5 @@ test("a limit at 90% or more has a red bar, like the Limits screen", () => {
   const bars = [...container.querySelectorAll("i")].map((b) => b.className);
   // 62% (5-hour) is the caution colour; 18% (weekly) is grey.
   expect(bars.some((c) => c.includes("bg-caution"))).toBe(true);
-  expect(bars.some((c) => c.includes("bg-muted-foreground"))).toBe(true);
+  expect(bars.some((c) => c.includes("bg-muted"))).toBe(true);
 });

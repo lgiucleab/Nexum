@@ -37,7 +37,7 @@ export function AddCommandDialog({ projectId, open, onOpenChange }: Props) {
             void submit();
           }}
         >
-          <label className="flex flex-col gap-1 text-[13px] text-muted-foreground">
+          <label className="flex flex-col gap-1 text-[13px] text-muted">
             {t("sidebar.command")}
             <input
               autoFocus

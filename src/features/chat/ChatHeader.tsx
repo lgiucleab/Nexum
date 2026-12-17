@@ -1,10 +1,11 @@
 /**
- * The chat's header: CLI badge, "project / title" breadcrumb, account and branch chips, and the
+ * The chat's header: CLI badge, "project › title" breadcrumb (HeroUI Breadcrumbs), account and branch chips, and the
  * Chat/CLI switch when the chat is a saved session, plus actions (Compare). It
  * leaves room for the fixed window buttons (WindowButtons) that sit over its
  * ends while the sidebar or the right panel is hidden.
  */
 import type { ReactNode } from "react";
+import { Breadcrumbs } from "@heroui/react";
 import { ClientBadge } from "../../components/ClientBadge";
 import { BranchIcon } from "../../components/icons";
 import type { Account, ClientKind } from "../../lib/api";
@@ -13,9 +14,6 @@ import { useSidebar } from "../../stores/sidebar";
 import { cn } from "../../lib/cn";
 import { isMac } from "../../lib/platform";
 import { accountMark } from "../accounts/mark";
-
-/** Breadcrumb separator: punctuation, not a translatable string. */
-const SEP = "/";
 
 /** Props: what the header shows. */
 type Props = {
@@ -56,21 +54,24 @@ export function ChatHeader({
       )}
     >
       <ClientBadge client={client} />
-      {projectName && (
-        <>
-          <span className="min-w-0 max-w-[30%] truncate text-muted-foreground">{projectName}</span>
-          <span className="text-faint">{SEP}</span>
-        </>
-      )}
-      <b className="min-w-0 truncate font-medium text-foreground">{title}</b>
+      <Breadcrumbs className="min-w-0 flex-nowrap">
+        {projectName ? (
+          <Breadcrumbs.Item className="max-w-[30%] min-w-0">
+            <span className="block truncate text-muted">{projectName}</span>
+          </Breadcrumbs.Item>
+        ) : null}
+        <Breadcrumbs.Item className="min-w-0">
+          <span className="block truncate font-medium text-foreground">{title}</span>
+        </Breadcrumbs.Item>
+      </Breadcrumbs>
       {account && (
-        <span className="flex items-center gap-1.5 rounded-md border border-input px-2 py-px font-mono text-[12.5px] text-muted-foreground">
+        <span className="flex items-center gap-1.5 rounded-md border border-input px-2 py-px font-mono text-[12.5px] text-muted">
           <span style={{ color: account.color }}>{accountMark(account)}</span>
           {account.name}
         </span>
       )}
       {branch && (
-        <span className="flex items-center gap-1 rounded-md border border-input px-2 py-px font-mono text-[12.5px] text-muted-foreground">
+        <span className="flex items-center gap-1 rounded-md border border-input px-2 py-px font-mono text-[12.5px] text-muted">
           <BranchIcon width="11" height="11" />
           {branch}
         </span>

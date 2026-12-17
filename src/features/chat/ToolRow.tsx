@@ -24,7 +24,7 @@ function ToolDetail({ tool }: { tool: ToolEntry }) {
         {tool.summary ? tool.name + DOT + tool.summary : tool.name}
       </div>
       {!tool.summary && tool.input !== null && tool.input !== undefined && (
-        <pre className="overflow-x-auto px-2.5 py-1.5 whitespace-pre-wrap text-muted-foreground select-text">
+        <pre className="overflow-x-auto px-2.5 py-1.5 whitespace-pre-wrap text-muted select-text">
           {JSON.stringify(tool.input, null, 2)}
         </pre>
       )}
@@ -42,7 +42,7 @@ function ToolDetail({ tool }: { tool: ToolEntry }) {
         <button
           type="button"
           onClick={() => setAll(true)}
-          className="px-2.5 pb-1.5 text-muted-foreground hover:text-foreground"
+          className="px-2.5 pb-1.5 text-muted hover:text-foreground"
         >
           {t("chat.showAll", { count: lines.length })}
         </button>
@@ -60,7 +60,7 @@ export function ToolRow({ tool }: { tool: ToolEntry }) {
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="flex w-full items-center gap-2 text-left text-[13px] text-muted-foreground hover:text-foreground"
+        className="flex w-full items-center gap-2 text-left text-[13px] text-muted hover:text-foreground"
       >
         {tool.isError ? <XIcon className="text-red" /> : <CheckIcon className="text-green" />}
         <span>{tool.name}</span>

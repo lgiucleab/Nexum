@@ -25,7 +25,7 @@ export function ViewSwitch({ session, view, mini = false }: Props) {
       // Claude's chat / code switch: light icons on a filled pill, the active one on a lighter chip.
       "grid place-items-center text-foreground disabled:text-faint",
       mini ? "h-5 w-6 rounded-[5px]" : "h-7 w-8 rounded-lg",
-      on ? "bg-secondary" : "enabled:hover:bg-muted",
+      on ? "bg-secondary" : "enabled:hover:bg-default",
     );
   const cli = (
     <button

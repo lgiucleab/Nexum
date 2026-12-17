@@ -95,14 +95,14 @@ export function EmailSignIn({ buttonClass }: { buttonClass: string }) {
           <button
             type="submit"
             disabled={!looksLikeEmail(email) || busy}
-            className={`${buttonClass} disabled:opacity-50 disabled:hover:bg-muted`}
+            className={`${buttonClass} disabled:opacity-50 disabled:hover:bg-default`}
           >
             {t("signin.withEmail")}
           </button>
         </form>
       ) : (
         <div className="flex flex-col items-center gap-2.5">
-          <p className="text-center text-[14px] text-muted-foreground">
+          <p className="text-center text-[14px] text-muted">
             {t("signin.codeSent", { email: sentTo })}
           </p>
           <input
@@ -117,7 +117,7 @@ export function EmailSignIn({ buttonClass }: { buttonClass: string }) {
             onChange={(e) => void type(e.target.value)}
             className={`${field} text-center font-mono text-[20px] tracking-[0.4em]`}
           />
-          <div className="flex gap-4 text-[13.5px] text-muted-foreground">
+          <div className="flex gap-4 text-[13.5px] text-muted">
             <button type="button" disabled={busy} onClick={() => void send()} className={link}>
               {t("signin.resend")}
             </button>

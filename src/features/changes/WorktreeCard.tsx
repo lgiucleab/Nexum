@@ -61,7 +61,7 @@ export function WorktreeCard({ sessionId }: { sessionId: string }) {
   }, [worktree, projectId, refreshGit]);
   if (!session) return null;
   const card =
-    "mx-3 mt-auto mb-3 rounded-[10px] border border-input p-[11px] text-[13px] text-muted-foreground";
+    "mx-3 mt-auto mb-3 rounded-[10px] border border-input p-[11px] text-[13px] text-muted";
   if (session.worktreePath && session.branch) {
     const button = (
       <button
@@ -77,7 +77,7 @@ export function WorktreeCard({ sessionId }: { sessionId: string }) {
     const off = busy || dirty || pending !== null;
     const offMerge = off || projectBusy;
     const small =
-      "rounded-[7px] border border-input bg-muted px-2.5 py-1 text-[13px] text-foreground disabled:opacity-40";
+      "rounded-[7px] border border-input bg-default px-2.5 py-1 text-[13px] text-foreground disabled:opacity-40";
     return (
       <div className={card}>
         <b className="mb-1 block text-foreground">{t("changes.worktreeTitle")}</b>

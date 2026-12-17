@@ -23,7 +23,7 @@ export function DropdownMenuContent({
       <M.Content
         sideOffset={sideOffset}
         className={cn(
-          "z-50 min-w-[200px] rounded-[10px] border border-border bg-popover p-1 text-popover-foreground shadow-[0_8px_30px_rgba(0,0,0,0.35)]",
+          "z-50 min-w-[200px] rounded-[10px] border border-border bg-overlay p-1 text-overlay-foreground shadow-[0_8px_30px_rgba(0,0,0,0.35)]",
           className,
         )}
         {...props}
@@ -37,8 +37,8 @@ export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof 
   return (
     <M.Item
       className={cn(
-        "flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-[14px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted-foreground",
-        "data-[disabled]:opacity-40 data-[highlighted]:bg-accent",
+        "flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-[14px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted",
+        "data-[disabled]:opacity-40 data-[highlighted]:bg-default",
         className,
       )}
       {...props}
@@ -75,8 +75,8 @@ export function DropdownMenuSubTrigger({
   return (
     <M.SubTrigger
       className={cn(
-        "flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-[14px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted-foreground",
-        "data-[disabled]:opacity-40 data-[highlighted]:bg-accent data-[state=open]:bg-accent",
+        "flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-[14px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted",
+        "data-[disabled]:opacity-40 data-[highlighted]:bg-default data-[state=open]:bg-default",
         className,
       )}
       {...props}
@@ -96,7 +96,7 @@ export function DropdownMenuSubContent({
     <M.Portal>
       <M.SubContent
         className={cn(
-          "z-50 max-h-[60vh] min-w-[180px] overflow-y-auto rounded-[10px] border border-border bg-popover p-1 text-popover-foreground shadow-[0_8px_30px_rgba(0,0,0,0.35)]",
+          "z-50 max-h-[60vh] min-w-[180px] overflow-y-auto rounded-[10px] border border-border bg-overlay p-1 text-overlay-foreground shadow-[0_8px_30px_rgba(0,0,0,0.35)]",
           className,
         )}
         {...props}

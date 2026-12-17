@@ -20,9 +20,7 @@ export function SettingRow(p: {
     <div className={cn("flex flex-wrap items-center gap-x-6 gap-y-2 py-3.5", p.className)}>
       <div className="min-w-0 flex-1">
         <div className="text-[14px] text-foreground">{p.title}</div>
-        {p.description && (
-          <div className="mt-0.5 text-[13.5px] text-muted-foreground">{p.description}</div>
-        )}
+        {p.description && <div className="mt-0.5 text-[13.5px] text-muted">{p.description}</div>}
       </div>
       {p.children && <div className="flex flex-none items-center gap-2">{p.children}</div>}
     </div>
@@ -49,7 +47,7 @@ export function Segmented<T extends string>(p: {
             "rounded-md px-3 py-1 text-[14px]",
             o.value === p.value
               ? "bg-secondary text-foreground"
-              : "text-muted-foreground hover:text-foreground",
+              : "text-muted hover:text-foreground",
           )}
         >
           {o.label}

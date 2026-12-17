@@ -372,10 +372,10 @@ export function EffortSlider({
     >
       <div
         ref={panelRef}
-        className="grid gap-2.5 rounded-xl border border-border bg-card px-3 pt-3 pb-2.5 text-[14px] leading-[1.3] text-foreground shadow-[0_10px_30px_-10px_rgba(20,18,30,.25),0_2px_6px_-2px_rgba(20,18,30,.12)]"
+        className="grid gap-2.5 rounded-xl border border-border bg-surface px-3 pt-3 pb-2.5 text-[14px] leading-[1.3] text-foreground shadow-[0_10px_30px_-10px_rgba(20,18,30,.25),0_2px_6px_-2px_rgba(20,18,30,.12)]"
       >
         <div className="flex min-h-[22px] items-center gap-1.5">
-          <span className="text-muted-foreground">{strings.effort}</span>
+          <span className="text-muted">{strings.effort}</span>
           <LevelName
             ref={levelRef}
             index={shownIndex}
@@ -390,7 +390,7 @@ export function EffortSlider({
             aria-controls={noteId}
             disabled={disabled}
             onClick={() => setNoteOpen((open) => !open)}
-            className="ml-auto grid size-[22px] cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-attention focus-visible:outline-solid aria-expanded:bg-foreground/8 aria-expanded:text-foreground"
+            className="ml-auto grid size-[22px] cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-muted outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-attention focus-visible:outline-solid aria-expanded:bg-foreground/8 aria-expanded:text-foreground"
           >
             <svg
               viewBox="0 0 16 16"
@@ -410,11 +410,11 @@ export function EffortSlider({
         <p
           id={noteId}
           hidden={!noteOpen}
-          className="-mt-1 mb-0 text-[13px] leading-[1.45] text-muted-foreground"
+          className="-mt-1 mb-0 text-[13px] leading-[1.45] text-muted"
         >
           {strings.note}
         </p>
-        <div aria-hidden="true" className="flex justify-between text-[13px] text-muted-foreground">
+        <div aria-hidden="true" className="flex justify-between text-[13px] text-muted">
           <span>{strings.faster}</span>
           <span>{strings.smarter}</span>
         </div>
@@ -434,7 +434,7 @@ export function EffortSlider({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onKeyDown={handleKeyDown}
-          className="group/track relative h-[22px] cursor-pointer touch-none rounded-lg bg-muted outline-none focus-visible:shadow-[0_0_0_2px_var(--color-card),0_0_0_4px_var(--color-attention)] data-[dragging]:cursor-grabbing"
+          className="group/track relative h-[22px] cursor-pointer touch-none rounded-lg bg-default outline-none focus-visible:shadow-[0_0_0_2px_var(--color-surface),0_0_0_4px_var(--color-attention)] data-[dragging]:cursor-grabbing"
         >
           <canvas
             ref={dotsRef}
@@ -486,7 +486,7 @@ export function EffortSlider({
           {recommendedIndex >= 0 && (
             <span
               ref={captionRef}
-              className="absolute top-0 -translate-x-1/2 text-[12.5px] whitespace-nowrap text-muted-foreground"
+              className="absolute top-0 -translate-x-1/2 text-[12.5px] whitespace-nowrap text-muted"
               style={{
                 left: `clamp(${captionHalfWidth}px, ${stopOffset(recommendedIndex, last)}, calc(100% - ${captionHalfWidth}px))`,
               }}
@@ -680,8 +680,8 @@ const FX_Y = 40;
 const SLIDER_COLORS = {
   accent: ["--color-primary", "#1a1a19"],
   glint: ["--color-glint", "#b5b2a8"],
-  muted: ["--color-muted-foreground", "#71717b"],
-  card: ["--color-card", "#ffffff"],
+  muted: ["--color-muted", "#71717b"],
+  card: ["--color-surface", "#ffffff"],
 } as const satisfies Record<string, ColorToken>;
 
 const PANEL_SHADOW = "0 10px 30px -10px rgba(20,18,30,.25), 0 2px 6px -2px rgba(20,18,30,.12)";

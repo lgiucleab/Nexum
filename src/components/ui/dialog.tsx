@@ -22,7 +22,7 @@ export function DialogContent({ className, children, ...props }: ComponentProps<
       <D.Content
         className={cn(
           "fixed top-1/2 left-1/2 z-50 w-[420px] max-w-[90vw] -translate-x-1/2 -translate-y-1/2",
-          "rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-[0_16px_60px_rgba(0,0,0,0.45)] outline-none",
+          "rounded-xl border border-border bg-overlay p-5 text-overlay-foreground shadow-[0_16px_60px_rgba(0,0,0,0.45)] outline-none",
           className,
         )}
         {...props}
@@ -50,7 +50,7 @@ export function DialogSheetContent({
       <D.Overlay className="fixed inset-0 z-40 bg-black/60 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
       <D.Content
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[84%] max-w-[320px] border-r border-input bg-card text-card-foreground outline-none",
+          "fixed inset-y-0 left-0 z-50 flex w-[84%] max-w-[320px] border-r border-input bg-surface text-surface-foreground outline-none",
           "data-[state=open]:animate-in data-[state=open]:slide-in-from-left",
           className,
         )}
@@ -69,9 +69,7 @@ export function DialogTitle({ className, ...props }: ComponentProps<typeof D.Tit
 
 /** Secondary text under the title. */
 export function DialogDescription({ className, ...props }: ComponentProps<typeof D.Description>) {
-  return (
-    <D.Description className={cn("mb-4 text-[13px] text-muted-foreground", className)} {...props} />
-  );
+  return <D.Description className={cn("mb-4 text-[13px] text-muted", className)} {...props} />;
 }
 
 /** Closes the dialog when its child is clicked. */

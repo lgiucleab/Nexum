@@ -142,9 +142,7 @@ export function AccountsSection() {
       )}
       {signIn && <SignInDialog account={signIn} onClose={() => setSignIn(null)} />}
       <div className={`flex items-center gap-3`}>
-        <p className="flex-1 text-[13.5px] text-muted-foreground">
-          {t("settings.accounts.setupBody")}
-        </p>
+        <p className="flex-1 text-[13.5px] text-muted">{t("settings.accounts.setupBody")}</p>
         <Button
           type="button"
           size="sm"
@@ -156,7 +154,7 @@ export function AccountsSection() {
       </div>
       <div className={`flex flex-col gap-3`}>
         <h3 className="text-[14px] font-medium">{t("shared.title")}</h3>
-        <p className="text-[13px] text-muted-foreground">{t("shared.body")}</p>
+        <p className="text-[13px] text-muted">{t("shared.body")}</p>
         <SharedConfigPanel />
       </div>
     </>

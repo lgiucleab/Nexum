@@ -83,7 +83,7 @@ export function App({ connect }: { connect: Connector | null }) {
     return (
       <main className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
         <h1 className="text-[18px] font-semibold">{t("mobile.pairTitle")}</h1>
-        <p className="text-muted-foreground">{t("mobile.pairBody")}</p>
+        <p className="text-muted">{t("mobile.pairBody")}</p>
       </main>
     );
 
@@ -205,11 +205,11 @@ function SessionList({
               key={s.id}
               type="button"
               onClick={() => onOpen(s.id)}
-              className="flex w-full items-center gap-2.5 border-b border-border px-4 py-2.5 text-left active:bg-muted"
+              className="flex w-full items-center gap-2.5 border-b border-border px-4 py-2.5 text-left active:bg-default"
             >
               {/* The logo inside a ring in the account's color, as in the desktop sidebar. */}
               <span
-                className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-muted"
+                className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-default"
                 style={{ boxShadow: `0 0 0 1.5px ${s.color}` }}
               >
                 <ClientBadge client={s.client} size={16} />
@@ -226,7 +226,7 @@ function SessionList({
                       ? "text-attention-text"
                       : s.state === "working"
                         ? "text-green"
-                        : "text-muted-foreground",
+                        : "text-muted",
                   )}
                 >
                   {s.state === "waiting"

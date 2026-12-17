@@ -95,13 +95,11 @@ export function NewTeamDialog({ projectId, accounts, noRepo, onCreate, onClose }
         <DialogTitle>{t("teams.new.title")}</DialogTitle>
         <DialogDescription>{t("teams.new.body")}</DialogDescription>
         {accounts.length === 0 ? (
-          <p className="text-muted-foreground">{t("teams.new.noAccounts")}</p>
+          <p className="text-muted">{t("teams.new.noAccounts")}</p>
         ) : (
           <>
             <label className="mb-3 block">
-              <span className="mb-1 block text-[13px] text-muted-foreground">
-                {t("teams.new.task")}
-              </span>
+              <span className="mb-1 block text-[13px] text-muted">{t("teams.new.task")}</span>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -163,7 +161,7 @@ export function NewTeamDialog({ projectId, accounts, noRepo, onCreate, onClose }
                 );
               })}
             </div>
-            <label className="flex items-center gap-2 pb-3 text-muted-foreground">
+            <label className="flex items-center gap-2 pb-3 text-muted">
               <Switch size="sm" checked={auto} onCheckedChange={setAuto} />
               {t("teams.new.auto")}
               <Input

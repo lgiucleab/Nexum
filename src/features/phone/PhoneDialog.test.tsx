@@ -32,7 +32,7 @@ beforeEach(() => vi.clearAllMocks());
 test("off shows the switch only", async () => {
   render(<PhoneDialog onClose={() => {}} />);
   const sw = await screen.findByRole("switch", { name: en.phone.allow });
-  expect(sw).toHaveAttribute("aria-checked", "false");
+  expect(sw).not.toBeChecked();
   expect(screen.queryByRole("img", { name: en.phone.qr })).toBeNull();
 });
 

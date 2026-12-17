@@ -137,7 +137,7 @@ export function PluginsScreen() {
               type="button"
               aria-expanded={fromSource}
               onClick={() => setSourceFor(fromSource ? null : m.client)}
-              className="ml-auto flex items-center gap-1.5 rounded-lg bg-muted px-3 py-1.5 text-[13.5px] hover:bg-secondary"
+              className="ml-auto flex items-center gap-1.5 rounded-lg bg-default px-3 py-1.5 text-[13.5px] hover:bg-secondary"
             >
               <PlusIcon width={12} height={12} />
               {t("market.addFromSource")}
@@ -149,7 +149,7 @@ export function PluginsScreen() {
       <div className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 overflow-y-auto px-6 pb-6">
           {!hasAccount ? (
-            <div className="mt-6 flex items-center gap-3 rounded-[10px] border border-input bg-card px-4 py-3 text-[13.5px] text-muted-foreground">
+            <div className="mt-6 flex items-center gap-3 rounded-[10px] border border-input bg-surface px-4 py-3 text-[13.5px] text-muted">
               {t("market.noAccounts", { client: clientName })}
               <button
                 type="button"
@@ -198,7 +198,7 @@ export function PluginsScreen() {
                   <span className="ml-1.5 rounded-[5px] border border-primary/40 px-1.5 text-[11px] font-semibold text-primary">
                     {t("market.pro")}
                   </span>
-                  <p className="mt-0.5 text-[13.5px] text-muted-foreground">
+                  <p className="mt-0.5 text-[13.5px] text-muted">
                     {syncReady ? t("market.syncBody") : t("market.syncOff")}
                   </p>
                 </div>

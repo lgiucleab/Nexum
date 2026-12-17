@@ -215,7 +215,7 @@ test("the panel button mirrors the sidebar's: same box and the panel-right icon"
     </TooltipProvider>,
   );
   const b = screen.getByRole("button", { name: en.changes.togglePanel });
-  expect(b).toHaveClass("h-7", "w-7", "hover:bg-muted");
+  expect(b).toHaveClass("h-7", "w-7", "hover:bg-default");
   expect(b.querySelector("svg")).toHaveClass("lucide-panel-right");
 });
 

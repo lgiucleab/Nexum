@@ -24,14 +24,14 @@ export function AccountPicker({ accounts }: { accounts: Account[] }) {
   const current = accounts.find((a) => a.id === chosen);
   if (!current) return null;
   return (
-    <div className="ml-auto flex items-center gap-3 text-[13px] text-muted-foreground">
+    <div className="ml-auto flex items-center gap-3 text-[13px] text-muted">
       <span>{t("market.installingInto")}</span>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
             aria-label={t("market.pickAccount")}
-            className="flex items-center gap-1.5 rounded-[7px] border border-input bg-muted px-2.5 py-1 text-foreground"
+            className="flex items-center gap-1.5 rounded-[7px] border border-input bg-default px-2.5 py-1 text-foreground"
           >
             <span className="h-[7px] w-[7px] rounded-full" style={{ background: current.color }} />
             {current.name}

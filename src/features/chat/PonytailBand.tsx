@@ -76,9 +76,7 @@ function Col({
   return (
     <div className="flex min-w-0 flex-auto items-start gap-1.5 border-l border-border px-[clamp(4px,1.4cqi,14px)] first:border-l-0 first:pl-0.5">
       <div className="min-w-0">
-        <div className="text-[clamp(9.5px,1.6cqi,12px)] whitespace-nowrap text-muted-foreground">
-          {label}
-        </div>
+        <div className="text-[clamp(9.5px,1.6cqi,12px)] whitespace-nowrap text-muted">{label}</div>
         <div
           className={cn(
             "my-px text-[clamp(11.5px,2.1cqi,15px)] font-semibold whitespace-nowrap tabular-nums",
@@ -91,7 +89,7 @@ function Col({
         </div>
         {sub && (
           // Too narrow for second lines: they hide rather than cut any text.
-          <div className="truncate text-[clamp(9.5px,1.6cqi,12px)] text-muted-foreground @max-[540px]:hidden">
+          <div className="truncate text-[clamp(9.5px,1.6cqi,12px)] text-muted @max-[540px]:hidden">
             {sub}
           </div>
         )}
@@ -140,7 +138,7 @@ export function PonytailBand({ sessionId, running, turnCosts, onSend }: Props) {
   const bars = turnCosts.slice(-BARS);
   const top = Math.max(...bars, 0);
   const btn =
-    "rounded-lg px-[clamp(4px,1.2cqi,9px)] py-1 text-foreground hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent";
+    "rounded-lg px-[clamp(4px,1.2cqi,9px)] py-1 text-foreground hover:bg-default disabled:opacity-40 disabled:hover:bg-transparent";
   const actions = [
     { key: "review", run: () => onSend("/ponytail:ponytail-review"), sends: true },
     { key: "audit", run: () => onSend("/ponytail:ponytail-audit"), sends: true },
@@ -161,11 +159,11 @@ export function PonytailBand({ sessionId, running, turnCosts, onSend }: Props) {
             </button>
             <span>{usd(band.costUsd)}</span>
             {last !== undefined && (
-              <span className="text-muted-foreground @max-[540px]:hidden">
+              <span className="text-muted @max-[540px]:hidden">
                 {t("ponytail.last", { cost: usd(last) })}
               </span>
             )}
-            <span className="text-muted-foreground @max-[540px]:hidden">{time}</span>
+            <span className="text-muted @max-[540px]:hidden">{time}</span>
             {reuse && <span>{t("ponytail.reuseInline", { pct: reuse })}</span>}
             {band.callersOpen > 0 && (
               <span className="text-caution">

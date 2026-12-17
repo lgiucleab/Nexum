@@ -38,7 +38,7 @@ function Row({ file, onOpen }: { file: ChangedFile; onOpen?: () => void }) {
       onClick={onOpen}
       disabled={!onOpen}
       title={file.path}
-      className="flex w-full items-center gap-3 px-4 py-1.5 text-left enabled:hover:bg-muted"
+      className="flex w-full items-center gap-3 px-4 py-1.5 text-left enabled:hover:bg-default"
     >
       <CodeIcon className="flex-none text-faint" />
       <span className={cn("min-w-0 truncate", file.created && "text-green")}>{file.name}</span>
@@ -87,16 +87,16 @@ export function ChangedFiles({
   };
 
   return (
-    <div className="overflow-hidden rounded-[14px] border border-border bg-card text-[14.5px] animate-rise">
+    <div className="overflow-hidden rounded-[14px] border border-border bg-surface text-[14.5px] animate-rise">
       <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
         <span>{t("chat.changedFiles", { count: item.files })}</span>
         {onUndo &&
           (state === "done" ? (
-            <span className="text-muted-foreground">{t("chat.undo.done")}</span>
+            <span className="text-muted">{t("chat.undo.done")}</span>
           ) : (
             <Popover open={confirm} onOpenChange={setConfirm}>
               <PopoverTrigger asChild>
-                <button type="button" className="text-muted-foreground hover:text-foreground">
+                <button type="button" className="text-muted hover:text-foreground">
                   {t("chat.undo.button")}
                 </button>
               </PopoverTrigger>
@@ -107,7 +107,7 @@ export function ChangedFiles({
                   <button
                     type="button"
                     onClick={() => setConfirm(false)}
-                    className="rounded-md bg-muted px-2.5 py-1 hover:bg-input"
+                    className="rounded-md bg-default px-2.5 py-1 hover:bg-input"
                   >
                     {t("common.cancel")}
                   </button>
@@ -132,7 +132,7 @@ export function ChangedFiles({
           <button
             type="button"
             onClick={() => setAll(true)}
-            className="py-1.5 pl-[46px] text-muted-foreground hover:text-foreground"
+            className="py-1.5 pl-[46px] text-muted hover:text-foreground"
           >
             {t("chat.showMore", { count: item.list.length - SHOWN })}
           </button>

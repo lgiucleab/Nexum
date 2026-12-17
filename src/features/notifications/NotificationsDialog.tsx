@@ -31,7 +31,7 @@ function Row(p: { name: string; hint: string; on: boolean; onToggle: () => void 
         <span
           className={cn(
             "absolute top-[2px] h-[13px] w-[13px] rounded-full transition-[left]",
-            p.on ? "left-[15px] bg-primary-foreground" : "left-[2px] bg-muted-foreground",
+            p.on ? "left-[15px] bg-primary-foreground" : "left-[2px] bg-muted",
           )}
         />
       </button>
@@ -53,7 +53,7 @@ export function NotificationsDialog({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[7px] border border-input bg-muted px-3 py-1 text-foreground"
+            className="rounded-[7px] border border-input bg-default px-3 py-1 text-foreground"
           >
             {t("notify.close")}
           </button>

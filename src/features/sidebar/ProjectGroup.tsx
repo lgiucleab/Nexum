@@ -86,7 +86,7 @@ export function ProjectGroup({ project, drafting, onNewSession, children }: Prop
         <Dialog open onOpenChange={(o) => !o && setDialog(null)}>
           <DialogContent aria-describedby={undefined}>
             <DialogTitle>{t("projectMenu.removeTitle", { name: project.name })}</DialogTitle>
-            <p className="text-[14px] text-muted-foreground">{t("projectMenu.removeBody")}</p>
+            <p className="text-[14px] text-muted">{t("projectMenu.removeBody")}</p>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={() => setDialog(null)}>
                 {t("common.cancel")}
@@ -125,8 +125,8 @@ export function ProjectGroup({ project, drafting, onNewSession, children }: Prop
               type="button"
               onClick={onNewSession}
               className={cn(
-                "mx-2 my-px flex w-[calc(100%-16px)] items-center gap-2 rounded-[7px] border border-transparent px-2 py-1 text-left text-muted-foreground hover:text-foreground",
-                drafting && "border-input bg-muted text-foreground",
+                "mx-2 my-px flex w-[calc(100%-16px)] items-center gap-2 rounded-[7px] border border-transparent px-2 py-1 text-left text-muted hover:text-foreground",
+                drafting && "border-input bg-default text-foreground",
               )}
             >
               <PlusIcon />
@@ -173,7 +173,7 @@ export function SettledFold({ rows, label }: { rows: ReactNode[]; label?: string
         type="button"
         onClick={() => setShown(!shown)}
         aria-expanded={shown}
-        className="mx-2 my-px flex w-[calc(100%-16px)] items-center rounded-[7px] px-2.5 py-1 text-left text-[12.5px] text-faint hover:bg-muted/60"
+        className="mx-2 my-px flex w-[calc(100%-16px)] items-center rounded-[7px] px-2.5 py-1 text-left text-[12.5px] text-faint hover:bg-default/60"
       >
         {label ?? t("sidebar.settled", { count: rows.length })}
       </button>

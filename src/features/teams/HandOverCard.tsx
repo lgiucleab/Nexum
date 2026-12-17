@@ -33,7 +33,8 @@ export function HandOverCard({ handOver, team, onSend, onDismiss }: Props) {
     onSend(to, text);
   };
 
-  const btn = "rounded-[7px] border border-input bg-muted px-2.5 py-1 text-[13px] text-foreground";
+  const btn =
+    "rounded-[7px] border border-input bg-default px-2.5 py-1 text-[13px] text-foreground";
   return (
     <div className="mx-[18px] mb-2.5 rounded-[10px] border border-primary bg-primary-soft px-3 py-2.5">
       <div className="mb-1.5 flex items-center gap-2 font-semibold">
@@ -53,12 +54,12 @@ export function HandOverCard({ handOver, team, onSend, onDismiss }: Props) {
           className="mb-1.5 w-full rounded-[7px] border border-border bg-background px-2 py-1.5 text-[13.5px] text-foreground outline-none focus:border-attention"
         />
       ) : (
-        <p className="mb-1.5 line-clamp-4 rounded-[7px] border border-border bg-background px-2 py-1.5 text-[13.5px] whitespace-pre-wrap text-muted-foreground">
+        <p className="mb-1.5 line-clamp-4 rounded-[7px] border border-border bg-background px-2 py-1.5 text-[13.5px] whitespace-pre-wrap text-muted">
           {handOver.text}
         </p>
       )}
       {handOver.withDiff && (
-        <p className="mb-2 text-[12.5px] text-muted-foreground">{t("teams.card.withDiff")}</p>
+        <p className="mb-2 text-[12.5px] text-muted">{t("teams.card.withDiff")}</p>
       )}
       <div className="flex flex-wrap gap-1.5">
         <button

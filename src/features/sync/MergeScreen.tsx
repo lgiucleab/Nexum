@@ -34,7 +34,7 @@ export function MergeScreen({
   return (
     <div className="flex flex-col gap-3">
       <h3 className={heading}>{t("sync.mergeTitle")}</h3>
-      <p className="text-muted-foreground">{t("sync.mergeBody")}</p>
+      <p className="text-muted">{t("sync.mergeBody")}</p>
       {pairs.map((p) => (
         <label
           key={p.local}

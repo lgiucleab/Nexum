@@ -61,7 +61,7 @@ export function UpgradeDialog() {
 /** A check-marked feature list. */
 function Features({ items }: { items: string[] }) {
   return (
-    <ul className="flex flex-col gap-1.5 text-[14px] text-muted-foreground">
+    <ul className="flex flex-col gap-1.5 text-[14px] text-muted">
       {items.map((f) => (
         <li key={f} className="flex gap-2">
           <CheckIcon aria-hidden size={16} className="mt-0.5 flex-none text-faint" />
@@ -87,7 +87,7 @@ function Plans() {
     <div className="flex flex-col items-center gap-5 px-8 pt-6 pb-8">
       <h2 className="text-center text-[28px] font-medium">{t("pro.heading")}</h2>
       {!isPro && (
-        <div role="group" className="flex gap-0.5 rounded-lg bg-muted p-0.5">
+        <div role="group" className="flex gap-0.5 rounded-lg bg-default p-0.5">
           {(["monthly", "yearly"] as const).map((p) => (
             <button
               key={p}
@@ -95,7 +95,7 @@ function Plans() {
               aria-pressed={period === p}
               onClick={() => setPeriod(p)}
               className={cn(
-                "rounded-md px-3.5 py-1.5 text-[14px] text-muted-foreground",
+                "rounded-md px-3.5 py-1.5 text-[14px] text-muted",
                 period === p && "bg-background text-foreground shadow-sm",
               )}
             >
@@ -110,9 +110,9 @@ function Plans() {
       <div className="grid w-full max-w-[820px] grid-cols-1 gap-4 md:grid-cols-2">
         <section className={card} aria-label={t("pro.free.name")}>
           <div className={top}>
-            <LaptopIcon aria-hidden size={40} strokeWidth={1.5} className="text-muted-foreground" />
+            <LaptopIcon aria-hidden size={40} strokeWidth={1.5} className="text-muted" />
             <h3 className="mt-3 text-[20px] font-medium">{t("pro.free.name")}</h3>
-            <p className="text-muted-foreground">{t("pro.free.tagline")}</p>
+            <p className="text-muted">{t("pro.free.tagline")}</p>
             <p className="mt-5 text-[34px]">{usd(0, lang)}</p>
             <p className="text-[12.5px] text-faint">{t("pro.free.forever")}</p>
             <div className="flex-1" />
@@ -131,7 +131,7 @@ function Plans() {
           <div className={top}>
             <NexumMark size={40} />
             <h3 className="mt-3 text-[20px] font-medium">{t("pro.name")}</h3>
-            <p className="text-muted-foreground">{t("pro.tagline")}</p>
+            <p className="text-muted">{t("pro.tagline")}</p>
             <p className="mt-5 text-[34px]">
               {usd(period === "yearly" ? Math.round((YEARLY / 12) * 100) / 100 : MONTHLY, lang)}
             </p>

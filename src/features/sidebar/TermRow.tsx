@@ -50,7 +50,7 @@ export function TermRow({
     <div
       className={cn(
         "group mx-2 my-px flex w-[calc(100%-16px)] items-center gap-1 rounded-[7px] border border-transparent pr-1",
-        active ? "border-input bg-muted" : "hover:bg-muted/60",
+        active ? "border-input bg-default" : "hover:bg-default/60",
       )}
     >
       <button

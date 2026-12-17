@@ -41,7 +41,7 @@ export function OpenCodeUninstallDialog({
           <button
             type="button"
             onClick={() => void attempt(() => marketOpenOpencodeConfig(accountId))}
-            className="rounded-[7px] border border-input bg-muted px-3 py-1.5"
+            className="rounded-[7px] border border-input bg-default px-3 py-1.5"
           >
             {t("market.openConfig")}
           </button>

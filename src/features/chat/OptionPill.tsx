@@ -29,7 +29,7 @@ export function OptionPill<V>({ label, heading, choices, onPick, attention }: Pr
         <button
           type="button"
           className={cn(
-            "rounded-md bg-muted px-2 py-0.5 text-[12.5px] whitespace-nowrap text-muted-foreground hover:text-foreground",
+            "rounded-md bg-default px-2 py-0.5 text-[12.5px] whitespace-nowrap text-muted hover:text-foreground",
             attention && "bg-warn-bg text-warn-text",
           )}
         >

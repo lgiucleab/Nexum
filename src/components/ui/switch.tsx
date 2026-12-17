@@ -1,34 +1,48 @@
 /**
- * On/off switch primitive (shadcn/ui, Radix underneath).
+ * On/off switch: HeroUI v3's Switch (React Aria underneath) behind the app's
+ * `checked` / `onCheckedChange` API.
  */
-import * as React from "react";
-import { cn } from "@/lib/utils";
-import { Switch as SwitchPrimitive } from "radix-ui";
+import { Switch as HeroSwitch } from "@heroui/react";
 
-function Switch({
-  className,
-  size = "default",
-  ...props
-}: React.ComponentProps<typeof SwitchPrimitive.Root> & {
+/** Props the app passes; `size` "default" is HeroUI's small, "sm" is smaller still. */
+type Props = {
+  checked?: boolean;
+  onCheckedChange?: (checked: boolean) => void;
+  disabled?: boolean;
   size?: "sm" | "default";
-}) {
+  className?: string;
+  id?: string;
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
+};
+
+/** The switch control alone; its label lives in the surrounding row. */
+function Switch({
+  checked,
+  onCheckedChange,
+  disabled,
+  size = "default",
+  className,
+  id,
+  ...labels
+}: Props) {
   return (
-    <SwitchPrimitive.Root
-      data-slot="switch"
-      data-size={size}
-      className={cn(
-        "peer group/switch inline-flex shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-[1.15rem] data-[size=default]:w-8 data-[size=sm]:h-3.5 data-[size=sm]:w-6 data-[state=checked]:bg-blue data-[state=unchecked]:bg-input dark:data-[state=unchecked]:bg-input/80",
-        className,
-      )}
-      {...props}
+    <HeroSwitch
+      isSelected={checked}
+      onChange={onCheckedChange}
+      isDisabled={disabled}
+      size="sm"
+      className={size === "sm" ? `scale-90 ${className ?? ""}` : className}
+      id={id}
+      {...labels}
     >
-      <SwitchPrimitive.Thumb
-        data-slot="switch-thumb"
-        className={cn(
-          "pointer-events-none block rounded-full bg-background ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 data-[state=checked]:translate-x-[calc(100%-2px)] data-[state=unchecked]:translate-x-0 dark:data-[state=checked]:bg-white dark:data-[state=unchecked]:bg-foreground",
-        )}
-      />
-    </SwitchPrimitive.Root>
+      {/* Content is the pressable part that holds the hidden input; the field passes it the name. */}
+      <HeroSwitch.Content>
+        <HeroSwitch.Control>
+          <HeroSwitch.Thumb />
+        </HeroSwitch.Control>
+      </HeroSwitch.Content>
+    </HeroSwitch>
   );
 }
 

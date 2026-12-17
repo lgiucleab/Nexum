@@ -289,7 +289,7 @@ export function Composer(p: ComposerProps) {
           onPick={(v) => pick(menu, v)}
         />
       )}
-      <div className="rounded-[14px] border border-input bg-panel px-3 py-2.5 shadow-sm">
+      <div className="rounded-[14px] border border-input bg-background-secondary px-3 py-2.5 shadow-sm">
         <PendingChips items={pending} onRemove={unattach} />
         {attachError && <p className="pb-1.5 text-[13px] text-red">{attachError}</p>}
         <textarea
@@ -358,7 +358,7 @@ export function Composer(p: ComposerProps) {
                   .pickFiles?.()
                   .then((paths) => attach(paths.map((path) => Promise.resolve(fromPath(path)))))
               }
-              className="grid h-7 w-7 flex-none place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="grid h-7 w-7 flex-none place-items-center rounded-md text-muted hover:bg-default hover:text-foreground"
             >
               <ClipIcon />
             </button>
@@ -372,9 +372,7 @@ export function Composer(p: ComposerProps) {
                 ) : (
                   <>
                     {displayModel(model, p.reportedModel)}
-                    {stops && (
-                      <span className="text-muted-foreground">{t(`effort.levels.${level}`)}</span>
-                    )}
+                    {stops && <span className="text-muted">{t(`effort.levels.${level}`)}</span>}
                   </>
                 )
               }
@@ -397,7 +395,7 @@ export function Composer(p: ComposerProps) {
                 type="button"
                 onClick={p.onStop}
                 aria-label={t("chat.stop")}
-                className="grid h-[26px] w-[26px] flex-none place-items-center rounded-full bg-muted text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="grid h-[26px] w-[26px] flex-none place-items-center rounded-full bg-default text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <StopIcon />
               </button>
@@ -505,7 +503,7 @@ function SendLater(
           type="button"
           disabled={p.disabled}
           aria-label={t("queue.sendLater")}
-          className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+          className="grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-default hover:text-foreground disabled:opacity-40"
         >
           <ClockIcon />
         </button>
@@ -544,9 +542,7 @@ function WorktreePill({ on, disabled, onToggle }: NonNullable<ComposerProps["wor
       onClick={onToggle}
       className={cn(
         "flex items-center gap-1 rounded-md px-2 py-0.5 text-[12.5px] whitespace-nowrap disabled:opacity-50",
-        on
-          ? "bg-primary-soft text-primary"
-          : "bg-muted text-muted-foreground hover:text-foreground",
+        on ? "bg-primary-soft text-primary" : "bg-default text-muted hover:text-foreground",
       )}
     >
       <BranchIcon width={12} height={12} />
@@ -586,7 +582,7 @@ function MentionMenu(p: {
     return [v.slice(0, at), v.slice(at)];
   };
   return (
-    <div className="absolute bottom-full left-0 mb-1.5 w-[420px] max-w-full overflow-hidden rounded-[10px] border border-input bg-card shadow-[0_10px_30px_#0008]">
+    <div className="absolute bottom-full left-0 mb-1.5 w-[420px] max-w-full overflow-hidden rounded-[10px] border border-input bg-surface shadow-[0_10px_30px_#0008]">
       <div className="px-3 pt-2 pb-1 text-[11.5px] tracking-[.06em] text-faint uppercase">
         {t(p.kind === "@" ? "chat.mention.files" : "chat.mention.commands")}
       </div>
@@ -611,7 +607,7 @@ function MentionMenu(p: {
                 }}
                 className={cn(
                   "flex cursor-pointer items-baseline gap-2 px-3 py-[5px] font-mono text-[13px]",
-                  i === p.selected && "bg-muted shadow-[inset_2px_0_var(--color-primary)]",
+                  i === p.selected && "bg-default shadow-[inset_2px_0_var(--color-primary)]",
                 )}
               >
                 <span className="truncate">
@@ -620,7 +616,7 @@ function MentionMenu(p: {
                   {main}
                 </span>
                 {p.skills.includes(v) && (
-                  <span className="ml-auto rounded border border-input px-1.5 font-sans text-[11px] text-muted-foreground">
+                  <span className="ml-auto rounded border border-input px-1.5 font-sans text-[11px] text-muted">
                     {t("chat.mention.skill")}
                   </span>
                 )}
