@@ -9,6 +9,7 @@ const { useApp, initialState } = await import("../../stores/app");
 const { TooltipProvider } = await import("../../components/ui/tooltip");
 const { ProfileMenu } = await import("./ProfileMenu");
 const { AccountsSection } = await import("../settings/sections/Accounts");
+const { AboutSection } = await import("../settings/sections/About");
 const { account } = await import("../panes/testing");
 const { default: en } = await import("../../i18n/en.json");
 const { useSettings } = await import("../../stores/settings");
@@ -39,6 +40,33 @@ test("the profile button shows the user's name and opens Settings from its menu"
   press(button);
   fireEvent.click(await screen.findByRole("menuitem", { name: /Settings/ }));
   expect(useSettings.getState().open).toBe(true);
+});
+
+test("the menu holds only the main items; the rest lives in Settings", async () => {
+  useSettings.setState({ open: false, loadProfile: async () => {} });
+  render(<ProfileMenu />);
+  press(screen.getByRole("button", { name: en.profileMenu.open }));
+  await screen.findByRole("menuitem", { name: /Settings/ });
+  for (const gone of [
+    en.settings.sections.limits,
+    en.settings.sections.plugins,
+    en.profileMenu.more,
+    en.settings.sections.language,
+    en.profileMenu.docs,
+  ]) {
+    expect(screen.queryByRole("menuitem", { name: gone })).toBeNull();
+  }
+});
+
+test("Settings › About links to the docs, problem reports and release notes", () => {
+  render(<AboutSection />);
+  for (const name of [
+    en.profileMenu.docs,
+    en.profileMenu.reportProblem,
+    en.profileMenu.releaseNotes,
+  ]) {
+    expect(screen.getByRole("button", { name })).toBeInTheDocument();
+  }
 });
 
 test("⌘, opens Settings", () => {

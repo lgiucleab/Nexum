@@ -1,51 +1,18 @@
 /**
  * The profile button at the bottom of the sidebar: the user's picture and
- * name, opening a menu with Upgrade to Pro (signed in), Settings (⌘,), Profile, Language, Help, feedback,
- * Limits, Plugins, the phone app, a "More" submenu with the less-used
- * screens, and Log out (only while signed in to sync). Also holds the ⌘,
- * (Ctrl+,) shortcut that opens Settings.
+ * name, opening a short menu (email, Upgrade to Pro while signed in,
+ * Settings ⌘,, and Log out while signed in to sync). Everything else lives in
+ * Settings. Also holds the ⌘, (Ctrl+,) shortcut that opens Settings.
+ *
+ * The menu is Radix with the old shadcn look (the owner prefers it to
+ * HeroUI's), in the theme's tokens.
  */
-import { Button as HeroButton, ButtonGroup } from "@heroui/react";
-import {
-  BookOpenIcon,
-  BugIcon,
-  CheckIcon,
-  ChevronsUpDownIcon,
-  DownloadIcon,
-  EllipsisIcon,
-  GaugeIcon,
-  GlobeIcon,
-  InfoIcon,
-  LaptopIcon,
-  LogOutIcon,
-  MessageCircleIcon,
-  PuzzleIcon,
-  RefreshCwIcon,
-  SettingsIcon,
-  SmartphoneIcon,
-  SparklesIcon,
-  UserIcon,
-  UsersIcon,
-} from "lucide-react";
+import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon, SparklesIcon } from "lucide-react";
+import { DropdownMenu as M } from "radix-ui";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "../../components/ui/dropdown-menu";
-import { setLanguage } from "../../i18n";
-import { openLink } from "../../lib/api";
 import { modHeld, modLabel } from "../../lib/platform";
 import { useSettings } from "../../stores/settings";
-import { useSetup } from "../../stores/setup";
 import { usePro } from "../../stores/pro";
 import { useSync } from "../../stores/sync";
 import { UserAvatar } from "../settings/sections/Profile";
@@ -53,8 +20,9 @@ import { UserAvatar } from "../settings/sections/Profile";
 /** The Settings shortcut as written on this OS ("⌘," or "Ctrl,"). */
 const SETTINGS_KEYS = modLabel + ",";
 
-/** Nexum's repository: the docs (README) and the issue tracker. */
-const REPO = "https://github.com/lgiucleab/Nexum";
+/** One menu row; `data-[highlighted]` marks keyboard and hover focus. */
+const ITEM =
+  "flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-[14px] outline-none data-[highlighted]:bg-default [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted";
 
 /** Opens Settings on ⌘, / Ctrl+, from anywhere, like most desktop apps. */
 export function useSettingsShortcut() {
@@ -71,7 +39,7 @@ export function useSettingsShortcut() {
 
 /** The button and its menu. */
 export function ProfileMenu() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const profile = useSettings((s) => s.profile);
   const loadProfile = useSettings((s) => s.loadProfile);
   const show = useSettings((s) => s.show);
@@ -84,138 +52,51 @@ export function ProfileMenu() {
   }, [signedIn]);
   useSettingsShortcut();
   const name = profile?.alias || profile?.name || profile?.email || t("settings.profile.noName");
-  const language = i18n.language.startsWith("es") ? "es" : "en";
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <M.Root>
+      <M.Trigger asChild>
         <button
           type="button"
           aria-label={t("profileMenu.open")}
-          className="mx-2 my-2 flex w-[calc(100%-16px)] items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-default data-[state=open]:bg-default aria-expanded:bg-default"
+          className="mx-2 my-2 flex w-[calc(100%-16px)] items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-default data-[state=open]:bg-default"
         >
           <UserAvatar profile={profile} className="size-7 flex-none" />
           <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{name}</span>
           <ChevronsUpDownIcon aria-hidden size={14} className="flex-none text-faint" />
         </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        side="top"
-        align="start"
-        className="w-[260px]"
-        // GitHub links (docs and issues) as one HeroUI button group under the list.
-        footer={
-          <div className="border-t border-separator p-1.5">
-            {/* min-w-0 + truncate: the two halves share the menu's width, never wider. */}
-            <ButtonGroup size="sm" variant="tertiary" fullWidth className="w-full">
-              <HeroButton
-                className="min-w-0 flex-auto gap-1.5 px-2 text-[13px] [&_svg]:size-3.5 [&_svg]:flex-none"
-                onPress={() => void openLink(`${REPO}#readme`)}
-              >
-                <BookOpenIcon aria-hidden />
-                <span className="truncate">{t("profileMenu.docs")}</span>
-              </HeroButton>
-              <HeroButton
-                className="min-w-0 flex-auto gap-1.5 px-2 text-[13px] [&_svg]:size-3.5 [&_svg]:flex-none"
-                onPress={() => void openLink(`${REPO}/issues/new`)}
-              >
-                <BugIcon aria-hidden />
-                <span className="truncate">{t("profileMenu.reportProblem")}</span>
-              </HeroButton>
-            </ButtonGroup>
-          </div>
-        }
-      >
-        {profile?.email && (
-          <DropdownMenuLabel className="truncate">{profile.email}</DropdownMenuLabel>
-        )}
-        {signedIn && (
-          <DropdownMenuItem onSelect={() => usePro.getState().show()}>
-            <SparklesIcon aria-hidden />
-            {isPro ? t("profileMenu.pro") : t("profileMenu.upgrade")}
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem onSelect={() => show()}>
-          <SettingsIcon aria-hidden />
-          {t("settings.title")}
-          <DropdownMenuShortcut>{SETTINGS_KEYS}</DropdownMenuShortcut>
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => show("profile")}>
-          <UserIcon aria-hidden />
-          {t("settings.sections.profile")}
-        </DropdownMenuItem>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <GlobeIcon aria-hidden />
-            {t("settings.sections.language")}
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            {(["en", "es"] as const).map((lng) => (
-              <DropdownMenuItem key={lng} onSelect={() => setLanguage(lng)}>
-                {t(`settings.${lng}`)}
-                {language === lng && <CheckIcon aria-hidden className="ml-auto" />}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        <DropdownMenuItem onSelect={() => void openLink(`${REPO}/releases`)}>
-          <DownloadIcon aria-hidden />
-          {t("profileMenu.releaseNotes")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => void openLink(`${REPO}/issues/new?title=Feedback%3A%20`)}>
-          <MessageCircleIcon aria-hidden />
-          {t("profileMenu.feedback")}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => show("limits")}>
-          <GaugeIcon aria-hidden />
-          {t("settings.sections.limits")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => show("plugins")}>
-          <PuzzleIcon aria-hidden />
-          {t("settings.sections.plugins")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => show("phone")}>
-          <SmartphoneIcon aria-hidden />
-          {t("profileMenu.phoneApp")}
-        </DropdownMenuItem>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <EllipsisIcon aria-hidden />
-            {t("profileMenu.more")}
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            <DropdownMenuItem onSelect={() => show("accounts")}>
-              <UsersIcon aria-hidden />
-              {t("settings.sections.accounts")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => useSetup.getState().show()}>
-              <LaptopIcon aria-hidden />
-              {t("profileMenu.setUpDevice")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => show("sync")}>
-              <RefreshCwIcon aria-hidden />
-              {t("settings.sections.sync")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => show("updates")}>
-              <DownloadIcon aria-hidden />
-              {t("settings.sections.updates")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => show("about")}>
-              <InfoIcon aria-hidden />
-              {t("settings.sections.about")}
-            </DropdownMenuItem>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        {signedIn && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => void useSync.getState().signOut()}>
-              <LogOutIcon aria-hidden />
-              {t("profileMenu.logOut")}
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </M.Trigger>
+      <M.Portal>
+        <M.Content
+          side="top"
+          align="start"
+          sideOffset={6}
+          className="z-50 w-[240px] rounded-[10px] border border-border bg-overlay p-1 text-foreground shadow-[0_8px_30px_rgba(0,0,0,0.35)]"
+        >
+          {profile?.email && (
+            <M.Label className="truncate px-2 py-1 text-[12px] text-faint">{profile.email}</M.Label>
+          )}
+          {signedIn && (
+            <M.Item className={ITEM} onSelect={() => usePro.getState().show()}>
+              <SparklesIcon aria-hidden />
+              {isPro ? t("profileMenu.pro") : t("profileMenu.upgrade")}
+            </M.Item>
+          )}
+          <M.Item className={ITEM} onSelect={() => show()}>
+            <SettingsIcon aria-hidden />
+            {t("settings.title")}
+            <span className="ml-auto pl-4 font-mono text-[12.5px] text-faint">{SETTINGS_KEYS}</span>
+          </M.Item>
+          {signedIn && (
+            <>
+              <M.Separator className="my-1 h-px bg-border" />
+              <M.Item className={ITEM} onSelect={() => void useSync.getState().signOut()}>
+                <LogOutIcon aria-hidden />
+                {t("profileMenu.logOut")}
+              </M.Item>
+            </>
+          )}
+        </M.Content>
+      </M.Portal>
+    </M.Root>
   );
 }

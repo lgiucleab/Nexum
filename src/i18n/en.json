@@ -1160,14 +1160,11 @@
   },
   "profileMenu": {
     "open": "Profile and settings",
-    "help": "Help",
     "docs": "Docs",
     "reportProblem": "Report a problem",
     "releaseNotes": "Release notes",
     "feedback": "Send feedback",
-    "phoneApp": "Get the phone app",
     "more": "More",
-    "setUpDevice": "Set up this device",
     "logOut": "Log out",
     "upgrade": "Upgrade to Pro",
     "pro": "Studio Pro"

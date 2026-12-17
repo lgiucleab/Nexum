@@ -55,18 +55,16 @@ function placement(side: "top" | "bottom" | "left" | "right", align?: "start" | 
   >["placement"];
 }
 
-/** The floating list of items; `footer` sits under the list (non-item content). */
+/** The floating list of items. */
 export function DropdownMenuContent({
   className,
   side = "bottom",
   align,
-  footer,
   children,
 }: {
   className?: string;
   side?: "top" | "bottom" | "left" | "right";
   align?: "start" | "center" | "end";
-  footer?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -75,7 +73,6 @@ export function DropdownMenuContent({
       className={cn("min-w-[200px] text-overlay-foreground", className)}
     >
       <Dropdown.Menu className="max-h-[70vh] overflow-y-auto">{children}</Dropdown.Menu>
-      {footer}
     </Dropdown.Popover>
   );
 }
