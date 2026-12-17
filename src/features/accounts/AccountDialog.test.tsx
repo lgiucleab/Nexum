@@ -83,3 +83,12 @@ test("editing saves the picked icon, and Aa clears it", async () => {
   await vi.waitFor(() => expect(saved).toHaveLength(2));
   expect(saved[1][3]).toBeNull();
 });
+
+test("each provider shows its logo, and OpenCode is explained as bring-your-own API key", () => {
+  render(<AccountDialog open editing={null} onOpenChange={() => {}} onAdded={() => {}} />);
+  for (const name of ["Claude", "Codex", "Gemini", "OpenCode"])
+    expect(screen.getByRole("radio", { name }).querySelector("img, svg")).not.toBeNull();
+  expect(screen.queryByText(/your own API key/i)).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: "OpenCode" }));
+  expect(screen.getByText(/your own API key/i)).toBeInTheDocument();
+});

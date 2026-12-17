@@ -164,11 +164,12 @@
     "providers": {
       "open": "AI providers",
       "title": "AI providers for {{name}}",
-      "hint": "OpenCode can use models from these providers. Sign in runs OpenCode's own login in the terminal; the key goes straight into OpenCode.",
+      "hint": "Sign in with an API key you created on the provider's website; you pay the provider per use. The key goes straight into OpenCode, never into NexumAI Studio.",
       "signIn": "Sign in",
       "signInOne": "Sign in to {{name}}",
       "terminalHint": "Follow OpenCode's steps. The provider's models then show in the model menu."
-    }
+    },
+    "openCodeByok": "OpenCode is for building with your own API key from providers like OpenRouter, Groq or Mistral; you pay the provider per use. Claude, Codex and Gemini use your subscriptions through their own CLIs."
   },
   "settings": {
     "back": "Back",

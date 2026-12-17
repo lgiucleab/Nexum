@@ -164,11 +164,12 @@
     "providers": {
       "open": "Proveedores de IA",
       "title": "Proveedores de IA de {{name}}",
-      "hint": "OpenCode puede usar modelos de estos proveedores. Iniciar sesión ejecuta el propio login de OpenCode en la terminal; la clave va directamente a OpenCode.",
+      "hint": "Inicia sesión con una clave de API creada en la web del proveedor; pagas al proveedor por uso. La clave va directamente a OpenCode, nunca a NexumAI Studio.",
       "signIn": "Iniciar sesión",
       "signInOne": "Iniciar sesión en {{name}}",
       "terminalHint": "Sigue los pasos de OpenCode. Los modelos del proveedor aparecerán luego en el menú de modelos."
-    }
+    },
+    "openCodeByok": "OpenCode es para construir con tu propia clave de API de proveedores como OpenRouter, Groq o Mistral; pagas al proveedor por uso. Claude, Codex y Gemini usan tus suscripciones a través de sus propias CLI."
   },
   "settings": {
     "back": "Atrás",

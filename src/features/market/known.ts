@@ -23,6 +23,7 @@ export const KNOWN_CONNECTORS: { id: string; name: string }[] = [
 
 /**
  * OpenCode providers: models.dev id and brand name. Logos are in `assets/logos/providers`.
+ * Only providers that sign in with a plain API key: OpenCode is for building with your own key.
  * Anthropic, OpenAI and Google are left out: their own CLIs (Claude, Codex, Gemini) cover them.
  */
 export const KNOWN_PROVIDERS: { id: string; name: string }[] = [
@@ -38,9 +39,6 @@ export const KNOWN_PROVIDERS: { id: string; name: string }[] = [
   { id: "perplexity", name: "Perplexity" },
   { id: "moonshotai", name: "Moonshot AI" },
   { id: "zai", name: "Z.AI" },
-  { id: "github-copilot", name: "GitHub Copilot" },
-  { id: "amazon-bedrock", name: "Amazon Bedrock" },
-  { id: "azure", name: "Azure" },
 ];
 
 /** Provider logo URLs by id (Lobe Icons, MIT). */

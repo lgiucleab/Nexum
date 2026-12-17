@@ -25,7 +25,8 @@ pub const CONNECTORS: &[(&str, &str)] = &[
     ("paypal", "https://mcp.paypal.com/mcp"),
 ];
 
-/// OpenCode provider ids (models.dev ids) offered for sign-in. Anthropic,
+/// OpenCode provider ids (models.dev ids) offered for sign-in: only those that
+/// take a plain API key (OpenCode is for building with your own key). Anthropic,
 /// OpenAI and Google are left out: Claude, Codex and Gemini accounts cover them.
 pub const PROVIDERS: &[&str] = &[
     "openrouter",
@@ -40,9 +41,6 @@ pub const PROVIDERS: &[&str] = &[
     "perplexity",
     "moonshotai",
     "zai",
-    "github-copilot",
-    "amazon-bedrock",
-    "azure",
 ];
 
 /// The CLI arguments that add catalogue connector `id` for every user of

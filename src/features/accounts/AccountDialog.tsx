@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../com
 import type { Account, ClientKind } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useApp } from "../../stores/app";
+import { ClientBadge } from "../../components/ClientBadge";
 import { ACCOUNT_ICONS } from "./mark";
 
 /** The colors an account can take (plan 1b, Global Constraints). */
@@ -83,14 +84,19 @@ export function AccountDialog({ open, editing, client: preset, onOpenChange, onA
                     aria-checked={c === client}
                     onClick={() => setClient(c)}
                     className={cn(
-                      "rounded-md border border-input px-2.5 py-1 text-[13px] text-muted",
+                      "flex items-center gap-1.5 rounded-md border border-input px-2.5 py-1 text-[13px] text-muted",
                       c === client && "border-primary bg-primary-soft text-foreground",
                     )}
                   >
+                    <ClientBadge client={c} size={15} />
                     {t(`clients.${c}`)}
                   </button>
                 ))}
               </div>
+              {/* OpenCode is the way in for people building with their own provider API key. */}
+              {client === "open_code" && (
+                <p className="text-[12.5px] text-faint">{t("accounts.openCodeByok")}</p>
+              )}
             </div>
           )}
           <label className="flex flex-col gap-1 text-[13px] text-muted">
