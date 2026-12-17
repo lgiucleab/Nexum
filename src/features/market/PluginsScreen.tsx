@@ -27,6 +27,7 @@ import { MarketplacesView } from "./MarketplacesView";
 import { OpenCodeUninstallDialog } from "./OpenCodeUninstallDialog";
 import { ProviderTabs } from "./ProviderTabs";
 import { TerminalQueueDialog } from "./TerminalQueueDialog";
+import { Alert } from "@heroui/react";
 
 /** What plugin sync stores an item by: Gemini installs by URL, the rest by id. */
 const syncKey = (client: api.ClientKind, item: MarketItem) =>
@@ -210,9 +211,14 @@ export function PluginsScreen() {
                 />
               </div>
               {m.page?.cliMissing && (
-                <p className="mt-3 rounded-[10px] border border-warn-line bg-warn-bg px-3 py-2 text-[13px] text-warn-text">
-                  {t("market.cliMissing", { client: clientName })}
-                </p>
+                <Alert status="warning" className="mt-3 text-[13px]">
+                  <Alert.Indicator />
+                  <Alert.Content>
+                    <Alert.Description>
+                      {t("market.cliMissing", { client: clientName })}
+                    </Alert.Description>
+                  </Alert.Content>
+                </Alert>
               )}
               {current && (
                 <div className="mt-3 flex justify-end">

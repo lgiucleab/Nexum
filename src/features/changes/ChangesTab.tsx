@@ -11,7 +11,7 @@ import { BranchIcon, CheckIcon, ChevronIcon, XIcon } from "../../components/icon
 import type { TFunction } from "i18next";
 import type { ApiError, GitTarget } from "../../lib/api";
 import { findSession, panelTarget, targetKey, useApp } from "../../stores/app";
-import { Button as HeroButton, ButtonGroup } from "@heroui/react";
+import { Alert, Button as HeroButton, ButtonGroup } from "@heroui/react";
 import { ChangedFiles } from "./ChangedFiles";
 import { WorktreeCard } from "./WorktreeCard";
 
@@ -117,36 +117,39 @@ function Changes({ target }: { target: GitTarget }) {
         <span className="truncate">{st.branch ?? t("changes.detached")}</span>
       </div>
       {st.merging && (
-        <div className="mx-3 my-1.5 flex flex-col gap-2 rounded-[10px] border border-warn-line bg-warn-bg p-2.5 text-[13px]">
-          <b className="text-warn-text">
-            {t("changes.merging", {
-              from: st.merging,
-              into: st.branch ?? t("changes.detached"),
-            })}
-          </b>
-          {conflicts > 0 && (
-            <span className="text-muted">{t("changes.conflicts", { count: conflicts })}</span>
-          )}
-          <div className="flex gap-1.5">
+        <Alert status="warning" className="mx-3 my-1.5 w-auto text-[13px]">
+          <Alert.Indicator />
+          <Alert.Content className="gap-2">
+            <Alert.Title>
+              {t("changes.merging", {
+                from: st.merging,
+                into: st.branch ?? t("changes.detached"),
+              })}
+            </Alert.Title>
             {conflicts > 0 && (
+              <Alert.Description>{t("changes.conflicts", { count: conflicts })}</Alert.Description>
+            )}
+            <div className="flex gap-1.5">
+              {conflicts > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void openReview(target)}
+                  className="rounded-[7px] bg-primary px-2.5 py-1 text-[13px] font-semibold text-primary-foreground"
+                >
+                  {t("changes.resolve")}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => void openReview(target)}
-                className="rounded-[7px] bg-primary px-2.5 py-1 text-[13px] font-semibold text-primary-foreground"
+                disabled={pending !== null}
+                onClick={() => void run("abort", () => endMerge(target, true))}
+                className={BUTTON}
               >
-                {t("changes.resolve")}
+                {t("changes.abortMerge")}
               </button>
-            )}
-            <button
-              type="button"
-              disabled={pending !== null}
-              onClick={() => void run("abort", () => endMerge(target, true))}
-              className={BUTTON}
-            >
-              {t("changes.abortMerge")}
-            </button>
-          </div>
-        </div>
+            </div>
+          </Alert.Content>
+        </Alert>
       )}
       <textarea
         aria-label={t("changes.message")}

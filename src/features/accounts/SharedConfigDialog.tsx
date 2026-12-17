@@ -21,6 +21,7 @@ import type { ApiError, ItemState, SharedStatus } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useApp } from "../../stores/app";
 import { accountMark } from "./mark";
+import { Alert } from "@heroui/react";
 
 const STATE_CLASS: Record<ItemState, string> = {
   same: "text-faint",
@@ -201,18 +202,23 @@ export function SharedConfigPanel({ onClose }: { onClose?: () => void }) {
         </table>
       )}
       {status && status.hooks.length > 0 && (
-        <div className="rounded-lg border border-warn-line bg-warn-bg px-3 py-2.5 text-[13px] text-muted">
-          <b className="text-warn-text">
-            {t("shared.hooksTitle", { count: status.hooks.length, account: sourceName })}
-          </b>
-          {status.hooks.map((h) => (
-            <div key={`${h.event} ${h.command}`} className="flex gap-2 font-mono text-[12.5px]">
-              <span className="text-faint">{h.event}</span>
-              <span className="text-foreground">{h.command}</span>
-            </div>
-          ))}
-          <p className="mt-1">{t("shared.hooksBody", { account: sourceName })}</p>
-        </div>
+        <Alert status="warning" className="text-[13px]">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>
+              {t("shared.hooksTitle", { count: status.hooks.length, account: sourceName })}
+            </Alert.Title>
+            {status.hooks.map((h) => (
+              <div key={`${h.event} ${h.command}`} className="flex gap-2 font-mono text-[12.5px]">
+                <span className="text-faint">{h.event}</span>
+                <span className="text-foreground">{h.command}</span>
+              </div>
+            ))}
+            <Alert.Description className="mt-1">
+              {t("shared.hooksBody", { account: sourceName })}
+            </Alert.Description>
+          </Alert.Content>
+        </Alert>
       )}
       {done !== null && (
         <p className="text-[13px] text-green">{t("shared.done", { count: done })}</p>

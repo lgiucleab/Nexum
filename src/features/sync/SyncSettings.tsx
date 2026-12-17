@@ -19,6 +19,7 @@ import { JoinOrRecover } from "./JoinOrRecover";
 import { MergeScreen } from "./MergeScreen";
 import { SetupRecovery } from "./SetupRecovery";
 import { card, footer, heading } from "./ui";
+import { Alert } from "@heroui/react";
 
 /** The dialog around `SyncSettings`. */
 export function SyncDialog() {
@@ -236,9 +237,12 @@ function Stopped() {
   return (
     <div className="flex flex-col gap-3">
       <h3 className={heading}>{t("sync.stoppedTitle")}</h3>
-      <p className="rounded-[10px] border border-warn-line bg-warn-bg px-3 py-2.5 text-[13px] text-warn-text">
-        {t(wiped ? "sync.wiped" : "sync.removed")}
-      </p>
+      <Alert status="warning" className="text-[13px]">
+        <Alert.Indicator />
+        <Alert.Content>
+          <Alert.Description>{t(wiped ? "sync.wiped" : "sync.removed")}</Alert.Description>
+        </Alert.Content>
+      </Alert>
       {wiped && <p className="text-[13px] text-faint">{t("sync.startAgainNote")}</p>}
       <div className={footer}>
         <Button type="button" variant="ghost" onClick={() => void s.signOut()}>
