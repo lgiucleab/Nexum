@@ -370,3 +370,11 @@ test("a send ends a turn that never got its end when no turn is open", () => {
   expect(one).toMatchObject({ running: false });
   expect(two).toMatchObject({ running: true });
 });
+
+test("back-to-back cli_view events with no message between them show one divider", () => {
+  const started: AgentEvent = { type: "session_started", cli_session_id: "c", model: "opus" };
+  const items = buildTranscript(
+    timed(user("hi"), { type: "cli_view" }, started, { type: "cli_view" }, { type: "cli_view" }),
+  );
+  expect(items.map((i) => i.kind)).toEqual(["user", "cliView"]);
+});

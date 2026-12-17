@@ -316,7 +316,8 @@ export function buildTranscript(events: TimedEvent[]): Item[] {
         for (const p of permissions.values()) if (p.state === "open") p.state = "expired";
         endTurn(null);
         openTurns = 0;
-        items.push({ kind: "cliView", key });
+        // Opening the CLI again with nothing said since adds no second divider.
+        if (items.at(-1)?.kind !== "cliView") items.push({ kind: "cliView", key });
         exited = false;
         break;
       case "session_started":
