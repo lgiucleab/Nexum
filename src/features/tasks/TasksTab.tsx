@@ -2,7 +2,7 @@
  * The right panel's Background tasks tab: every project's work that runs or
  * waits in no visible pane (see `rows.ts`), grouped by project, each row with
  * its state and the one or two actions that matter. Also the badge the tab
- * and its menu item show: how many rows run or need you, clay when any needs you.
+ * and its menu item show: how many rows run or need you, teal when any needs you.
  */
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,7 +14,7 @@ import { sendTime } from "../chat/format";
 import { formatAge, useNow } from "../sidebar/settled";
 import { backgroundTasks, badge, type Row, type RowAction, type RowState } from "./rows";
 
-/** The dot's and the state's colour: clay only for Running and Needs you. */
+/** The dot's and the state's colour: teal only for Running and Needs you. */
 const TONE: Record<RowState, { dot: string; text: string }> = {
   running: { dot: "bg-attention", text: "text-attention-text" },
   needs: { dot: "bg-attention", text: "text-attention-text" },

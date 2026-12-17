@@ -18,7 +18,7 @@ import {
 } from "../../stores/app";
 import { buildTranscript, sessionLine, type TimedEvent } from "../chat/transcript";
 
-/** Where a row stands. Only Running and Needs you are clay and count in the badge. */
+/** Where a row stands. Only Running and Needs you are teal and count in the badge. */
 export type RowState = "queued" | "running" | "needs" | "done" | "failed" | "stopped";
 
 /** What a row's buttons do. */

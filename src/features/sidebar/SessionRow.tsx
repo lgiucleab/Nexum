@@ -3,7 +3,7 @@
  * pin and keep-awake marks, side-chat mark, queued-prompt clock, ⌘n number
  * and the state slot (Approval, running dot, Done or age). A chat nested
  * under another is indented by `depth`.
- * Then the status line (clay when waiting for a permission answer), and a
+ * Then the status line (teal when waiting for a permission answer), and a
  * last line with the branch and the agent in faint mono.
  */
 import type { DragEvent } from "react";

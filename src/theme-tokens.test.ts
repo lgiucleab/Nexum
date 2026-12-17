@@ -115,11 +115,14 @@ test("primary is monochrome", () => {
   }
 });
 
-test("attention is clay", () => {
-  expect(resolve(darkDecl, "attention")).toBe("#d97757");
-  expect(resolve(lightDecl, "attention")).toBe("#c6613f");
+test("attention is NexumAI's Signal Teal, with readable text on it", () => {
+  expect(resolve(darkDecl, "attention")).toBe("#2dd8d3");
+  expect(resolve(lightDecl, "attention")).toBe("#0b7471");
   for (const decl of Object.values(themes)) {
     expect(resolve(decl, "ring")).toBe(resolve(decl, "attention"));
+    // Button text on the accent: dark text on bright teal, white on the light theme's deep teal.
+    expect(contrast(decl, "accent-foreground", "attention")).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(decl, "attention-text", "background")).toBeGreaterThanOrEqual(4.5);
   }
 });
 

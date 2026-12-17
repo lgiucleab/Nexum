@@ -1,7 +1,7 @@
 /*
  * Global styles: Tailwind, HeroUI v3 and NexumAI Studio's theme. HeroUI's semantic tokens
  * (background, surface, overlay, default, muted, accent…) carry Claude's warm neutrals and the
- * Clay accent; the few app-only tokens below (faint, input, primary, attention…) build on them.
+ * Signal Teal accent (NexumAI's brand colour); the few app-only tokens below (faint, input, primary, attention…) build on them.
  * Contract: DESIGN.md. Mockup: the HeroUI restyle preview (December 2026).
  */
 @import "tailwindcss";
@@ -29,8 +29,9 @@
   --field-background: #30302e;
   --field-foreground: var(--foreground);
   --field-placeholder: #8a887f;
-  --accent: #d97757;
-  --accent-foreground: #ffffff;
+  /* Signal Teal: bright, so its button text is dark. */
+  --accent: #2dd8d3;
+  --accent-foreground: #001317;
   --focus: var(--accent);
   --link: #7daee2;
 }
@@ -51,7 +52,9 @@
   --separator: #ecebe3;
   --field-background: #ffffff;
   --field-placeholder: #9c9a92;
-  --accent: #c6613f;
+  /* A deeper teal on light backgrounds, so links read and buttons take white text. */
+  --accent: #0b7471;
+  --accent-foreground: #ffffff;
   --link: #2f6fb5;
 }
 
@@ -95,8 +98,8 @@
 /* Values behind the app-only tokens. */
 :root {
   --primary-soft: rgba(250, 249, 245, 0.08);
-  --attention-soft: rgba(217, 119, 87, 0.13);
-  --attention-text: #e8a088;
+  --attention-soft: rgba(45, 216, 211, 0.13);
+  --attention-text: #4eddd8;
   --faint: #8f8d85;
   --input: rgba(255, 255, 255, 0.12);
   --glint: #ffffff;
@@ -111,8 +114,8 @@
 }
 :root[data-theme="light"] {
   --primary-soft: rgba(20, 20, 19, 0.06);
-  --attention-soft: rgba(198, 97, 63, 0.1);
-  --attention-text: #a64d2f;
+  --attention-soft: rgba(11, 116, 113, 0.1);
+  --attention-text: #0a6b68;
   --faint: #84827a;
   --input: #d9d6cc;
   --glint: #b5b2a8;
