@@ -92,8 +92,20 @@ export type ComposerProps = {
   handingOff?: boolean;
 };
 
-/** Model aliases the Claude CLI accepts; null = its default. */
-const MODELS = [null, "opus", "sonnet", "haiku"] as const;
+/**
+ * Exact Claude models (current, then recent), shown by name ("Sonnet 4.5"); null = the
+ * CLI's default. Eight at most, so the 1–9 keys reach each one.
+ */
+const MODELS = [
+  null,
+  "claude-fable-5-2",
+  "claude-opus-5-5",
+  "claude-sonnet-5-5",
+  "claude-haiku-5-5",
+  "claude-opus-4-1",
+  "claude-sonnet-4-5",
+  "claude-haiku-4-5",
+] as const;
 /** Permission modes offered; the modes that skip prompts are left out on purpose. */
 const MODES = [null, "acceptEdits", "plan"] as const;
 

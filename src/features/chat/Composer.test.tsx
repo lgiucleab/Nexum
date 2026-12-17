@@ -81,8 +81,21 @@ test("the model button shows the reported model and effort; the menu sets both",
   render(<Composer {...p} reportedModel="claude-opus-5-5" />);
   const button = screen.getByRole("button", { name: /^Opus 5\.5\s*High$/ });
   await userEvent.click(button);
-  await userEvent.click(screen.getByRole("menuitem", { name: /Sonnet/ }));
-  expect(p.onOptions).toHaveBeenCalledWith({ model: "sonnet" });
+  // Exact model names, current and recent.
+  for (const name of [
+    "Fable 5.2",
+    "Opus 5.5",
+    "Haiku 5.5",
+    "Opus 4.1",
+    "Sonnet 4.5",
+    "Haiku 4.5",
+  ]) {
+    expect(
+      screen.getByRole("menuitem", { name: new RegExp(name.replace(".", "\\.")) }),
+    ).toBeInTheDocument();
+  }
+  await userEvent.click(screen.getByRole("menuitem", { name: /Sonnet 5\.5/ }));
+  expect(p.onOptions).toHaveBeenCalledWith({ model: "claude-sonnet-5-5" });
   await userEvent.click(button);
   await userEvent.click(screen.getByRole("menuitem", { name: /Effort/ }));
   const slider = screen.getByRole("slider");
