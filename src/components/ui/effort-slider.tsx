@@ -5,6 +5,7 @@
  * Copyright (c) 2026 LumeSec Technologies GmbH. Changes: the levels come in as a prop, text comes from react-i18next, the effects go on
  * whatever the last level is, and the accent colours are Nexum's `primary` and `glint` theme tokens.
  */
+import { CircleHelpIcon } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 
@@ -392,19 +393,7 @@ export function EffortSlider({
             onClick={() => setNoteOpen((open) => !open)}
             className="ml-auto grid size-[22px] cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-muted outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-attention focus-visible:outline-solid aria-expanded:bg-foreground/8 aria-expanded:text-foreground"
           >
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.3}
-              strokeLinecap="round"
-              aria-hidden="true"
-              className="size-3.5"
-            >
-              <circle cx="8" cy="8" r="6.4" />
-              <path d="M6.3 6.2a1.8 1.8 0 0 1 3.5.5c0 1.2-1.8 1.5-1.8 2.6" />
-              <circle cx="8" cy="11.4" r=".5" fill="currentColor" stroke="none" />
-            </svg>
+            <CircleHelpIcon aria-hidden="true" strokeWidth={1.75} className="size-3.5" />
           </button>
         </div>
         <p
