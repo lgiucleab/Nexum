@@ -115,6 +115,13 @@ test("primary is monochrome", () => {
   }
 });
 
+test("the accent stays subtle: soft accent surfaces (secondary buttons, chips) use white text", () => {
+  for (const decl of Object.values(themes)) {
+    expect(resolve(decl, "accent-soft-foreground")).toBe(resolve(decl, "foreground"));
+    expect(resolve(decl, "accent-soft")).toBe(resolve(decl, "default"));
+  }
+});
+
 test("attention is NexumAI's Signal Teal, with readable text on it", () => {
   expect(resolve(darkDecl, "attention")).toBe("#2dd8d3");
   expect(resolve(lightDecl, "attention")).toBe("#0b7471");

@@ -32,6 +32,11 @@
   /* Signal Teal: bright, so its button text is dark. */
   --accent: #2dd8d3;
   --accent-foreground: #001317;
+  /* Subtle accent: HeroUI's "soft accent" (secondary buttons, chips) stays neutral with white
+     text, so teal shows only on primary actions, focus, toggles and live status. */
+  --accent-soft: var(--default);
+  --accent-soft-hover: var(--default-hover);
+  --accent-soft-foreground: var(--foreground);
   --focus: var(--accent);
   --link: #7daee2;
 }
