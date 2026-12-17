@@ -1,68 +1,70 @@
 /**
- * Popover primitive (shadcn/ui, Radix underneath).
+ * Popover primitive on HeroUI v3's Popover (React Aria underneath: positioning, focus,
+ * dismissal, and it works inside HeroUI modals). Keeps the app's API: `Popover` with
+ * `open` / `onOpenChange`, `PopoverTrigger asChild` around your button, `PopoverContent`.
  */
-import * as React from "react";
+import { Popover as HeroPopover } from "@heroui/react";
+import { Pressable } from "react-aria-components";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Popover as PopoverPrimitive } from "radix-ui";
 
-function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />;
+/** The popover root. */
+function Popover({
+  open,
+  onOpenChange,
+  children,
+}: {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <HeroPopover isOpen={open} onOpenChange={onOpenChange}>
+      {children}
+    </HeroPopover>
+  );
 }
 
-function PopoverTrigger({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
+/** The button that opens it; `asChild` makes your own button the trigger. */
+function PopoverTrigger({ children }: { asChild?: boolean; children: ReactNode }) {
+  return <Pressable>{children as ComponentProps<typeof Pressable>["children"]}</Pressable>;
 }
 
+/** The floating panel, placed by Radix-style `side` and `align`. */
 function PopoverContent({
   className,
-  align = "center",
-  sideOffset = 4,
-  ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+  side = "bottom",
+  align,
+  onKeyDown,
+  children,
+}: {
+  className?: string;
+  side?: "top" | "bottom" | "left" | "right";
+  align?: "start" | "center" | "end";
+  onKeyDown?: (e: { key: string; preventDefault(): void }) => void;
+  children: ReactNode;
+}) {
+  const placement = (align && align !== "center" ? `${side} ${align}` : side) as ComponentProps<
+    typeof HeroPopover.Content
+  >["placement"];
   return (
-    <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Content
-        data-slot="popover-content"
-        align={align}
-        sideOffset={sideOffset}
-        className={cn(
-          "z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-lg border bg-overlay p-4 text-overlay-foreground shadow-md outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
-          className,
-        )}
-        {...props}
-      />
-    </PopoverPrimitive.Portal>
+    <HeroPopover.Content placement={placement} className={cn("w-72", className)}>
+      <HeroPopover.Dialog className="p-0 outline-none">
+        <div
+          // Keys go to the dialog (it holds focus), above this wrapper, so listen there.
+          ref={(el) => {
+            const dialog = el?.closest<HTMLElement>("[role=dialog]");
+            if (!dialog || !onKeyDown) return;
+            const handler = (e: globalThis.KeyboardEvent) => onKeyDown(e);
+            dialog.addEventListener("keydown", handler);
+            return () => dialog.removeEventListener("keydown", handler);
+          }}
+        >
+          {children}
+        </div>
+      </HeroPopover.Dialog>
+    </HeroPopover.Content>
   );
 }
 
-function PopoverAnchor({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Anchor>) {
-  return <PopoverPrimitive.Anchor data-slot="popover-anchor" {...props} />;
-}
-
-function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="popover-header"
-      className={cn("flex flex-col gap-1 text-sm", className)}
-      {...props}
-    />
-  );
-}
-
-function PopoverTitle({ className, ...props }: React.ComponentProps<"h2">) {
-  return <div data-slot="popover-title" className={cn("font-medium", className)} {...props} />;
-}
-
-function PopoverDescription({ className, ...props }: React.ComponentProps<"p">) {
-  return <p data-slot="popover-description" className={cn("text-muted", className)} {...props} />;
-}
-
-export {
-  Popover,
-  PopoverTrigger,
-  PopoverContent,
-  PopoverAnchor,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverDescription,
-};
+export { Popover, PopoverTrigger, PopoverContent };

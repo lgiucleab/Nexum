@@ -91,14 +91,33 @@ export function ProfileMenu() {
         <button
           type="button"
           aria-label={t("profileMenu.open")}
-          className="mx-2 my-2 flex w-[calc(100%-16px)] items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-default data-[state=open]:bg-default"
+          className="mx-2 my-2 flex w-[calc(100%-16px)] items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-default data-[state=open]:bg-default aria-expanded:bg-default"
         >
           <UserAvatar profile={profile} className="size-7 flex-none" />
           <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{name}</span>
           <ChevronsUpDownIcon aria-hidden size={14} className="flex-none text-faint" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="w-[240px]">
+      <DropdownMenuContent
+        side="top"
+        align="start"
+        className="w-[240px]"
+        // GitHub links (docs and issues) as one HeroUI button group under the list.
+        footer={
+          <div className="border-t border-separator px-1.5 pt-1.5 pb-1">
+            <ButtonGroup size="sm" variant="tertiary" fullWidth>
+              <HeroButton onPress={() => void openLink(`${REPO}#readme`)}>
+                <BookOpenIcon aria-hidden />
+                {t("profileMenu.docs")}
+              </HeroButton>
+              <HeroButton onPress={() => void openLink(`${REPO}/issues/new`)}>
+                <BugIcon aria-hidden />
+                {t("profileMenu.reportProblem")}
+              </HeroButton>
+            </ButtonGroup>
+          </div>
+        }
+      >
         {profile?.email && (
           <DropdownMenuLabel className="truncate">{profile.email}</DropdownMenuLabel>
         )}
@@ -131,19 +150,6 @@ export function ProfileMenu() {
             ))}
           </DropdownMenuSubContent>
         </DropdownMenuSub>
-        {/* GitHub links (docs and issues) as one HeroUI button group. */}
-        <div className="px-1.5 pt-1 pb-1.5">
-          <ButtonGroup size="sm" variant="tertiary" fullWidth>
-            <HeroButton onPress={() => void openLink(`${REPO}#readme`)}>
-              <BookOpenIcon aria-hidden />
-              {t("profileMenu.docs")}
-            </HeroButton>
-            <HeroButton onPress={() => void openLink(`${REPO}/issues/new`)}>
-              <BugIcon aria-hidden />
-              {t("profileMenu.reportProblem")}
-            </HeroButton>
-          </ButtonGroup>
-        </div>
         <DropdownMenuItem onSelect={() => void openLink(`${REPO}/releases`)}>
           <DownloadIcon aria-hidden />
           {t("profileMenu.releaseNotes")}

@@ -1,26 +1,25 @@
 /**
- * Tooltip primitive in Nexum's colors, following shadcn/ui's tooltip (Radix
- * underneath). `Tip` is the one-line form used across the app.
+ * Tooltip primitive on HeroUI v3's Tooltip (React Aria underneath). `Tip` is the one-line
+ * form used across the app.
  */
-import { Tooltip as T } from "radix-ui";
-import type { ReactNode } from "react";
+import { Tooltip } from "@heroui/react";
+import { Focusable } from "react-aria-components";
+import { Fragment, type ComponentProps, type ReactNode } from "react";
 
-/** Wraps the app once so tooltips share their open delay. */
-export const TooltipProvider = T.Provider;
+/** Kept for callers that wrapped the app for Radix; React Aria needs no provider. */
+export const TooltipProvider = Fragment as (props: {
+  children: ReactNode;
+  delayDuration?: number;
+}) => ReactNode;
 
 /** Shows `label` when `children` (a single focusable element) is hovered or focused. */
 export function Tip({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <T.Root delayDuration={300}>
-      <T.Trigger asChild>{children}</T.Trigger>
-      <T.Portal>
-        <T.Content
-          sideOffset={6}
-          className="z-50 rounded-md border border-border bg-overlay px-2 py-1 text-[12.5px] text-overlay-foreground shadow-[0_4px_16px_rgba(0,0,0,0.3)]"
-        >
-          {label}
-        </T.Content>
-      </T.Portal>
-    </T.Root>
+    <Tooltip delay={300} closeDelay={0}>
+      <Focusable>{children as ComponentProps<typeof Focusable>["children"]}</Focusable>
+      <Tooltip.Content offset={6} className="text-[12.5px]">
+        {label}
+      </Tooltip.Content>
+    </Tooltip>
   );
 }

@@ -72,7 +72,7 @@ export function TermRow({
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={t("sidebar.rowMenu")}
-          className="rounded p-0.5 text-faint opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100"
+          className="rounded p-0.5 text-faint opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100 aria-expanded:opacity-100"
         >
           <DotsIcon width="12" height="12" />
         </DropdownMenuTrigger>

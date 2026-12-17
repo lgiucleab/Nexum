@@ -1,6 +1,7 @@
 /**
- * Context (right-click) menu primitive in Nexum's colors, following shadcn/ui's
- * context menu and styled like `dropdown-menu.tsx` (Radix underneath).
+ * Right-click menu primitive. HeroUI v3 has no context menu, so this stays on Radix,
+ * styled with the same HeroUI tokens (overlay surface and shadow, rounded items) as the
+ * HeroUI dropdowns.
  */
 import { ContextMenu as M } from "radix-ui";
 import { ChevronRightIcon } from "lucide-react";
@@ -18,7 +19,7 @@ export function ContextMenuContent({ className, ...props }: ComponentProps<typeo
     <M.Portal>
       <M.Content
         className={cn(
-          "z-50 min-w-[200px] rounded-[10px] border border-border bg-overlay p-1 text-overlay-foreground shadow-[0_8px_30px_rgba(0,0,0,0.35)]",
+          "z-50 min-w-[200px] rounded-2xl bg-overlay p-1 text-overlay-foreground shadow-overlay",
           className,
         )}
         {...props}
@@ -32,7 +33,7 @@ export function ContextMenuItem({ className, ...props }: ComponentProps<typeof M
   return (
     <M.Item
       className={cn(
-        "flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-[14px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted",
+        "flex cursor-default items-center gap-2 rounded-xl px-2.5 py-1.5 text-[14px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted",
         "data-[disabled]:opacity-40 data-[highlighted]:bg-default",
         className,
       )}
@@ -65,7 +66,7 @@ export function ContextMenuSubTrigger({
   return (
     <M.SubTrigger
       className={cn(
-        "flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-[14px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted",
+        "flex cursor-default items-center gap-2 rounded-xl px-2.5 py-1.5 text-[14px] outline-none [&_svg]:size-[15px] [&_svg]:flex-none [&_svg]:text-muted",
         "data-[disabled]:opacity-40 data-[highlighted]:bg-default data-[state=open]:bg-default",
         className,
       )}
@@ -86,7 +87,7 @@ export function ContextMenuSubContent({
     <M.Portal>
       <M.SubContent
         className={cn(
-          "z-50 max-h-[60vh] min-w-[180px] overflow-y-auto rounded-[10px] border border-border bg-overlay p-1 text-overlay-foreground shadow-[0_8px_30px_rgba(0,0,0,0.35)]",
+          "z-50 max-h-[60vh] min-w-[180px] overflow-y-auto rounded-2xl bg-overlay p-1 text-overlay-foreground shadow-overlay",
           className,
         )}
         {...props}

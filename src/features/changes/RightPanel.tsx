@@ -388,7 +388,7 @@ function TabRow() {
             type="button"
             aria-label={t("changes.newTab")}
             title={t("changes.newTab")}
-            className="grid h-7 w-7 flex-none place-items-center rounded-[7px] text-faint hover:bg-default hover:text-foreground data-[state=open]:bg-default data-[state=open]:text-foreground"
+            className="grid h-7 w-7 flex-none place-items-center rounded-[7px] text-faint hover:bg-default hover:text-foreground data-[state=open]:bg-default aria-expanded:bg-default data-[state=open]:text-foreground aria-expanded:text-foreground"
           >
             <PlusIcon aria-hidden size={14} />
           </button>

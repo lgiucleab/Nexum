@@ -1,4 +1,5 @@
 /** Tests for Compare: the start dialog and the bar that sends to both chats. */
+import userEvent from "@testing-library/user-event";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import "../../i18n";
@@ -97,7 +98,9 @@ test("the Compare button needs two usable accounts, and says so when greyed out"
   );
   const button = screen.getByRole("button", { name: "Compare" });
   expect(button).toHaveAttribute("aria-disabled", "true");
-  fireEvent.focus(button);
+  // React Aria shows tooltips on keyboard focus.
+  await userEvent.tab();
+  expect(button).toHaveFocus();
   expect(
     (await screen.findAllByText("Needs two signed-in Claude accounts")).length,
   ).toBeGreaterThan(0);
