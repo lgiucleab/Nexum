@@ -3,6 +3,7 @@
  * link, and the sections that took over the rail's old gear menu (theme,
  * language, updates, shared config and setup).
  */
+import userEvent from "@testing-library/user-event";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Profile } from "../../lib/api";
@@ -268,7 +269,7 @@ test("about shows the app version", async () => {
 const openDelete = async () => {
   page("profile");
   fireEvent.click(await screen.findByRole("button", { name: en.settings.deleteAccount.button }));
-  return screen.findByRole("dialog");
+  return screen.findByRole("alertdialog");
 };
 
 test("delete account stays disabled until 'delete' is typed", async () => {
@@ -332,8 +333,14 @@ test("editor section lists editors and saves the choice", async () => {
     { id: "zed", name: "Zed" },
   ];
   page("editor");
-  fireEvent.click(await screen.findByRole("combobox"));
-  fireEvent.click(await screen.findByRole("option", { name: "Zed" }));
+  // Wait for the editor list to load, so the click lands on the final select.
+  await screen.findAllByText("Cursor");
+  // The nav also has an "Editor" button; the picker is the one that opens a list box.
+  const picker = screen
+    .getAllByRole("button")
+    .find((b) => b.getAttribute("aria-haspopup") === "listbox");
+  await userEvent.click(picker!);
+  await userEvent.click(await screen.findByRole("option", { name: "Zed" }));
   expect(localStorage.getItem("nexum.editor")).toBe("zed");
 });
 

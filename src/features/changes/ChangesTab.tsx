@@ -11,10 +11,11 @@ import { BranchIcon, CheckIcon, ChevronIcon, XIcon } from "../../components/icon
 import type { TFunction } from "i18next";
 import type { ApiError, GitTarget } from "../../lib/api";
 import { findSession, panelTarget, targetKey, useApp } from "../../stores/app";
+import { Button as HeroButton, ButtonGroup } from "@heroui/react";
 import { ChangedFiles } from "./ChangedFiles";
 import { WorktreeCard } from "./WorktreeCard";
 
-/** Small bordered button used for Pull, Push and Write. */
+/** Small bordered button used for Write and Abort. */
 const BUTTON =
   "rounded-[7px] border border-input bg-default px-2.5 py-1 text-[13px] text-foreground disabled:opacity-40";
 
@@ -216,33 +217,30 @@ function Changes({ target }: { target: GitTarget }) {
       )}
       <div className="mx-3 mt-3 flex items-center gap-1.5 text-[13px] text-muted">
         <span className="mr-auto">{sync}</span>
-        {/* Both sides moved on: a fast-forward pull can't work, a merge can. */}
-        {st.ahead > 0 && st.behind > 0 && (
-          <button
-            type="button"
-            disabled={pending !== null}
-            onClick={() => void run("pullMerge", () => pullMerge(target))}
-            className={BUTTON}
+        {/* Pull and Push (and Merge when both sides moved on) are one HeroUI button group. */}
+        <ButtonGroup size="sm" variant="outline">
+          {/* Both sides moved on: a fast-forward pull can't work, a merge can. */}
+          {st.ahead > 0 && st.behind > 0 && (
+            <HeroButton
+              isDisabled={pending !== null}
+              onPress={() => void run("pullMerge", () => pullMerge(target))}
+            >
+              {t("changes.pullMerge")}
+            </HeroButton>
+          )}
+          <HeroButton
+            isDisabled={pending !== null}
+            onPress={() => void run("pull", () => pull(target))}
           >
-            {t("changes.pullMerge")}
-          </button>
-        )}
-        <button
-          type="button"
-          disabled={pending !== null}
-          onClick={() => void run("pull", () => pull(target))}
-          className={BUTTON}
-        >
-          {t("changes.pull")}
-        </button>
-        <button
-          type="button"
-          disabled={pending !== null}
-          onClick={() => void run("push", () => push(target))}
-          className={BUTTON}
-        >
-          {t("changes.push")}
-        </button>
+            {t("changes.pull")}
+          </HeroButton>
+          <HeroButton
+            isDisabled={pending !== null}
+            onPress={() => void run("push", () => push(target))}
+          >
+            {t("changes.push")}
+          </HeroButton>
+        </ButtonGroup>
       </div>
       {error && <GitError text={errorText(error, t)} target={target} />}
       {sessionId && <WorktreeCard sessionId={sessionId} />}

@@ -79,7 +79,7 @@ export function TerminalQueueDialog({
       <DialogContent
         className="w-[720px]"
         // Esc typed into the terminal must not close the dialog and kill a running install.
-        onEscapeKeyDown={(e) => started && !exited && e.preventDefault()}
+        isKeyboardDismissDisabled={started && !exited}
       >
         <DialogTitle>
           {t("market.terminalTitle", { client: t(`clients.${account.client}`) })}

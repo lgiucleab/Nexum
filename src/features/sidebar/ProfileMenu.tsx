@@ -5,12 +5,12 @@
  * screens, and Log out (only while signed in to sync). Also holds the ⌘,
  * (Ctrl+,) shortcut that opens Settings.
  */
+import { Button as HeroButton, ButtonGroup } from "@heroui/react";
 import {
   BookOpenIcon,
   BugIcon,
   CheckIcon,
   ChevronsUpDownIcon,
-  CircleHelpIcon,
   DownloadIcon,
   EllipsisIcon,
   GaugeIcon,
@@ -131,26 +131,23 @@ export function ProfileMenu() {
             ))}
           </DropdownMenuSubContent>
         </DropdownMenuSub>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <CircleHelpIcon aria-hidden />
-            {t("profileMenu.help")}
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            <DropdownMenuItem onSelect={() => void openLink(`${REPO}#readme`)}>
+        {/* GitHub links (docs and issues) as one HeroUI button group. */}
+        <div className="px-1.5 pt-1 pb-1.5">
+          <ButtonGroup size="sm" variant="tertiary" fullWidth>
+            <HeroButton onPress={() => void openLink(`${REPO}#readme`)}>
               <BookOpenIcon aria-hidden />
               {t("profileMenu.docs")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void openLink(`${REPO}/issues/new`)}>
+            </HeroButton>
+            <HeroButton onPress={() => void openLink(`${REPO}/issues/new`)}>
               <BugIcon aria-hidden />
               {t("profileMenu.reportProblem")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void openLink(`${REPO}/releases`)}>
-              <DownloadIcon aria-hidden />
-              {t("profileMenu.releaseNotes")}
-            </DropdownMenuItem>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
+            </HeroButton>
+          </ButtonGroup>
+        </div>
+        <DropdownMenuItem onSelect={() => void openLink(`${REPO}/releases`)}>
+          <DownloadIcon aria-hidden />
+          {t("profileMenu.releaseNotes")}
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void openLink(`${REPO}/issues/new?title=Feedback%3A%20`)}>
           <MessageCircleIcon aria-hidden />
           {t("profileMenu.feedback")}

@@ -6,6 +6,7 @@
  * them, email sign-in stays in the app: an address, then the emailed code. App
  * shows this instead of the shell while a configured build is signed out.
  */
+import { Button, ButtonGroup } from "@heroui/react";
 import { Trans, useTranslation } from "react-i18next";
 import * as api from "../../lib/api";
 import { useSync } from "../../stores/sync";
@@ -63,14 +64,17 @@ export function SignInScreen() {
                 {t(noticeKey)}
               </p>
             )}
-            <button type="button" className={optionClass} onClick={() => void signIn("github")}>
-              <GitHubMark />
-              {t("signin.github")}
-            </button>
-            <button type="button" className={optionClass} onClick={() => void signIn("google")}>
-              <GoogleMark />
-              {t("signin.google")}
-            </button>
+            {/* The two providers are one HeroUI button group. */}
+            <ButtonGroup orientation="vertical" variant="secondary" fullWidth className="mb-2.5">
+              <Button className="h-[42px] text-[15px]" onPress={() => void signIn("github")}>
+                <GitHubMark />
+                {t("signin.github")}
+              </Button>
+              <Button className="h-[42px] text-[15px]" onPress={() => void signIn("google")}>
+                <GoogleMark />
+                {t("signin.google")}
+              </Button>
+            </ButtonGroup>
             <EmailSignIn buttonClass={optionClass} />
             <p className="mt-2.5 text-center text-[12.5px] text-faint">
               <Trans

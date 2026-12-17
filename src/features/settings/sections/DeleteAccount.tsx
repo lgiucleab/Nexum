@@ -1,17 +1,23 @@
 /**
  * Settings → Profile → Delete account: a row with a destructive button and a
- * dialog that says what goes and what stays, and asks for the word `delete`.
+ * HeroUI alert dialog that says what goes and what stays, and asks for the word `delete`
+ * (a field error shows while something else is typed).
  * On success the sync store signs this computer out and the gate shows the
  * sign-in screen; on failure the dialog shows the error and nothing changes.
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import {
+  Alert,
+  AlertDialog,
+  Button as HeroButton,
+  FieldError,
+  Input,
+  TextField,
+} from "@heroui/react";
 import type { ApiError } from "../../../lib/api";
 import { useSync } from "../../../stores/sync";
-import { footer } from "../../sync/ui";
 
 /** The word the user types to enable the delete button (the same in every language). */
 const WORD = "delete";
@@ -55,41 +61,55 @@ export function DeleteAccount() {
       <Button type="button" size="sm" variant="destructive" onClick={() => toggle(true)}>
         {t("settings.deleteAccount.button")}
       </Button>
-      <Dialog open={open} onOpenChange={(o) => !busy && toggle(o)}>
-        <DialogContent className="w-[480px]">
-          <DialogTitle className="text-[16px]">{t("settings.deleteAccount.title")}</DialogTitle>
-          <DialogDescription className="space-y-1.5 text-[13.5px]">
-            <span className="block">{t("settings.deleteAccount.goes")}</span>
-            <span className="block">{t("settings.deleteAccount.stays")}</span>
-            <span className="block font-medium">{t("settings.deleteAccount.irreversible")}</span>
-          </DialogDescription>
-          <Input
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            aria-label={t("settings.deleteAccount.hint")}
-            placeholder={t("settings.deleteAccount.hint")}
-            autoComplete="off"
-          />
-          {error && (
-            <p role="alert" className="text-[13.5px] text-red">
-              {error}
-            </p>
-          )}
-          <div className={footer}>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => toggle(false)}>
-              {t("settings.deleteAccount.cancel")}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={busy || typed.trim().toLowerCase() !== WORD}
-              onClick={() => void run()}
-            >
-              {t("settings.deleteAccount.confirm")}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <AlertDialog.Backdrop isOpen={open} onOpenChange={(o) => !busy && toggle(o)}>
+        <AlertDialog.Container>
+          <AlertDialog.Dialog className="w-[480px] max-w-[90vw]">
+            <AlertDialog.Header>
+              <AlertDialog.Icon status="danger" />
+              <AlertDialog.Heading>{t("settings.deleteAccount.title")}</AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body className="space-y-3 text-[13.5px]">
+              <div className="space-y-1.5 text-muted">
+                <p>{t("settings.deleteAccount.goes")}</p>
+                <p>{t("settings.deleteAccount.stays")}</p>
+                <p className="font-medium text-foreground">
+                  {t("settings.deleteAccount.irreversible")}
+                </p>
+              </div>
+              {/* Invalid once something other than the word is typed: the field says why. */}
+              <TextField
+                value={typed}
+                onChange={setTyped}
+                isInvalid={typed.trim() !== "" && !WORD.startsWith(typed.trim().toLowerCase())}
+                aria-label={t("settings.deleteAccount.hint")}
+              >
+                <Input placeholder={t("settings.deleteAccount.hint")} autoComplete="off" />
+                <FieldError>{t("settings.deleteAccount.hint")}</FieldError>
+              </TextField>
+              {error && (
+                <Alert status="danger">
+                  <Alert.Indicator />
+                  <Alert.Content>
+                    <Alert.Description role="alert">{error}</Alert.Description>
+                  </Alert.Content>
+                </Alert>
+              )}
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <HeroButton variant="tertiary" isDisabled={busy} onPress={() => toggle(false)}>
+                {t("settings.deleteAccount.cancel")}
+              </HeroButton>
+              <HeroButton
+                variant="danger"
+                isDisabled={busy || typed.trim().toLowerCase() !== WORD}
+                onPress={() => void run()}
+              >
+                {t("settings.deleteAccount.confirm")}
+              </HeroButton>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
     </div>
   );
 }
