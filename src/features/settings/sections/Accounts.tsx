@@ -16,7 +16,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../../components/ui/dropdown-menu";
+import { ClientBadge } from "../../../components/ClientBadge";
 import type { Account } from "../../../lib/api";
+import { CLIENT_ORDER } from "../../chat/switchTargets";
 import { useApp } from "../../../stores/app";
 import { useSetup } from "../../../stores/setup";
 import { AccountDialog } from "../../accounts/AccountDialog";
@@ -67,55 +69,73 @@ export function AccountsSection() {
   return (
     <>
       <ul aria-label={t("settings.sections.accounts")} className={`flex flex-col gap-1`}>
-        {accounts.map((a) => (
-          <li key={a.id} className="flex items-center gap-3 py-1">
-            <AccountRing
-              account={a}
-              status={status[a.id]}
-              fiveHourPct={usage[a.id]?.usage.five_hour_pct ?? null}
-              // A picture here: the row's menu holds the actions.
-              aria-hidden
-              tabIndex={-1}
-              className="pointer-events-none flex-none"
-            />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[14px] font-medium">{a.name}</div>
-              <div className="truncate text-[12.5px] text-faint">{line(a)}</div>
-            </div>
-            {signedOut(a) && (
-              <Button type="button" size="xs" variant="outline" onClick={() => startSignIn(a)}>
-                {t("accounts.signInHere")}
-              </Button>
-            )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  aria-label={t("accounts.menu", { name: a.name })}
-                >
-                  <EllipsisIcon aria-hidden size={15} />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => startSignIn(a)}>
-                  {t(signedOut(a) ? "accounts.signInHere" : "accounts.signIn")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void refreshAccount(a.id)}>
-                  {t("accounts.checkStatus")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setDialog({ editing: a })}>
-                  {t("accounts.edit")}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-red" onSelect={() => void removeAccount(a.id)}>
-                  {t("accounts.remove")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </li>
-        ))}
+        {CLIENT_ORDER.flatMap((client) => {
+          const group = accounts.filter((a) => a.client === client);
+          if (group.length === 0) return [];
+          return [
+            // The provider's heading, as in the accounts list box; not an account row.
+            <li
+              key={client}
+              role="presentation"
+              className="flex items-center gap-2 pt-2 pb-0.5 text-[12px] font-medium text-muted first:pt-0"
+            >
+              <ClientBadge client={client} size={13} />
+              {t(`clients.${client}`)}
+            </li>,
+            ...group.map((a) => (
+              <li key={a.id} className="flex items-center gap-3 py-1">
+                <AccountRing
+                  account={a}
+                  status={status[a.id]}
+                  fiveHourPct={usage[a.id]?.usage.five_hour_pct ?? null}
+                  // A picture here: the row's menu holds the actions.
+                  aria-hidden
+                  tabIndex={-1}
+                  className="pointer-events-none flex-none"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[14px] font-medium">{a.name}</div>
+                  <div className="truncate text-[12.5px] text-faint">{line(a)}</div>
+                </div>
+                {signedOut(a) && (
+                  <Button type="button" size="xs" variant="outline" onClick={() => startSignIn(a)}>
+                    {t("accounts.signInHere")}
+                  </Button>
+                )}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      aria-label={t("accounts.menu", { name: a.name })}
+                    >
+                      <EllipsisIcon aria-hidden size={15} />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => startSignIn(a)}>
+                      {t(signedOut(a) ? "accounts.signInHere" : "accounts.signIn")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => void refreshAccount(a.id)}>
+                      {t("accounts.checkStatus")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setDialog({ editing: a })}>
+                      {t("accounts.edit")}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-red"
+                      onSelect={() => void removeAccount(a.id)}
+                    >
+                      {t("accounts.remove")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </li>
+            )),
+          ];
+        })}
         <li className="flex items-center gap-3 border-t border-border pt-2.5">
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-medium">{t("accounts.add")}</div>

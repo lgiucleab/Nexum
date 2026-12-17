@@ -66,17 +66,11 @@ test("more models lists accounts by provider", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Model" }));
   await userEvent.click(screen.getByRole("menuitem", { name: /More models/ }));
   expect(screen.getByText("Switch account or provider")).toBeInTheDocument();
-  const rows = screen
-    .getAllByRole("menuitem")
-    .filter((r) => r.textContent?.includes(" · "))
-    .map((r) => r.textContent);
-  expect(rows).toEqual([
-    "Claude · WorkThis chat",
-    "Claude · Personal",
-    "Codex · WorkChat coming soon",
-    "OpenCode · Home",
-  ]);
-  expect(screen.getByRole("menuitem", { name: /Codex · Work/ })).toHaveAttribute(
+  const rows = screen.getAllByRole("option").map((r) => r.getAttribute("aria-label"));
+  expect(rows).toEqual(["Claude · Work", "Claude · Personal", "Codex · Work", "OpenCode · Home"]);
+  expect(screen.getByText("This chat")).toBeInTheDocument();
+  expect(screen.getByText("Chat coming soon")).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: /Codex · Work/ })).toHaveAttribute(
     "aria-disabled",
     "true",
   );
@@ -87,10 +81,10 @@ test("picking an account hands off", async () => {
   render(<ModelMenu {...p} />);
   await userEvent.click(screen.getByRole("button", { name: "Model" }));
   await userEvent.click(screen.getByRole("menuitem", { name: /More models/ }));
-  await userEvent.click(screen.getByRole("menuitem", { name: /Claude · Work/ }));
-  await userEvent.click(screen.getByRole("menuitem", { name: /Codex · Work/ }));
+  await userEvent.click(screen.getByRole("option", { name: /Claude · Work/ }));
+  await userEvent.click(screen.getByRole("option", { name: /Codex · Work/ }));
   expect(p.onSwitch).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByRole("menuitem", { name: /Claude · Personal/ }));
+  await userEvent.click(screen.getByRole("option", { name: /Claude · Personal/ }));
   expect(p.onSwitch).toHaveBeenCalledWith("cp");
 });
 
@@ -107,7 +101,7 @@ test("signed_out_account_is_greyed", async () => {
   render(<ModelMenu {...p} />);
   await userEvent.click(screen.getByRole("button", { name: "Model" }));
   await userEvent.click(screen.getByRole("menuitem", { name: /More models/ }));
-  const row = screen.getByRole("menuitem", { name: /Claude · Personal/ });
+  const row = screen.getByRole("option", { name: /Claude · Personal/ });
   expect(row).toHaveAttribute("aria-disabled", "true");
   await userEvent.click(row);
   expect(p.onSwitch).not.toHaveBeenCalled();
@@ -117,7 +111,7 @@ test("without onSwitch (mid-reply) every account row is greyed", async () => {
   render(<ModelMenu {...props({ onSwitch: undefined })} />);
   await userEvent.click(screen.getByRole("button", { name: "Model" }));
   await userEvent.click(screen.getByRole("menuitem", { name: /More models/ }));
-  expect(screen.getByRole("menuitem", { name: /Claude · Personal/ })).toHaveAttribute(
+  expect(screen.getByRole("option", { name: /Claude · Personal/ })).toHaveAttribute(
     "aria-disabled",
     "true",
   );
@@ -147,7 +141,7 @@ test("available accounts show their 5-hour usage, highlighted from 90 %", async 
   await userEvent.click(screen.getByRole("button", { name: "Model" }));
   await userEvent.click(screen.getByRole("menuitem", { name: /More models/ }));
   const high = screen.getByText("93% used");
-  expect(screen.getByRole("menuitem", { name: /Claude · Personal/ })).toContainElement(high);
+  expect(screen.getByRole("option", { name: /Claude · Personal/ })).toContainElement(high);
   expect(high).toHaveClass("text-warn-text");
   expect(screen.getByText("40% used")).not.toHaveClass("text-warn-text");
 });

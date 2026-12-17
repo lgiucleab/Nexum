@@ -5,7 +5,9 @@
  * ends while the sidebar or the right panel is hidden.
  */
 import type { ReactNode } from "react";
-import { Breadcrumbs } from "@heroui/react";
+import { Breadcrumbs, Button, Popover } from "@heroui/react";
+import { ChevronDown } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { ClientBadge } from "../../components/ClientBadge";
 import { BranchIcon } from "../../components/icons";
 import type { Account, ClientKind } from "../../lib/api";
@@ -13,7 +15,9 @@ import { useApp } from "../../stores/app";
 import { useSidebar } from "../../stores/sidebar";
 import { cn } from "../../lib/cn";
 import { isMac } from "../../lib/platform";
+import { AccountListBox } from "../accounts/AccountListBox";
 import { accountMark } from "../accounts/mark";
+import type { SwitchTarget } from "./switchTargets";
 
 /** Props: what the header shows. */
 type Props = {
@@ -27,6 +31,10 @@ type Props = {
   viewSwitch: ReactNode;
   /** Buttons before the switch (Compare). */
   actions?: ReactNode;
+  /** Accounts the chip offers; with more than one the chip opens a list box. */
+  targets?: SwitchTarget[];
+  /** Moves the chat to the picked account; absent while that can't happen (mid-reply). */
+  onSwitch?: (accountId: string) => void;
 };
 
 /** The 46px header bar. */
@@ -38,7 +46,10 @@ export function ChatHeader({
   branch,
   viewSwitch,
   actions,
+  targets,
+  onSwitch,
 }: Props) {
+  const { t } = useTranslation();
   const collapsed = useSidebar((s) => s.collapsed);
   const panelHidden = useApp((s) => !s.rightPanel);
   return (
@@ -64,12 +75,32 @@ export function ChatHeader({
           <span className="block truncate font-medium text-foreground">{title}</span>
         </Breadcrumbs.Item>
       </Breadcrumbs>
-      {account && (
-        <span className="flex items-center gap-1.5 rounded-md border border-input px-2 py-px font-mono text-[12.5px] text-muted">
-          <span style={{ color: account.color }}>{accountMark(account)}</span>
-          {account.name}
-        </span>
-      )}
+      {account &&
+        (targets && targets.length > 1 ? (
+          // The account chip opens the accounts list box; a pick hands the chat off.
+          <Popover>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={t("chat.switchTitle")}
+              className="h-6 gap-1.5 px-2 font-mono text-[12.5px] text-muted"
+            >
+              <span style={{ color: account.color }}>{accountMark(account)}</span>
+              {account.name}
+              <ChevronDown aria-hidden size={12} />
+            </Button>
+            <Popover.Content placement="bottom start" className="w-72">
+              <Popover.Dialog className="p-1">
+                <AccountListBox targets={targets} onSelect={onSwitch} />
+              </Popover.Dialog>
+            </Popover.Content>
+          </Popover>
+        ) : (
+          <span className="flex items-center gap-1.5 rounded-md border border-input px-2 py-px font-mono text-[12.5px] text-muted">
+            <span style={{ color: account.color }}>{accountMark(account)}</span>
+            {account.name}
+          </span>
+        ))}
       {branch && (
         <span className="flex items-center gap-1 rounded-md border border-input px-2 py-px font-mono text-[12.5px] text-muted">
           <BranchIcon width="11" height="11" />

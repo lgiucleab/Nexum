@@ -255,6 +255,14 @@ export function ChatView({ content, compact }: Props) {
   const options: Options = session
     ? { model: session.model, effort: session.effort, permissionMode: session.permissionMode }
     : { model: draft.model, effort: draft.effort, permissionMode: draft.permissionMode };
+  const targets = switchTargets(accounts, state.status, account?.id ?? "", state.usage);
+  // A saved chat is handed off (not mid-reply: the summary would miss its end);
+  // a draft just changes its account.
+  const onSwitch = session
+    ? running || handingOff
+      ? undefined
+      : (accountId: string) => void state.handOff(session.id, accountId)
+    : (accountId: string) => void setOptions(null, { accountId });
   const onOptions = (p: Partial<Options>) =>
     running ? setPending(p) : void setOptions(session?.id ?? null, p);
 
@@ -268,6 +276,8 @@ export function ChatView({ content, compact }: Props) {
           account={account}
           branch={session?.branch ?? null}
           actions={!remote && projectId && <CompareButton onOpen={() => setComparing(true)} />}
+          targets={remote ? undefined : targets}
+          onSwitch={onSwitch}
           viewSwitch={
             remote ? (
               <span className="flex gap-1.5 text-[12px] text-muted">
@@ -388,16 +398,8 @@ export function ChatView({ content, compact }: Props) {
           }
           cliOptions={account ? state.cliOptions[account.id] : undefined}
           reportedModel={reportedModel}
-          targets={switchTargets(accounts, state.status, account?.id ?? "", state.usage)}
-          // A saved chat is handed off (not mid-reply: the summary would miss its end);
-          // a draft just changes its account.
-          onSwitch={
-            session
-              ? running || handingOff
-                ? undefined
-                : (accountId) => void state.handOff(session.id, accountId)
-              : (accountId) => void setOptions(null, { accountId })
-          }
+          targets={targets}
+          onSwitch={onSwitch}
           handingOff={handingOff}
           onStop={() => session && void stop(session.id)}
           onOptions={onOptions}

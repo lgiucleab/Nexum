@@ -6,13 +6,13 @@
 import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ClientBadge } from "../../components/ClientBadge";
 import { EffortSlider } from "../../components/ui/effort-slider";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
+import { AccountListBox } from "../accounts/AccountListBox";
 import { cn } from "../../lib/cn";
 import type { EffortStops } from "./effort";
 import { displayModel } from "./modelName";
-import { CLIENT_ORDER, type SwitchTarget } from "./switchTargets";
+import type { SwitchTarget } from "./switchTargets";
 
 /** Props for the model menu. */
 export type ModelMenuProps = {
@@ -180,54 +180,7 @@ function SwitchPane(p: {
       )}
     >
       <div className="px-2 py-1 text-muted">{t("chat.switchTitle")}</div>
-      {CLIENT_ORDER.map((client) => {
-        const list = p.targets.filter((x) => x.account.client === client);
-        if (list.length === 0) return null;
-        return (
-          <div key={client} role="group" aria-label={t(`clients.${client}`)}>
-            <div className="px-2 pt-1.5 pb-0.5 text-[12px] text-faint">
-              {t(`clients.${client}`)}
-            </div>
-            {list.map(({ account, state, pct }) => {
-              const usable = state === "ok" && !!p.onSwitch;
-              return (
-                <button
-                  key={account.id}
-                  type="button"
-                  role="menuitem"
-                  // aria-disabled, not disabled: the current row stays readable, not greyed.
-                  aria-disabled={usable ? undefined : "true"}
-                  onClick={() => usable && p.onSwitch?.(account.id)}
-                  className={cn(row, state === "current" && "aria-disabled:opacity-100")}
-                >
-                  <span
-                    className="grid h-[18px] w-[18px] flex-none place-items-center rounded-full bg-default"
-                    style={{ boxShadow: `0 0 0 1.5px ${account.color}` }}
-                  >
-                    <ClientBadge client={client} size={11} />
-                  </span>
-                  {t("chat.switchRow", { provider: t(`clients.${client}`), name: account.name })}
-                  {state === "ok" && pct != null && (
-                    <small
-                      className={cn(
-                        "ml-auto font-mono text-[12px]",
-                        pct >= 90 ? "text-warn-text" : "text-faint",
-                      )}
-                    >
-                      {t("chat.switchUsed", { pct: Math.round(pct) })}
-                    </small>
-                  )}
-                  {(state === "current" || state === "soon") && (
-                    <small className="ml-auto text-[12px] text-faint">
-                      {t(state === "current" ? "chat.thisChat" : "chat.chatSoon")}
-                    </small>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        );
-      })}
+      <AccountListBox targets={p.targets} onSelect={p.onSwitch} />
       <p className="px-2 pt-1.5 pb-1 text-[12px] text-faint">{t("chat.switchHint")}</p>
     </div>
   );

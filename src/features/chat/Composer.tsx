@@ -36,6 +36,8 @@ import { ModelMenu } from "./ModelMenu";
 import { displayModel } from "./modelName";
 import { OptionPill, type Choice } from "./OptionPill";
 import type { SwitchTarget } from "./switchTargets";
+import { AccountListBox } from "../accounts/AccountListBox";
+import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 
 /** The CLI start-up options the model menu and pills edit. */
 export type Options = {
@@ -415,11 +417,10 @@ export function Composer(p: ComposerProps) {
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 px-1">
         {p.isDraft && (
-          <OptionPill
-            label={p.account?.name ?? t("chat.pickAccount")}
-            heading={t("shell.rail")}
-            attention={!p.account}
-            choices={p.accounts.map((a) => ({ value: a.id, label: a.name }))}
+          <DraftAccount
+            account={p.account}
+            targets={p.targets ?? []}
+            accounts={p.accounts}
             onPick={p.onAccount}
           />
         )}
@@ -629,5 +630,42 @@ function MentionMenu(p: {
         {t("chat.mention.help")}
       </div>
     </div>
+  );
+}
+
+/** A new chat's account: a pill that opens the accounts list box, grouped by provider. */
+function DraftAccount(p: {
+  account?: Account;
+  targets: SwitchTarget[];
+  accounts: Account[];
+  onPick: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  // Only the accounts a chat can use are offered; the rest of `targets` isn't shown here.
+  const ids = new Set(p.accounts.map((a) => a.id));
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            "rounded-md bg-default px-2 py-0.5 text-[12.5px] whitespace-nowrap text-muted hover:text-foreground",
+            !p.account && "bg-warn-bg text-warn-text",
+          )}
+        >
+          {p.account?.name ?? t("chat.pickAccount")}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent side="top" align="start" className="p-1">
+        <AccountListBox
+          targets={p.targets.filter((x) => ids.has(x.account.id))}
+          onSelect={(id) => {
+            p.onPick(id);
+            setOpen(false);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
   );
 }
