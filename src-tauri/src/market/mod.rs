@@ -14,6 +14,7 @@ pub mod filter;
 pub mod gemini;
 #[cfg(test)]
 mod gemini_tests;
+pub mod known;
 pub mod opencode;
 #[cfg(test)]
 mod opencode_tests;

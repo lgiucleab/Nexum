@@ -9,7 +9,7 @@ use super::runner::{
 };
 use super::{
     Action, InstallFlow, Item, MarketError, Marketplace, Section, Verb, View, claude, codex,
-    filter, gemini, opencode, skills,
+    filter, gemini, known, opencode, skills,
 };
 use crate::accounts::Account;
 use crate::accounts::claude::LaunchSpec;
@@ -61,6 +61,10 @@ pub enum TerminalAction {
     Setup { id: String },
     /// A shell with `<cli> mcp add ` typed but not run.
     AddConnector,
+    /// The CLI's own `mcp add` for one of the built-in catalogue's connectors.
+    AddKnownConnector { id: String },
+    /// `opencode auth login` for one of the built-in AI providers.
+    ProviderLogin { id: String },
 }
 
 /// What `market_terminal` starts: the program, and text typed into it
@@ -614,6 +618,12 @@ pub fn terminal_spec(
             Ok(direct(claude::setup_args(id)))
         }
         (_, TerminalAction::AddConnector) => Ok(typed(format!("{name} mcp add "))),
+        (_, TerminalAction::AddKnownConnector { id }) => {
+            Ok(direct(known::connector_args(client, id)?))
+        }
+        (_, TerminalAction::ProviderLogin { id }) => {
+            Ok(direct(known::provider_login_args(client, id)?))
+        }
         _ => Err(MarketError::Unsupported),
     }
 }
