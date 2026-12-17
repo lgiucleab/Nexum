@@ -1159,6 +1159,7 @@
     "startInFolder": "Start in the project's folder"
   },
   "profileMenu": {
+    "help": "Help",
     "open": "Profile and settings",
     "docs": "Docs",
     "reportProblem": "Report a problem",

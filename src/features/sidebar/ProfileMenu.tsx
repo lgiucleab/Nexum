@@ -1,16 +1,31 @@
 /**
  * The profile button at the bottom of the sidebar: the user's picture and
  * name, opening a short menu (email, Upgrade to Pro while signed in,
- * Settings ⌘,, and Log out while signed in to sync). Everything else lives in
- * Settings. Also holds the ⌘, (Ctrl+,) shortcut that opens Settings.
+ * Settings ⌘,, Language ›, Help ›, and Log out while signed in to sync).
+ * Everything else lives in Settings. Also holds the ⌘, (Ctrl+,) shortcut that opens Settings.
  *
  * The menu is Radix with the old shadcn look (the owner prefers it to
  * HeroUI's), in the theme's tokens.
  */
-import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon, SparklesIcon } from "lucide-react";
+import {
+  BookOpenIcon,
+  BugIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  ChevronsUpDownIcon,
+  CircleHelpIcon,
+  DownloadIcon,
+  GlobeIcon,
+  LogOutIcon,
+  MessageCircleIcon,
+  SettingsIcon,
+  SparklesIcon,
+} from "lucide-react";
 import { DropdownMenu as M } from "radix-ui";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { setLanguage } from "../../i18n";
+import { openLink } from "../../lib/api";
 import { modHeld, modLabel } from "../../lib/platform";
 import { useSettings } from "../../stores/settings";
 import { usePro } from "../../stores/pro";
@@ -19,6 +34,13 @@ import { UserAvatar } from "../settings/sections/Profile";
 
 /** The Settings shortcut as written on this OS ("⌘," or "Ctrl,"). */
 const SETTINGS_KEYS = modLabel + ",";
+
+/** Nexum's repository: the docs (README), the issue tracker and the releases. */
+const REPO = "https://github.com/lgiucleab/Nexum";
+
+/** The floating list's look, for the menu and its submenus. */
+const LIST =
+  "z-50 rounded-[10px] border border-border bg-overlay p-1 text-foreground shadow-[0_8px_30px_rgba(0,0,0,0.35)]";
 
 /** One menu row; `data-[highlighted]` marks keyboard and hover focus. */
 const ITEM =
@@ -39,7 +61,8 @@ export function useSettingsShortcut() {
 
 /** The button and its menu. */
 export function ProfileMenu() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.language.startsWith("es") ? "es" : "en";
   const profile = useSettings((s) => s.profile);
   const loadProfile = useSettings((s) => s.loadProfile);
   const show = useSettings((s) => s.show);
@@ -66,12 +89,7 @@ export function ProfileMenu() {
         </button>
       </M.Trigger>
       <M.Portal>
-        <M.Content
-          side="top"
-          align="start"
-          sideOffset={6}
-          className="z-50 w-[240px] rounded-[10px] border border-border bg-overlay p-1 text-foreground shadow-[0_8px_30px_rgba(0,0,0,0.35)]"
-        >
+        <M.Content side="top" align="start" sideOffset={6} className={`${LIST} w-[240px]`}>
           {profile?.email && (
             <M.Label className="truncate px-2 py-1 text-[12px] text-faint">{profile.email}</M.Label>
           )}
@@ -86,6 +104,53 @@ export function ProfileMenu() {
             {t("settings.title")}
             <span className="ml-auto pl-4 font-mono text-[12.5px] text-faint">{SETTINGS_KEYS}</span>
           </M.Item>
+          <M.Sub>
+            <M.SubTrigger className={`${ITEM} data-[state=open]:bg-default`}>
+              <GlobeIcon aria-hidden />
+              {t("settings.sections.language")}
+              <ChevronRightIcon aria-hidden className="ml-auto" />
+            </M.SubTrigger>
+            <M.Portal>
+              <M.SubContent className={`${LIST} min-w-[160px]`}>
+                {(["en", "es"] as const).map((lng) => (
+                  <M.Item key={lng} className={ITEM} onSelect={() => setLanguage(lng)}>
+                    {t(`settings.${lng}`)}
+                    {language === lng && <CheckIcon aria-hidden className="ml-auto" />}
+                  </M.Item>
+                ))}
+              </M.SubContent>
+            </M.Portal>
+          </M.Sub>
+          <M.Sub>
+            <M.SubTrigger className={`${ITEM} data-[state=open]:bg-default`}>
+              <CircleHelpIcon aria-hidden />
+              {t("profileMenu.help")}
+              <ChevronRightIcon aria-hidden className="ml-auto" />
+            </M.SubTrigger>
+            <M.Portal>
+              <M.SubContent className={`${LIST} min-w-[200px]`}>
+                <M.Item className={ITEM} onSelect={() => void openLink(`${REPO}#readme`)}>
+                  <BookOpenIcon aria-hidden />
+                  {t("profileMenu.docs")}
+                </M.Item>
+                <M.Item className={ITEM} onSelect={() => void openLink(`${REPO}/issues/new`)}>
+                  <BugIcon aria-hidden />
+                  {t("profileMenu.reportProblem")}
+                </M.Item>
+                <M.Item
+                  className={ITEM}
+                  onSelect={() => void openLink(`${REPO}/issues/new?title=Feedback%3A%20`)}
+                >
+                  <MessageCircleIcon aria-hidden />
+                  {t("profileMenu.feedback")}
+                </M.Item>
+                <M.Item className={ITEM} onSelect={() => void openLink(`${REPO}/releases`)}>
+                  <DownloadIcon aria-hidden />
+                  {t("profileMenu.releaseNotes")}
+                </M.Item>
+              </M.SubContent>
+            </M.Portal>
+          </M.Sub>
           {signedIn && (
             <>
               <M.Separator className="my-1 h-px bg-border" />

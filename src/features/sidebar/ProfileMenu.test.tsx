@@ -47,12 +47,13 @@ test("the menu holds only the main items; the rest lives in Settings", async () 
   render(<ProfileMenu />);
   press(screen.getByRole("button", { name: en.profileMenu.open }));
   await screen.findByRole("menuitem", { name: /Settings/ });
+  for (const kept of [en.settings.sections.language, en.profileMenu.help]) {
+    expect(screen.getByRole("menuitem", { name: kept })).toBeInTheDocument();
+  }
   for (const gone of [
     en.settings.sections.limits,
     en.settings.sections.plugins,
     en.profileMenu.more,
-    en.settings.sections.language,
-    en.profileMenu.docs,
   ]) {
     expect(screen.queryByRole("menuitem", { name: gone })).toBeNull();
   }
