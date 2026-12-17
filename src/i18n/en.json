@@ -1200,7 +1200,11 @@
     "more": "More",
     "logOut": "Log out",
     "upgrade": "Upgrade to Pro",
-    "pro": "Studio Pro"
+    "pro": "Studio Pro",
+    "usage": "Usage",
+    "planFree": "Free",
+    "planPro": "Pro",
+    "withPlan": " · {{plan}}"
   },
   "chatMenu": {
     "openPr": "Open PR",

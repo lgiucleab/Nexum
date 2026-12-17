@@ -1,7 +1,8 @@
 /**
  * The profile button at the bottom of the sidebar: the user's picture and
- * name, opening a short menu (email, Upgrade to Pro while signed in,
- * Settings ⌘,, Language ›, Help ›, and Log out while signed in to sync).
+ * name and plan ("Lucas · Pro"), opening a menu laid out like Claude's: email,
+ * Settings ⌘,, Usage, Language ›, Help ›, Send feedback, then Upgrade to Pro
+ * (or Studio Pro) and Log out while signed in to sync.
  * Everything else lives in Settings. Also holds the ⌘, (Ctrl+,) shortcut that opens Settings.
  *
  * The menu is Radix with the old shadcn look (the owner prefers it to
@@ -15,6 +16,7 @@ import {
   ChevronsUpDownIcon,
   CircleHelpIcon,
   DownloadIcon,
+  GaugeIcon,
   GlobeIcon,
   LogOutIcon,
   MessageCircleIcon,
@@ -84,25 +86,33 @@ export function ProfileMenu() {
           className="mx-2 my-2 flex w-[calc(100%-16px)] items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-default data-[state=open]:bg-default"
         >
           <UserAvatar profile={profile} className="size-7 flex-none" />
-          <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{name}</span>
+          <span className="min-w-0 flex-1 truncate text-[14px]">
+            <span className="font-medium">{name}</span>
+            {/* The plan beside the name, as Claude's desktop app does. */}
+            {signedIn && (
+              <span className="text-faint">
+                {t("profileMenu.withPlan", {
+                  plan: isPro ? t("profileMenu.planPro") : t("profileMenu.planFree"),
+                })}
+              </span>
+            )}
+          </span>
           <ChevronsUpDownIcon aria-hidden size={14} className="flex-none text-faint" />
         </button>
       </M.Trigger>
       <M.Portal>
-        <M.Content side="top" align="start" sideOffset={6} className={`${LIST} w-[240px]`}>
+        <M.Content side="top" align="start" sideOffset={6} className={`${LIST} w-[260px]`}>
           {profile?.email && (
             <M.Label className="truncate px-2 py-1 text-[12px] text-faint">{profile.email}</M.Label>
-          )}
-          {signedIn && (
-            <M.Item className={ITEM} onSelect={() => usePro.getState().show()}>
-              <SparklesIcon aria-hidden />
-              {isPro ? t("profileMenu.pro") : t("profileMenu.upgrade")}
-            </M.Item>
           )}
           <M.Item className={ITEM} onSelect={() => show()}>
             <SettingsIcon aria-hidden />
             {t("settings.title")}
             <span className="ml-auto pl-4 font-mono text-[12.5px] text-faint">{SETTINGS_KEYS}</span>
+          </M.Item>
+          <M.Item className={ITEM} onSelect={() => show("limits")}>
+            <GaugeIcon aria-hidden />
+            {t("profileMenu.usage")}
           </M.Item>
           <M.Sub>
             <M.SubTrigger className={`${ITEM} data-[state=open]:bg-default`}>
@@ -137,13 +147,6 @@ export function ProfileMenu() {
                   <BugIcon aria-hidden />
                   {t("profileMenu.reportProblem")}
                 </M.Item>
-                <M.Item
-                  className={ITEM}
-                  onSelect={() => void openLink(`${REPO}/issues/new?title=Feedback%3A%20`)}
-                >
-                  <MessageCircleIcon aria-hidden />
-                  {t("profileMenu.feedback")}
-                </M.Item>
                 <M.Item className={ITEM} onSelect={() => void openLink(`${REPO}/releases`)}>
                   <DownloadIcon aria-hidden />
                   {t("profileMenu.releaseNotes")}
@@ -151,8 +154,24 @@ export function ProfileMenu() {
               </M.SubContent>
             </M.Portal>
           </M.Sub>
+          <M.Item
+            className={ITEM}
+            onSelect={() => void openLink(`${REPO}/issues/new?title=Feedback%3A%20`)}
+          >
+            <MessageCircleIcon aria-hidden />
+            {t("profileMenu.feedback")}
+          </M.Item>
           {signedIn && (
             <>
+              <M.Separator className="my-1 h-px bg-border" />
+              {/* Link-coloured, like Claude's plan row. */}
+              <M.Item
+                className={`${ITEM} text-link [&_svg]:text-link`}
+                onSelect={() => usePro.getState().show()}
+              >
+                <SparklesIcon aria-hidden />
+                {isPro ? t("profileMenu.pro") : t("profileMenu.upgrade")}
+              </M.Item>
               <M.Separator className="my-1 h-px bg-border" />
               <M.Item className={ITEM} onSelect={() => void useSync.getState().signOut()}>
                 <LogOutIcon aria-hidden />

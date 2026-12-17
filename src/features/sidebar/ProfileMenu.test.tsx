@@ -47,7 +47,12 @@ test("the menu holds only the main items; the rest lives in Settings", async () 
   render(<ProfileMenu />);
   press(screen.getByRole("button", { name: en.profileMenu.open }));
   await screen.findByRole("menuitem", { name: /Settings/ });
-  for (const kept of [en.settings.sections.language, en.profileMenu.help]) {
+  for (const kept of [
+    en.profileMenu.usage,
+    en.settings.sections.language,
+    en.profileMenu.help,
+    en.profileMenu.feedback,
+  ]) {
     expect(screen.getByRole("menuitem", { name: kept })).toBeInTheDocument();
   }
   for (const gone of [
@@ -68,6 +73,27 @@ test("Settings › About links to the docs, problem reports and release notes", 
   ]) {
     expect(screen.getByRole("button", { name })).toBeInTheDocument();
   }
+});
+
+test("the plan shows beside the name, and Upgrade to Pro only without a subscription", async () => {
+  const { useSync } = await import("../../stores/sync");
+  const { usePro } = await import("../../stores/pro");
+  useSync.setState({ status: { signedIn: true } as never });
+  usePro.setState({ plan: { pro: false } as never, load: async () => {} });
+  useSettings.setState({ open: false, loadProfile: async () => {} });
+  const { unmount } = render(<ProfileMenu />);
+  const button = screen.getByRole("button", { name: en.profileMenu.open });
+  expect(button).toHaveTextContent(en.profileMenu.planFree);
+  press(button);
+  expect(await screen.findByRole("menuitem", { name: en.profileMenu.upgrade })).toBeInTheDocument();
+  unmount();
+  usePro.setState({ plan: { pro: true } as never });
+  render(<ProfileMenu />);
+  const pro = screen.getByRole("button", { name: en.profileMenu.open });
+  expect(pro).toHaveTextContent(en.profileMenu.planPro);
+  press(pro);
+  await screen.findByRole("menuitem", { name: /Settings/ });
+  expect(screen.queryByRole("menuitem", { name: en.profileMenu.upgrade })).toBeNull();
 });
 
 test("⌘, opens Settings", () => {
