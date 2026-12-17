@@ -317,7 +317,7 @@ export function buildTranscript(events: TimedEvent[]): Item[] {
         endTurn(null);
         openTurns = 0;
         // Opening the CLI again with nothing said since adds no second divider.
-        if (items.at(-1)?.kind !== "cliView") items.push({ kind: "cliView", key });
+        if (items[items.length - 1]?.kind !== "cliView") items.push({ kind: "cliView", key });
         exited = false;
         break;
       case "session_started":
