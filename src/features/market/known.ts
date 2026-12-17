@@ -21,12 +21,12 @@ export const KNOWN_CONNECTORS: { id: string; name: string }[] = [
   { id: "paypal", name: "PayPal" },
 ];
 
-/** OpenCode providers: models.dev id and brand name. Logos are in `assets/logos/providers`. */
+/**
+ * OpenCode providers: models.dev id and brand name. Logos are in `assets/logos/providers`.
+ * Anthropic, OpenAI and Google are left out: their own CLIs (Claude, Codex, Gemini) cover them.
+ */
 export const KNOWN_PROVIDERS: { id: string; name: string }[] = [
   { id: "openrouter", name: "OpenRouter" },
-  { id: "anthropic", name: "Anthropic" },
-  { id: "openai", name: "OpenAI" },
-  { id: "google", name: "Google" },
   { id: "groq", name: "Groq" },
   { id: "mistral", name: "Mistral" },
   { id: "deepseek", name: "DeepSeek" },

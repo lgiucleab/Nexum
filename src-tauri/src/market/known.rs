@@ -25,12 +25,10 @@ pub const CONNECTORS: &[(&str, &str)] = &[
     ("paypal", "https://mcp.paypal.com/mcp"),
 ];
 
-/// OpenCode provider ids (models.dev ids) offered for sign-in.
+/// OpenCode provider ids (models.dev ids) offered for sign-in. Anthropic,
+/// OpenAI and Google are left out: Claude, Codex and Gemini accounts cover them.
 pub const PROVIDERS: &[&str] = &[
     "openrouter",
-    "anthropic",
-    "openai",
-    "google",
     "groq",
     "mistral",
     "deepseek",
@@ -144,6 +142,11 @@ mod tests {
         ));
         assert!(matches!(
             provider_login_args(ClientKind::OpenCode, "--help"),
+            Err(MarketError::InvalidId(_))
+        ));
+        // Claude is its own account kind, not an OpenCode provider.
+        assert!(matches!(
+            provider_login_args(ClientKind::OpenCode, "anthropic"),
             Err(MarketError::InvalidId(_))
         ));
         assert!(matches!(

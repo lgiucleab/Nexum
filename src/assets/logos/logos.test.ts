@@ -13,7 +13,7 @@ test("logo files are safe", () => {
     ...readdirSync(DIR).filter((f) => f.endsWith(".svg")),
     ...readdirSync(join(DIR, "providers")).map((f) => join("providers", f)),
   ];
-  expect(files.length).toBeGreaterThanOrEqual(24);
+  expect(files.length).toBeGreaterThanOrEqual(21);
   for (const f of files) {
     expect(readFileSync(join(DIR, f), "utf8"), f).not.toMatch(/<script|\son\w+=|href="https?:/i);
   }
