@@ -155,6 +155,7 @@ export function FileTree({ target, onPick, onMention, active, note }: Props) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t("changes.filterFiles")}
+          aria-label={t("changes.filterFiles")}
           className="min-w-0 flex-1 rounded-[7px] border border-input bg-background px-2 py-1 text-[13px] outline-none placeholder:text-faint"
         />
       </div>

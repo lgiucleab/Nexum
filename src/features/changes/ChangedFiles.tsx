@@ -22,28 +22,32 @@ export function ChangedFiles({
     <ul className="flex flex-col">
       {files.map((f) => {
         const cut = f.path.lastIndexOf("/");
+        // An openable row is a real button, so the keyboard and screen readers reach it.
+        const Row = onOpen ? "button" : "div";
         return (
-          <li
-            key={f.path}
-            className={cn(
-              "flex items-center gap-2 px-3.5 py-1 text-[13.5px]",
-              onOpen && "cursor-pointer hover:bg-default",
-            )}
-            title={f.path}
-            onClick={onOpen && (() => onOpen(f.path))}
-          >
-            <span className="truncate font-mono">{f.path.slice(cut + 1)}</span>
-            {cut > 0 && (
-              <span className="truncate font-mono text-[12.5px] text-faint">
-                {f.path.slice(0, cut)}
-              </span>
-            )}
-            <span
-              aria-label={t(`changes.status.${f.code}`)}
-              className={cn("ml-auto font-mono text-[12px]", COLOR[f.code] ?? "text-primary")}
+          <li key={f.path}>
+            <Row
+              type={onOpen ? "button" : undefined}
+              className={cn(
+                "flex w-full items-center gap-2 px-3.5 py-1 text-left text-[13.5px]",
+                onOpen && "cursor-pointer outline-none hover:bg-default focus-visible:bg-default",
+              )}
+              title={f.path}
+              onClick={onOpen && (() => onOpen(f.path))}
             >
-              {f.code}
-            </span>
+              <span className="truncate font-mono">{f.path.slice(cut + 1)}</span>
+              {cut > 0 && (
+                <span className="truncate font-mono text-[12.5px] text-faint">
+                  {f.path.slice(0, cut)}
+                </span>
+              )}
+              <span
+                aria-label={t(`changes.status.${f.code}`)}
+                className={cn("ml-auto font-mono text-[12px]", COLOR[f.code] ?? "text-primary")}
+              >
+                {f.code}
+              </span>
+            </Row>
           </li>
         );
       })}

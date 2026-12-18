@@ -346,6 +346,7 @@ export function Composer(p: ComposerProps) {
             }
           }}
           placeholder={t("chat.placeholder")}
+          aria-label={t("chat.placeholder")}
           className="min-h-[3.25rem] w-full resize-none overflow-x-hidden bg-transparent px-0.5 py-1 outline-none placeholder:text-faint"
         />
         <div className="flex items-center gap-1.5">

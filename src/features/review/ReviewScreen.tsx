@@ -381,6 +381,7 @@ function CommentBox({ path, line, onDone }: { path: string; line: DiffLine; onDo
         rows={2}
         value={text}
         placeholder={t("review.commentPlaceholder")}
+        aria-label={t("review.commentPlaceholder")}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey) {

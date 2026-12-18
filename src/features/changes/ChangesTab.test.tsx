@@ -193,3 +193,18 @@ test("Pull and merge shows only when the branch is both ahead and behind", () =>
   fireEvent.click(screen.getByRole("button", { name: "Pull and merge" }));
   expect(pullMerge).toHaveBeenCalledWith({ projectId: "p1" });
 });
+
+test("an openable changed file is a keyboard-reachable button", () => {
+  const onOpen = vi.fn();
+  render(
+    <ChangedFiles
+      files={[{ path: "src/a.ts", code: "M", staged: false, unstaged: true }]}
+      onOpen={onOpen}
+    />,
+  );
+  const row = screen.getByRole("button", { name: /a\.ts/ });
+  row.focus();
+  fireEvent.keyDown(row, { key: "Enter" });
+  fireEvent.click(row);
+  expect(onOpen).toHaveBeenCalledWith("src/a.ts");
+});

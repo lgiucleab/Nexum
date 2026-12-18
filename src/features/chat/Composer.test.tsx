@@ -402,3 +402,8 @@ test("the composer lines up with the centred message column", () => {
   const { container } = render(<Composer {...props()} />);
   expect(container.firstElementChild).toHaveClass("mx-auto", "max-w-[760px]");
 });
+
+test("the message box has an accessible name", () => {
+  render(<Composer {...props()} />);
+  expect(screen.getByRole("textbox", { name: en.chat.placeholder })).toBeInTheDocument();
+});
