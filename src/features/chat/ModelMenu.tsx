@@ -139,7 +139,7 @@ export function ModelMenu(p: ModelMenuProps) {
       <PopoverContent
         side="top"
         align="end"
-        className="max-h-[70vh] w-60 overflow-y-auto p-1"
+        className="w-60 p-1"
         onKeyDown={(e) => {
           const i = Number(e.key) - 1;
           if (/^[1-9]$/.test(e.key) && i < p.models.length) {
@@ -149,29 +149,33 @@ export function ModelMenu(p: ModelMenuProps) {
         }}
       >
         <div role="menu" aria-label={t("chat.options.model")} className="relative">
-          {p.models.map((m, i) => (
-            <button
-              key={m ?? ""}
-              type="button"
-              role="menuitem"
-              aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}
-              onMouseEnter={() => setPane(null)}
-              onClick={() => pick(m)}
-              className={row}
-            >
-              {displayModel(m)}
-              <span aria-hidden="true" className="ml-auto text-[12px] text-faint">
-                {m === p.model ? CHECK : i < 9 ? i + 1 : ""}
-              </span>
-            </button>
-          ))}
-          {others.map((o) => (
-            <div key={o.client}>
-              <hr className="my-1 border-border" />
-              {heading(o)}
-              {o.main.map((m) => otherRow(o, m))}
-            </div>
-          ))}
+          {/* Only the model rows scroll: the side panes open outside the menu box and a
+              scrolling ancestor would clip them. */}
+          <div className="max-h-[55vh] overflow-y-auto">
+            {p.models.map((m, i) => (
+              <button
+                key={m ?? ""}
+                type="button"
+                role="menuitem"
+                aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}
+                onMouseEnter={() => setPane(null)}
+                onClick={() => pick(m)}
+                className={row}
+              >
+                {displayModel(m)}
+                <span aria-hidden="true" className="ml-auto text-[12px] text-faint">
+                  {m === p.model ? CHECK : i < 9 ? i + 1 : ""}
+                </span>
+              </button>
+            ))}
+            {others.map((o) => (
+              <div key={o.client}>
+                <hr className="my-1 border-border" />
+                {heading(o)}
+                {o.main.map((m) => otherRow(o, m))}
+              </div>
+            ))}
+          </div>
           <hr className="my-1 border-border" />
           {p.stops && (
             <button

@@ -189,3 +189,16 @@ test("on a wide window the panes open to the left, toward the composer, not off-
   fireEvent.mouseEnter(screen.getByRole("menuitem", { name: /Switch account/ }));
   expect(screen.getByText("Switch account or provider").parentElement).toHaveClass("right-full");
 });
+
+test("the side panes sit outside any scrolling box, so they aren't clipped", async () => {
+  // A pane opens beside the menu; a scrolling ancestor would cut it off (jsdom can't see that).
+  render(<ModelMenu {...props()} />);
+  await userEvent.click(screen.getByRole("button", { name: "Model" }));
+  for (const name of [/More models/, /Effort/, /Switch account/]) {
+    fireEvent.mouseEnter(screen.getByRole("menuitem", { name }));
+    const pane = document.querySelector("[role=menu] > div.absolute");
+    expect(pane).not.toBeNull();
+    for (let el = pane?.parentElement; el && el !== document.body; el = el.parentElement)
+      expect(el.className).not.toMatch(/overflow-(y-)?(auto|hidden|scroll)/);
+  }
+});
