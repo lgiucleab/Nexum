@@ -197,3 +197,21 @@ test("Settings' fields and buttons match Claude desktop's Settings", () => {
     /\.settings-panel \.button--outline[^{]*\{[^}]*--button-bg: var\(--panel-button\)/,
   );
 });
+
+test("body, muted and faint text meet WCAG AA (4.5:1) on every background they sit on", () => {
+  const fails: string[] = [];
+  for (const [name, decl] of Object.entries(themes))
+    for (const fg of ["foreground", "muted", "faint"])
+      for (const bg of [
+        "background",
+        "background-secondary",
+        "surface",
+        "surface-secondary",
+        "panel",
+        "panel-field",
+      ]) {
+        const ratio = contrast(decl, fg, bg);
+        if (ratio < 4.5) fails.push(`${name} ${fg}/${bg}: ${ratio.toFixed(2)}`);
+      }
+  expect(fails).toEqual([]);
+});

@@ -57,7 +57,7 @@
   --surface-tertiary: #ecebe3;
   --overlay: #ffffff;
   --default: #ecebe3;
-  --muted: #6b6a64;
+  --muted: #5d5c57;
   --border: #e5e3da;
   --separator: #ecebe3;
   --field-background: #ffffff;
@@ -115,7 +115,7 @@
   --primary-soft: rgba(250, 249, 245, 0.08);
   --attention-soft: rgba(45, 216, 211, 0.13);
   --attention-text: #4eddd8;
-  --faint: #8f8d85;
+  --faint: #99978e;
   --input: rgba(255, 255, 255, 0.12);
   --glint: #ffffff;
   --green: #7bab7f;
@@ -131,7 +131,7 @@
   --primary-soft: rgba(20, 20, 19, 0.06);
   --attention-soft: rgba(11, 116, 113, 0.1);
   --attention-text: #0a6b68;
-  --faint: #84827a;
+  --faint: #706e68;
   --input: #d9d6cc;
   --glint: #b5b2a8;
   --green: #337546;
