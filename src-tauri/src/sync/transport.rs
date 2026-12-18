@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::SyncError;
-use super::crypto::{DevicePublic, PairingNonce, SignPublic};
+use super::crypto::{DevicePublic, PairingNonce, SignPublic, Signature};
 use super::keys::{Handout, TrustList};
 use super::records::RemoteRecord;
 
@@ -233,6 +233,31 @@ pub trait SyncTransport: Send + Sync {
     /// tombstone that refuses later calls with `AccountDeleted`. Deleting a
     /// deleted account succeeds.
     async fn account_delete(&self) -> Result<(), SyncError>;
+    /// Registers `hash` (hex SHA-256 of this device's secret) for `device`,
+    /// with `sig` over `enroll_message`. `Removed` unless the device is
+    /// Active in the stored trust list and `sig` is its own.
+    async fn enroll(&self, device: Uuid, hash: &str, sig: &Signature) -> Result<(), SyncError>;
+    /// `trust_put` from a device that isn't enrolled yet, joining with the
+    /// recovery key: `proof` is the recovery key's signature over
+    /// `recovery_join_message(expected_version)`.
+    async fn trust_put_recovered(
+        &self,
+        expected_version: u64,
+        list: &TrustList,
+        proof: &Signature,
+    ) -> Result<(), SyncError>;
+    /// The device credentials sent with every later call (`None` to stop).
+    fn set_device(&self, device: Option<(Uuid, String)>);
+}
+
+/// What a device signs to enroll its secret's `hash`.
+pub fn enroll_message(device: Uuid, hash: &str) -> String {
+    format!("nexum/v1/enroll:{device}:{hash}")
+}
+
+/// What the recovery key signs to let a joining device extend the trust list.
+pub fn recovery_join_message(expected_version: u64) -> String {
+    format!("nexum/v1/recovery-join:{expected_version}")
 }
 
 /// Serde for byte fields as standard base64 (Postgres `decode(.., 'base64')`).
@@ -281,6 +306,8 @@ pub struct CloudflareTransport {
     /// Worker URL without a trailing slash.
     base: String,
     token: Box<dyn TokenSource>,
+    /// This device's id and secret, sent so the server accepts its writes.
+    device: std::sync::RwLock<Option<(Uuid, String)>>,
 }
 
 impl CloudflareTransport {
@@ -298,6 +325,7 @@ impl CloudflareTransport {
             http,
             base: cfg.base().to_string(),
             token,
+            device: std::sync::RwLock::new(None),
         })
     }
 
@@ -310,9 +338,13 @@ impl CloudflareTransport {
     /// the user stays signed in.
     async fn call<T: DeserializeOwned>(&self, f: &str, args: Value) -> Result<T, SyncError> {
         let token = self.token.token().await?;
-        let resp = self
-            .http
-            .post(format!("{}/v1/{f}", self.base))
+        let mut req = self.http.post(format!("{}/v1/{f}", self.base));
+        if let Some((id, key)) = &*self.device.read().unwrap_or_else(|p| p.into_inner()) {
+            req = req
+                .header("x-nexum-device", id.to_string())
+                .header("x-nexum-device-key", key);
+        }
+        let resp = req
             .bearer_auth(token)
             .header(reqwest::header::CONTENT_TYPE, "application/json")
             .body(args.to_string())
@@ -333,6 +365,8 @@ impl CloudflareTransport {
             return Err(match status.as_u16() {
                 400 => SyncError::Invalid(format!("{f}: {msg}")),
                 401 if msg == "account deleted" => SyncError::AccountDeleted,
+                // The server's answer to a write from a device it doesn't know.
+                403 if msg == "device not enrolled" => SyncError::Removed,
                 401 | 403 => SyncError::Unauthorized,
                 402 => SyncError::ProRequired,
                 409 => SyncError::Conflict(msg),
@@ -506,6 +540,29 @@ impl SyncTransport for CloudflareTransport {
     async fn account_delete(&self) -> Result<(), SyncError> {
         self.call("account_delete", json!({})).await
     }
+
+    /// `device_enroll(device, hash, sig)`.
+    async fn enroll(&self, device: Uuid, hash: &str, sig: &Signature) -> Result<(), SyncError> {
+        let args = json!({ "device": device, "hash": hash, "sig": sig });
+        self.call::<Value>("device_enroll", args).await.map(|_| ())
+    }
+
+    /// `trust_put` with the recovery key's `recovery_proof`.
+    async fn trust_put_recovered(
+        &self,
+        expected_version: u64,
+        list: &TrustList,
+        proof: &Signature,
+    ) -> Result<(), SyncError> {
+        let args =
+            json!({ "expected_version": expected_version, "list": list, "recovery_proof": proof });
+        self.call::<Value>("trust_put", args).await.map(|_| ())
+    }
+
+    /// Remembers the credentials for `call`.
+    fn set_device(&self, device: Option<(Uuid, String)>) {
+        *self.device.write().unwrap_or_else(|p| p.into_inner()) = device;
+    }
 }
 
 #[cfg(test)]
@@ -603,6 +660,27 @@ mod tests {
         assert!(matches!(
             transport(&url).state().await,
             Err(SyncError::Unauthorized)
+        ));
+    }
+
+    /// Device credentials go out on every call once set; the server's
+    /// refusal of an unknown device reads as `Removed`.
+    #[tokio::test]
+    async fn sends_device_credentials_and_maps_not_enrolled() {
+        let (url, mut seen) = fake_worker(200, r#"{"generation":3,"current_epoch":1}"#).await;
+        let t = transport(&url);
+        t.state().await.unwrap();
+        assert!(!seen.recv().await.unwrap().contains("x-nexum-device"));
+        let id = Uuid::now_v7();
+        t.set_device(Some((id, "s3cret".into())));
+        t.state().await.unwrap();
+        let head = seen.recv().await.unwrap();
+        assert!(head.contains(&format!("x-nexum-device: {id}")), "{head}");
+        assert!(head.contains("x-nexum-device-key: s3cret"), "{head}");
+        let (url, _) = fake_worker(403, r#"{"message":"device not enrolled"}"#).await;
+        assert!(matches!(
+            transport(&url).wipe().await,
+            Err(SyncError::Removed)
         ));
     }
 

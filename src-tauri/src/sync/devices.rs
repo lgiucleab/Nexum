@@ -31,18 +31,25 @@ use super::engine::{DeviceKeys, KeyHandle};
 use super::keys::{
     EntryState, EpochKeys, Handout, TrustList, VerifiedTrust, accept_handout, make_handout, rotate,
 };
-use super::transport::{DeviceRequest, RequestState, SyncTransport};
+use super::transport::{
+    DeviceRequest, RequestState, SyncTransport, enroll_message, recovery_join_message,
+};
 use super::{merge, outbox};
 use crate::storage::Db;
 
 /// `sync_secrets` rows that hold this device's keys.
-const KEY_ROWS: [&str; 5] = [
+const KEY_ROWS: [&str; 6] = [
     "device_id",
     "device_kem",
     "device_sign",
     "epochs",
     "trust_list",
+    DEVICE_SECRET,
 ];
+
+/// The `sync_secrets` row with this device's enrolled secret: the server
+/// accepts writes only with it, so a removed device can't wipe or delete.
+const DEVICE_SECRET: &str = "device_secret";
 
 /// Where the joining device stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -230,8 +237,46 @@ impl Devices {
             trust,
             pin: list.pin(),
         };
+        let device_id = keys.device_id;
         *self.keys.write().unwrap_or_else(|p| p.into_inner()) = Some(keys);
+        if let Some(secret) = get(DEVICE_SECRET)? {
+            let secret = String::from_utf8(secret).map_err(|_| bad(()))?;
+            self.transport.set_device(Some((device_id, secret)));
+        }
         Ok(true)
+    }
+
+    /// Registers a new random secret for device `id` with the server, signed
+    /// by its own key (it must already be Active in the trust list), stores
+    /// it and sends it with every later call.
+    async fn enroll_as(&self, id: Uuid, sign: &SignKeyPair) -> Result<(), SyncError> {
+        let mut raw = [0u8; 32];
+        aws_lc_rs::rand::fill(&mut raw).map_err(|_| SyncError::Invalid("no randomness".into()))?;
+        let secret = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, raw);
+        let hash: String = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, secret.as_bytes())
+            .as_ref()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let sig = sign.sign(enroll_message(id, &hash).as_bytes());
+        self.transport.enroll(id, &hash, &sig).await?;
+        super::secret_put(&self.db, DEVICE_SECRET, secret.as_bytes())?;
+        self.transport.set_device(Some((id, secret)));
+        Ok(())
+    }
+
+    /// Enrolls a device that was set up before writes were bound to devices
+    /// (it has keys but no secret). Does nothing otherwise.
+    pub async fn ensure_enrolled(&self) -> Result<(), SyncError> {
+        if super::secret_get(&self.db, DEVICE_SECRET)?.is_some() {
+            return Ok(());
+        }
+        let Ok((id, seed)) = self.with_keys(|k| (k.device_id, k.sign.to_bytes())) else {
+            return Ok(());
+        };
+        let sign = SignKeyPair::from_bytes(&seed)
+            .map_err(|_| SyncError::Invalid("stored device keys are damaged".into()))?;
+        self.enroll_as(id, &sign).await
     }
 
     /// Runs `f` on this device's keys; `Invalid` if sync isn't set up here.
@@ -329,6 +374,8 @@ impl Devices {
             .verify(&rsign.public)
             .map_err(|_| SyncError::Untrusted)?;
         self.transport.trust_put(0, &list).await?;
+        // Enrolled before the writes that follow need it.
+        self.enroll_as(public.id, &sign).await?;
         self.transport.recovery_put(trust.recovery()).await?;
         // The epoch number continues after a wipe, so old writes stay refused.
         let epoch = st.current_epoch + 1;
@@ -496,6 +543,8 @@ impl Devices {
         if epochs.current().is_none() {
             return Err(SyncError::Untrusted);
         }
+        // Active in the list now, so the server takes its own signature.
+        self.enroll_as(me.id, &j.sign).await?;
         let generation = self.transport.state().await?.generation;
         self.activate(
             DeviceKeys {
@@ -688,7 +737,12 @@ impl Devices {
         let (public, kem, sign) = identity();
         let before = list.version;
         list.append(public.clone(), EntryState::Active, &rsign);
-        self.transport.trust_put(before, &list).await?;
+        // Not enrolled yet: the recovery key vouches for this write.
+        let proof = rsign.sign(recovery_join_message(before).as_bytes());
+        self.transport
+            .trust_put_recovered(before, &list, &proof)
+            .await?;
+        self.enroll_as(public.id, &sign).await?;
         let trust = list
             .verify(&rsign.public)
             .map_err(|_| SyncError::Untrusted)?;
@@ -806,6 +860,7 @@ impl Devices {
         })?;
         *self.keys.write().unwrap_or_else(|p| p.into_inner()) = None;
         *lock(&self.pending_recovery) = None;
+        self.transport.set_device(None);
         Ok(())
     }
 }

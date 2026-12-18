@@ -14,7 +14,7 @@ use nexum_lib::sessions::{self, NewSession};
 use nexum_lib::storage::Db;
 use nexum_lib::sync::SyncError;
 use nexum_lib::sync::crypto::{
-    DevicePublic, KemKeyPair, PairingNonce, RecoveryKey, SignKeyPair, SignPublic, SymKey,
+    DevicePublic, KemKeyPair, PairingNonce, RecoveryKey, SignKeyPair, SignPublic, Signature, SymKey,
 };
 use nexum_lib::sync::engine::{DeviceKeys, Engine, KeyHandle, RecordingSink, SinkEvent};
 use nexum_lib::sync::fake_server::{FakeServer, FakeUser};
@@ -125,6 +125,21 @@ impl SyncTransport for Flaky {
             return Err(SyncError::Server("account_delete: 500".into()));
         }
         self.inner.account_delete().await
+    }
+
+    async fn enroll(&self, d: Uuid, h: &str, s: &Signature) -> Result<(), SyncError> {
+        self.inner.enroll(d, h, s).await
+    }
+    async fn trust_put_recovered(
+        &self,
+        v: u64,
+        l: &TrustList,
+        p: &Signature,
+    ) -> Result<(), SyncError> {
+        self.inner.trust_put_recovered(v, l, p).await
+    }
+    fn set_device(&self, d: Option<(Uuid, String)>) {
+        self.inner.set_device(d)
     }
 }
 

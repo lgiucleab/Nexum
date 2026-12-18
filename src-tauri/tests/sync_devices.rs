@@ -16,7 +16,7 @@ use nexum_lib::sync::commands::{
     SyncParts, bind_signed_in, delete_account, forget_account_locally,
 };
 use nexum_lib::sync::crypto::{
-    DevicePublic, KemKeyPair, PairingNonce, SignKeyPair, SignPublic, commitment,
+    DevicePublic, KemKeyPair, PairingNonce, SignKeyPair, SignPublic, Signature, commitment,
 };
 use nexum_lib::sync::devices::{Devices, JoinStep, bind_account};
 use nexum_lib::sync::engine::{Engine, KeyHandle, RecordingSink};
@@ -122,7 +122,7 @@ fn add_project(db: &Db, name: &str) -> String {
 
 #[tokio::test]
 async fn pairing_end_to_end() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let (a, _) = first(&server).await;
     let b = node(&server);
     pair(&a, &b).await;
@@ -146,7 +146,7 @@ async fn pairing_end_to_end() {
 
 #[tokio::test]
 async fn setup_refuses_an_account_that_has_data_and_checks_the_last_group() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let (_a, _) = first(&server).await;
     let b = node(&server);
     assert!(matches!(
@@ -154,7 +154,7 @@ async fn setup_refuses_an_account_that_has_data_and_checks_the_last_group() {
         Err(SyncError::Conflict(_))
     ));
 
-    let c = node(&FakeServer::new());
+    let c = node(&FakeServer::strict());
     c.devices.setup().await.unwrap();
     assert!(matches!(
         c.devices.setup_confirm("ZZZZ"),
@@ -261,11 +261,26 @@ impl SyncTransport for Mitm {
     async fn account_delete(&self) -> Result<(), SyncError> {
         self.inner.account_delete().await
     }
+
+    async fn enroll(&self, d: Uuid, h: &str, s: &Signature) -> Result<(), SyncError> {
+        self.inner.enroll(d, h, s).await
+    }
+    async fn trust_put_recovered(
+        &self,
+        v: u64,
+        l: &TrustList,
+        p: &Signature,
+    ) -> Result<(), SyncError> {
+        self.inner.trust_put_recovered(v, l, p).await
+    }
+    fn set_device(&self, d: Option<(Uuid, String)>) {
+        self.inner.set_device(d)
+    }
 }
 
 #[tokio::test]
 async fn server_swapped_key_shows_different_codes() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let a = node_with(Arc::new(Mitm::new(server.user("u"))));
     a.devices.setup().await.unwrap();
     let b = node(&server);
@@ -278,7 +293,7 @@ async fn server_swapped_key_shows_different_codes() {
 
 #[tokio::test]
 async fn approve_twice_is_noop() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let (a, _) = first(&server).await;
     let b = node(&server);
     pair(&a, &b).await;
@@ -293,7 +308,7 @@ async fn approve_twice_is_noop() {
 
 #[tokio::test]
 async fn two_pending_devices_get_distinct_codes() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let (a, _) = first(&server).await;
     let (b, c) = (node(&server), node(&server));
     b.devices.join_request().await.unwrap();
@@ -318,7 +333,7 @@ async fn two_pending_devices_get_distinct_codes() {
 
 #[tokio::test]
 async fn recover_with_no_device_left() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let (a, text) = first(&server).await;
     let name = add_project(&a.db, "kept");
     a.engine.push_once().await.unwrap();
@@ -332,9 +347,9 @@ async fn recover_with_no_device_left() {
 
 #[tokio::test]
 async fn wrong_recovery_key_is_refused() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let (_a, _) = first(&server).await;
-    let (_other, other_text) = first(&FakeServer::new()).await;
+    let (_other, other_text) = first(&FakeServer::strict()).await;
     let fresh = node(&server);
     assert!(matches!(
         fresh.devices.recover(&other_text).await,
@@ -348,6 +363,7 @@ async fn wrong_recovery_key_is_refused() {
 
 #[tokio::test]
 async fn tampered_recovery_public_key_is_detected() {
+    // The server itself is the attacker here, so it skips its own device check.
     let server = FakeServer::new();
     let (_a, text) = first(&server).await;
     // The server swaps the stored recovery publics for its own.
@@ -371,7 +387,7 @@ async fn tampered_recovery_public_key_is_detected() {
 
 #[tokio::test]
 async fn removed_device_cannot_read_new_or_write() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let (a, _) = first(&server).await;
     let b = node(&server);
     pair(&a, &b).await;
@@ -405,7 +421,7 @@ async fn removed_device_cannot_read_new_or_write() {
 
 #[tokio::test]
 async fn offline_trusted_device_reencrypts_after_rotation() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let (a, _) = first(&server).await;
     let (b, c) = (node(&server), node(&server));
     pair(&a, &b).await;
@@ -431,7 +447,7 @@ async fn offline_trusted_device_reencrypts_after_rotation() {
 
 #[tokio::test]
 async fn removed_offline_device_shows_removed() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let (a, _) = first(&server).await;
     let b = node(&server);
     pair(&a, &b).await;
@@ -454,7 +470,7 @@ async fn removed_offline_device_shows_removed() {
 
 #[tokio::test]
 async fn wipe_then_start_again() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let (a, _) = first(&server).await;
     add_project(&a.db, "old");
     a.engine.push_once().await.unwrap();
@@ -470,7 +486,7 @@ async fn wipe_then_start_again() {
 
 #[tokio::test]
 async fn data_from_before_setup_uploads() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let a = node(&server);
     let name = add_project(&a.db, "before-setup");
     let text = a.devices.setup().await.unwrap();
@@ -525,7 +541,7 @@ fn bound_account(db: &Db) -> Option<String> {
 
 #[tokio::test]
 async fn new_account_drops_old_keys() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let a = first_bound(&server, "a").await;
     assert!(!bind_account(&a.db, "a").unwrap());
     add_project(&a.db, "queued");
@@ -543,7 +559,7 @@ async fn new_account_drops_old_keys() {
 
 #[tokio::test]
 async fn account_deleted_forgets_locally() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let a = first_bound(&server, "u").await;
     store_sign_in(&a.db, "u");
     let name = add_project(&a.db, "kept");
@@ -564,7 +580,7 @@ async fn account_deleted_forgets_locally() {
 
 #[tokio::test]
 async fn delete_account_failure_changes_nothing() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let a = first_bound(&server, "u").await;
     store_sign_in(&a.db, "u");
     let flaky = Arc::new(Flaky {
@@ -596,7 +612,7 @@ async fn delete_account_failure_changes_nothing() {
 
 #[tokio::test]
 async fn no_keys_no_binding_just_binds() {
-    let a = node(&FakeServer::new());
+    let a = node(&FakeServer::strict());
     assert!(!bind_account(&a.db, "a").unwrap());
     assert_eq!(bound_account(&a.db).as_deref(), Some("a"));
     // Without keys there is nothing to protect: another account just rebinds.
@@ -608,7 +624,7 @@ async fn no_keys_no_binding_just_binds() {
 /// sign-in must drop them, even for the same account.
 #[tokio::test]
 async fn unbound_keys_are_dropped_on_sign_in() {
-    let server = FakeServer::new();
+    let server = FakeServer::strict();
     let (a, _) = first(&server).await;
     add_project(&a.db, "queued");
     assert!(
@@ -627,4 +643,48 @@ async fn unbound_keys_are_dropped_on_sign_in() {
     // Old stores without an account id skip the check entirely.
     bind_signed_in(&parts, None).unwrap();
     assert_eq!(bound_account(&a.db).as_deref(), Some("u"));
+}
+
+#[tokio::test]
+async fn removed_device_cannot_wipe_the_account() {
+    let server = FakeServer::strict();
+    let (a, _) = first(&server).await;
+    let b = node(&server);
+    pair(&a, &b).await;
+    let b_id = b
+        .devices
+        .list()
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|d| d.this_device)
+        .unwrap()
+        .id;
+    a.devices.remove(b_id).await.unwrap();
+    assert!(matches!(b.devices.wipe().await, Err(SyncError::Removed)));
+    assert!(!server.enrolled("u").contains(&b_id));
+}
+
+#[tokio::test]
+async fn device_set_up_before_the_update_enrolls_on_start() {
+    let server = FakeServer::strict();
+    let (a, _) = first(&server).await;
+    // As if set up by an older version: keys stored, no device secret.
+    a.db.tx(|c| {
+        c.execute("DELETE FROM sync_secrets WHERE name = 'device_secret'", [])?;
+        Ok(())
+    })
+    .unwrap();
+    let transport = Arc::new(server.user("u"));
+    let keys: KeyHandle = Arc::new(RwLock::new(None));
+    let again = Devices::new(a.db.clone(), transport.clone(), keys);
+    assert!(again.load().unwrap());
+    // Without a secret its writes are refused...
+    assert!(matches!(
+        transport.push(0, &[]).await,
+        Err(SyncError::Removed)
+    ));
+    again.ensure_enrolled().await.unwrap();
+    // ...and after enrolling they go through.
+    transport.push(0, &[]).await.unwrap();
 }

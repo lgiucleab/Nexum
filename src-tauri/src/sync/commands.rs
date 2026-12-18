@@ -145,8 +145,12 @@ pub fn start(app: &AppHandle) {
     });
     parts.signal(Signal::Start);
     let app = app.clone();
+    let devices = parts.devices.clone();
     tauri::async_runtime::spawn(async move {
         loop {
+            // A device set up before writes were bound to devices enrolls
+            // first; offline, the engine's own calls fail and report it.
+            let _ = devices.ensure_enrolled().await;
             match engine.run(&mut rx).await {
                 Ok(()) => return,
                 // Wiped, removed or without Pro (already reported), or the account was

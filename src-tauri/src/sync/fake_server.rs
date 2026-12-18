@@ -15,7 +15,7 @@ use async_trait::async_trait;
 use uuid::Uuid;
 
 use super::SyncError;
-use super::crypto::{DevicePublic, PairingNonce, SignPublic};
+use super::crypto::{DevicePublic, PairingNonce, SignPublic, Signature, verify};
 use super::keys::{Handout, TrustList};
 use super::records::RemoteRecord;
 use super::transport::{
@@ -38,6 +38,42 @@ struct UserData {
     claims: HashMap<Uuid, Uuid>,
     /// The account was deleted: the tombstone refuses every call but `account_delete`.
     deleted: bool,
+    /// Device id → hex SHA-256 of its enrolled secret.
+    secrets: HashMap<Uuid, String>,
+}
+
+/// Calls that need an enrolled device on a strict server (the Worker's `DEVICE_BOUND`).
+const DEVICE_BOUND: [&str; 10] = [
+    "push",
+    "rotate",
+    "wipe",
+    "trust_put",
+    "answer_device",
+    "approve_device",
+    "reject_device",
+    "remove_device",
+    "recovery_put",
+    "queue_claim",
+];
+
+/// Hex SHA-256 of `text`.
+fn sha256_hex(text: &str) -> String {
+    aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, text.as_bytes())
+        .as_ref()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// Device `id`'s signing key if its last trust-list entry is Active.
+fn active_key(u: &UserData, id: Uuid) -> Option<SignPublic> {
+    let mut key = None;
+    for e in u.trust.iter().flat_map(|t| &t.entries) {
+        if e.device.id == id {
+            key = (e.state == super::keys::EntryState::Active).then(|| e.device.sign.clone());
+        }
+    }
+    key
 }
 
 /// Everything the server stores.
@@ -54,6 +90,8 @@ pub struct FakeServer {
     store: Mutex<Store>,
     calls: Mutex<HashMap<&'static str, usize>>,
     clock_offset_ms: AtomicI64,
+    /// Writes need an enrolled device, as on the Worker.
+    strict: bool,
 }
 
 impl FakeServer {
@@ -62,12 +100,31 @@ impl FakeServer {
         Arc::new(Self::default())
     }
 
+    /// A server that refuses writes from devices that aren't enrolled.
+    pub fn strict() -> Arc<Self> {
+        Arc::new(Self {
+            strict: true,
+            ..Self::default()
+        })
+    }
+
     /// A transport signed in as `user`.
     pub fn user(self: &Arc<Self>, user: &str) -> FakeUser {
         FakeUser {
             server: Arc::clone(self),
             user: user.to_string(),
+            device: Mutex::new(None),
         }
+    }
+
+    /// The devices of `user` with an enrolled secret.
+    pub fn enrolled(&self, user: &str) -> Vec<Uuid> {
+        let store = self.store.lock().unwrap();
+        store
+            .users
+            .get(user)
+            .map(|u| u.secrets.keys().copied().collect())
+            .unwrap_or_default()
     }
 
     /// How many times `method` (a trait method name) was called, all users.
@@ -109,6 +166,8 @@ impl FakeServer {
 pub struct FakeUser {
     server: Arc<FakeServer>,
     user: String,
+    /// The credentials `set_device` gave, checked on a strict server.
+    device: Mutex<Option<(Uuid, String)>>,
 }
 
 impl FakeUser {
@@ -125,6 +184,22 @@ impl FakeUser {
         let u = users.entry(self.user.clone()).or_default();
         if u.deleted && method != "account_delete" {
             return Err(SyncError::AccountDeleted);
+        }
+        if self.server.strict && DEVICE_BOUND.contains(&method) {
+            let enrolled = self
+                .device
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|(id, key)| {
+                    active_key(u, *id).is_some()
+                        && u.secrets.get(id).is_some_and(|h| *h == sha256_hex(key))
+                });
+            // The account's first list needs no device.
+            let genesis = method == "trust_put" && u.trust.is_none();
+            if !enrolled && !genesis {
+                return Err(SyncError::Removed);
+            }
         }
         f(u, seq)
     }
@@ -350,6 +425,7 @@ impl SyncTransport for FakeUser {
             }
             u.devices.retain(|r| r.device.id != device);
             u.handouts.retain(|(d, _), _| *d != device);
+            u.secrets.remove(&device);
             Ok(())
         })
     }
@@ -425,5 +501,46 @@ impl SyncTransport for FakeUser {
             };
             Ok(())
         })
+    }
+
+    /// Same rules as `device_enroll` (here with the full hybrid signature).
+    async fn enroll(&self, device: Uuid, hash: &str, sig: &Signature) -> Result<(), SyncError> {
+        let msg = super::transport::enroll_message(device, hash);
+        self.with("enroll", |u, _| {
+            let key = active_key(u, device).ok_or(SyncError::Removed)?;
+            verify(&key, msg.as_bytes(), sig).map_err(|_| SyncError::Removed)?;
+            u.secrets.insert(device, hash.to_string());
+            Ok(())
+        })
+    }
+
+    /// `trust_put` let through by the recovery key's proof.
+    async fn trust_put_recovered(
+        &self,
+        expected_version: u64,
+        list: &TrustList,
+        proof: &Signature,
+    ) -> Result<(), SyncError> {
+        let msg = super::transport::recovery_join_message(expected_version);
+        self.with("trust_put_recovered", |u, _| {
+            let rec = u.recovery.as_ref().ok_or(SyncError::Removed)?;
+            verify(&rec.sign, msg.as_bytes(), proof).map_err(|_| SyncError::Removed)?;
+            let stored = u.trust.as_ref().map_or(0, |t| t.version);
+            if stored != expected_version {
+                return Err(SyncError::Conflict(format!(
+                    "trust list is at version {stored}"
+                )));
+            }
+            if list.version <= expected_version {
+                return Err(SyncError::Invalid("trust list must grow".into()));
+            }
+            u.trust = Some(list.clone());
+            Ok(())
+        })
+    }
+
+    /// Remembers the credentials for the strict check.
+    fn set_device(&self, device: Option<(Uuid, String)>) {
+        *self.device.lock().unwrap() = device;
     }
 }
