@@ -92,7 +92,15 @@ where
         // Reads must not take the index lock a running agent may need.
         .env("GIT_OPTIONAL_LOCKS", "0")
         // English, stable output for the parsers.
-        .env("LC_ALL", "C");
+        .env("LC_ALL", "C")
+        // A project folder's own .git/config must not get to run a program when
+        // Nexum merely reads its status (the sidebar counts run on their own):
+        // core.fsmonitor names a command git starts during `status`. Config set
+        // through the environment outranks the repository's (git 2.31+), and
+        // also reaches the git that gh runs.
+        .env("GIT_CONFIG_COUNT", "1")
+        .env("GIT_CONFIG_KEY_0", "core.fsmonitor")
+        .env("GIT_CONFIG_VALUE_0", "false");
     cmd
 }
 
@@ -453,6 +461,26 @@ pub(crate) mod testing {
 mod tests {
     use super::testing::*;
     use super::*;
+
+    /// A folder's own `.git/config` must not get to run a command when Nexum
+    /// reads its status on its own (the sidebar counts run for every project).
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn status_never_runs_the_repos_fsmonitor() {
+        let d = repo_with_commit();
+        let marker = d.path().join("fsmonitor-ran");
+        git(
+            d.path(),
+            &[
+                "config",
+                "core.fsmonitor",
+                &format!("touch '{}'", marker.display()),
+            ],
+        );
+        status(d.path()).await.unwrap().unwrap();
+        diff_counts(d.path(), None).await.unwrap();
+        assert!(!marker.exists(), "the repository's fsmonitor command ran");
+    }
 
     #[tokio::test]
     async fn status_handles_odd_names() {
