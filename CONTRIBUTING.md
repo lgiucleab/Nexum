@@ -12,7 +12,7 @@ Why: Nexum is under the Functional Source License (FSL-1.1-ALv2), and the CLA le
 
 1. No provider APIs and no API keys. Only the official CLIs the user has installed.
 2. Never read, copy, move or send credentials or tokens. Sign-in is always done by the official CLI, in the built-in terminal.
-3. Switching accounts is always manual.
+3. Switching accounts can be automatic when a limit is reached.
 4. macOS, Windows and Linux: paths through `std::path`, nothing that assumes bash.
 5. No hard-coded user-visible strings: everything goes through `src/i18n/en.json` and `src/i18n/es.json`.
 6. Code, comments, commits and docs are in English (only the Spanish translation files are in Spanish).

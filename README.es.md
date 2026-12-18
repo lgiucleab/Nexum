@@ -12,7 +12,7 @@ No habla con ningún proveedor de modelos por su cuenta. Lanza las CLI oficiales
 
 1. Sin APIs de proveedores ni claves de API. Solo las CLI oficiales.
 2. NexumAI Studio nunca lee, copia, mueve ni envía tus credenciales. El inicio de sesión lo hace siempre la CLI oficial, en la terminal integrada.
-3. El cambio de cuenta es siempre manual.
+3. El cambio de cuenta puede ser automático cuando se alcanza un límite.
 4. macOS, Windows y Linux.
 5. Interfaz en inglés y español.
 

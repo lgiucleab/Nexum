@@ -12,7 +12,7 @@ You are the lead engineer of Nexum, an open source (AGPL-3.0) desktop app for co
 
 1. No provider APIs and no API keys. Only the official CLIs the user has installed.
 2. Never read, copy, move or send credentials or tokens. Sign-in is always done by the official CLI, in the built-in terminal.
-3. Switching accounts is always manual. No automatic account rotation when a limit is reached.
+3. Switching accounts can be automatic when a limit is reached. It only changes which account's own config folder the official CLI runs with; it never reads or copies credentials (rule 2).
 4. macOS, Windows and Linux from the first commit: paths through std::path, nothing that assumes bash, CI that builds on all three.
 5. English and Spanish interface from the first component: no hard-coded strings, everything in i18n files.
 6. Everything written in this repository is in English: code, code comments, commit messages, README, docs and issue templates. Only the Spanish translation file is in Spanish.

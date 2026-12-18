@@ -12,7 +12,7 @@ It does not talk to any model provider itself. It launches the official CLIs you
 
 1. No provider APIs and no API keys. Only the official CLIs.
 2. NexumAI Studio never reads, copies, moves or sends your credentials. Sign-in is always done by the official CLI, in the built-in terminal.
-3. Switching accounts is always manual.
+3. Switching accounts can be automatic when a limit is reached.
 4. macOS, Windows and Linux.
 5. English and Spanish interface.
 

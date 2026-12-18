@@ -4,9 +4,9 @@ Nexum is an FSL-1.1-ALv2 (Functional Source License) Tauri 2 desktop app that la
 
 ## Rules that are never broken
 
-1. No provider APIs and no API keys. Only the official CLIs the user has installed.
+1. No AI provider APIs and no AI provider API keys. Only the official CLIs the user has installed. (Tokens for work-tracking integrations such as Linear or Jira are allowed; they live in the OS keychain.)
 2. Never read, copy, move or send credentials or tokens. Sign-in is always done by the official CLI, in the built-in terminal. No code may open, stat or parse a CLI credential file or keychain entry (`src-tauri/tests/guard_credentials.rs` enforces this).
-3. Switching accounts is always manual. No automatic account rotation when a limit is reached.
+3. Switching accounts can be automatic when a limit is reached. It only changes which account's own config folder the official CLI runs with; it never reads or copies credentials (rule 2).
 4. macOS, Windows and Linux from the first commit: paths through `std::path`, nothing that assumes bash, CI that builds on all three.
 5. English and Spanish interface from the first component: no hard-coded strings, everything in `src/i18n/en.json` and `src/i18n/es.json` (ESLint enforces it).
 6. Everything in the repository is in English: code, comments, commits, README, docs, templates. Only `src/i18n/es.json`, `README.es.md` and `docs/PRIVACY.es.md` are in Spanish.
