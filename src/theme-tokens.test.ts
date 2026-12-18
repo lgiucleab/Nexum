@@ -215,3 +215,8 @@ test("body, muted and faint text meet WCAG AA (4.5:1) on every background they s
       }
   expect(fails).toEqual([]);
 });
+
+test("every focusable control has a keyboard focus ring unless it draws its own", () => {
+  // Zero specificity (:where), so a component's own focus style still wins.
+  expect(css).toMatch(/:where\(\s*button[^{]*\):focus-visible\s*\{[^}]*outline:/);
+});
