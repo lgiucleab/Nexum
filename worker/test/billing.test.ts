@@ -148,6 +148,17 @@ describe("webhook and plan", () => {
     expect((await plan("bill-3")).status).toBe("canceled");
   });
 
+  it("an event for a deleted account (no user row) stores nothing", async () => {
+    // Deleting the account cancels the subscription; Stripe's late
+    // `deleted` event must not bring the row (and the customer link) back.
+    const r = await hook("bill-gone", { status: "canceled" });
+    expect(r.status).toBe(204);
+    const row = await env.AUTH_DB.prepare('SELECT 1 FROM "subscription" WHERE "userId" = ?1')
+      .bind("bill-gone")
+      .first();
+    expect(row).toBeNull();
+  });
+
   it("cancel at period end shows the end date instead of a renewal", async () => {
     await addUser("bill-7");
     await hook("bill-7", { status: "active", cancel_at: 1_900_000_000, items: items("price_y") });

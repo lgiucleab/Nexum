@@ -338,7 +338,9 @@ export async function webhook(req: Request, env: Env): Promise<Response> {
   const renewsAt = endsAt ? null : iso(item?.current_period_end ?? s.current_period_end);
   await env.AUTH_DB.prepare(
     `INSERT INTO "subscription" ("userId", "stripeId", "customerId", "status", "priceId", "renewsAt", "endsAt", "trialEndsAt", "updatedAt")
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+     -- Only for an account that still exists: deleting one cancels its
+     -- subscription, and Stripe's late event must not bring the row back.
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9 WHERE EXISTS (SELECT 1 FROM "user" WHERE id = ?1)
      ON CONFLICT ("userId") DO UPDATE SET
        "stripeId" = excluded."stripeId", "customerId" = excluded."customerId",
        "status" = excluded."status", "priceId" = excluded."priceId",
