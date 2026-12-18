@@ -228,7 +228,7 @@
       "addButton": "Add"
     },
     "updates": {
-      "body": "NexumAI Studio looks for a new version shortly after it starts. You can also look now."
+      "body": "NexumAI Studio updates itself when it starts and nothing is running. While you work, it offers new versions instead. You can also look now."
     },
     "about": {
       "body": "NexumAI Studio is free software under the GNU Affero General Public License 3.0.",
@@ -1044,6 +1044,7 @@
     "restart": "Restart to update",
     "later": "Later",
     "download": "Download",
+    "auto": "Updating to NexumAI Studio {{version}}. It restarts by itself… {{pct}}",
     "downloading": "Downloading the update… {{pct}}",
     "upToDate": "NexumAI Studio is up to date",
     "confirmRunning": "Restarting stops running sessions and terminals. Restart anyway?",

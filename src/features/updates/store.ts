@@ -1,6 +1,7 @@
 /**
  * In-app updates: asks GitHub's latest release (through Tauri's updater) for
- * a newer Nexum, and installs it when the user clicks "Restart to update".
+ * a newer Nexum. At startup it installs and restarts by itself when nothing is
+ * running; otherwise, and for later checks, it waits for "Restart to update".
  * The update is signed with the owner's update key and checked before install.
  */
 import { check, type Update } from "@tauri-apps/plugin-updater";
@@ -22,8 +23,11 @@ type Updates = {
   progress: number | null;
   /** "Later" was clicked: hide until the next launch or a manual check. */
   hidden: boolean;
+  /** The install was started by `autoUpdate`, not by a click. */
+  auto: boolean;
   checkNow: (manual: boolean) => Promise<void>;
   install: () => Promise<void>;
+  autoUpdate: () => Promise<void>;
   later: () => void;
 };
 
@@ -33,7 +37,16 @@ export const initialUpdates = {
   phase: "idle" as Phase,
   progress: null,
   hidden: false,
+  auto: false,
 };
+
+/** True while a chat turn, CLI view, terminal or command runs: a restart would kill it. */
+export function busy(s = useApp.getState()) {
+  return (
+    Object.values(s.running).some(Boolean) ||
+    Object.values(s.sessions).some((list) => list.some((x) => x.status === "running"))
+  );
+}
 
 /** Puts an update failure in the window's error bar. */
 function fail(e: unknown) {
@@ -62,19 +75,34 @@ export const useUpdates = create<Updates>()((set, get) => ({
     let total = 0;
     let done = 0;
     try {
-      await update.downloadAndInstall((e) => {
+      await update.download((e) => {
         if (e.event === "Started") total = e.data.contentLength ?? 0;
         else if (e.event === "Progress") {
           done += e.data.chunkLength;
           if (total > 0) set({ progress: Math.min(done / total, 1) });
         }
       });
+      // Work started during an automatic download: leave it to "Restart to update".
+      // shortcut: that click downloads again; keep the bytes if updates get large.
+      if (get().auto && busy()) {
+        set({ phase: "found", auto: false });
+        return;
+      }
+      // Windows: this exits the app and its installer starts the new version.
+      await update.install();
     } catch (e) {
-      set({ phase: "failed" });
+      set({ phase: "failed", auto: false });
       fail(e);
       return;
     }
     await relaunch();
+  },
+
+  async autoUpdate() {
+    await get().checkNow(false);
+    if (!get().update || busy()) return;
+    set({ auto: true });
+    await get().install();
   },
 
   later() {

@@ -30,10 +30,15 @@ import { useUpdates } from "../updates/store";
 export function Shell({ main }: { main: ReactNode }) {
   const { t } = useTranslation();
   useGitRefresh();
-  // Look for a new version shortly after launch, once startup work has settled.
+  // Update by itself shortly after launch, once startup work has settled; a window
+  // left open for days looks again every 6 hours and offers the banner.
   useEffect(() => {
-    const id = setTimeout(() => void useUpdates.getState().checkNow(false), 10_000);
-    return () => clearTimeout(id);
+    const id = setTimeout(() => void useUpdates.getState().autoUpdate(), 10_000);
+    const again = setInterval(() => void useUpdates.getState().checkNow(false), 6 * 60 * 60 * 1000);
+    return () => {
+      clearTimeout(id);
+      clearInterval(again);
+    };
   }, []);
   const phone = useBreakpoint() === "phone";
   const [drawer, setDrawer] = useState(false);
