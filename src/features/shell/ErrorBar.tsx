@@ -1,4 +1,4 @@
-/** A dismissible strip showing the last failed action, translated by its code. */
+/** A dismissible card showing the last failed action, translated by its code. */
 import { useTranslation } from "react-i18next";
 import { XIcon } from "../../components/icons";
 import { useApp } from "../../stores/app";
@@ -23,7 +23,7 @@ export function ErrorBar() {
   return (
     <div
       role="alert"
-      className="flex flex-none items-center gap-2 border-b border-red/30 bg-red/10 px-3.5 py-1.5 text-[13px] text-red-text"
+      className="flex w-full max-w-[640px] items-center gap-2 rounded-xl border border-red/30 bg-surface px-3.5 py-2 text-[13px] text-red-text shadow-lg [background-image:linear-gradient(color-mix(in_srgb,var(--red)_10%,transparent),color-mix(in_srgb,var(--red)_10%,transparent))]"
     >
       <span className="flex-1">
         {t(key)}

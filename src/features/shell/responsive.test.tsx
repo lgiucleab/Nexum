@@ -117,3 +117,15 @@ test("desktop width shows an approval request once", () => {
   act(() => useSync.setState({ pending: [{ id: "r1", code: "48102297", tampered: false }] }));
   expect(screen.getAllByRole("dialog", { name: en.sync.approveTitle })).toHaveLength(1);
 });
+
+test("an error floats below the header row instead of pushing it out from under the window buttons", () => {
+  setWidth(1200);
+  useApp.setState({ error: { code: "sync.network", message: "" } });
+  shell();
+  // In flow, the strip would move every screen's 46px header down while the
+  // panel buttons stay pinned to the window's top corners.
+  const notices = screen.getByRole("alert").closest("[data-notices]");
+  expect(notices).not.toBeNull();
+  expect(notices).toHaveClass("absolute");
+  expect(notices).toHaveClass("top-[52px]");
+});
