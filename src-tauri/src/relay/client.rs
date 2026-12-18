@@ -34,6 +34,9 @@ use crate::{accounts, projects};
 
 /// The `sync_secrets` name of the pairing key.
 pub const KEY_SECRET: &str = "relay_key";
+/// The newest phone frame time opened (8 bytes, little endian): after a
+/// restart, frames up to it stay refused though their nonces are forgotten.
+const REPLAY_SECRET: &str = "relay_replay_newest";
 /// A phone is shown as connected this long after its last frame (it pings every 25 s).
 const CONNECTED_MS: i64 = 60_000;
 /// Close code the relay uses for a forgotten channel.
@@ -159,8 +162,17 @@ fn now_ms() -> i64 {
 async fn run(app: AppHandle, key: RelayKey, phones: Arc<Phones>) {
     let desk = Arc::new(AppDesk { app: app.clone() });
     // Kept across reconnects: a fresh one would let the relay replay a frame
-    // it recorded before dropping the connection.
-    let mut replay = Replay::default();
+    // it recorded before dropping the connection. Across restarts the saved
+    // high-water mark does the same.
+    let state = app.state::<AppState>();
+    let newest = state
+        .0
+        .as_ref()
+        .ok()
+        .and_then(|r| crate::sync::secret_get(&r.db, REPLAY_SECRET).ok().flatten())
+        .and_then(|b| <[u8; 8]>::try_from(b).ok())
+        .map_or(0, i64::from_le_bytes);
+    let mut replay = Replay::after(newest);
     let mut backoff = MIN_BACKOFF;
     loop {
         match connection(&app, &key, &phones, desk.clone(), &mut replay).await {
@@ -215,7 +227,12 @@ async fn connection(
         tokio::select! {
             msg = rx.next() => match msg {
                 Some(Ok(Message::Text(t))) => {
+                    let before = replay.newest();
                     let Some(m) = replay.open(key, Dir::ToDesktop, t.as_str(), now_ms()) else { continue };
+                    // Saved before acting, so a crash right after can't reopen it.
+                    if replay.newest() != before {
+                        let _ = crate::sync::secret_put(&ready.db, REPLAY_SECRET, &replay.newest().to_le_bytes());
+                    }
                     match m.get("type").and_then(Value::as_str) {
                         Some("hello" | "ping") => {
                             if phones.note(&m, now_ms()) {

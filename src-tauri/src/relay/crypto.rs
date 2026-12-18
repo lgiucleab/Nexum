@@ -91,9 +91,30 @@ impl RelayKey {
 #[derive(Default)]
 pub struct Replay {
     seen: HashMap<[u8; NONCE_LEN], i64>,
+    /// The newest `t` opened, saved so the next run can start after it.
+    newest: i64,
+    /// The previous run's `newest`: its frames are refused, since their
+    /// nonces went with it. (Within a run the nonce map is enough, and
+    /// frames may arrive a little out of order.)
+    floor: i64,
 }
 
 impl Replay {
+    /// A cache that refuses every frame sent at or before `newest` (the
+    /// saved high-water mark of the previous run).
+    pub fn after(newest: i64) -> Self {
+        Self {
+            newest,
+            floor: newest,
+            ..Self::default()
+        }
+    }
+
+    /// The newest frame time opened so far, to save.
+    pub fn newest(&self) -> i64 {
+        self.newest
+    }
+
     /// Opens `frame` sent towards `dir`; `None` if it is forged, for the other
     /// direction, outside the clock window or already seen. Strips `t`.
     pub fn open(&mut self, key: &RelayKey, dir: Dir, frame: &str, now_ms: i64) -> Option<Value> {
@@ -106,10 +127,11 @@ impl Replay {
         let plain = open(&key.aead(), &key.aad(dir), &sealed).ok()?;
         let mut v: Value = serde_json::from_slice(&plain).ok()?;
         let t = v.get("t")?.as_i64()?;
-        if (now_ms - t).abs() > MAX_SKEW_MS {
+        if (now_ms - t).abs() > MAX_SKEW_MS || t <= self.floor {
             return None;
         }
         self.seen.insert(nonce, now_ms);
+        self.newest = self.newest.max(t);
         v.as_object_mut()?.remove("t");
         Some(v)
     }
@@ -121,6 +143,25 @@ mod tests {
     use serde_json::json;
 
     const NOW: i64 = 1_800_000_000_000;
+
+    /// A restart starts a new cache from the saved high-water mark, so a frame
+    /// the relay recorded before the restart doesn't open a second time.
+    #[test]
+    fn a_frame_opened_before_a_restart_stays_refused() {
+        let k = RelayKey::generate();
+        let f = k.seal(Dir::ToDesktop, &json!({"type": "send"}), NOW);
+        let mut before = Replay::default();
+        assert!(before.open(&k, Dir::ToDesktop, &f, NOW + 10).is_some());
+        let mut after = Replay::after(before.newest());
+        assert_eq!(after.open(&k, Dir::ToDesktop, &f, NOW + 60_000), None);
+        let next = k.seal(Dir::ToDesktop, &json!({"type": "send"}), NOW + 50_000);
+        assert!(
+            after
+                .open(&k, Dir::ToDesktop, &next, NOW + 60_000)
+                .is_some()
+        );
+        assert_eq!(after.newest(), NOW + 50_000);
+    }
 
     #[test]
     fn round_trip_opens_once() {
