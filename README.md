@@ -10,8 +10,8 @@ It does not talk to any model provider itself. It launches the official CLIs you
 
 ## Principles
 
-1. No provider APIs and no API keys. Only the official CLIs.
-2. NexumAI Studio never reads, copies, moves or sends your credentials. Sign-in is always done by the official CLI, in the built-in terminal.
+1. No AI provider APIs and no AI provider API keys. Only the official CLIs. The one exception is each provider's own usage endpoint, to show your usage and limits.
+2. NexumAI Studio never reads, copies, moves or sends your credentials. Sign-in is always done by the official CLI, in the built-in terminal. Two exceptions: to show usage and limits, it reads a CLI's sign-in token in memory and sends it only to that provider's usage endpoint; and the built-in browser can import your Chrome cookies and keep saved passwords, encrypted on disk and end-to-end encrypted with post-quantum keys when synced.
 3. Switching accounts can be automatic when a limit is reached.
 4. macOS, Windows and Linux.
 5. English and Spanish interface.

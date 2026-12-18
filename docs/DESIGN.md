@@ -10,8 +10,8 @@ The why: people who pay for more than one plan or more than one account today ju
 
 ## 2. Rules that are never broken
 
-1. No provider APIs and no API keys. Only the official CLIs the user has installed.
-2. Never read, copy, move or send credentials or tokens. Sign-in is always done by the official CLI, in the built-in terminal.
+1. No AI provider APIs and no AI provider API keys. Only the official CLIs the user has installed. (Tokens for work-tracking integrations such as Linear or Jira are allowed; they live in the OS keychain.) Exception: each provider's own usage endpoint, called as rule 2 allows, to show usage and limits.
+2. Never read, copy, move or send credentials or tokens. Sign-in is always done by the official CLI, in the built-in terminal. Two exceptions: (a) Usage and limits: Nexum may read a CLI's own sign-in token in memory and send it only to that provider's own usage endpoint. The token is never stored, logged, copied or sent anywhere else. (b) The built-in browser (Chromium) may import cookies from the user's Chrome and keep saved passwords. All browser data is encrypted on disk and, when synced, end-to-end encrypted with post-quantum keys (hybrid ML-KEM-768); it never leaves the device unencrypted.
 3. Switching accounts can be automatic when a limit is reached. It only changes which account's own config folder the official CLI runs with; it never reads or copies credentials (rule 2).
 4. macOS, Windows and Linux from the first commit: paths through `std::path`, nothing that assumes bash, CI that builds on all three.
 5. English and Spanish interface from the first component: no hard-coded strings, everything in i18n files.

@@ -10,8 +10,8 @@ No habla con ningún proveedor de modelos por su cuenta. Lanza las CLI oficiales
 
 ## Principios
 
-1. Sin APIs de proveedores ni claves de API. Solo las CLI oficiales.
-2. NexumAI Studio nunca lee, copia, mueve ni envía tus credenciales. El inicio de sesión lo hace siempre la CLI oficial, en la terminal integrada.
+1. Sin APIs de proveedores de IA ni claves de API de proveedores de IA. Solo las CLI oficiales. La única excepción es el endpoint de uso de cada proveedor, para mostrar tu uso y tus límites.
+2. NexumAI Studio nunca lee, copia, mueve ni envía tus credenciales. El inicio de sesión lo hace siempre la CLI oficial, en la terminal integrada. Dos excepciones: para mostrar el uso y los límites, lee en memoria el token de sesión de una CLI y lo envía solo al endpoint de uso de ese proveedor; y el navegador integrado puede importar tus cookies de Chrome y guardar contraseñas, cifradas en disco y cifradas de extremo a extremo con claves poscuánticas al sincronizar.
 3. El cambio de cuenta puede ser automático cuando se alcanza un límite.
 4. macOS, Windows y Linux.
 5. Interfaz en inglés y español.
