@@ -33,3 +33,7 @@ worker/.dev.vars
 
 # The phone app build, served by the Worker
 worker/public/
+
+# Private planning and research (not published)
+docs/superpowers/
+docs/research/
