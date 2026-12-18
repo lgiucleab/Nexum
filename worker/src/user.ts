@@ -66,10 +66,67 @@ CREATE TABLE IF NOT EXISTS device_keys (
 CREATE TABLE IF NOT EXISTS recovery (id INTEGER PRIMARY KEY CHECK (id = 1), public_key TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS queue_claims (id TEXT PRIMARY KEY, device TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS tombstone (deleted_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS device_secrets (device_id TEXT PRIMARY KEY, hash TEXT NOT NULL);
 `;
 
 /** Message of the 401 a deleted account gets. */
 const DELETED = "account deleted";
+/** The refusal for a write from a device that isn't (or is no longer) enrolled. */
+const NOT_ENROLLED = "device not enrolled";
+/**
+ * Calls that change synced state: they need an enrolled device, so a removed
+ * device, or a sign-in that never joined, can't wipe, rotate or delete.
+ * Reads and the pairing steps of a joining device stay open.
+ */
+const DEVICE_BOUND = new Set([
+  "push",
+  "rotate",
+  "wipe",
+  "trust_put",
+  "device_answer",
+  "device_approve",
+  "device_reject",
+  "device_remove",
+  "recovery_put",
+  "queue_claim",
+]);
+/** Hybrid key and signature sizes; the server checks only the Ed25519 tail. */
+const SIGN_PUBLIC_LEN = 1952 + 32;
+const SIGNATURE_LEN = 3309 + 64;
+
+/** A device's credentials from the request headers. */
+export type DeviceCred = { id: string; key: string };
+
+/** Hex SHA-256 of `text`'s UTF-8 bytes. */
+async function sha256Hex(text: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Whether `sig` (a hybrid signature, base64) signs `text` under `signPublic`
+ * (a hybrid public key, base64), checking the Ed25519 halves only: the
+ * Worker has no ML-DSA, and Ed25519 alone can't be forged today.
+ */
+async function edVerify(signPublic: unknown, sig: unknown, text: string): Promise<boolean> {
+  try {
+    if (typeof signPublic !== "string" || typeof sig !== "string") return false;
+    const pk = fromB64(signPublic, "key");
+    const s = fromB64(sig, "signature");
+    if (pk.length !== SIGN_PUBLIC_LEN || s.length !== SIGNATURE_LEN) return false;
+    const key = await crypto.subtle.importKey("raw", pk.slice(1952), { name: "Ed25519" }, false, [
+      "verify",
+    ]);
+    return await crypto.subtle.verify(
+      "Ed25519",
+      key,
+      s.slice(3309),
+      new TextEncoder().encode(text),
+    );
+  } catch {
+    return false;
+  }
+}
 
 /** The counters row. */
 type State = { generation: number; current_epoch: number; seq: number; bytes: number };
@@ -162,6 +219,86 @@ export class UserSync extends DurableObject<Env> {
         return Response.json({ message: e.message }, { status: e.status });
       throw e;
     }
+  }
+
+  /**
+   * `call` for a request from the Worker: writes need an enrolled device
+   * (`device`), and `device_enroll` checks the device's own signature first.
+   * `call` itself stays unchecked for the object's own tests.
+   */
+  async callAs(fn: string, args: unknown, device: DeviceCred | null): Promise<Response> {
+    try {
+      this.refuseIfDeleted();
+      if (fn === "device_enroll") {
+        await this.enroll(obj(args ?? {}, "arguments"));
+        return new Response(null, { status: 200 });
+      }
+      if (DEVICE_BOUND.has(fn) && !(await this.mayWrite(fn, args, device)))
+        throw new HttpError(403, NOT_ENROLLED);
+    } catch (e) {
+      if (e instanceof HttpError)
+        return Response.json({ message: e.message }, { status: e.status });
+      throw e;
+    }
+    return this.call(fn, args);
+  }
+
+  /** The stored trust list's entries, or null when there is none. */
+  private trustEntries(): Record<string, unknown>[] | null {
+    const row = this.sql.exec("SELECT list FROM trust").toArray()[0] as
+      { list: string } | undefined;
+    if (!row) return null;
+    const entries = (JSON.parse(row.list) as { entries?: unknown }).entries;
+    return Array.isArray(entries) ? (entries as Record<string, unknown>[]) : [];
+  }
+
+  /** Device `id`'s signing key if its last trust-list entry is Active, else null. */
+  private activeKey(id: string): unknown {
+    let key: unknown = null;
+    for (const e of this.trustEntries() ?? []) {
+      const d = e.device as { id?: unknown; sign?: unknown } | undefined;
+      if (d?.id === id) key = e.state === "Active" ? d.sign : null;
+    }
+    return key;
+  }
+
+  /** Whether `fn` may run for this caller (see `DEVICE_BOUND`). */
+  private async mayWrite(fn: string, args: unknown, device: DeviceCred | null): Promise<boolean> {
+    if (device && this.activeKey(device.id) !== null) {
+      const row = this.sql
+        .exec("SELECT hash FROM device_secrets WHERE device_id = ?", device.id)
+        .toArray()[0] as { hash: string } | undefined;
+      if (row && row.hash === (await sha256Hex(device.key))) return true;
+    }
+    if (fn !== "trust_put") return false;
+    // The account's first list: no device can be enrolled before it exists.
+    if (this.trustEntries() === null) return true;
+    // A device joining with the recovery key adds itself before it can enroll.
+    const a = args as { expected_version?: unknown; recovery_proof?: unknown } | null;
+    const rec = this.sql.exec("SELECT public_key FROM recovery").toArray()[0] as
+      { public_key: string } | undefined;
+    if (!rec || typeof a?.expected_version !== "number") return false;
+    const sign = (JSON.parse(rec.public_key) as { sign?: unknown }).sign;
+    return edVerify(sign, a.recovery_proof, `nexum/v1/recovery-join:${a.expected_version}`);
+  }
+
+  /**
+   * Stores device `device`'s secret hash, signed with that device's own key
+   * from an Active trust-list entry. Replacing it needs the same proof, so a
+   * device that lost its secret can enroll again; a removed one can't.
+   */
+  private async enroll(a: Record<string, unknown>) {
+    const device = uuid(a.device, "device");
+    const hash = str(a.hash, "hash");
+    if (!/^[0-9a-f]{64}$/.test(hash)) throw invalid("hash must be 64 hex digits");
+    const key = this.activeKey(device);
+    if (key === null || !(await edVerify(key, a.sig, `nexum/v1/enroll:${device}:${hash}`)))
+      throw new HttpError(403, NOT_ENROLLED);
+    this.sql.exec(
+      "INSERT INTO device_secrets (device_id, hash) VALUES (?, ?) ON CONFLICT DO UPDATE SET hash = excluded.hash",
+      device,
+      hash,
+    );
   }
 
   /** Whether the account was deleted (the tombstone row exists). */
@@ -390,7 +527,7 @@ function state(this: UserSync) {
 
 /** Deletes everything of the user and bumps the generation (the epoch stays). */
 function wipe(this: UserSync) {
-  for (const t of ["records", "trust", "devices", "device_keys", "recovery"])
+  for (const t of ["records", "trust", "devices", "device_keys", "recovery", "device_secrets"])
     this.run(`DELETE FROM ${t}`);
   this.run("UPDATE state SET generation = generation + 1, bytes = 0");
 }
@@ -539,6 +676,7 @@ function device_remove(this: UserSync, a: Record<string, unknown>) {
   if (device === NIL) throw invalid("the recovery entry cannot be removed");
   this.run("DELETE FROM devices WHERE device_id = ?", device);
   this.run("DELETE FROM device_keys WHERE device_id = ?", device);
+  this.run("DELETE FROM device_secrets WHERE device_id = ?", device);
 }
 
 /** Every pairing request, oldest first. */

@@ -266,7 +266,9 @@ async function route(req: Request, env: Env): Promise<Response> {
     } catch {
       throw new HttpError(400, "body must be JSON");
     }
-    return stubFor(env, sub).call(fn, args);
+    const id = req.headers.get("x-nexum-device");
+    const key = req.headers.get("x-nexum-device-key");
+    return stubFor(env, sub).callAs(fn, args, id && key ? { id, key } : null);
   }
   return new Response("not found", { status: 404 });
 }

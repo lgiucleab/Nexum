@@ -75,11 +75,18 @@ const push = (tok: string, id = UUID) =>
     tok,
   );
 
+/** Pushes one record straight into `sub`'s object (writes over /v1 need an enrolled device). */
+const seed = (sub: string) =>
+  env.USER.get(env.USER.idFromName(sub)).call("push", {
+    generation: 0,
+    records: [{ id: UUID, epoch: 0, updated_at: 1, deleted: false, sealed: "AAEC" }],
+  });
+
 describe("account_delete", () => {
   it("removes the caller's data and auth rows", async () => {
     await seedUser("del-1");
     const tok = await token({ sub: "del-1" });
-    expect((await push(tok)).status).toBe(200);
+    expect((await seed("del-1")).status).toBe(200);
     expect(await rows("del-1")).toBe(6);
     expect((await v1("account_delete", {}, tok)).status).toBe(204);
     expect(await rows("del-1")).toBe(0);
@@ -87,7 +94,7 @@ describe("account_delete", () => {
 
   it("tombstone refuses push and live", async () => {
     const tok = await token({ sub: "del-2" });
-    expect((await push(tok)).status).toBe(200);
+    expect((await seed("del-2")).status).toBe(200);
     expect((await v1("account_delete", {}, tok)).status).toBe(204);
     const r = await push(tok);
     expect(r.status).toBe(401);
@@ -113,8 +120,8 @@ describe("account_delete", () => {
     await seedUser("keep-1");
     const a = await token({ sub: "keep-1" });
     const b = await token({ sub: "del-3" });
-    await push(a);
-    await push(b);
+    await seed("keep-1");
+    await seed("del-3");
     await v1("account_delete", {}, b);
     const r = await v1("pull", { after: 0, lim: 10 }, a);
     expect(((await r.json()) as { records: unknown[] }).records).toHaveLength(1);

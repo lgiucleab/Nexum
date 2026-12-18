@@ -8,7 +8,7 @@
 export class HttpError extends Error {
   /** @param status HTTP status sent to the client. */
   constructor(
-    readonly status: 400 | 401 | 402 | 404 | 409 | 410 | 502 | 503,
+    readonly status: 400 | 401 | 402 | 403 | 404 | 409 | 410 | 502 | 503,
     message: string,
   ) {
     super(message);
