@@ -29,7 +29,7 @@ export function AccountRing({ account, status, fiveHourPct, className, ...rest }
     <button
       type="button"
       className={cn(
-        "relative grid h-9 w-9 place-items-center rounded-full outline-none",
+        "relative grid h-9 w-9 place-items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
         className,
       )}
       style={{ background: `conic-gradient(${account.color} ${pct}%, var(--color-input) 0)` }}
