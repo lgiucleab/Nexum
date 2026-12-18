@@ -193,5 +193,7 @@ test("Settings' fields and buttons match Claude desktop's Settings", () => {
   expect(resolve(darkDecl, "panel-button")).toBe("#404040");
   // Scoped to the Settings window: fields take the field colour, outline and secondary buttons fill.
   expect(css).toMatch(/\.settings-panel\s*\{[^}]*--field-background: var\(--panel-field\)/);
-  expect(css).toMatch(/\.settings-panel \.button--outline[^{]*\{[^}]*--button-bg: var\(--panel-button\)/);
+  expect(css).toMatch(
+    /\.settings-panel \.button--outline[^{]*\{[^}]*--button-bg: var\(--panel-button\)/,
+  );
 });
