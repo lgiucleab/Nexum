@@ -36,7 +36,22 @@ export function makeAuth(env: Env) {
     // session-token route would hand session JWTs to the browser.
     // `/email-otp/send-verification-otp` answers "sent" even when the email
     // fails; `/email/send` in index.ts sends instead and reports failures.
-    disabledPaths: ["/token", "/email-otp/send-verification-otp"],
+    // The OAuth client routes would let any signed-in account register its
+    // own client (and redirect URI) behind this server's consent page; the
+    // app is the only client and is seeded by migration.
+    disabledPaths: [
+      "/token",
+      "/email-otp/send-verification-otp",
+      "/oauth2/create-client",
+      "/oauth2/update-client",
+      "/oauth2/delete-client",
+      "/oauth2/get-clients",
+      "/oauth2/get-client",
+      "/oauth2/client/rotate-secret",
+    ],
+    // Rate limits per caller: Cloudflare sets this header, while
+    // x-forwarded-for (the default) carries whatever the caller sent.
+    advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
       // 6-digit codes, 10 minutes, 3 tries; the first sign-in creates the account.

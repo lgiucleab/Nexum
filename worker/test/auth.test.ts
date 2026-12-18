@@ -6,7 +6,7 @@
 import { env } from "cloudflare:workers";
 import { SELF } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resourceOf } from "../src/auth";
+import { makeAuth, resourceOf } from "../src/auth";
 import { token, v1 } from "./helpers";
 
 const BASE = env.BASE_URL;
@@ -230,6 +230,23 @@ describe("email code sign-in", () => {
     const r = await sendCode("not-an-email");
     expect(r.status).toBe(400);
     expect(((await r.json()) as { message: string }).message).toBe("bad_email");
+  });
+
+  it("OAuth client management is closed: only the app is a client", async () => {
+    for (const path of ["create-client", "update-client", "delete-client", "get-clients"]) {
+      const r = await SELF.fetch(`${BASE}/api/auth/oauth2/${path}`, {
+        method: path === "get-clients" ? "GET" : "POST",
+        headers: { "content-type": "application/json" },
+        body: path === "get-clients" ? undefined : "{}",
+      });
+      expect(r.status, path).toBe(404);
+    }
+  });
+
+  it("rate limits key on Cloudflare's client IP, which callers can't set", () => {
+    expect(makeAuth(env).options.advanced?.ipAddress?.ipAddressHeaders).toEqual([
+      "cf-connecting-ip",
+    ]);
   });
 
   it("Better Auth's own send route is closed (it hides send failures)", async () => {

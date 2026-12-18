@@ -125,7 +125,12 @@ async function verifyEmail(req: Request, env: Env): Promise<Response> {
   const signedIn = await auth.handler(
     new Request(`${env.BASE_URL}/api/auth/sign-in/email-otp`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin: env.BASE_URL },
+      headers: {
+        "content-type": "application/json",
+        origin: env.BASE_URL,
+        // The code check is rate limited per caller, not one bucket for all.
+        "cf-connecting-ip": req.headers.get("cf-connecting-ip") ?? "",
+      },
       body: JSON.stringify({ email, otp }),
     }),
   );
